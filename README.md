@@ -1,6 +1,6 @@
 # Library Sorter
 
-A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Preview suggestions, correct uncertain matches, then copy or move only the files you check. Individual files stay on their original local drive. Whole projects can be copied to a separate drive. The app runs on demand and sends no data over the network.
+A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Preview suggestions, correct uncertain matches, then copy or move only the files you check. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
@@ -13,6 +13,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 5. Try **COPY** first. Check **Results** and open the copies. A same-drive copy offers no protection against disk failure. Make an independent backup before using **MOVE**.
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
+
+## 01.06 · Verified cross-drive folders
+
+1. Choose **Transfer folder…**, select a complete data folder, then select an existing parent on a different local volume. The destination must have room for the entire folder plus 1 GiB. An existing folder of the same name blocks the transfer.
+2. Check the paths, file list, counts and size. This command uses the whole selected tree, including empty subfolders and unknown file types. It is independent of weekly exclusions and transfer checkboxes. Protected entries, links and detected system paths can block the entire transfer.
+3. Choose **Copy and verify** to retain the source. **Move and verify…** requires a second confirmation and releases source space only after verification. Recognized project and companion bundles are copy-only. Close applications, keep both drives connected and keep a separate backup.
+
+The app copies into a temporary sibling on the destination, flushes each file, checks SHA-256 and verifies both directory trees. It renames the completed folder into place without merging. For a move, it renames the source to a temporary holding path and commits the undo receipt before removing individual originals. Each removal rechecks both files. The receipt records the tree, file identities, hashes and temporary paths. Completed folders are searchable in **Drives & archives** and available to duplicate review.
+
+**Rollback** — Reconnect both volumes and open **Receipts & undo**. Select the DRIVE-MOVE or DRIVE-COPY receipt. An unchanged destination and an unoccupied original location are required for move rollback. The app restores and verifies the source tree before parking the destination under `.LibrarySorter-Recovery`. A copy rollback also requires the original to be intact. Recovery data still takes space on the destination.
+
+**If interrupted** — Stop editing the folders. Check both locations and the receipt before retrying. A failed transfer may leave a `.LibrarySorter-stage-` folder. An incomplete source cleanup can leave a `.LibrarySorter-hold-` folder containing some originals. A failed restore may leave a `.LibrarySorter-restore-` folder. Preserve these for inspection. A completed receipt supports undo. Planned or uncertain records require manual review. No automatic resume runs after power loss.
+
+Verification covers the normal data stream and relative hierarchy. Windows permissions, alternate data streams, folder timestamps, application references and device failure are outside that guarantee. Keep specialized data in its native backup workflow.
 
 ## 01.05 · Find duplicates
 

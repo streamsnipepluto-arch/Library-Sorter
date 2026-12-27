@@ -92,3 +92,13 @@ def undo(directory, batch, restore):
         return restored, skipped
     finally:
         db.close()
+
+
+def folder_files(db):
+    """Yield file locations for completed folder receipts, excluding rolled-back batches."""
+    for row in db.execute("""SELECT dst_vol,dst_rel,batch,source,signature FROM locations
+        JOIN entries ON entry=entries.id WHERE state='done'
+        AND kind IN ('drive_copy','drive_move') ORDER BY entry DESC"""):
+        uid,rel,batch,source,signature=row
+        for name in json.loads(signature)['hashes']:
+            yield uid,str(Path(rel)/name),batch,str(Path(source)/name)

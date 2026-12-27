@@ -1,6 +1,7 @@
 """On-demand content comparison. Reads user files and only edits staged checks."""
 from collections import defaultdict
 from contextlib import closing
+from itertools import chain
 from dataclasses import dataclass
 from pathlib import Path
 import tkinter as tk
@@ -51,7 +52,7 @@ def candidates(rows, directory, mounts, signature, notes, offline, cancel=None):
         targets = db.execute("""SELECT DISTINCT dst_vol,dst_rel FROM locations
             JOIN entries ON entry=entries.id WHERE kind IN ('copy','move')
             AND state IN ('done','matched')""")
-        for uid,rel in targets:
+        for uid,rel in chain(targets,((u,r) for u,r,_,_ in receipts.folder_files(db))):
             checkpoint(cancel)
             if uid not in mounts:
                 offline.add(uid)

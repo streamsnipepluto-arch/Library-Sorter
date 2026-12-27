@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import receipts, creative, volumes, weekly, selection, duplicates
+import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -172,6 +172,8 @@ def transfer(row,move,journal,project=False):
 
 
 def restore_entry(entry):
+    if entry['kind'] in ('drive_move','drive_copy'):
+        return drive_transfer.restore(entry,sys.modules[__name__])
     target=Path(entry['target'])
     sig=tuple(json.loads(entry['signature']))
     if entry['kind']=='mkdir':
@@ -483,7 +485,7 @@ class App:
         self.stop_scan=threading.Event()
         self.duplicate_button=ttk.Button(f,text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
         self.duplicate_button.pack(side='left',padx=(0,6))
-        ttk.Label(f,text='Checks persist across filters.').pack(side='left')
+        button(f,'Transfer folder…',self.drive_folder)
         f=band()
         self.query=tk.StringVar(); self.mode=tk.StringVar(value='All')
         ttk.Entry(f,textvariable=self.query,width=26).pack(side='left',padx=(0,6))
@@ -611,10 +613,11 @@ class App:
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            self.status.set(msg[1] if k=='duplicates' else msg)
+            if k!='drive_plan': self.status.set(msg[1] if k=='duplicates' else msg)
             if k=='progress': continue
             self.duplicate_button.configure(text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
             self.busy=False; self.w.configure(cursor=''); self.show()
+            if k=='drive_plan': self.confirm_drive(msg)
             if k=='duplicates': self.duplicate_review(msg)
             if k=='error': messagebox.showerror('Operation stopped',msg)
         self.w.after(120,self.poll)
@@ -717,6 +720,48 @@ class App:
                     record(out,source=r.src,target=r.dst,result=r.result,detail=r.reason)
             return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
         self.work(task)
+    def drive_folder(self):
+        raw=filedialog.askdirectory(title='Choose one complete folder to transfer',mustexist=True)
+        if not raw: return
+        dest=filedialog.askdirectory(title='Choose a parent folder on a different local drive',mustexist=True)
+        if not dest: return
+        source,parent=Path(raw),Path(dest)
+        self.work(lambda:drive_transfer.plan(source,parent,sys.modules[__name__]),'drive_plan')
+
+    def confirm_drive(self,item):
+        self.status.set('Folder preview ready. No files changed.')
+        box=tk.Toplevel(self.w)
+        box.title('Transfer whole folder')
+        box.transient(self.w)
+        box.geometry(f'{min(820,self.w.winfo_screenwidth()-50)}x{min(580,self.w.winfo_screenheight()-80)}')
+        ttk.Label(box,text=f'{item.source}\n→ {item.target}',wraplength=730).pack(anchor='w',padx=15,pady=10)
+        ttk.Label(box,text=f'{len(item.files):,} files · {len(item.dirs):,} folders · {duplicates.size_text(item.size)} · Includes files outside weekly selections').pack(anchor='w',padx=15)
+        area=ttk.Frame(box)
+        area.pack(fill='both',expand=True,padx=15,pady=8)
+        listing=tk.Listbox(area)
+        scroll=ttk.Scrollbar(area,command=listing.yview)
+        scroll.pack(side='right',fill='y')
+        listing.configure(yscrollcommand=scroll.set)
+        listing.pack(fill='both',expand=True)
+        for rel,sig in item.files.items(): listing.insert('end',f'{duplicates.size_text(sig[2])}    {rel}')
+        warning=('Project or companion files detected. Only Copy is available.' if item.copy_only else
+                 'Move removes verified originals. Undo requires the unchanged destination and enough space on the original drive.')
+        ttk.Label(box,text=warning+' Close editing apps first. External references may break. Back up important files. Only file contents and the folder tree are verified.',wraplength=730).pack(anchor='w',padx=15)
+        bar=ttk.Frame(box)
+        bar.pack(fill='x',padx=15,pady=12)
+        def start(move):
+            if move and not messagebox.askyesno('Remove originals after verification?',
+                    f'Move {item.source} to {item.target}?\n\nAfter verification the source files will be removed. Keep an independent backup.',parent=box,default='no'): return
+            box.destroy()
+            self.rows=[]
+            self.work(lambda:drive_transfer.execute(item,move,logdir(),sys.modules[__name__],self.progress))
+        ttk.Button(bar,text='Copy and verify',command=lambda:start(False)).pack(side='left')
+        if not item.copy_only:
+            ttk.Button(bar,text='Move and verify…',command=lambda:start(True)).pack(side='left',padx=10)
+        ttk.Button(bar,text='Cancel',command=box.destroy).pack(side='right')
+        box.bind('<Escape>',lambda _:box.destroy())
+        box.grab_set()
+
     def project(self):
         src=filedialog.askdirectory(title='Choose the complete project folder',mustexist=True)
         if not src: return
@@ -741,7 +786,7 @@ class App:
         def accept():
             if not listing.curselection(): return
             batch=rows[listing.curselection()[0]]['batch']
-            if not messagebox.askyesno('Undo receipt?',batch+'\nRestore moves, relocate verified copies to .LibrarySorter-Recovery and remove only empty folders created by this batch. Copies still occupy space. Changes and collisions are skipped.',parent=box,default='no'): return
+            if not messagebox.askyesno('Undo receipt?',batch+'\nRestore moves and relocate verified copies to .LibrarySorter-Recovery. Folder transfers require both drives, unchanged contents and space for restoration. Copies still occupy space. Changes and collisions are skipped.',parent=box,default='no'): return
             box.destroy()
             def task():
                 done,skip=receipts.undo(logdir(),batch,restore_entry)

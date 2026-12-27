@@ -1,5 +1,6 @@
 """Read-only filesystem checks for the weekly preview. Writes only to local SQLite."""
 from contextlib import closing
+from itertools import chain
 from pathlib import Path
 import hashlib
 import json
@@ -37,7 +38,7 @@ def catalog(directory, query=''):
             JOIN entries ON entry=entries.id WHERE state='done' AND kind IN ('copy','move')
             ORDER BY entry DESC""")
         results = []
-        for uid,rel,batch,source in items:
+        for uid,rel,batch,source in chain(receipts.folder_files(db),items):
             if query.casefold() not in (rel+' '+source+' '+batch).casefold():
                 continue
             root = mounts.get(uid)

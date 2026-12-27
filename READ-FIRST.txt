@@ -37,6 +37,14 @@ FIRST PASS
    a drive mid-run. Failed copies can leave a partial file. Inspect errors
    before retrying. There is no automatic deletion or duplicate cleanup.
 
+CROSS-DRIVE FOLDERS
+Transfer folder uses an entire folder independently of weekly selections.
+Choose a different drive and review the file list. Copy keeps originals.
+Move removes verified originals after confirmation. Keep a separate backup.
+Use Receipts & undo with both volumes connected. A move needs the unchanged
+destination and space to restore. Do not discard partial staging or holding
+folders after an interruption. See README.md section 01.06.
+
 DUPLICATE REVIEW
 Find duplicates compares selected sources and optionally recorded targets.
 Preview and check your batch first to use Uncheck others or Uncheck group.
