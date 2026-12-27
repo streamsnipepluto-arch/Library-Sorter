@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer
+import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -514,10 +514,13 @@ class App:
         button(f,'2   Copy checked + verify',lambda:self.run(False),True)
         button(f,'Move checked instead...',lambda:self.run(True))
         button(f,'Receipts & undo...',self.restore)
+        button(f,'Recovery…',self.recoveries)
+        self.transfer_window=None
         self.status=tk.StringVar(value='Review the source list above, then preview.')
         ttk.Label(band(),textvariable=self.status,foreground='#00645b',wraplength=920).pack(side='left')
         w.protocol('WM_DELETE_WINDOW',self.close)
         w.after(120,self.poll)
+        w.after(300,lambda:self.recoveries(True))
     def close(self):
         if self.busy: return messagebox.showinfo('Working','Wait for the current operation to finish.')
         self.w.destroy()
@@ -615,6 +618,9 @@ class App:
             k,msg=self.events.get()
             if k!='drive_plan': self.status.set(msg[1] if k=='duplicates' else msg)
             if k=='progress': continue
+            if self.transfer_window is not None:
+                self.transfer_window.destroy()
+                self.transfer_window=None
             self.duplicate_button.configure(text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
             self.busy=False; self.w.configure(cursor=''); self.show()
             if k=='drive_plan': self.confirm_drive(msg)
@@ -720,6 +726,84 @@ class App:
                     record(out,source=r.src,target=r.dst,result=r.result,detail=r.reason)
             return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
         self.work(task)
+    def recoveries(self,startup=False):
+        if self.busy: return
+        jobs=transfer_recovery.pending(logdir())
+        if not jobs:
+            if not startup: messagebox.showinfo('Recovery','No interrupted 01.07 folder transfers.')
+            return
+        box=tk.Toplevel(self.w)
+        box.title('Interrupted folder transfers')
+        box.transient(self.w)
+        ttk.Label(box,text='Reconnect both drives, then select a receipt. Nothing resumes automatically.\nUse Receipts & undo for rollback after publication.',justify='left').pack(anchor='w',padx=14,pady=10)
+        listing=tk.Listbox(box,width=88,height=8,exportselection=False)
+        listing.pack(fill='both',expand=True,padx=14)
+        details=tk.StringVar()
+        ttk.Label(box,textvariable=details,wraplength=660,justify='left').pack(anchor='w',padx=14,pady=12)
+        for job in jobs:
+            listing.insert('end',f"{job['batch']}    {job['phase']}    {Path(job['source']).name}")
+        def select(*_):
+            if not listing.curselection(): return
+            job=jobs[listing.curselection()[0]]
+            mounts=volumes.online()
+            missing=[uid for uid in (job['src_vol'],job['dst_vol']) if uid not in mounts]
+            state='Offline: '+', '.join(missing) if missing else 'Both volumes detected'
+            details.set(f"{state}\nRecorded source: {job['source']}\nRecorded destination: {job['target']}\n{job['detail'] or ''}")
+        def resume():
+            if not listing.curselection(): return
+            job=jobs[listing.curselection()[0]]
+            select()
+            move=job['kind']=='drive_move'
+            if move and not messagebox.askyesno('Resume verified move?',
+                    f"{job['batch']}\n{job['source']}\n→ {job['target']}\nResume this move and remove remaining originals only after verification? Check your backup first.",
+                    default='no',parent=box): return
+            box.destroy()
+            self.rows=[]
+            self.start_transfer(lambda progress:transfer_recovery.resume(
+                logdir(),job['batch'],sys.modules[__name__],progress,confirm_move=move))
+        listing.bind('<<ListboxSelect>>',select)
+        listing.selection_set(0)
+        select()
+        bar=ttk.Frame(box)
+        bar.pack(fill='x',padx=14,pady=12)
+        ttk.Button(bar,text='Refresh drives',command=select).pack(side='left')
+        ttk.Button(bar,text='Resume selected…',command=resume).pack(side='left',padx=8)
+        ttk.Button(bar,text='Later',command=box.destroy).pack(side='right')
+        box.bind('<Escape>',lambda _:box.destroy())
+        box.grab_set()
+
+    def start_transfer(self,operation):
+        box=tk.Toplevel(self.w)
+        self.transfer_window=box
+        box.title('Verified folder transfer')
+        box.transient(self.w)
+        ttk.Label(box,textvariable=self.status,width=68,wraplength=510).pack(padx=18,pady=14)
+        ttk.Label(box,text='Pause and stop take effect between file operations. Keep both drives connected until the transfer stops.',wraplength=510).pack(padx=18)
+        bar=ttk.Frame(box)
+        bar.pack(fill='x',padx=18,pady=14)
+        control=transfer_recovery.Controls(self.progress)
+        def toggle():
+            if control.go.is_set():
+                control.pause()
+                pause.config(text='Resume')
+                self.status.set('Pausing at the next safe boundary…')
+            else:
+                control.resume()
+                pause.config(text='Pause')
+                self.status.set('Resuming…')
+        def stop():
+            control.cancel()
+            pause.config(state='disabled')
+            cancel.config(state='disabled')
+            self.status.set('Stopping at the next safe boundary…')
+        pause=ttk.Button(bar,text='Pause',command=toggle)
+        pause.pack(side='left')
+        cancel=ttk.Button(bar,text='Stop and save',command=stop)
+        cancel.pack(side='right')
+        box.protocol('WM_DELETE_WINDOW',stop)
+        box.grab_set()
+        self.work(lambda:operation(control))
+
     def drive_folder(self):
         raw=filedialog.askdirectory(title='Choose one complete folder to transfer',mustexist=True)
         if not raw: return
@@ -754,7 +838,7 @@ class App:
                     f'Move {item.source} to {item.target}?\n\nAfter verification the source files will be removed. Keep an independent backup.',parent=box,default='no'): return
             box.destroy()
             self.rows=[]
-            self.work(lambda:drive_transfer.execute(item,move,logdir(),sys.modules[__name__],self.progress))
+            self.start_transfer(lambda progress:drive_transfer.execute(item,move,logdir(),sys.modules[__name__],progress))
         ttk.Button(bar,text='Copy and verify',command=lambda:start(False)).pack(side='left')
         if not item.copy_only:
             ttk.Button(bar,text='Move and verify…',command=lambda:start(True)).pack(side='left',padx=10)

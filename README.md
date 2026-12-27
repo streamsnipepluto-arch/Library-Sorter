@@ -14,6 +14,26 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
 
+## 01.07 · Interrupted transfer recovery
+
+**Transfer folder…** now saves a restart plan before copying. The local SQLite receipt records the original inventory, volume identities, destination parent and transfer phase. Keep the database and both drives intact. A completed copy is still an independent backup only if it lives on a separate physical device.
+
+- **Pause** waits for a safe boundary. **Resume** continues in the open window.
+- **Stop and save** ends the worker at a safe boundary and keeps partial progress. A large file or an operating system I/O call may take time to finish. Wait for the window to close before ejecting a drive.
+- After a crash or disconnect, reopen the app. It detects unfinished transfers automatically. Choose **Later** to leave them untouched or **Recovery…** to return to them.
+- Reconnect both drives, click **Refresh drives**, select a receipt and choose **Resume selected…**. Confirm again before a resumed move can remove originals. A different disk at the old letter is refused.
+
+| Saved phase | What recovery checks |
+| --- | --- |
+| Staging | Recheck the source tree and staging folder. Compare SHA-256 for complete files. Preserve short files beside the stage as `.LibrarySorter-partial-…` and recopy those files from the beginning. |
+| Publish | Verify the staged tree or recognize a destination already renamed into place. |
+| Hold | Verify the published tree and identify whether the source was already moved to its holding folder. |
+| Cleanup | Verify the destination and remaining originals. Remove only matching original files after confirmation. The receipt also supports undo here. |
+
+This is file-level recovery. A partially copied file can temporarily require room for both versions. Source changes, ambiguous stages, conflicting contents or an occupied destination may block recovery. Preserve both paths and inspect **Reports** before acting. There is no automatic deletion of partials or unattended restart.
+
+Only cross-drive **Transfer folder…** operations started with 01.07 support resume. Older receipts, standalone file batches, the separate **Copy project folder…** command and interrupted undo operations still require inspection. Keep an independent backup.
+
 ## 01.06 · Verified cross-drive folders
 
 1. Choose **Transfer folder…**, select a complete data folder, then select an existing parent on a different local volume. The destination must have room for the entire folder plus 1 GiB. An existing folder of the same name blocks the transfer.
@@ -24,7 +44,7 @@ The app copies into a temporary sibling on the destination, flushes each file, c
 
 **Rollback** — Reconnect both volumes and open **Receipts & undo**. Select the DRIVE-MOVE or DRIVE-COPY receipt. An unchanged destination and an unoccupied original location are required for move rollback. The app restores and verifies the source tree before parking the destination under `.LibrarySorter-Recovery`. A copy rollback also requires the original to be intact. Recovery data still takes space on the destination.
 
-**If interrupted** — Stop editing the folders. Check both locations and the receipt before retrying. A failed transfer may leave a `.LibrarySorter-stage-` folder. An incomplete source cleanup can leave a `.LibrarySorter-hold-` folder containing some originals. A failed restore may leave a `.LibrarySorter-restore-` folder. Preserve these for inspection. A completed receipt supports undo. Planned or uncertain records require manual review. No automatic resume runs after power loss.
+**If interrupted** — Stop editing the folders. Check both locations and the receipt before retrying. A failed transfer may leave a `.LibrarySorter-stage-` folder. An incomplete source cleanup can leave a `.LibrarySorter-hold-` folder containing some originals. A failed restore may leave a `.LibrarySorter-restore-` folder. Preserve these for inspection. A completed receipt supports undo. Check **Recovery…** for a resumable receipt. Other planned or uncertain records require manual review.
 
 Verification covers the normal data stream and relative hierarchy. Windows permissions, alternate data streams, folder timestamps, application references and device failure are outside that guarantee. Keep specialized data in its native backup workflow.
 

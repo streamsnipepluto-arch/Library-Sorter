@@ -135,20 +135,26 @@ def stage_tree(source,stage,dirs,files,src,dst,fs,progress,expected=None):
 
 def retire(hold,target,manifest,src,dst,fs,progress):
     # Never recursively delete a directory. Remove only unchanged, verified pairs.
-    check_tree(hold,manifest,src,fs,True,progress)
-    for i,(rel,sha) in enumerate(manifest['hashes'].items(),1):
+    guard(hold,src,fs)
+    dirs,files=inventory(hold,fs)
+    for subset,field in ((dirs,'source_dirs'),(files,'source_files')):
+        if any(sig!=tuple(manifest[field].get(name,())) for name,sig in subset.items()):
+            raise ValueError('Unexpected or changed entry in original holding folder')
+    for i,rel in enumerate(files,1):
+        sha=manifest['hashes'][rel]
         progress(f'Releasing verified original {i}/{len(manifest["hashes"])} · {rel}')
         a,b=hold/rel,target/rel
         for path,uid,field in ((b,dst,'target_files'),(a,src,'source_files')):
             guard(path,uid,fs)
             if fs.stamp(path)!=tuple(manifest[field][rel]) or fs.digest(path).hex()!=sha:
                 raise ValueError('File changed during source cleanup: '+str(path))
+        progress(f'Confirmed pair {i}/{len(files)} · {rel}')
         guard(b,dst,fs)
         guard(a,src,fs)
         if fs.stamp(b)!=tuple(manifest['target_files'][rel]) or fs.stamp(a)!=tuple(manifest['source_files'][rel]):
             raise ValueError('File changed before source cleanup')
         a.unlink()
-    for rel in sorted(manifest['source_dirs'],key=lambda x:len(Path(x).parts),reverse=True):
+    for rel in sorted(dirs,key=lambda x:len(Path(x).parts),reverse=True):
         folder=hold/rel
         guard(folder,src,fs)
         if fs.folder_id(folder)!=tuple(manifest['source_dirs'][rel]):
@@ -157,61 +163,21 @@ def retire(hold,target,manifest,src,dst,fs,progress):
 
 
 def execute(item,move,directory,fs,progress=lambda msg:None):
+    import transfer_recovery as recovery
     source,target=item.source,item.target
     if directory.is_relative_to(source): raise ValueError('Cannot transfer the active receipt database')
     if move and item.copy_only: raise ValueError('Project or sidecar bundle is copy only.')
-    if plan(source,target.parent,fs)!=item:
-        raise ValueError('Preview changed. Select the folders again.')
-    check_space(target.parent,item.size)
-    src,dst=item.source_uid,item.target_uid
-    with receipts.Receipt(directory,'DRIVE-MOVE' if move else 'DRIVE-COPY') as journal:
-        stage=target.parent/('.LibrarySorter-stage-'+journal.batch)
-        hold=source.parent/('.LibrarySorter-hold-'+journal.batch)
-        recovery=target.parent/'.LibrarySorter-Recovery'/journal.batch/target.name
+    with recovery.exclusive(directory),receipts.Receipt(directory,'DRIVE-MOVE' if move else 'DRIVE-COPY') as journal:
+        if plan(source,target.parent,fs)!=item:
+            raise ValueError('Preview changed. Select the folders again.')
+        check_space(target.parent,item.size)
+        manifest=dict(version=107,batch=journal.batch,phase='staging',
+                      source_dirs=item.dirs,source_files=item.files,src=item.source_uid,
+                      dst=item.target_uid,parent_id=item.parent_id,copy_only=item.copy_only)
+        saved=target.parent/'.LibrarySorter-Recovery'/journal.batch/target.name
         key=journal.plan('drive_move' if move else 'drive_copy',target,source,
-                         {'stage':str(stage),'hold':str(hold)},recovery=str(recovery))
-        manifest={'stage':str(stage),'hold':str(hold)}
-        published=False
-        try:
-            manifest.update(stage_tree(source,stage,item.dirs,item.files,src,dst,fs,progress))
-            manifest.update(src=src,dst=dst)
-            check_tree(source,manifest,src,fs,True,progress)
-            if fs.folder_id(target.parent)!=item.parent_id:
-                raise ValueError('Destination parent replaced')
-            guard(stage,dst,fs)
-            vacant(target)
-            journal.finish(key,manifest,'planned','Verified staging tree. Publication pending.')
-            fs.rename_new(stage,target)
-            published=True
-            check_tree(target,manifest,dst,fs,progress=progress)
-            if move:
-                guard(source,src,fs)
-                vacant(hold)
-                if inventory(source,fs)!=(item.dirs,item.files):
-                    raise ValueError('Source changed before move')
-                fs.rename_new(source,hold)
-        except Exception as ex:
-            detail=f'{ex}. Inspect {stage} and {target}.'
-            if published:
-                try:
-                    guard(target,dst,fs)
-                    if fs.folder_id(target)==tuple(manifest['target_dirs']['.']):
-                        vacant(stage)
-                        fs.rename_new(target,stage)
-                except (ValueError,OSError): pass
-            journal.finish(key,manifest,'uncertain',detail)
-            raise ValueError(detail) from ex
-        # Commit undo information before releasing any verified originals.
-        journal.finish(key,manifest,detail='Published and verified. '+('Source cleanup pending.' if move else 'Original retained.'))
-        if move:
-            try:
-                retire(hold,target,manifest,src,dst,fs,progress)
-            except (ValueError,OSError) as ex:
-                detail=f'Published. Source cleanup incomplete. Inspect {hold}. {ex}'
-                journal.finish(key,manifest,detail=detail)
-                return detail
-            journal.finish(key,manifest,detail='Verified move complete')
-        return f'Verified {len(item.files)} files at {target}. Receipt {journal.batch}'
+                         manifest,recovery=str(saved))
+        return recovery.attempt(item,move,journal,key,manifest,fs,progress)
 
 
 def restore(entry,fs):

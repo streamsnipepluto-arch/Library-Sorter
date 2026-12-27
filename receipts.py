@@ -69,6 +69,12 @@ def history(directory):
 
 
 def undo(directory, batch, restore):
+    import transfer_recovery
+    with transfer_recovery.exclusive(directory):
+        return _undo(directory,batch,restore)
+
+
+def _undo(directory,batch,restore):
     db = connect(directory)
     restored = skipped = 0
     try:

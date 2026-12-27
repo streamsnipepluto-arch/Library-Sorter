@@ -37,6 +37,16 @@ FIRST PASS
    a drive mid-run. Failed copies can leave a partial file. Inspect errors
    before retrying. There is no automatic deletion or duplicate cleanup.
 
+RECOVERY FOR TRANSFER FOLDER
+Pause or Stop and save takes effect between file operations. Wait until
+the worker has stopped before ejecting a drive. Reopen Library Sorter
+after interruption or use Recovery to see saved jobs. Reconnect both
+drives, refresh, select the job and resume. Moves require confirmation.
+Complete files are verified and reused. Short files are retained and
+copied again from the start. Keep staging and holding folders intact.
+Older receipts and interrupted undo operations need manual inspection.
+See README.md section 01.07.
+
 CROSS-DRIVE FOLDERS
 Transfer folder uses an entire folder independently of weekly selections.
 Choose a different drive and review the file list. Copy keeps originals.
