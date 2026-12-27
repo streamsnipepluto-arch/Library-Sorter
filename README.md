@@ -1,6 +1,6 @@
 # Library Sorter
 
-A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Preview suggestions, correct uncertain matches, then copy or move only the files you check. Individual files stay on C: or D: on their original drive. Whole projects can be copied to a separate drive. The app runs on demand and sends no data over the network.
+A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Preview suggestions, correct uncertain matches, then copy or move only the files you check. Individual files stay on their original local drive. Whole projects can be copied to a separate drive. The app runs on demand and sends no data over the network.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
@@ -13,6 +13,28 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 5. Try **COPY** first. Check **Results** and open the copies. A same-drive copy offers no protection against disk failure. Make an independent backup before using **MOVE**.
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
+
+## Weekly preview
+
+Select folders once with **Add folder** and **Remove selected**. The list persists, including an empty selection. Run **Preview sort** each week. The app walks the selected trees and rechecks exclusions and file metadata. It reuses suggestions for unchanged files and recalculates them if sorting rules change. No scheduled job runs.
+
+| What happened | What the next preview does |
+| --- | --- |
+| A file is new or its ID, size or modification time changed | Calculate a fresh suggestion |
+| An unchanged file still needs a decision | Keep it visible using its cached suggestion |
+| A verified copy or identical match has unchanged source and target metadata | Count it as already filed and hide it |
+| A copy was undone, changed, deleted or is unavailable | Show the source again if accessible |
+| A selected volume is absent or ambiguous | Keep the selection and skip it. Never substitute a disk at its old letter. |
+
+Use **Full preview** to include filed copies and bypass classification reuse. Neither preview hashes file contents. Edits that preserve every checked metadata field can go unnoticed. Transfers and undo still check SHA-256. When an older copy predates the index, review it once. A same-name identical destination is recorded on the next copy attempt without rewriting it or making it eligible for undo.
+
+## Drives and archives
+
+**Drives & archives** shows volume IDs, last seen times and mount points. Search the last recorded source or destination paths and batch names, including offline drives. Use **Search / refresh** after reconnecting. Up to 500 recent matches appear. Online indicates a detected volume. The catalog records completed transfers since this feature was installed and does not check current file existence or crawl unrelated archives.
+
+Windows drive-letter roots are matched by volume GUID and filesystem serial on this computer. A drive can return under a new letter. Reformatting or using another computer can change this identity. Only local fixed and removable lettered volumes are supported. The separate **Create Library folders** command still explicitly targets C: and D:. Normal filing creates needed folders under the selected volume's Library on demand.
+
+Source preferences, metadata, volume history and receipts share the private local history database. Keep it out of version control. Old receipts lack volume information and are not automatically mapped to new drives.
 
 ## How suggestions work
 
@@ -44,7 +66,7 @@ See [creative.py](creative.py) for the extension lists. Preview skips folders co
 Each new operation commits its plan to a local SQLite database before changing files. Completed entries record destination identity and, for files, a SHA-256 digest. JSON Lines reports are readable exports. Editing them does not change the undo plan.
 
 1. Open **Receipts & undo** even after restarting. Select a batch and choose **View receipt** to inspect the paths. Undo the newest dependent batch first.
-2. Reconnect the original drives at the same letters. Choose **Undo selected receipt** and confirm. The batch runs in reverse file order, then removes empty directories from the bottom up.
+2. Reconnect the original drives. New receipts resolve current letters by volume identity. Older receipts still require their original drive letters. Choose **Undo selected receipt** and confirm. The batch runs in reverse file order, then removes empty directories from the bottom up.
 3. Review skipped entries. Resolve occupied paths or reconnect missing drives and retry. Already undone entries are ignored.
 
 | Action | Undo behavior |

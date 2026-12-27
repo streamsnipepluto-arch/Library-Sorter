@@ -3,6 +3,7 @@ import json
 import sqlite3
 import time
 import uuid
+import volumes
 from pathlib import Path
 
 
@@ -13,6 +14,7 @@ def connect(directory):
     db.execute("""CREATE TABLE IF NOT EXISTS entries (
         id INTEGER PRIMARY KEY, batch TEXT, kind TEXT, source TEXT, target TEXT,
         signature TEXT, sha256 TEXT, state TEXT, detail TEXT, recovery TEXT)""")
+    volumes.schema(db)
     return db
 
 
@@ -33,11 +35,13 @@ class Receipt:
 
     def plan(self, kind, target, source=None, signature=None, sha='', recovery=None):
         with self.db:
-            return self.db.execute(
+            entry = self.db.execute(
                 """INSERT INTO entries(batch,kind,source,target,signature,sha256,state,recovery)
                    VALUES(?,?,?,?,?,?,'planned',?)""",
                 (self.batch,kind,str(source or ''),str(target),json.dumps(signature),sha,recovery)
             ).lastrowid
+            volumes.register(self.db,entry,source,target,json.dumps(signature),recovery)
+            return entry
 
     def finish(self, key, signature=None, state='done', detail=''):
         with self.db:
@@ -69,12 +73,13 @@ def undo(directory, batch, restore):
     restored = skipped = 0
     try:
         rows = list(db.execute("SELECT * FROM entries WHERE batch=? AND state='done' ORDER BY (kind='mkdir'),id DESC",(batch,)))
+        mounts = volumes.online()
         for row in rows:
             with db:
                 if not db.execute("UPDATE entries SET state='undoing' WHERE id=? AND state='done'",(row['id'],)).rowcount:
                     continue
             try:
-                detail = restore(row)
+                detail = restore(volumes.remap(db,row,mounts))
                 state = 'undone'
                 restored += 1
             except (ValueError, OSError) as ex:

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import receipts, creative
+import receipts, creative, volumes, weekly
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -113,6 +113,7 @@ class Row:
     reason:str
     checked:bool=False
     result:str=''
+    volume:str=''
     @property
     def dst(self): return self.root/self.folder/self.src.name
     @property
@@ -135,6 +136,8 @@ def check_project(p):
 
 def transfer(row,move,journal,project=False):
     if not project:
+        if row.volume and (volumes.key(row.src)[0]!=row.volume or volumes.key(row.dst)[0]!=row.volume):
+            raise ValueError('Drive changed since preview. Scan again.')
         ensure(row.src.parent)
         check_project(row.src.parent)
     if project and move:
@@ -142,12 +145,17 @@ def transfer(row,move,journal,project=False):
     ensure(row.src.parent)
     if stamp(row.src)!=row.sig: raise ValueError('Source changed - rescan')
     sha=digest(row.src).hex()
+    if not project and row.volume and volumes.key(row.src)[0]!=row.volume:
+        raise ValueError('Source volume changed')
     base=row.parent if project else row.src.parent
     relative=row.dst.relative_to(base) if project else Path(row.src.name)
     recovery=base/'.LibrarySorter-Recovery'/journal.batch/relative
     key=journal.plan('move' if move else 'copy',row.dst,row.src,row.sig,sha,str(recovery) if not move else None)
     try:
         result=apply(row,move,journal,sha)
+        if result=='Same bytes - skipped':
+            journal.finish(key,stamp(row.dst),state='matched',detail=result)
+            return result
         if result not in ('Moved','Verified copy'):
             journal.finish(key,state='skipped',detail=result)
             return result
@@ -216,17 +224,19 @@ def project_plan(source,parent):
             if stat.S_ISDIR(st.st_mode): stack.append(f)
             else: files.append(ProjectFile(f,target/f.relative_to(source),stamp(f),parent))
     if not files: raise ValueError('No files in project')
-    return target,dirs,files,folder_id(parent)
+    return target,dirs,files,(folder_id(parent),volumes.key(parent)[0],volumes.key(source)[0])
 
 
 def copy_project(source,parent,plan,progress=lambda msg:None):
     target,dirs,files,parent_id=plan
+    def unchanged():
+        return (folder_id(parent),volumes.key(parent)[0],volumes.key(source)[0])==parent_id
     if project_plan(source,parent)!=plan: raise ValueError('Project changed. Preview again.')
     if shutil.disk_usage(parent).free<sum(f.sig[2] for f in files)+1024**3:
         raise ValueError('Keep 1 GiB free')
     with receipts.Receipt(logdir(),'PROJECT') as journal:
         for p,identity in dirs:
-            if folder_id(parent)!=parent_id or folder_id(p)!=identity:
+            if not unchanged() or folder_id(p)!=identity:
                 raise ValueError('Project folder or drive changed')
             dst=target/p.relative_to(source)
             ensure(dst.parent)
@@ -234,18 +244,32 @@ def copy_project(source,parent,plan,progress=lambda msg:None):
             dst.mkdir()
             journal.finish(key,folder_id(dst))
         for i,row in enumerate(files,1):
-            if folder_id(parent)!=parent_id: raise ValueError('Destination drive changed')
+            if not unchanged(): raise ValueError('Destination drive changed')
             progress(f'Project copy {i}/{len(files)}')
             if transfer(row,False,journal,True)!='Verified copy':
                 raise ValueError('Unexpected conflict. Review partial copy in Receipts.')
     return f'Copied {len(files)} files. Check external links in the copied project.'
 
 
-def scan(pairs,progress=lambda msg:None):
+def suggestion(f,sig):
+    if not sig[2]: return '', 'Empty file'
+    media=creative.MEDIA.get(f.suffix[1:].lower())
+    if media: return media,'Media type - check linked projects before moving'
+    return classify(str(f.with_suffix('')))
+
+
+def existing_signature(path):
+    ensure(path.parent)
+    return stamp(path)
+
+
+def scan(pairs,progress=lambda msg:None,index=None):
     rows=[]; notes=[]; seen=set()
     for top,root in pairs:
         try:
             ensure(top)
+            uid=volumes.key(top)[0]
+            if index and index.by_root.get(Path(top.anchor))!=uid: raise ValueError("Drive changed")
             if top==HERE or top==Path(top.anchor) or any(blocked(x) for x in top.parts[1:]) or (top.is_relative_to(root) and not top.is_relative_to(root/'00_Inbox')):
                 raise ValueError('Choose a local folder outside Library or its Inbox')
             check_project(top)
@@ -276,11 +300,9 @@ def scan(pairs,progress=lambda msg:None):
                             else: stack.append(f)
                         elif f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA:
                             sig=stamp(f)
-                            folder,reason=classify(str(f.with_suffix('')))
-                            media=creative.MEDIA.get(f.suffix[1:].lower())
-                            if media: folder,reason=media,'Media type - check linked projects before moving'
-                            if not sig[2]: folder,reason='','Empty file'
-                            rows.append(Row(f,root,sig,folder,reason))
+                            match=index.lookup(f,sig,suggestion,existing_signature) if index else suggestion(f,sig)
+                            if match is not None:
+                                rows.append(Row(f,root,sig,*match,volume=uid))
                     except (ValueError,OSError) as e: notes.append(str(f)+' | '+str(e))
             except (ValueError,OSError) as e: notes.append(str(p)+' | '+str(e))
     return sorted(rows,key=lambda r:str(r.src).casefold()),notes
@@ -362,7 +384,7 @@ class App:
     def __init__(self,w):
         self.w=w; w.title('Library  /  Library Sorter')
         w.geometry(f'{min(1180,w.winfo_screenwidth()-40)}x{min(740,w.winfo_screenheight()-85)}'); w.minsize(915,560); w.configure(bg='#f3f5f6')
-        self.rows=[]; self.paths=defaults(); self.busy=False
+        self.rows=[]; self.paths=weekly.sources(logdir(),defaults()); self.busy=False
         self.events=queue.Queue()
         style=ttk.Style()
         style.theme_use('clam')
@@ -382,7 +404,7 @@ class App:
         button(f,'Create Library folders',self.make)
         button(f,'Copy project folder...',self.project)
         button(f,'Reports',lambda:os.startfile(logdir()))
-        ttk.Label(f,text='OFFLINE',foreground='#00645b').pack(side='right')
+        button(f,'Drives & archives',self.archives)
         f=band()
         self.sources=tk.Listbox(f,height=4,selectmode='extended',exportselection=False,font=('Segoe UI',10),relief='flat')
         self.sources.pack(side='left',expand=True,fill='both')
@@ -392,7 +414,10 @@ class App:
         button(f,'Add folder',self.add)
         button(f,'Remove selected',self.remove)
         button(f,'1   Preview sort',self.preview,True)
-        ttk.Label(band(),text='Preview standalone files only. Use Copy project folder for linked assets. Checks persist across filters.').pack(side='left')
+        f=band()
+        self.full=tk.BooleanVar(value=False)
+        ttk.Checkbutton(f,text='Full preview (include filed copies)',variable=self.full).pack(side='left')
+        ttk.Label(f,text='    Weekly preview skips unchanged copies. Checks persist across filters.').pack(side='left')
         f=band()
         self.query=tk.StringVar(); self.mode=tk.StringVar(value='All')
         ttk.Entry(f,textvariable=self.query,width=26).pack(side='left',padx=(0,6))
@@ -427,23 +452,56 @@ class App:
         w.after(120,self.poll)
     def close(self):
         if self.busy: return messagebox.showinfo('Working','Wait for the current operation to finish.')
-        if self.undo and not messagebox.askyesno('Close sorter?','Undo is available only while this window stays open. Close anyway?'): return
         self.w.destroy()
     def listpaths(self):
         self.sources.delete(0,'end')
-        for p in self.paths: self.sources.insert('end',str(p))
+        mounts=volumes.online()
+        for uid,rel in self.paths:
+            root=mounts.get(uid)
+            self.sources.insert('end',str(root/rel) if root else f'Offline [{uid[-8:]}]   {rel}')
         self.rows=[]
         if hasattr(self,'tree'): self.show()
     def add(self):
         val=filedialog.askdirectory(mustexist=True)
-        if val:
-            p=Path(val)
-            if p.drive.upper() not in ('C:','D:') or p==Path(p.anchor):
-                return messagebox.showerror('Source','Pick a folder inside C: or D:, not a whole drive.')
-            if p not in self.paths: self.paths.append(p); self.listpaths()
+        if not val: return
+        p=Path(val)
+        try:
+            if p==Path(p.anchor): raise ValueError('Choose a folder inside a local drive.')
+            ensure(p)
+            choice=volumes.key(p)
+        except (ValueError,OSError) as ex: return messagebox.showerror('Source',str(ex))
+        if choice not in self.paths:
+            self.paths.append(choice)
+            weekly.save(logdir(),self.paths)
+            self.listpaths()
     def remove(self):
         for i in reversed(self.sources.curselection()): self.paths.pop(i)
+        weekly.save(logdir(),self.paths)
         self.listpaths()
+    def archives(self):
+        box=tk.Toplevel(self.w); box.title('Drives and archives'); box.transient(self.w)
+        q=tk.StringVar()
+        bar=ttk.Frame(box); bar.pack(fill='x',padx=12,pady=8)
+        ttk.Label(bar,text='Search recorded paths').pack(side='left')
+        search=ttk.Entry(bar,textvariable=q,width=42); search.pack(side='left',padx=8)
+        view=tk.Text(box,width=100,height=24,wrap='word')
+        view.pack(fill='both',expand=True,padx=12,pady=6)
+        def refresh(*_):
+            drives,mounts,results=weekly.catalog(logdir(),q.get())
+            view.config(state='normal'); view.delete('1.0','end')
+            for d in drives:
+                uid=d['uid']
+                status=str(mounts[uid]) if uid in mounts else 'Offline, last mounted at '+d['mount']
+                seen=time.strftime('%Y-%m-%d %H:%M',time.localtime(d['seen']))
+                view.insert('end',f'{uid}   {status}   Seen {seen}\n')
+            view.insert('end','\nLast recorded locations, up to 500 matches. Online means drive detected, file not rechecked.\n\n')
+            for uid,path,batch in results:
+                state='Online' if uid in mounts else 'Offline'
+                view.insert('end',f'{state} [{uid[-8:]}]   {path}\n{batch}\n\n')
+            view.config(state='disabled')
+        ttk.Button(bar,text='Search / refresh',command=refresh).pack(side='left')
+        search.bind('<Return>',refresh); refresh()
+        box.grab_set()
     def work(self,fn):
         self.busy=True; self.status.set('Working...'); self.w.configure(cursor='watch')
         def worker():
@@ -466,14 +524,21 @@ class App:
     def preview(self):
         if not self.paths: return messagebox.showinfo('Sources','Add a folder to scan.')
         self.mode.set('All'); self.query.set('')
-        pairs=[(p,C if p.drive.upper()=='C:' else D) for p in self.paths]
+        self.listpaths()
+        full=self.full.get()
         def task():
-            rows,notes=scan(pairs,self.progress)
+            with weekly.Index(logdir(),full) as index:
+                pairs=[(volumes.resolve(uid,rel,index.mounts),index.mounts[uid]/'Library')
+                       for uid,rel in self.paths if uid in index.mounts]
+                offline=len(self.paths)-len(pairs)
+                rows,notes=scan(pairs,self.progress,index)
+                for uid,rel in self.paths:
+                    if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
             self.rows=rows
             with newlog('preview') as out:
                 for n in notes: record(out,excluded=n)
                 for r in rows: record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason)
-            return f'Preview complete. {len(notes)} exclusions or warnings in Reports. No files changed.'
+            return f'{index.new} new, {index.changed} changed, {index.cached} cached, {index.filed} already filed, {offline} offline sources. {len(notes)} notes in Reports.'
         self.work(task)
     def show(self,*_):
         if self.busy: return
@@ -492,7 +557,7 @@ class App:
     def tags(self,r): return ('checked' if r.checked else r.status,)
     def summary(self):
         checked=[r for r in self.rows if r.checked]
-        sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in ROOTS)
+        sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in sorted({r.root for r in checked}))
         self.count.set(f'{len(self.rows):,} files    /    {len(self.tree.get_children()):,} visible    /    {sum(r.status=="Review" for r in self.rows):,} need review    /    {len(checked):,} checked       {sizes}')
     def detail(self,*_):
         sel=self.tree.selection()

@@ -12,7 +12,7 @@ FIRST PASS
    the same structure on both drives. Optional for preview. This button
    creates missing folders and logs the results. No existing files change.
 2. Check the source list. Remove selected takes a folder off the list only.
-   Try Downloads by itself first. Add any other local C: or D: document
+   Try Downloads by itself first. Add any other local fixed or removable drive
    folders you want scanned. Subfolders are included. If permissions stop
    setup, check write access to C:\Library and D:\Library.
 3. Preview sort creates a local report. Select a filename to see both paths.
@@ -26,7 +26,7 @@ FIRST PASS
 5. Choose ONE action. Confirm only after checking the paths.
    COPY is the recommended first test on a handful of files. It uses
    extra space on the SAME drive and compares SHA-256 hashes. Originals
-   stay put. This is not a backup. Repeating the scan still sees originals.
+   stay put. This is not a backup. Full preview shows filed originals.
    MOVE relocates the originals on the SAME drive. Use it instead of Copy
    only after making an independent backup and closing apps. Existing
    shortcuts, links and references can break. Receipts & undo works
@@ -49,10 +49,17 @@ verified copies into .LibrarySorter-Recovery. These still take up space.
 Only empty folders created by the batch can be removed. Keep history.sqlite3
 in Reports. Interrupted or changed files may need manual review. See README.md.
 
+WEEKLY USE
+The selected sources are saved. Run Preview sort to reuse suggestions and
+skip unchanged filed copies. Full preview includes those files. Both use
+metadata and recheck exclusions. Neither is a content integrity audit.
+Use Drives & archives to search recorded transfers, even offline. Refresh
+after connecting a disk. New receipts follow Windows volume identity if
+the letter changes. Legacy receipts still need the original letters.
+
 SCOPE
 Defaults when present: local Desktop, Downloads, Documents, D:\Coursework,
-D:\Acme Studios, D:\Freelance, and each Library\00_Inbox. After creating new
-Inboxes, restart to include them automatically. Use Add folder for alternate
+D:\Acme Studios, D:\Freelance, and each Library\00_Inbox. Use Add folder for new Inboxes. Use Add folder for alternate
 locations. No automatic migration from C to D. No folder synchronization.
 Rerun Preview after adding files. No background service or scheduled jobs.
 
