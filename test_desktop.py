@@ -55,6 +55,46 @@ class Desktop(unittest.TestCase):
         self.w=Fake()
         self.app=sorter.App(self.w)
 
+    def test_guided_start_preview_and_approval(self):
+        app=self.app
+        self.assertFalse(app.reviewing)
+        app.preview_button.configure.assert_called_with(state='disabled',text='Preview sort')
+        app.paths=[('a',str(i)) for i in range(6)]
+        app.show()
+        app.sources.configure.assert_called_with(height=6)
+        app.preview_button.configure.assert_called_with(state='normal',text='Preview sort')
+        app.previewed=True
+        app.summary()
+        app.prompt.configure.assert_called_with(text='No eligible files in this preview')
+        app.rows=[sorter.Row(Path('a.txt'),Path('Library'),(1,2,120,0),'00_Inbox','Demo')]
+        app.show()
+        self.assertTrue(app.reviewing)
+        app.copy_button.configure.assert_called_with(state='disabled')
+        app.rows[0].checked=True
+        app.summary()
+        app.move_button.configure.assert_called_with(state='normal')
+        app.rows[0].result='Verified copy'
+        app.summary()
+        app.move_button.configure.assert_called_with(state='disabled')
+        app.listpaths()
+        self.assertFalse(app.reviewing)
+        self.assertFalse(app.previewed)
+
+    def test_archive_empty_filters_and_page_status(self):
+        app=self.app
+        app.status.set('Storage overview ready.')
+        app.navigate('Archives')
+        self.assertEqual(app.status.get(),'')
+        view=app.browser
+        self.assertFalse(view.expanded)
+        view.show(0,(0,[]))
+        view.body.pack_forget.assert_called()
+        view.toggle_filters()
+        self.assertTrue(view.expanded)
+        view.ext.get.side_effect=lambda:'mov'
+        view.toggle_filters()
+        view.more.configure.assert_called_with(text='More filters • active')
+
     def test_navigation_and_preserved_draft(self):
         app=self.app
         app.storage_overview=MagicMock()
@@ -295,6 +335,18 @@ class NativeSmoke(unittest.TestCase):
             with patch.object(app,'storage_overview'):
                 for name in desktop.PAGES:
                     app.navigate(name)
+                    if name=='Organize':
+                        app.rows=[sorter.Row(Path('demo.txt'),Path('Library'),(1,2,10,0),'00_Inbox','Test')]
+                        app.show()
+                        root.update_idletasks()
+                        self.assertTrue(app.tree.winfo_ismapped())
+                        app.rows=[]
+                        app.show()
+                        root.update_idletasks()
+                        self.assertTrue(app.guide.winfo_ismapped())
+                    if name=='Archives':
+                        app.browser.toggle_filters()
+                        app.browser.show(0,(0,[]))
                     if name=='Storage':
                         dashboard.Dashboard(root,storage.Snapshot(0,{}, {}, {}, [], [],None),None,host=app.storage_body)
                     root.update_idletasks()

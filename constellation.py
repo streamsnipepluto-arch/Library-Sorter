@@ -265,7 +265,7 @@ class Explorer:
         if self.space.rejected:
             self.status.configure(text='Overlapping nodes were repositioned.')
         self.up.configure(state='normal' if nav.stack else 'disabled')
-        self.total.configure(text=f'{nav.current.folder.count:,} files   /   {size_text(nav.current.size)}')
+        self.total.configure(text=f'{nav.current.folder.count:,} eligible   /   {size_text(nav.current.size)}')
         for start in range(0,len(nav.visible),500):
             self.list.insert('end',*[('›  ' if n.folder else '·  ')+n.label for n in nav.visible[start:start+500]])
         self.highlight()
@@ -299,8 +299,8 @@ class Explorer:
         node = self.nav.visible[i] if i>=0 else self.nav.current
         self.path.set(str(node.path))
         self.field.xview_moveto(1)
-        detail = (f'{node.folder.count:,} files · leading type by size' if node.folder else 'File · read only')
-        self.note.configure(text=f'{node.kind}   /   {size_text(node.size)}\n{detail}',fg=COLORS[node.kind])
+        self.note.configure(text=(f'{size_text(node.size)} · {node.folder.count:,} files\nLargest type · {node.kind}' if node.folder else
+                                  f'{node.kind}   /   {size_text(node.size)}\nFile · read only'),fg=COLORS[node.kind])
 
     def stop(self,*_):
         if self.timer is not None:

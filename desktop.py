@@ -24,7 +24,7 @@ BLUE='#88baff'
 AMBER='#ffbf79'
 ACTIVE='#173831'
 PAGES={
-    'Organize':'Review your sources and choose what to file.',
+    'Organize':'Choose folders, preview suggestions, then decide which files to copy or move.',
     'Storage':'Click a drive. Scroll to zoom, drag the background to pan or drag a node to arrange it.',
     'Duplicates':'Compare content across drives and adjust the current transfer.',
     'Archives':'Search local records, including drives that are offline.',
@@ -62,8 +62,8 @@ def theme(w):
               foreground=[('disabled','#8090a5'),('active',TEXT)])
     style.configure('Accent.TButton',background=MINT,foreground=RAIL,font=('Segoe UI',-13,'bold'),
                     bordercolor=MINT,lightcolor=MINT,darkcolor=MINT,focuscolor=RAIL)
-    style.map('Accent.TButton',background=[('pressed','#45b79a'),('active','#97f7dc')],
-              foreground=[('active',RAIL)])
+    style.map('Accent.TButton',background=[('disabled',LINE),('pressed','#45b79a'),('active','#97f7dc')],
+              foreground=[('disabled',SUB),('active',RAIL)])
     style.configure('TEntry',padding=6)
     style.configure('TCombobox',padding=5,background=PANEL)
     style.map('TCombobox',fieldbackground=[('readonly',PANEL)],foreground=[('readonly',TEXT)],
@@ -109,10 +109,10 @@ def metrics(canvas,width,items):
     for i,(title,value,color) in enumerate(items):
         l=i*(width+10)//len(items)
         r=(i+1)*(width+10)//len(items)-10
-        canvas.create_rectangle(l,0,r,79,outline='',fill=PANEL)
+        canvas.create_rectangle(l,0,r,64,outline='',fill=PANEL)
         canvas.create_rectangle(l+14,17,l+20,23,outline='',fill=color)
         canvas.create_text(l+28,20,text=title,fill=SUB,anchor='w',font=('Segoe UI',-12,'bold'))
-        canvas.create_text(l+14,51,text=value,fill=TEXT,anchor='w',font=('Segoe UI',-23,'bold'))
+        canvas.create_text(l+14,45,text=value,fill=TEXT,anchor='w',font=('Segoe UI',-21,'bold'))
 
 
 class Workspace:
@@ -122,7 +122,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   02.09')
+        w.title('Library Sorter   /   02.10')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -146,10 +146,14 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    02.09',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    02.10',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
+        def fit(event):
+            # Give wide monitors a centered workspace without squeezing small windows.
+            outer.pack_configure(padx=max(20,(event.width-179-1280)//2))
+        w.bind('<Configure>',lambda event:fit(event) if event.widget is w else None,add='+')
         self.heading=tk.StringVar()
         self.subtitle=tk.StringVar()
         head=row(outer,2)
@@ -177,7 +181,10 @@ class Workspace:
         if self.browser and self.browser.busy:
             self.status.set('Finish or cancel the archive operation before switching pages.')
             return
-        if self.page: self.pages[self.page].pack_forget()
+        if self.page:
+            self.pages[self.page].pack_forget()
+            if self.page!=page:
+                self.status.set('')
         self.page=page
         self.heading.set(page)
         self.subtitle.set(PAGES[page])
@@ -208,32 +215,58 @@ class Workspace:
         self.rows=[]
         self.mode.set('All')
         self.query.set('')
-        self.status.set(f'Active preset · {name}. Preview again to apply the new suggestions.')
+        self.previewed=False
+        self.show()
         self.open_editor()
         self.navigate('Organize')
+        self.status.set(f'Active preset · {name}. Preview again to apply the new suggestions.')
 
     def organizer(self,host):
-        self.stats=tk.Canvas(host,height=79,bg=BG,highlightthickness=0)
-        self.stats.pack(fill='x',pady=(0,8))
+        self.stats=tk.Canvas(host,height=64,bg=BG,highlightthickness=0)
+        self.previewed=False
+        self.reviewing=None
+        self.source_bar=f=ttk.Frame(host)
+        f.pack(fill='x',pady=5)
+        self.source_title=label(f,'Source folders',16,TEXT,bold=True)
+        self.source_title.pack(side='left',padx=(0,14))
         self.stats.bind('<Configure>',lambda _:self.update_stats())
-        f=row(host)
-        label(f,'Source folders',15,TEXT,bold=True).pack(side='left',padx=(0,14))
-        self.action(f,'Add folder',self.add)
-        self.action(f,'Remove',self.remove)
-        self.action(f,'Scan folders…',self.pick_scope)
-        self.action(f,'Create Library folders',self.make,side='right',margin=0)
+        self.action(f,'Add folder…',self.add)
+        self.remove_button=self.action(f,'Remove from list',self.remove)
+        self.remove_button.configure(state='disabled')
+        self.scope_button=self.action(f,'Choose subfolders…',self.pick_scope)
         f=row(host,2)
         self.sources=tk.Listbox(f,height=3,selectmode='extended',exportselection=False,
                                 font=('Segoe UI',-13),highlightthickness=1,relief='flat')
         self.sources.pack(side='left',expand=True,fill='both')
+        self.sources.bind('<<ListboxSelect>>',lambda _:self.remove_button.configure(
+            state='normal' if self.sources.curselection() else 'disabled'))
         sb=ttk.Scrollbar(f,command=self.sources.yview)
         sb.pack(side='left',fill='y')
         self.sources.config(yscrollcommand=sb.set)
         self.listpaths()
         f=row(host,7)
-        self.action(f,'Preview sort',self.preview,True)
+        self.preview_button=self.action(f,'Preview sort',self.preview,True)
+        self.action(f,'Create Library folders…',self.make,side='right',margin=0)
         self.full=tk.BooleanVar(value=False)
         ttk.Checkbutton(f,text='Include filed copies',variable=self.full).pack(side='left',padx=4)
+        self.guide=guide=ttk.Frame(host)
+        self.prompt=label(guide,size=18,fg=TEXT,bold=True)
+        self.prompt.pack(anchor='w',pady=(14,3))
+        self.guidance=label(guide,wraplength=760)
+        self.guidance.pack(anchor='w',pady=(0,16))
+        cards=row(guide,3)
+        for i,(page,title,caption) in enumerate([
+                ('Storage','Explore storage','See drive space and selected files.'),
+                ('Duplicates','Find duplicates','Compare files without deleting them.'),
+                ('Transfers','Transfer a folder','Plan a copy or move to another drive.')]):
+            card=tk.Frame(cards,bg=PANEL,padx=14,pady=12)
+            card.grid(row=0,column=i,sticky='nsew',padx=(0,8 if i<2 else 0))
+            cards.columnconfigure(i,weight=1,uniform='tasks')
+            label(card,caption,13,SUB,PANEL,wraplength=215,height=2).pack(anchor='w',pady=(0,5))
+            self.action(card,title+'  →',lambda p=page:self.navigate(p))
+        self.results=host=ttk.Frame(host)
+        f=row(host,2)
+        label(f,'Review suggestions',15,TEXT,bold=True).pack(side='left')
         self.query=tk.StringVar()
         self.mode=tk.StringVar(value='All')
         self.filter=ttk.Entry(f,textvariable=self.query,width=22)
@@ -248,8 +281,8 @@ class Workspace:
         label(footer,textvariable=self.detailtext,size=12,wraplength=810).pack(fill='x',pady=5)
         label(footer,textvariable=self.count,fg=TEXT,bold=True).pack(fill='x',pady=4)
         actions=row(footer)
-        self.action(actions,'Copy & verify',lambda:self.run(False),True)
-        self.action(actions,'Move checked…',lambda:self.run(True))
+        self.copy_button=self.action(actions,'Copy & verify',lambda:self.run(False),True)
+        self.move_button=self.action(actions,'Move checked…',lambda:self.run(True))
         self.action(actions,'Choose files by folder…',self.pick_batch)
         self.action(actions,'Assign selected…',self.assign)
         self.action(actions,'Clear checks',lambda:self.mark(False),side='right',margin=0)
@@ -270,6 +303,39 @@ class Workspace:
         self.mode.trace_add('write',self.show)
         self.query.trace_add('write',self.show)
         self.show()
+
+    def organize_state(self,checked):
+        active=bool(self.rows)
+        count=len(self.paths)
+        self.scope_button.configure(state='normal' if count else 'disabled')
+        self.source_title.configure(text=f'Source folders   /   {count}')
+        self.preview_button.configure(state='normal' if count else 'disabled',
+                                      text='Refresh preview' if active else 'Preview sort')
+        self.sources.configure(height=2 if active else min(8,max(3,count)))
+        for button in (self.copy_button,self.move_button):
+            button.configure(state='normal' if checked else 'disabled')
+        if active!=self.reviewing:
+            self.reviewing=active
+            if active:
+                self.guide.pack_forget()
+                self.stats.pack(before=self.source_bar,fill='x',pady=(0,6))
+                self.results.pack(fill='both',expand=True)
+            else:
+                self.results.pack_forget()
+                self.stats.pack_forget()
+                self.guide.pack(fill='x')
+        if not active:
+            if not count:
+                title='Add a folder to get started'
+                hint='For a first test, choose a folder with a few disposable files. Removing a folder from this list leaves its files alone.'
+            elif self.previewed:
+                title='No eligible files in this preview'
+                hint='Check skipped folders and offline drives, or include filed copies and preview again. Open reports for scan details.'
+            else:
+                title='Ready to preview'
+                hint='Preview sort shows suggested destinations. It won’t copy, move or delete files. Remove any folders you want to leave out.'
+            self.prompt.configure(text=title)
+            self.guidance.configure(text=hint)
 
     def scroll_grid(self,frame,tree):
         for axis in ('x','y'):
@@ -294,7 +360,7 @@ class Workspace:
             if self.storage_body.winfo_children():
                 self.storage_body.open_timeline()
         self.action(f,'Time Machine',timeline)
-        label(f,'Capacity covers the drive. File analysis follows your sources.',12).pack(side='left',padx=5)
+        label(f,'Space covers the whole drive. The map shows eligible files in your chosen folders.',12).pack(side='left',padx=5)
         self.storage_body=ttk.Frame(host)
         self.storage_body.layout_directory=self.fs.logdir()
         self.storage_body.plan_transfer=self.drive_folder
@@ -316,7 +382,11 @@ class Workspace:
     def dupe_empty(self,message):
         self.review_state=None
         clear(self.dupe_body)
-        label(self.dupe_body,message,15,TEXT,PANEL,wraplength=730,padx=22,pady=24).pack(fill='x',pady=12)
+        card=tk.Frame(self.dupe_body,bg=PANEL,padx=22,pady=18)
+        card.pack(fill='x',pady=12)
+        label(card,message,16,TEXT,PANEL,True,wraplength=740).pack(anchor='w')
+        label(card,'Files stay in place. You can uncheck extra copies before transferring.',14,SUB,PANEL).pack(anchor='w',pady=8)
+        self.action(card,'Review source folders',lambda:self.navigate('Organize'))
 
     def duplicate_review(self,result):
         groups,summary=result
@@ -377,6 +447,10 @@ class Workspace:
             else:
                 label(host,'No interrupted transfers. Completed receipts remain available for rollback.',
                       13,MINT,PANEL,padx=14,pady=16).pack(fill='x',pady=6)
+        if not history:
+            label(host,'No receipts yet',17,TEXT,bold=True).pack(anchor='w',pady=(18,4))
+            label(host,'After a file operation, you can review its receipt here and check what can be undone.').pack(anchor='w')
+            return
         f=row(host,9)
         label(f,'Operation history',16,TEXT,bold=True).pack(side='left')
         self.action(f,'View receipt',lambda:self.receipt_action(tree,False),side='right',margin=0)

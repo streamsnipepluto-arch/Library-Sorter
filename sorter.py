@@ -489,6 +489,7 @@ class App(desktop.Workspace):
         self.w.destroy()
     def listpaths(self):
         self.sources.delete(0,'end')
+        self.remove_button.configure(state='disabled')
         mounts=volumes.online()
         scope=selection.Scope.load(logdir())
         for uid,rel in self.paths:
@@ -497,6 +498,7 @@ class App(desktop.Workspace):
             prefix={'on':'','partial':'[Mixed]  ','off':'[Skipped]  '}[scope.state(uid,Path(rel))]
             self.sources.insert('end',prefix+label)
         self.rows=[]
+        self.previewed=False
         if hasattr(self,'storage_body'): desktop.clear(self.storage_body)
         if hasattr(self,'tree'): self.show()
     def add(self):
@@ -513,7 +515,9 @@ class App(desktop.Workspace):
             weekly.save(logdir(),self.paths)
             self.listpaths()
     def remove(self):
-        for i in reversed(self.sources.curselection()): self.paths.pop(i)
+        selected=self.sources.curselection()
+        if not selected: return
+        for i in reversed(selected): self.paths.pop(i)
         weekly.save(logdir(),self.paths)
         self.listpaths()
     def pick_scope(self):
@@ -600,6 +604,7 @@ class App(desktop.Workspace):
                     if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
             storage.capacities(logdir(),index.mounts,int(time.time()),notes)
             self.rows=rows
+            self.previewed=True
             with newlog('preview') as out:
                 record(out,preset=index.preset)
                 for n in notes: record(out,excluded=n)
@@ -633,6 +638,7 @@ class App(desktop.Workspace):
             self.placeholder.place(relx=.5,rely=.6,anchor='center')
         self.update_stats()
         checked=[r for r in self.rows if r.checked]
+        self.organize_state(any(r.status=='Ready' for r in checked))
         sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in sorted({r.root for r in checked}))
         self.count.set(f'{len(self.tree.get_children()):,} of {len(self.rows):,} visible    /    {len(checked):,} checked across filters    {sizes}')
     def detail(self,*_):
@@ -701,6 +707,7 @@ class App(desktop.Workspace):
 
     def approved_route(self,route,move):
         self.rows=[]
+        self.previewed=False
         desktop.clear(self.storage_body)
         self.start_transfer(lambda progress:transfer_plan.execute(
             route,move,logdir(),sys.modules[__name__],progress))

@@ -46,6 +46,7 @@ def grid(box,columns,height):
     area.columnconfigure(0,weight=1)
     area.rowconfigure(0,weight=1)
     tree.grid(row=0,column=0,sticky='nsew')
+    tree.area=area
     return tree
 
 
@@ -71,7 +72,8 @@ class Editor:
         ttk.Label(band(self.box),text='First enabled match wins. Built-in suggestions handle other files. No rule checks files for transfer.').pack(side='left')
         self.tree=grid(self.box,[('Order',55),('On',45),('Rule',160),('Conditions',265),('Action',125),('Library folder',245)],6 if self.embedded else 9)
         self.tree.bind('<Double-1>',lambda _:self.edit())
-        f=band(self.box)
+        self.empty=ttk.Label(self.box,wraplength=710)
+        self.controls=f=band(self.box)
         button(f,'Add rule',lambda:self.edit(True))
         button(f,'Edit',self.edit)
         for action in ['Up','Down','Toggle','Remove rule']:
@@ -93,6 +95,15 @@ class Editor:
     def draw(self,select=0):
         self.preset.configure(values=list(self.draft.sets))
         self.preset.set(self.draft.active)
+        if self.draft.rules:
+            self.empty.pack_forget()
+            self.tree.area.pack(before=self.controls,fill='both',expand=True,padx=14,pady=6)
+        else:
+            self.tree.area.pack_forget()
+            self.empty.configure(text='Built-in suggestions are active in this preset. Choose Add rule to name a custom preset and create your first rule.'
+                                 if self.draft.active==rules.BUILTIN else
+                                 'This preset has no custom rules. Add a rule, then simulate it on your sources before saving.')
+            self.empty.pack(before=self.controls,anchor='w',padx=14,pady=15)
         self.tree.delete(*self.tree.get_children())
         for i,r in enumerate(self.draft.rules):
             conditions=' · '.join(t for t in [r.pattern,r.extensions,r.parent,

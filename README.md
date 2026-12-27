@@ -4,6 +4,22 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.10 · Guided desktop and audit
+
+Open **Organize** to review your source folders. **Remove from list** keeps files on disk. **Choose subfolders** controls which branches are scanned. **Preview sort** shows suggestions and saves local scan information. No file transfer starts during preview. The result table appears when there are files to review. Check a ready file to enable **Copy & verify** or **Move checked**. Both require confirmation.
+
+The starting screen also links to Storage, Duplicates and Transfers. Storage distinguishes eligible folder sizes from whole-drive capacity. Archives keeps extensions, size and date filters under **More filters**. A label indicates when a hidden filter is active. Transfers and Recovery show receipt controls once there is a receipt.
+
+### Check this build on Windows
+
+Extract the complete ZIP. Double-click [Test.cmd](Test.cmd) to run the packaged tests. A test window briefly opens. The launcher saves and opens a new text report under **Open reports**. On Windows, disposable test data goes in a temporary SorterTest- folder under the user profile so the scanner’s AppData exclusion stays in effect. The audit uses separate settings and history. If interrupted, temporary test data may remain.
+
+- **PASSED** means the packaged tests completed without failures or skips.
+- **INCOMPLETE** means a check was skipped. Look for the reason in the report.
+- **FAILED** means a test failed or could not run. Review the failure before using real files. Reports may contain local paths.
+
+The tests simulate multiple volumes. For a manual check, open [Start.cmd](Start.cmd), preview a disposable folder, check one file and choose **Copy & verify**. Confirm the original and copy match, then check the receipt and try undo in Recovery. Test an external drive separately with disposable files. Check readability at your usual scaling and with the window resized.
+
 ## 02.09 · Project Dependency Visualizer
 
 Open **Transfers → Dependency map** and select a complete project folder. No destination is required. Choose a source file, then click a node or select a row. The map shows eight links at a time. Selecting a later row reveals its group. **Follow link** opens another recognized source within the map, such as an OBJ file’s material library.
@@ -281,7 +297,7 @@ Verification covers the normal data stream and relative hierarchy. Windows permi
 
 ## 01.05 · Find duplicates
 
-1. Choose source folders with **Scan folders…**. To trim a transfer, preview first and check the files you plan to copy or move.
+1. Choose source folders with **Choose subfolders…**. To trim a transfer, preview first and check the files you plan to copy or move.
 2. Click **Duplicates → Find duplicates…**. Choose **No** for the selected source trees alone. Choose **Yes** to also compare recorded destinations on connected drives, including previously filed projects outside the selected trees. **Cancel scan** stops the comparison without applying decisions.
 3. Expand a group to see its paths and transfer status. Filter by **Only groups spanning multiple volumes** to compare drives. A matching backup can be intentional.
 4. Select a file and choose **Uncheck others** to exclude its checked peers from the current transfer. Selecting a file outside the batch leaves that file untouched and unchecks all its checked peers. **Uncheck group** excludes the whole group. **Reset** clears all staged changes, including hidden groups. **Apply unchecks** only clears checkboxes. Review the main list before starting a transfer.
@@ -294,7 +310,7 @@ The scanner groups nonempty files by byte length and computes fresh SHA-256 hash
 
 | Control | What it changes | How long it lasts |
 | --- | --- | --- |
-| **Scan folders…** | Which source branches are eligible for preview | Saved locally across restarts |
+| **Choose subfolders…** | Which source branches are eligible for preview | Saved locally across restarts |
 | **Choose files by folder…** | Which Ready files are checked for the next copy or move | Current preview only |
 
 Expand a folder with its arrow, then click the **Include** column or press Space. A check includes a branch, an empty box skips it and a dash indicates a mixed branch. Clicking a mixed branch includes it all. Click again to exclude it. A parent toggle replaces the settings for every child, including collapsed folders. Cancel or Escape discards edits.

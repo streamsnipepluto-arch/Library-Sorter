@@ -7,10 +7,15 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.09 DESKTOP
+02.10 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+TEST BEFORE FILING
+Double-click Test.cmd to run the automated checks with disposable files.
+The report opens when finished. Review failures and skipped checks before
+using real files. Physical drives and visual layout need separate testing.
 
 PROJECT DEPENDENCIES
 Open Transfers and choose Dependency map to inspect a project folder.
@@ -34,9 +39,9 @@ FIRST PASS
 1. Confirm D: is your intended archive disk. Create Library folders sets up
    the same structure on both drives. Optional for preview. This button
    creates missing folders and logs the results. No existing files change.
-2. Check the source list. Remove takes a folder off the list only.
+2. Check the source list. Remove from list leaves files alone.
    Try Downloads by itself first. Add any other local fixed or removable drive
-   folders you want scanned. Use Scan folders to limit subfolders. If permissions stop
+   folders you want scanned. Use Choose subfolders to limit subfolders. If permissions stop
    setup, check write access to C:\Library and D:\Library.
 3. Preview sort creates a local report. Select a filename to see both paths.
    Search by name, source path, category or reason in the box beside All.
@@ -148,7 +153,7 @@ Nothing is deleted. Extra bytes count copies beyond one per group.
 Cancel scan to stop or use Reports to inspect results. See README.md.
 
 FOLDER AND FILE TREES
-Scan folders saves your weekly choices. Expand a branch with its arrow.
+Choose subfolders saves your weekly choices. Expand a branch with its arrow.
 Click Include or press Space. A dash means a mixed branch. To include
 only one subfolder, clear its parent and check that subfolder. Saving
 clears the old preview. New folders inherit their parent setting.

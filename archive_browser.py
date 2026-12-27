@@ -66,20 +66,26 @@ class Browser:
         btn(f,'Reindex selected folder',self.reindex)
         f=band()
         self.q=entry(f,'Name, path or batch',32)
-        self.ext=entry(f,'Extensions',14)
         btn(f,'Search',self.find)
         btn(f,'Clear filters',self.clear)
+        self.more=btn(f,'More filters',self.toggle_filters)
         f=band()
         self.drive=combo(f,['All drives'],30)
         self.status=combo(f,['All','Online','Offline','Missing','History'],10)
         self.order=combo(f,list(index.SORTS),14)
+        self.advanced=f=band()
+        self.ext=entry(f,'Extensions',14)
         self.minimum=entry(f,'Min MiB',9)
-        f=band()
+        self.dates=f=band()
         self.after=entry(f,'Modified from',12)
         self.before=entry(f,'through',12)
         ttk.Label(f,text='YYYY-MM-DD   ·   Separate extensions with commas').pack(side='left')
         self.note=tk.StringVar(value='Loading local index…')
-        ttk.Label(band(),textvariable=self.note,foreground='#65dfc1',wraplength=880).pack(side='left')
+        self.note_bar=band()
+        self.expanded=False
+        self.advanced.pack_forget()
+        self.dates.pack_forget()
+        ttk.Label(self.note_bar,textvariable=self.note,foreground='#65dfc1',wraplength=880).pack(side='left')
         self.detail=tk.StringVar()
         footer=ttk.Frame(box)
         footer.pack(side='bottom',fill='x',padx=14,pady=10)
@@ -88,7 +94,9 @@ class Browser:
         btn(footer,'Copy path',self.copy)
         btn(footer,'Show in folder',self.reveal)
         ttk.Label(box,textvariable=self.detail,wraplength=870,justify='left').pack(side='bottom',anchor='w',padx=14)
-        body=ttk.Frame(box)
+        self.footer=footer
+        self.empty=ttk.Label(box,wraplength=680,justify='left')
+        self.body=body=ttk.Frame(box)
         body.pack(expand=True,fill='both',padx=14,pady=6)
         self.tree=t=ttk.Treeview(body,show='headings',selectmode='browse',
                                  columns=('name','drive','state','size','modified','origin'))
@@ -172,6 +180,20 @@ class Browser:
         self.saved.current(0)
         self.find()
 
+    def toggle_filters(self):
+        self.expanded=not self.expanded
+        for frame in (self.advanced,self.dates):
+            if self.expanded:
+                frame.pack(before=self.note_bar,fill='x',padx=14,pady=5)
+            else:
+                frame.pack_forget()
+        self.filter_label()
+
+    def filter_label(self):
+        active=any(w.get().strip() for w in (self.ext,self.minimum,self.after,self.before))
+        self.more.configure(text='Hide filters' if self.expanded else
+                            'More filters • active' if active else 'More filters')
+
     def clear(self):
         for widget in (self.q,self.ext,self.minimum,self.after,self.before): widget.delete(0,'end')
         for widget in (self.drive,self.status,self.order): widget.current(0)
@@ -179,6 +201,7 @@ class Browser:
 
     def find(self,page=0):
         if self.busy or page<0 or (page and page*100>=self.count): return
+        self.filter_label()
         args=(self.q.get(),self.ext.get(),self.ids[self.drive.current()],self.status.get(),
               self.minimum.get(),self.after.get(),self.before.get(),self.order.get(),page)
         self.note.set('Searching local metadata…')
@@ -195,7 +218,18 @@ class Browser:
                 Path(r['rel']).name,self.label(uid),state,duplicates.size_text(r['bytes']),
                 stamp(r['modified']),r['origin']))
         self.note.set(f'{self.count:,} matches   ·   Page {page+1} of {max(1,(self.count+99)//100)}   ·   Online indicates drive presence. History includes missing paths.')
-        self.detail.set('Choose a file to see its path, volume identity and recorded date.')
+        if self.rows:
+            self.empty.pack_forget()
+            self.footer.pack(side='bottom',fill='x',padx=14,pady=10)
+            self.body.pack(expand=True,fill='both',padx=14,pady=6)
+            self.detail.set('Choose a file to see its path, volume identity and recorded date.')
+        else:
+            self.footer.pack_forget()
+            self.body.pack_forget()
+            self.detail.set('')
+            self.empty.configure(text='No matches. Clear filters or try a shorter search.' if self.roots or self.q.get() else
+                                 'Choose Index folder to save a searchable list of files. You can find them later even when the drive is disconnected.')
+            self.empty.pack(anchor='w',padx=14,pady=14)
 
     def selected(self):
         sel=self.tree.selection()
