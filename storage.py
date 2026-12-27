@@ -7,6 +7,7 @@ import calendar
 import json
 import shutil
 import time
+import zlib
 
 import recommendations
 import creative
@@ -37,9 +38,24 @@ class Snapshot:
     names: dict = field(default_factory=dict)
     coverage: dict = field(default_factory=dict)
     projects: tuple = ()
+    folder_days: dict = field(default_factory=dict)
 
 
-def capacities(directory, mounts, now, notes):
+def folder_totals(rows,coverage,mounts,scope):
+    # Direct children only. A missing key means unknown, never zero.
+    days=defaultdict(dict)
+    for uid,path in coverage:
+        rel=path.relative_to(mounts[uid])
+        if scope.included(uid,rel):
+            days[uid][str(rel)]=0
+    for row in rows:
+        rel=str(row.src.parent.relative_to(mounts[row.volume]))
+        if rel in days[row.volume]:
+            days[row.volume][rel]+=row.sig[2]
+    return days
+
+
+def capacities(directory, mounts, now, notes, totals=None, folder_days=None):
     day=date.fromtimestamp(now).isoformat()
     entries=[]
     for uid,root in mounts.items():
@@ -56,7 +72,19 @@ def capacities(directory, mounts, now, notes):
             db.execute("""CREATE TABLE IF NOT EXISTS daily_space(
                 uid TEXT, day TEXT, total INTEGER, used INTEGER, free INTEGER,
                 measured INTEGER, PRIMARY KEY(uid,day))""")
+            db.execute('''CREATE TABLE IF NOT EXISTS daily_folders(
+                uid TEXT, day TEXT, payload BLOB, PRIMARY KEY(uid,day))''')
             db.executemany('INSERT OR REPLACE INTO daily_space VALUES(?,?,?,?,?,?)',entries)
+            for uid,*_ in entries:
+                db.execute('DELETE FROM daily_folders WHERE uid=? AND day=?',(uid,day))
+                if totals and totals.get(uid):
+                    payload=zlib.compress(json.dumps(totals[uid]).encode())
+                    db.execute('INSERT INTO daily_folders VALUES(?,?,?)',(uid,day,payload))
+        if folder_days is not None:
+            for uid,d,payload in db.execute('''SELECT f.uid,f.day,f.payload FROM daily_folders f
+                    JOIN (SELECT uid,max(day) AS latest FROM daily_space GROUP BY uid) s
+                    ON f.uid=s.uid WHERE f.day>=date(s.latest,'-364 days')'''):
+                folder_days[uid,d]=payload
         drives=dict(db.execute('SELECT uid,mount FROM volumes ORDER BY mount'))
         history=defaultdict(list)
         for uid,*values in db.execute('SELECT uid,day,total,used,free,measured FROM daily_space ORDER BY day'):
@@ -98,7 +126,8 @@ def collect(directory,paths,fs,progress,cancel=None):
            for uid,rel in paths if uid in mounts]
     progress('Reading selected file sizes and dates…')
     coverage={}
-    rows,notes=fs.scan(pairs,progress,scope=selection.Scope.load(directory),mounts=mounts,cancel=cancel,coverage=coverage)
+    scope=selection.Scope.load(directory)
+    rows,notes=fs.scan(pairs,progress,scope=scope,mounts=mounts,cancel=cancel,coverage=coverage)
     duplicates.checkpoint(cancel)
     for uid,rel in paths:
         if uid not in mounts: notes.append(f'{rel} | Offline source [{uid[-8:]}]')
@@ -106,13 +135,17 @@ def collect(directory,paths,fs,progress,cancel=None):
     if current!=mounts:
         raise ValueError('Connected volumes changed. Refresh the dashboard.')
     now=int(time.time())
-    drives,history=capacities(directory,mounts,now,notes)
     names = {}
     with closing(receipts.connect(directory)) as db:
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='volume_names'").fetchone():
             names = dict(db.execute('SELECT uid,label FROM volume_names'))
         projects=recommendations.indexed(db,mounts,cancel)
-    return Snapshot(now,drives,mounts,history,rows,notes,last_report(directory),names,coverage,projects)
+    report=last_report(directory)
+    totals=folder_totals(rows,coverage,mounts,scope)
+    duplicates.checkpoint(cancel)
+    folder_days={}
+    drives,history=capacities(directory,mounts,now,notes,totals,folder_days)
+    return Snapshot(now,drives,mounts,history,rows,notes,report,names,coverage,projects,folder_days)
 
 
 def category(path):

@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 import storage
 import recommendations
+import time_machine
 import hologram
 import drive_map
 import constellation
@@ -147,6 +148,11 @@ class Dashboard:
         self.back.pack(side='right',padx=4)
         self.explorer=hologram.Explorer(box,self.show_report)
         planner=getattr(host,'plan_transfer',None)
+        self.timeline=time_machine.View(box)
+        if host is not None:
+            host.open_timeline=lambda:self.display('time')
+        else:
+            ttk.Button(head,text='Time Machine',command=lambda:self.display('time')).pack(side='right')
         self.advice=recommendations.View(box,planner,getattr(host,'review_duplicates',None))
         ttk.Button(head,text='Recommendations',command=lambda:self.display('advice')).pack(side='right')
         self.graph=constellation.Explorer(box,getattr(host,'layout_directory',None),planner)
@@ -198,16 +204,17 @@ class Dashboard:
         self.update()
 
     def display(self,name):
-        panels={'advice':self.advice.frame,'folders':self.graph.frame,'map':self.scene.frame,'rings':self.explorer.frame,'reports':self.reports}
+        panels={'time':self.timeline.frame,'advice':self.advice.frame,'folders':self.graph.frame,'map':self.scene.frame,'rings':self.explorer.frame,'reports':self.reports}
         for panel in panels.values():
             panel.pack_forget()
         panels[name].pack(fill='both',expand=True)
+        if name=='time': self.timeline.load(self.data,self.uid,self.series)
         if name=='advice': self.advice.load(self.data,self.uid,self.stats,self.age)
         self.reporting=name=='reports'
         if not self.reporting:
             self.previous=name
         self.back.configure(state='disabled' if name=='map' else 'normal')
-        self.switch.configure(text={'advice':'←  Advice','rings':'←  Rings','folders':'←  Folders','map':'←  Map'}[self.previous]
+        self.switch.configure(text={'time':'←  Timeline','advice':'←  Advice','rings':'←  Rings','folders':'←  Folders','map':'←  Map'}[self.previous]
                               if self.reporting else 'Reports  →')
 
     def toggle(self):
@@ -237,6 +244,7 @@ class Dashboard:
         self.stats=storage.breakdown(self.data.rows,self.uid,self.data.measured,self.age)
         if self.previous=='advice': self.advice.load(self.data,self.uid,self.stats,self.age)
         self.series=storage.period(self.data.history.get(self.uid,[]),int(self.days.get().split()[0]))
+        if self.previous=='time': self.timeline.load(self.data,self.uid,self.series)
         drive_changed=self.scene.uid!=self.uid
         self.scene.select(self.uid,self.stats)
         if drive_changed and (self.graph.nav is not None or self.previous=='folders'):

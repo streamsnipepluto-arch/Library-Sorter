@@ -7,10 +7,16 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.07 DESKTOP
+02.08 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+STORAGE TIME MACHINE
+Refresh Storage each week, then open Time Machine. Choose a drive and drag
+across the chart. The last successful reading per day is kept locally.
+Folder comparisons begin with 02.08. A forecast needs at least three
+readings spanning 14 days. Use Recovery to undo recorded operations.
 
 STORAGE RECOMMENDATIONS
 Refresh Storage and select Recommendations. Review one estimate at a time.

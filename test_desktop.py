@@ -98,6 +98,21 @@ class Desktop(unittest.TestCase):
         again=dashboard.Dashboard(self.w,snap,None,host=host)
         again.drive.current.assert_any_call(1)
 
+    def test_timeline_scrub_and_return(self):
+        host=self.app.storage_body
+        series=[storage.Reading('2026-01-0'+str(n),100,10*n,100-10*n,n) for n in (1,3,7)]
+        snap=storage.Snapshot(7,{'a':'A'},{},{'a':series},[],[],None)
+        view=dashboard.Dashboard(self.w,snap,None,host=host)
+        host.open_timeline()
+        self.assertEqual(view.timeline.index,2)
+        view.timeline.scrub(MagicMock(x=72))
+        self.assertEqual(view.timeline.index,0)
+        view.toggle()
+        view.toggle()
+        self.assertEqual(view.previous,'time')
+        view.timeline.select(999)
+        self.assertEqual(view.timeline.index,2)
+
     def test_advice_reviews_without_starting_transfer(self):
         host=self.app.storage_body
         host.plan_transfer=MagicMock()

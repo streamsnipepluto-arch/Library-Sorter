@@ -4,6 +4,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.08 · Storage Time Machine
+
+Open **Storage → Refresh storage → Time Machine**. Choose a drive and a 30, 90 or 365 day window. Drag across the chart or use **Earlier**, **Later** and **Latest**. The amber marker snaps to a recorded day. The dim line shows later readings. Gaps between points have no measurements.
+
+![Sample drive history with a November snapshot selected](time-machine-example.svg)
+
+*Illustration using the [timeline chart renderer](time_machine.py) and fictional weekly readings.*
+
+- **Drive history** shows the whole volume. A successful refresh replaces that drive’s reading for the local calendar day. Offline drives keep their saved history. The window ends on each drive’s most recent reading, even if it was months ago. No background scan runs.
+- **Folder change** compares the selected date with the previous reading in the window. Each row counts eligible files directly inside one scanned folder. Subfolders have their own rows. The list shows up to 200 folders ranked by absolute change, then size. A dash means there is no comparable baseline. Missing folders are omitted. Changes to eligibility, skipped files and renames can affect comparisons. The numbers need not add up to the change in whole-drive usage.
+- **Estimated full date** projects the trend in used bytes onto the free space at the selected date. The linear fit uses up to 90 days within the chosen window, ending at that snapshot. It needs at least three readings spanning 14 days at unchanged capacity, a positive slope and a net increase. Large transfers can make the estimate unreliable.
+- **Local data** stays in the existing history.sqlite3 database. Starting with 02.08, Storage records compressed drive-relative folder names and eligible byte counts alongside daily capacity. Earlier versions recorded capacity alone. Browsing history does not alter files or restore their contents. Use **Recovery** for eligible receipt-based undo.
+
 ## 02.07 · Intelligent Storage Recommendations
 
 Open **Storage → Refresh storage → Recommendations**. Choose a source volume and age. Select a row to see the evidence and projected destination space. The list shows up to 100 entries per category, largest first. Each estimate assumes that one suggestion runs alone. Estimates may overlap.

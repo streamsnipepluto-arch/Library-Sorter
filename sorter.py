@@ -347,8 +347,12 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
                                 match=folder,why
                             if match is not None:
                                 rows.append(Row(f,root,sig,*match,volume=uid))
-                    except (ValueError,OSError) as e: notes.append(str(f)+' | '+str(e))
-            except (ValueError,OSError) as e: notes.append(str(p)+' | '+str(e))
+                    except (ValueError,OSError) as e:
+                        if coverage is not None: coverage.pop((uid,p),None)
+                        notes.append(str(f)+' | '+str(e))
+            except (ValueError,OSError) as e:
+                if coverage is not None: coverage.pop((uid,p),None)
+                notes.append(str(p)+' | '+str(e))
     return sorted(rows,key=lambda r:str(r.src).casefold()),notes
 
 def rename_new(a,b):
