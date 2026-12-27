@@ -19,7 +19,7 @@ def stamp(ts):
 
 
 class Browser:
-    def __init__(self,parent,directory,fs):
+    def __init__(self,parent,directory,fs,host=None):
         self.directory=directory
         self.fs=fs
         self.tasks=queue.Queue()
@@ -30,10 +30,11 @@ class Browser:
         self.ids=[None]
         self.mounts={}
         self.roots=[]
-        box=self.box=tk.Toplevel(parent)
-        box.title('Library Sorter  /  Drives & archives')
-        box.geometry(f'{min(1140,parent.winfo_screenwidth()-48)}x{min(760,parent.winfo_screenheight()-80)}')
-        box.transient(parent)
+        box=self.box=host if host is not None else tk.Toplevel(parent)
+        if host is None:
+            box.title('Library Sorter  /  Drives & archives')
+            box.geometry(f'{min(1140,parent.winfo_screenwidth()-48)}x{min(760,parent.winfo_screenheight()-80)}')
+            box.transient(parent)
         def band():
             frame=ttk.Frame(box)
             frame.pack(fill='x',padx=14,pady=5)
@@ -54,7 +55,7 @@ class Browser:
             widget.bind('<Return>',lambda e:self.find())
             return widget
         f=band()
-        ttk.Label(f,text='Drives & archives',font=('Segoe UI',17,'bold')).pack(side='left',padx=(0,16))
+        if host is None: ttk.Label(f,text='Drives & archives',font=('Segoe UI',17,'bold')).pack(side='left',padx=(0,16))
         btn(f,'Index folder…',self.add)
         btn(f,'Refresh drives',self.refresh)
         btn(f,'Name drive…',self.rename)
@@ -78,7 +79,7 @@ class Browser:
         self.before=entry(f,'through',12)
         ttk.Label(f,text='YYYY-MM-DD   ·   Separate extensions with commas').pack(side='left')
         self.note=tk.StringVar(value='Loading local index…')
-        ttk.Label(band(),textvariable=self.note,foreground='#00645b',wraplength=880).pack(side='left')
+        ttk.Label(band(),textvariable=self.note,foreground='#65dfc1',wraplength=880).pack(side='left')
         self.detail=tk.StringVar()
         footer=ttk.Frame(box)
         footer.pack(side='bottom',fill='x',padx=14,pady=10)
@@ -95,8 +96,8 @@ class Browser:
                                   (300,140,90,115,155,95)):
             t.heading(col,text=title,anchor='w')
             t.column(col,width=width,stretch=col=='name',minwidth=65)
-        t.tag_configure('Offline',foreground='#905217')
-        t.tag_configure('Missing',foreground='#923541')
+        t.tag_configure('Offline',foreground='#ffbf79')
+        t.tag_configure('Missing',foreground='#ffa0af')
         for axis in ('x','y'):
             bar=ttk.Scrollbar(body,orient='horizontal' if axis=='x' else 'vertical',command=getattr(t,axis+'view'))
             t.configure(**{axis+'scrollcommand':bar.set})
@@ -105,9 +106,10 @@ class Browser:
         body.columnconfigure(0,weight=1)
         body.rowconfigure(0,weight=1)
         t.bind('<<TreeviewSelect>>',self.select)
-        box.protocol('WM_DELETE_WINDOW',self.close)
-        box.bind('<Escape>',lambda _:self.close())
-        box.grab_set()
+        if host is None:
+            box.protocol('WM_DELETE_WINDOW',self.close)
+            box.bind('<Escape>',lambda _:self.close())
+            box.grab_set()
         self.refresh()
         box.after(100,self.poll)
 
@@ -154,7 +156,7 @@ class Browser:
         if not uid:
             return messagebox.showinfo('Name drive','Select a drive in the All drives filter first.',parent=self.box)
         value=simpledialog.askstring('Name drive','Local nickname for '+self.label(uid)+' (blank to clear)',
-                                     initialvalue=self.drives[uid]['label'] or '',parent=self.box)
+                                     initialvalue=self.drives[uid]['label'] or '',parent=self.box.winfo_toplevel())
         if value is None: return
         try: index.nickname(self.directory,uid,value)
         except ValueError as ex: return messagebox.showwarning('Name drive',str(ex),parent=self.box)

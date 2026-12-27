@@ -1,0 +1,166 @@
+"""Exercise native Tk on a display, and page wiring with headless widget doubles."""
+from contextlib import ExitStack
+from pathlib import Path
+from unittest.mock import MagicMock,patch
+import tempfile
+import tkinter as tk
+from tkinter import ttk
+import unittest
+import desktop
+import sorter
+import storage
+import dashboard
+import filing_rules
+
+
+class Variable:
+    def __init__(self,value='',**kw): self.value=value
+    def get(self): return self.value
+    def set(self,v): self.value=v
+    def trace_add(self,*args): pass
+
+
+class Fake(MagicMock):
+    def __init__(self,*args,**kwargs):
+        super().__init__()
+        self.opts=kwargs
+        self.winfo_screenwidth.return_value=1280
+        self.winfo_screenheight.return_value=800
+        self.winfo_width.return_value=900
+        self.grab_current.return_value=None
+        self.winfo_children.return_value=[]
+        self.get_children.return_value=[]
+        self.selection.return_value=()
+        self.current.return_value=0
+        self.cget.side_effect=lambda k:kwargs.get(k)
+        self.get.side_effect=lambda:kwargs.get('values',[''])[0]
+    def _get_child_mock(self,**kwargs): return MagicMock(**kwargs)
+    def __getitem__(self,k): return self.opts[k]
+
+
+class Desktop(unittest.TestCase):
+    def setUp(self):
+        stack=ExitStack()
+        self.addCleanup(stack.close)
+        self.directory=Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        for module,names in ((tk,'Label Canvas Frame Toplevel Listbox'),(ttk,'Frame Label Progressbar Style Button Checkbutton Entry Combobox Treeview Scrollbar')):
+            for name in names.split(): stack.enter_context(patch.object(module,name,Fake))
+        for name in ['StringVar','BooleanVar']:
+            stack.enter_context(patch.object(tk,name,Variable))
+        stack.enter_context(patch.object(sorter,'logdir',return_value=self.directory))
+        stack.enter_context(patch.object(sorter,'defaults',return_value=[]))
+        stack.enter_context(patch.object(desktop.archive_browser.Browser,'refresh'))
+        self.w=Fake()
+        self.app=sorter.App(self.w)
+
+    def test_navigation_and_preserved_draft(self):
+        app=self.app
+        app.storage_overview=MagicMock()
+        for name in desktop.PAGES:
+            app.navigate(name)
+            self.assertEqual(app.page,name)
+        self.assertIs(app.browser.box,app.pages['Archives'])
+        self.assertIs(app.editor.box,app.pages['Rules'])
+        app.editor.draft.create('Draft')
+        app.navigate('Organize')
+        app.navigate('Rules')
+        self.assertEqual(app.editor.draft.active,'Draft')
+        self.assertTrue(app.editor.dirty())
+
+    def test_storage_embeds(self):
+        snap=storage.Snapshot(1000,{}, {}, {}, [], [],None)
+        self.app.events.put(('dashboard',snap))
+        with patch.object(dashboard,'Dashboard',wraps=dashboard.Dashboard) as render:
+            self.app.poll()
+            render.assert_called_once_with(self.w,snap,self.app.storage_overview,host=self.app.storage_body)
+        self.assertFalse(self.app.busy)
+        self.app.storage_body.bind.assert_not_called()
+
+    def test_block_switch_and_close_during_job(self):
+        app=self.app
+        app.busy=True
+        app.navigate('Recovery')
+        self.assertEqual(app.page,'Organize')
+        with patch.object(desktop.messagebox,'showinfo'):
+            app.close()
+        self.w.destroy.assert_not_called()
+
+    def test_transfer_controls_embedded(self):
+        app=self.app
+        app.work=MagicMock()
+        app.start_transfer(lambda p:'done')
+        self.assertEqual(app.page,'Transfers')
+        self.assertIs(app.transfer_window,app.job_area)
+        app.work.assert_called_once()
+        app.events.put(('done','test complete'))
+        app.poll()
+        self.assertIsNone(app.transfer_window)
+
+    def test_cancel_resume(self):
+        job=dict(kind='drive_move',source='S',target='D',batch='test')
+        with patch.object(desktop.messagebox,'askyesno',return_value=False),patch.object(self.app,'start_transfer') as start:
+            self.app.resume_job(job)
+            start.assert_not_called()
+
+    def test_startup_recovery_no_automatic_resume(self):
+        with patch.object(desktop.transfer_recovery,'pending',return_value=[{}]),patch.object(self.app,'activity') as show:
+            self.app.check_recovery()
+            show.assert_called_once_with('Recovery')
+            self.assertFalse(self.app.busy)
+
+    def test_embedded_rule_save(self):
+        self.app.navigate('Rules')
+        editor=self.app.editor
+        editor.draft.create('Test')
+        editor.save()
+        self.assertEqual(self.app.page,'Organize')
+        self.assertEqual(filing_rules.load(self.directory).active,'Test')
+
+    def test_filter_and_checks_survive_navigation(self):
+        app=self.app
+        app.rows=[sorter.Row(Path('a.txt'),Path('Library'),(1,2,120,0),'00_Inbox','Demo',True)]
+        app.query.set('txt')
+        app.navigate('Duplicates')
+        app.navigate('Organize')
+        self.assertTrue(app.rows[0].checked)
+        self.assertEqual(app.query.get(),'txt')
+
+    def test_source_and_check_changes_invalidate_duplicate_review(self):
+        app=self.app
+        app.rows=[sorter.Row(Path('a.txt'),Path('Library'),(1,2,120,0),'00_Inbox','Demo',True)]
+        app.review_state=(app.rows,app.review_checks())
+        app.rows[0].checked=False
+        app.summary()
+        self.assertIsNone(app.review_state)
+        app.review_state=(app.rows,app.review_checks())
+        app.listpaths()
+        self.assertIsNone(app.review_state)
+
+    def test_icon_and_metric_coverage(self):
+        self.assertEqual(set(desktop.ICONS),set(desktop.PAGES))
+        c=MagicMock()
+        for page in desktop.PAGES: desktop.draw_tab(c,page,True)
+        self.assertEqual(c.create_text.call_count,7)
+        self.assertGreaterEqual(c.create_line.call_count,7)
+        self.assertTrue(self.app.stats.create_rectangle.called)
+
+
+class NativeSmoke(unittest.TestCase):
+    def test_open_and_switch(self):
+        try: root=tk.Tk()
+        except tk.TclError as ex:
+            if 'display' in str(ex).lower(): self.skipTest('No Tk display')
+            raise
+        self.addCleanup(root.destroy)
+        with tempfile.TemporaryDirectory() as folder,patch.object(sorter,'logdir',return_value=Path(folder)),patch.object(sorter,'defaults',return_value=[]),patch.object(desktop.archive_browser.Browser,'refresh'):
+            app=sorter.App(root)
+            errors=[]
+            root.report_callback_exception=lambda *args:errors.append(args)
+            with patch.object(app,'storage_overview'):
+                for name in desktop.PAGES:
+                    app.navigate(name)
+                    if name=='Storage':
+                        dashboard.Dashboard(root,storage.Snapshot(0,{}, {}, {}, [], [],None),None,host=app.storage_body)
+                    root.update_idletasks()
+                    self.assertTrue(app.pages[name].winfo_ismapped())
+            self.assertFalse(errors)

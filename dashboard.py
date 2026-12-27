@@ -5,11 +5,12 @@ from tkinter import ttk
 import storage
 from duplicates import size_text
 
-INK='#112e34'
-MUTED='#49656a'
-GREEN='#00796b'
-BG='#edf2f2'
-PALETTE=['#08796e','#4477af','#d68439','#845f98','#ad5268','#52868d','#747953','#74849e']
+INK='#edf3fb'
+MUTED='#a0b1c7'
+GREEN='#65dfc1'
+BG='#10151d'
+CARD='#19222f'
+PALETTE=['#65dfc1','#88baff','#ffbf79','#c5a2fa','#ff97b3','#79c8db','#dad685','#a8b7e3']
 
 
 def when(seconds):
@@ -26,12 +27,12 @@ def draw(c,width,series,live,online,stats,report,months):
         c.create_text(x,y,text=value,font=('Segoe UI',-size,'bold' if bold else 'normal'),
                       fill=color,anchor=anchor)
     def bar(x,y,length,fraction,color):
-        box(x,y,x+length,y+9,'#dfe9e8')
+        box(x,y,x+length,y+9,'#304355')
         if fraction>0: box(x,y,x+length*min(fraction,1),y+9,color)
     box(0,0,w,380,BG)
     edges=[0,int(w*.37),int(w*.69),w+12]
     for i in range(3):
-        box(edges[i],0,edges[i+1]-12,124,INK if i==0 else 'white')
+        box(edges[i],0,edges[i+1]-12,124,'#153932' if i==0 else CARD)
     point=series[-1] if series else None
     title='DRIVE CAPACITY' if live else ('LAST KNOWN CAPACITY' if point else 'CAPACITY UNAVAILABLE')
     text(18,21,title,12,'#abdad6',True)
@@ -56,8 +57,8 @@ def draw(c,width,series,live,online,stats,report,months):
         text(x,103,when(report['measured']),12,MUTED)
     else:
         text(x,86,'Run Find duplicates to measure',12,MUTED)
-    box(0,136,mid-6,380,'white')
-    box(mid+6,136,w,380,'white')
+    box(0,136,mid-6,380,CARD)
+    box(mid+6,136,w,380,CARD)
     text(18,160,'Selected files',17,INK,True)
     text(mid-24,160,f"{len(stats['files']):,}   /   {size_text(stats['total'])}",13,MUTED,False,'e')
     text(18,184,'Eligible source files only · grouped by type',12,MUTED)
@@ -92,7 +93,7 @@ def draw(c,width,series,live,online,stats,report,months):
         value=high-round(i*spread/2) if high>low else high
         if high==low and i!=1: continue
         text(x,y,size_text(value),11,MUTED)
-        c.create_line(left,y,right,y,fill='#dce8e6')
+        c.create_line(left,y,right,y,fill='#304355')
     for v in series:
         px=left+(right-left)*(date.fromisoformat(v.day)-start).days/span
         py=325-88*(v.used-low)/spread if high>low else 281
@@ -105,16 +106,18 @@ def draw(c,width,series,live,online,stats,report,months):
 
 
 class Dashboard:
-    def __init__(self,parent,snapshot,refresh):
+    def __init__(self,parent,snapshot,refresh,host=None):
         self.data=snapshot
-        self.box=box=tk.Toplevel(parent)
-        box.title('Library Sorter  /  Storage dashboard')
-        box.transient(parent)
-        box.geometry(f'{min(1110,parent.winfo_screenwidth()-45)}x{min(800,parent.winfo_screenheight()-85)}')
-        box.configure(bg=BG)
+        self.box=box=ttk.Frame(host) if host is not None else tk.Toplevel(parent)
+        if host is not None: box.pack(fill='both',expand=True)
+        if host is None:
+            box.title('Library Sorter  /  Storage dashboard')
+            box.transient(parent)
+            box.geometry(f'{min(1110,parent.winfo_screenwidth()-45)}x{min(800,parent.winfo_screenheight()-85)}')
+            box.configure(bg=BG)
         head=tk.Frame(box,bg=BG)
-        head.pack(fill='x',padx=16,pady=10)
-        tk.Label(head,text='Storage',font=('Segoe UI',-23,'bold'),bg=BG,fg=INK).pack(side='left',padx=(0,14))
+        head.pack(fill='x',padx=0,pady=6)
+        tk.Label(head,text='Volume',font=('Segoe UI',-13,'bold'),bg=BG,fg=INK).pack(side='left',padx=(0,10))
         self.uids=sorted(snapshot.drives,key=lambda u:(u not in snapshot.mounts,snapshot.drives[u]))
         def choose(values,width):
             combo=ttk.Combobox(head,width=width,values=values,state='readonly')
@@ -129,12 +132,13 @@ class Dashboard:
         def reload():
             box.destroy()
             refresh()
-        ttk.Button(head,text='Refresh',command=reload).pack(side='right')
+        if host is None: ttk.Button(head,text='Refresh',command=reload).pack(side='right')
         self.chart=tk.Canvas(box,bg=BG,height=380,highlightthickness=0)
-        self.chart.pack(fill='x',padx=16)
+        if host is not None: box.bind('<Configure>',self.resize)
+        self.chart.pack(fill='x',padx=0)
         self.chart.bind('<Configure>',lambda e:self.paint(e.width))
         nav=tk.Frame(box,bg=BG)
-        nav.pack(fill='x',padx=16,pady=8)
+        nav.pack(fill='x',padx=0,pady=8)
         self.mode=ttk.Combobox(nav,values=['Largest files','Largest folders','Archive review','Capacity history','Scan notes'],
                                state='readonly',width=20)
         self.mode.current(0)
@@ -144,9 +148,9 @@ class Dashboard:
         tk.Label(nav,textvariable=self.caption,bg=BG,fg=MUTED,font=('Segoe UI',-12)).pack(side='left',padx=12)
         self.detail=tk.StringVar()
         tk.Label(box,textvariable=self.detail,bg=BG,fg=MUTED,font=('Segoe UI',-12),anchor='w',
-                 justify='left',wraplength=820).pack(side='bottom',fill='x',padx=16,pady=7)
+                 justify='left',wraplength=820).pack(side='bottom',fill='x',padx=0,pady=7)
         pane=ttk.Frame(box)
-        pane.pack(fill='both',expand=True,padx=16)
+        pane.pack(fill='both',expand=True,padx=0)
         self.grid=grid=ttk.Treeview(pane,columns=('path','category','time','size'),show='headings',height=6)
         for col,width in zip(grid['columns'],[430,130,140,120]):
             grid.column(col,width=width,minwidth=75,stretch=col=='path',anchor='e' if col=='size' else 'w')
@@ -158,9 +162,16 @@ class Dashboard:
         pane.columnconfigure(0,weight=1)
         pane.rowconfigure(0,weight=1)
         grid.bind('<<TreeviewSelect>>',self.selected)
-        box.bind('<Escape>',lambda _:box.destroy())
         self.update()
-        box.grab_set()
+        if host is None:
+            box.bind('<Escape>',lambda _:box.destroy())
+            box.grab_set()
+
+    def resize(self,event):
+        height=max(265,min(380,event.height-230))
+        if int(self.chart.cget('height'))!=height:
+            self.chart.configure(height=height)
+            self.paint(self.chart.winfo_width())
 
     def selected(self,*_):
         items=self.grid.selection()
@@ -179,6 +190,7 @@ class Dashboard:
         online=self.uid in self.data.mounts
         live=online and self.series and self.series[-1].measured==self.data.measured
         draw(self.chart,width,self.series,live,online,self.stats,self.data.report,self.age)
+        self.chart.scale("all",0,0,1,int(self.chart.cget("height"))/380)
 
     def table(self,*_):
         self.grid.delete(*self.grid.get_children())

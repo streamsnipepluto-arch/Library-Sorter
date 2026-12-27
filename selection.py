@@ -92,8 +92,8 @@ class Picker:
         tree.grid(row=0,column=0,sticky='nsew')
         frame.columnconfigure(0,weight=1)
         frame.rowconfigure(0,weight=1)
-        tree.tag_configure('partial',foreground='#965522')
-        tree.tag_configure('off',foreground='#64686d')
+        tree.tag_configure('partial',foreground='#ffbf79')
+        tree.tag_configure('off',foreground='#a0b1c7')
         self.keys={}
         tree.bind('<Button-1>',self.click)
         tree.bind('<space>',self.space)

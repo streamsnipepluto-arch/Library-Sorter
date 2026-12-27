@@ -139,21 +139,22 @@ class Decisions:
 
 
 class Review:
-    def __init__(self,parent,groups,rows,summary,changed):
+    def __init__(self,parent,groups,rows,summary,changed,host=None,cancel=None):
         self.groups=groups
         self.plan=Decisions(rows)
         self.items={}
-        box=self.box=tk.Toplevel(parent)
-        box.title('Duplicate files')
-        box.transient(parent)
-        box.geometry(f'{min(1000,parent.winfo_screenwidth()-50)}x{min(620,parent.winfo_screenheight()-70)}')
+        box=self.box=host if host is not None else tk.Toplevel(parent)
+        if host is None:
+            box.title('Duplicate files')
+            box.transient(parent)
+            box.geometry(f'{min(1000,parent.winfo_screenwidth()-50)}x{min(620,parent.winfo_screenheight()-70)}')
         ttk.Label(box,text=summary,wraplength=810).pack(anchor='w',padx=14,pady=8)
         self.cross=tk.BooleanVar(value=False)
         ttk.Checkbutton(box,text='Only groups spanning multiple volumes',variable=self.cross,
                         command=self.render).pack(anchor='w',padx=14)
         pane=ttk.Frame(box)
         pane.pack(fill='both',expand=True,padx=14,pady=6)
-        tree=self.tree=ttk.Treeview(pane,columns=('size','role','action'),selectmode='browse')
+        tree=self.tree=ttk.Treeview(pane,columns=('size','role','action'),selectmode='browse',height=6 if host is not None else 10)
         for col,title,width in [('#0','Path / group',465),('size','Size',112),
                                 ('role','Location',148),('action','Current transfer',145)]:
             tree.heading(col,text=title,anchor='w')
@@ -173,15 +174,16 @@ class Review:
         controls.pack(fill='x',padx=14,pady=10)
         def accept():
             self.plan.apply()
-            box.destroy()
+            if host is None: box.destroy()
             changed()
         for title,command in [('Uncheck others',lambda:self.choose(True)),
                               ('Uncheck group',lambda:self.choose(False)),
-                              ('Reset',self.reset),('Cancel',box.destroy),('Apply unchecks',accept)]:
+                              ('Reset',self.reset),('Cancel',cancel or box.destroy),('Apply unchecks',accept)]:
             ttk.Button(controls,text=title,command=command).pack(side='left',padx=3)
         self.render()
-        box.bind('<Escape>',lambda _:box.destroy())
-        box.grab_set()
+        if host is None:
+            box.bind('<Escape>',lambda _:box.destroy())
+            box.grab_set()
 
     def render(self):
         self.tree.delete(*self.tree.get_children())

@@ -12,7 +12,7 @@ import filing_rules as rules
 def window(parent,title):
     box=tk.Toplevel(parent)
     box.title(title)
-    box.transient(parent)
+    box.transient(parent.winfo_toplevel())
     box.grab_set()
     def close(*_):
         box.destroy()
@@ -50,11 +50,16 @@ def grid(box,columns,height):
 
 
 class Editor:
-    def __init__(self,parent,directory,paths,fs,changed):
+    def __init__(self,parent,directory,paths,fs,changed,host=None,reset=None):
         self.directory,self.paths,self.fs,self.changed=directory,list(paths),fs,changed
         self.draft=rules.load(directory)
-        self.box,self.close=window(parent,'Organization rules')
-        self.box.geometry(f'{min(990,parent.winfo_screenwidth()-60)}x{min(560,parent.winfo_screenheight()-90)}')
+        self.embedded=host is not None
+        self.initial=(self.draft.active,repr(self.draft.sets))
+        if self.embedded:
+            self.box,self.close=host,reset
+        else:
+            self.box,self.close=window(parent,'Organization rules')
+            self.box.geometry(f'{min(990,parent.winfo_screenwidth()-60)}x{min(560,parent.winfo_screenheight()-90)}')
         f=band(self.box)
         ttk.Label(f,text='Preset  ').pack(side='left')
         self.preset=ttk.Combobox(f,state='readonly',width=26)
@@ -64,7 +69,7 @@ class Editor:
         button(f,'Duplicate',lambda:self.create(True))
         button(f,'Remove preset',self.remove)
         ttk.Label(band(self.box),text='First enabled match wins. Built-in suggestions handle other files. No rule checks files for transfer.').pack(side='left')
-        self.tree=grid(self.box,[('Order',55),('On',45),('Rule',160),('Conditions',265),('Action',125),('Library folder',245)],9)
+        self.tree=grid(self.box,[('Order',55),('On',45),('Rule',160),('Conditions',265),('Action',125),('Library folder',245)],6 if self.embedded else 9)
         self.tree.bind('<Double-1>',lambda _:self.edit())
         f=band(self.box)
         button(f,'Add rule',lambda:self.edit(True))
@@ -77,6 +82,9 @@ class Editor:
         button(f,'Cancel',self.close,True)
         ttk.Label(band(self.box),text='Saving applies the selected preset to the next preview and clears current transfer checks.').pack(side='left')
         self.draw()
+
+    def dirty(self):
+        return self.initial!=(self.draft.active,repr(self.draft.sets))
 
     def switch(self,_):
         self.draft.active=self.preset.get()
@@ -97,8 +105,8 @@ class Editor:
             self.tree.see(item)
 
     def create(self,copy):
-        name=simpledialog.askstring('Preset','Name this local preset',parent=self.box)
-        self.box.grab_set()
+        name=simpledialog.askstring('Preset','Name this local preset',parent=self.box.winfo_toplevel())
+        if not self.embedded: self.box.grab_set()
         if name is None: return False
         try: self.draft.create(name,copy)
         except ValueError as ex:
@@ -176,7 +184,7 @@ class Editor:
         try: self.draft.save(self.directory,self.fs.DIRS)
         except (ValueError,OSError) as ex:
             return messagebox.showwarning('Could not save',str(ex),parent=self.box)
-        self.close()
+        if not self.embedded: self.close()
         self.changed(self.draft.active)
 
     def simulate(self):

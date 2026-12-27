@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import archive_browser, filing_rules, rule_editor
+import desktop, filing_rules
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
@@ -451,89 +451,20 @@ def defaults():
     paths=[home/x for x in ['Desktop','Documents','Downloads']]+[D.parent/x for x in ['Coursework','Acme Studios','Freelance']]+[r/'00_Inbox' for r in ROOTS]
     return [p for p in paths if p.is_dir() and p.drive.upper() in ('C:','D:')]
 
-class App:
+class App(desktop.Workspace):
     def __init__(self,w):
-        self.w=w; w.title('Library  /  Library Sorter')
-        w.geometry(f'{min(1180,w.winfo_screenwidth()-40)}x{min(740,w.winfo_screenheight()-85)}'); w.minsize(915,560); w.configure(bg='#f3f5f6')
-        self.rows=[]; self.paths=weekly.sources(logdir(),defaults()); self.busy=False
-        self.events=queue.Queue()
-        style=ttk.Style()
-        style.theme_use('clam')
-        style.configure('.',font=('Segoe UI',10),background='#f3f5f6',foreground='#172b34')
-        style.configure('TButton',padding=(9,6))
-        style.configure('Accent.TButton',background='#00645b',foreground='white')
-        style.map('Accent.TButton',background=[('active','#084c49')])
-        style.configure('Treeview',rowheight=max(27,int(w.winfo_fpixels('0.27i'))),fieldbackground='white',background='white')
-        style.map('Treeview',background=[('selected','#1c5158')],foreground=[('selected','white')])
-        style.configure('Treeview.Heading',font=('Segoe UI',10,'bold'),padding=5)
-        def band():
-            f=ttk.Frame(w); f.pack(fill='x',padx=18,pady=5); return f
-        def button(f,name,fn,accent=False):
-            ttk.Button(f,text=name,command=lambda: None if self.busy else fn(),style='Accent.TButton' if accent else 'TButton').pack(side='left',padx=(0,6))
-        f=band()
-        ttk.Label(f,text='Library Sorter',font=('Segoe UI',16,'bold')).pack(side='left',padx=(0,10))
-        self.dashboard_button=ttk.Button(f,text='Storage',style='Accent.TButton',command=lambda:None if self.busy else self.storage_overview())
-        self.dashboard_button.pack(side='left',padx=(0,6))
-        button(f,'Create Library folders',self.make)
-        button(f,'Copy project folder...',self.project)
-        button(f,'Reports',lambda:os.startfile(logdir()))
-        button(f,'Drives & archives',self.archives)
-        f=band()
-        self.sources=tk.Listbox(f,height=4,selectmode='extended',exportselection=False,font=('Segoe UI',10),relief='flat')
-        self.sources.pack(side='left',expand=True,fill='both')
-        sb=ttk.Scrollbar(f,command=self.sources.yview); sb.pack(side='left',fill='y')
-        self.sources.config(yscrollcommand=sb.set)
-        self.listpaths()
-        button(f,'Add folder',self.add)
-        button(f,'Remove',self.remove)
-        button(f,'Scan folders…',self.pick_scope)
-        button(f,'1   Preview sort',self.preview,True)
-        f=band()
-        self.full=tk.BooleanVar(value=False)
-        ttk.Checkbutton(f,text='Full preview (include filed copies)',variable=self.full).pack(side='left')
-        button(f,'Choose files by folder…',self.pick_batch)
+        self.rows=[]
+        self.paths=weekly.sources(logdir(),defaults())
+        self.busy=False
         self.stop_scan=threading.Event()
-        self.duplicate_button=ttk.Button(f,text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
-        self.duplicate_button.pack(side='left',padx=(0,6))
-        button(f,'Transfer folder…',self.drive_folder)
-        button(f,'Rules…',self.edit_rules)
-        f=band()
-        self.query=tk.StringVar(); self.mode=tk.StringVar(value='All')
-        ttk.Entry(f,textvariable=self.query,width=26).pack(side='left',padx=(0,6))
-        ttk.Combobox(f,textvariable=self.mode,values=['All','Ready','Review','Checked','Results'],state='readonly',width=11).pack(side='left',padx=(0,12))
-        self.mode.trace_add('write',self.show); self.query.trace_add('write',self.show)
-        button(f,'Check visible matches',lambda:self.mark(True))
-        button(f,'Clear all checks',lambda:self.mark(False))
-        button(f,'Assign selected...',self.assign)
-        f=ttk.Frame(w); f.pack(expand=True,fill='both',padx=18,pady=4)
-        tree=self.tree=ttk.Treeview(f,columns=('check','state','file','folder','reason'),show='headings')
-        for col,title,width in zip(tree['columns'],('File?','Status','File','Destination folder','Reason'),(58,145,280,395,230)):
-            tree.heading(col,text=title,anchor='w'); tree.column(col,width=width,minwidth=46,stretch=col in ('file','folder'))
-        tree.tag_configure('Review',foreground='#965522'); tree.tag_configure('checked',background='#d5f2e9')
-        y=ttk.Scrollbar(f,command=tree.yview); x=ttk.Scrollbar(f,command=tree.xview,orient='horizontal')
-        tree.configure(yscrollcommand=y.set,xscrollcommand=x.set)
-        tree.grid(row=0,column=0,sticky='news'); y.grid(row=0,column=1,sticky='ns'); x.grid(row=1,column=0,sticky='ew')
-        f.columnconfigure(0,weight=1); f.rowconfigure(0,weight=1)
-        tree.bind('<ButtonRelease-1>',self.toggle)
-        tree.bind('<space>',self.toggle)
-        tree.bind('<<TreeviewSelect>>',self.detail)
-        self.detailtext=tk.StringVar(value='Select a file to see its full path. Click the first column to check it.')
-        ttk.Label(band(),textvariable=self.detailtext,wraplength=890,justify='left').pack(side='left')
-        self.count=tk.StringVar()
-        ttk.Label(band(),textvariable=self.count,font=('Segoe UI',10,'bold')).pack(side='left')
-        f=band()
-        button(f,'2   Copy checked + verify',lambda:self.run(False),True)
-        button(f,'Move checked instead...',lambda:self.run(True))
-        button(f,'Receipts & undo...',self.restore)
-        button(f,'Recovery…',self.recoveries)
-        self.transfer_window=None
-        self.status=tk.StringVar(value='Review the source list above, then preview.')
-        ttk.Label(band(),textvariable=self.status,foreground='#00645b',wraplength=920).pack(side='left')
-        w.protocol('WM_DELETE_WINDOW',self.close)
-        w.after(120,self.poll)
-        w.after(300,lambda:self.recoveries(True))
+        self.events=queue.Queue()
+        self.build(w,sys.modules[__name__])
+
     def close(self):
+        if self.browser and self.browser.busy:
+            return messagebox.showinfo('Archives','Finish or cancel indexing before closing.')
         if self.busy: return messagebox.showinfo('Working','Wait for the current operation to finish.')
+        if self.editor and self.editor.dirty() and not messagebox.askyesno('Discard draft?', 'Close without saving your rule changes?',default='no'): return
         self.w.destroy()
     def listpaths(self):
         self.sources.delete(0,'end')
@@ -545,6 +476,7 @@ class App:
             prefix={'on':'','partial':'[Mixed]  ','off':'[Skipped]  '}[scope.state(uid,Path(rel))]
             self.sources.insert('end',prefix+label)
         self.rows=[]
+        if hasattr(self,'storage_body'): desktop.clear(self.storage_body)
         if hasattr(self,'tree'): self.show()
     def add(self):
         val=filedialog.askdirectory(mustexist=True)
@@ -573,9 +505,6 @@ class App:
             self.query.set('')
             self.mode.set('Checked' if batch.chosen else 'All')
         selection.TransferPicker(self.w,batch,changed)
-    def archives(self):
-        archive_browser.Browser(self.w,logdir(),sys.modules[__name__])
-
     def storage_overview(self):
         if self.busy: return
         cancel=threading.Event()
@@ -588,23 +517,13 @@ class App:
             'Also check previously recorded destinations on connected drives, including project copies outside the selected folders?\n\nYes includes recorded destinations. No compares selected sources only. This scan reads file contents and writes a local report. It does not change your files.',default='no')
         if decision is None: return
         paths=list(self.paths)
+        self.dupe_empty('Scanning selected sources. Cancelling leaves your transfer checks unchanged.')
         self.stop_scan.clear()
         self.duplicate_button.configure(text='Cancel scan',command=self.stop_scan.set)
         self.work(lambda:duplicate_scan(paths,logdir(),decision,self.progress,self.stop_scan),'duplicates')
 
-    def duplicate_review(self,result):
-        groups,summary=result
-        def updated():
-            self.query.set('')
-            self.mode.set('Checked' if any(r.checked for r in self.rows) else 'All')
-            self.show()
-        if groups:
-            duplicates.Review(self.w,groups,self.rows,summary,updated)
-        else:
-            messagebox.showinfo('Duplicate scan',summary)
-
     def work(self,fn,event='done'):
-        self.busy=True; self.status.set('Working...'); self.w.configure(cursor='watch')
+        self.busy=True; self.status.set('Working…'); self.indicator.pack(side='right'); self.indicator.start(14)
         def worker():
             try: self.events.put((event,fn()))
             except duplicates.Cancelled: self.events.put(('done','Scan cancelled. Checks unchanged.'))
@@ -616,15 +535,20 @@ class App:
             if k=='dashboard': self.status.set('Storage overview ready. Preview checks preserved.')
             elif k!='drive_plan': self.status.set(msg[1] if k=='duplicates' else msg)
             if k=='progress': continue
-            if self.transfer_window is not None:
-                self.transfer_window.destroy()
-                self.transfer_window=None
-            self.dashboard_button.configure(text='Storage',command=lambda:None if self.busy else self.storage_overview())
+            self.transfer_window=None
+            self.dashboard_button.configure(text='Refresh storage',command=lambda:None if self.busy else self.storage_overview())
             self.duplicate_button.configure(text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
-            self.busy=False; self.w.configure(cursor=''); self.show()
+            self.indicator.stop()
+            self.indicator.pack_forget()
+            self.busy=False
+            self.show()
+            if self.page in ('Transfers','Recovery') and k!='drive_plan': self.activity(self.page)
             if k=='drive_plan': self.confirm_drive(msg)
             if k=='duplicates': self.duplicate_review(msg)
-            if k=='dashboard': dashboard.Dashboard(self.w,msg,self.storage_overview)
+            elif self.page=='Duplicates': self.dupe_empty('Scan stopped. Choose Find duplicates to try again.')
+            if k=='dashboard':
+                desktop.clear(self.storage_body)
+                dashboard.Dashboard(self.w,msg,self.storage_overview,host=self.storage_body)
             if k=='error': messagebox.showerror('Operation stopped',msg)
         self.w.after(120,self.poll)
     def progress(self,msg): self.events.put(('progress',msg))
@@ -632,17 +556,10 @@ class App:
         if not all(r.parent.is_dir() for r in ROOTS): return messagebox.showerror('Drive missing','Connect both C: and D: first.')
         if messagebox.askyesno('Create folders?',f'Confirm D: is your archive drive. Create or check {len(DIRS)} folders per drive in C:\\Library and D:\\Library? No files will be sorted.'):
             self.work(lambda:setup(ROOTS))
-    def edit_rules(self):
-        def saved(name):
-            self.rows=[]
-            self.mode.set('All')
-            self.query.set('')
-            self.status.set(f'Active preset · {name}. Run Preview sort to see its suggestions.')
-        rule_editor.Editor(self.w,logdir(),self.paths,sys.modules[__name__],saved)
-
     def preview(self):
         if not self.paths: return messagebox.showinfo('Sources','Add a folder to scan.')
         self.mode.set('All'); self.query.set('')
+        self.dupe_empty('Compare the current preview to find identical files.')
         self.listpaths()
         full=self.full.get()
         def task():
@@ -677,9 +594,19 @@ class App:
         return ('[x]' if r.checked else '[ ]' if r.status=='Ready' else '-',r.status,r.src.name,str(r.dst.parent) if r.folder else 'Leave in place',r.reason)
     def tags(self,r): return ('checked' if r.checked else r.status,)
     def summary(self):
+        state=getattr(self,'review_state',None)
+        if state and (state[0] is not self.rows or state[1]!=self.review_checks()):
+            self.dupe_empty('Selection changed. Run Find duplicates again to review this batch.')
+        if self.tree.get_children():
+            self.placeholder.place_forget()
+        else:
+            self.placeholder.configure(text='No files match these filters.' if self.rows else
+                                       'No files to show. Check your sources and run Preview sort.')
+            self.placeholder.place(relx=.5,rely=.6,anchor='center')
+        self.update_stats()
         checked=[r for r in self.rows if r.checked]
         sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in sorted({r.root for r in checked}))
-        self.count.set(f'{len(self.rows):,} files    /    {len(self.tree.get_children()):,} visible    /    {sum(r.status=="Review" for r in self.rows):,} need review    /    {len(checked):,} checked       {sizes}')
+        self.count.set(f'{len(self.tree.get_children()):,} of {len(self.rows):,} visible    /    {len(checked):,} checked across filters    {sizes}')
     def detail(self,*_):
         sel=self.tree.selection()
         if self.busy or not sel: return
@@ -736,84 +663,6 @@ class App:
                     record(out,source=r.src,target=r.dst,result=r.result,detail=r.reason)
             return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
         self.work(task)
-    def recoveries(self,startup=False):
-        if self.busy: return
-        jobs=transfer_recovery.pending(logdir())
-        if not jobs:
-            if not startup: messagebox.showinfo('Recovery','No interrupted 01.07 folder transfers.')
-            return
-        box=tk.Toplevel(self.w)
-        box.title('Interrupted folder transfers')
-        box.transient(self.w)
-        ttk.Label(box,text='Reconnect both drives, then select a receipt. Nothing resumes automatically.\nUse Receipts & undo for rollback after publication.',justify='left').pack(anchor='w',padx=14,pady=10)
-        listing=tk.Listbox(box,width=88,height=8,exportselection=False)
-        listing.pack(fill='both',expand=True,padx=14)
-        details=tk.StringVar()
-        ttk.Label(box,textvariable=details,wraplength=660,justify='left').pack(anchor='w',padx=14,pady=12)
-        for job in jobs:
-            listing.insert('end',f"{job['batch']}    {job['phase']}    {Path(job['source']).name}")
-        def select(*_):
-            if not listing.curselection(): return
-            job=jobs[listing.curselection()[0]]
-            mounts=volumes.online()
-            missing=[uid for uid in (job['src_vol'],job['dst_vol']) if uid not in mounts]
-            state='Offline: '+', '.join(missing) if missing else 'Both volumes detected'
-            details.set(f"{state}\nRecorded source: {job['source']}\nRecorded destination: {job['target']}\n{job['detail'] or ''}")
-        def resume():
-            if not listing.curselection(): return
-            job=jobs[listing.curselection()[0]]
-            select()
-            move=job['kind']=='drive_move'
-            if move and not messagebox.askyesno('Resume verified move?',
-                    f"{job['batch']}\n{job['source']}\n→ {job['target']}\nResume this move and remove remaining originals only after verification? Check your backup first.",
-                    default='no',parent=box): return
-            box.destroy()
-            self.rows=[]
-            self.start_transfer(lambda progress:transfer_recovery.resume(
-                logdir(),job['batch'],sys.modules[__name__],progress,confirm_move=move))
-        listing.bind('<<ListboxSelect>>',select)
-        listing.selection_set(0)
-        select()
-        bar=ttk.Frame(box)
-        bar.pack(fill='x',padx=14,pady=12)
-        ttk.Button(bar,text='Refresh drives',command=select).pack(side='left')
-        ttk.Button(bar,text='Resume selected…',command=resume).pack(side='left',padx=8)
-        ttk.Button(bar,text='Later',command=box.destroy).pack(side='right')
-        box.bind('<Escape>',lambda _:box.destroy())
-        box.grab_set()
-
-    def start_transfer(self,operation):
-        box=tk.Toplevel(self.w)
-        self.transfer_window=box
-        box.title('Verified folder transfer')
-        box.transient(self.w)
-        ttk.Label(box,textvariable=self.status,width=68,wraplength=510).pack(padx=18,pady=14)
-        ttk.Label(box,text='Pause and stop take effect between file operations. Keep both drives connected until the transfer stops.',wraplength=510).pack(padx=18)
-        bar=ttk.Frame(box)
-        bar.pack(fill='x',padx=18,pady=14)
-        control=transfer_recovery.Controls(self.progress)
-        def toggle():
-            if control.go.is_set():
-                control.pause()
-                pause.config(text='Resume')
-                self.status.set('Pausing at the next safe boundary…')
-            else:
-                control.resume()
-                pause.config(text='Pause')
-                self.status.set('Resuming…')
-        def stop():
-            control.cancel()
-            pause.config(state='disabled')
-            cancel.config(state='disabled')
-            self.status.set('Stopping at the next safe boundary…')
-        pause=ttk.Button(bar,text='Pause',command=toggle)
-        pause.pack(side='left')
-        cancel=ttk.Button(bar,text='Stop and save',command=stop)
-        cancel.pack(side='right')
-        box.protocol('WM_DELETE_WINDOW',stop)
-        box.grab_set()
-        self.work(lambda:operation(control))
-
     def drive_folder(self):
         raw=filedialog.askdirectory(title='Choose one complete folder to transfer',mustexist=True)
         if not raw: return
@@ -867,38 +716,6 @@ class App:
         target,dirs,files,parent_id=plan
         if messagebox.askyesno('Copy entire project?',f'{src}\n→ {target}\n\n{len(files)} files, {len(dirs)} folders, {sum(f.sig[2] for f in files)/1048576:,.1f} MiB. Includes all file types. Close editing apps first. External links and absolute paths are not rewritten. Keep the original.',default='no'):
             self.work(lambda:copy_project(src,parent,plan,self.progress))
-
-    def restore(self):
-        rows=receipts.history(logdir())
-        if not rows: return messagebox.showinfo('Receipts','No recorded operations yet.')
-        box=tk.Toplevel(self.w); box.title('Operation receipts'); box.transient(self.w)
-        ttk.Label(box,text='Newest first    /    counts include folders. Review interrupted entries manually in Reports.').pack(pady=10)
-        listing=tk.Listbox(box,width=96,height=12,exportselection=False)
-        listing.pack(padx=15)
-        for r in rows:
-            listing.insert('end',f"{r['batch']}    {r['ready']} pending    {r['restored']} undone    {r['uncertain']} uncertain")
-        def accept():
-            if not listing.curselection(): return
-            batch=rows[listing.curselection()[0]]['batch']
-            if not messagebox.askyesno('Undo receipt?',batch+'\nRestore moves and relocate verified copies to .LibrarySorter-Recovery. Folder transfers require both drives, unchanged contents and space for restoration. Copies still occupy space. Changes and collisions are skipped.',parent=box,default='no'): return
-            box.destroy()
-            def task():
-                done,skip=receipts.undo(logdir(),batch,restore_entry)
-                self.rows=[]
-                return f'{done} undone, {skip} skipped. See Reports for details and recovery paths.'
-            self.work(task)
-        def inspect():
-            if not listing.curselection(): return
-            batch=rows[listing.curselection()[0]]['batch']
-            db=receipts.connect(logdir())
-            try: receipts.export(db,logdir(),batch)
-            finally: db.close()
-            import subprocess
-            subprocess.Popen(['notepad.exe',str(logdir()/(batch+'.jsonl'))])
-        controls=ttk.Frame(box); controls.pack(pady=12)
-        ttk.Button(controls,text='View receipt',command=inspect).pack(side='left',padx=5)
-        ttk.Button(controls,text='Undo selected receipt',command=accept).pack(side='left',padx=5)
-        box.grab_set()
 
 if __name__=='__main__':
     win=tk.Tk()

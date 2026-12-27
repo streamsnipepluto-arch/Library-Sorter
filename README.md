@@ -4,19 +4,39 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.00 · Desktop workspace
+
+Use the permanent sidebar or press Ctrl and a number to switch pages. The Windows launcher, saved sources, rule presets, archive index and receipt database carry over. Keep the existing Reports folder when updating.
+
+![Illustration of Storage with sample drive data](dashboard-example.svg)
+
+*Illustration with sample data. Windows fonts and spacing may vary.*
+
+| Shortcut | Page | What to do here |
+| --- | --- | --- |
+| Ctrl+1 | Organize | Choose sources, preview suggestions and check the total size before filing. |
+| Ctrl+2 | Storage | Compare drive usage over time and review large files. |
+| Ctrl+3 | Duplicates | Compare files and remove unwanted copies from the checked batch. |
+| Ctrl+4 | Archives | Search the local index, including disconnected drives. |
+| Ctrl+5 | Transfers | Transfer a folder, copy a project or monitor a running folder transfer. |
+| Ctrl+6 | Recovery | Inspect receipts, undo eligible operations and resume interrupted folder transfers. |
+| Ctrl+7 | Rules | Edit and simulate a preset before activating it. |
+
+Switching pages preserves search filters, checked files and unsaved rule edits. Changing sources or activating a preset clears the preview. Changing the checked batch clears its duplicate review. Finish or cancel active scans before switching pages. The app opens Recovery when it detects interrupted transfers and waits for you to choose whether to resume.
+
 ## First run
 
 1. Extract the ZIP or clone this repository. Install [Python 3.10 or newer](https://www.python.org/downloads/windows/) with Tcl/Tk and the Python launcher. No additional packages are required.
 2. Double-click [Start.cmd](Start.cmd). Remove the default sources from the list and add a small test folder outside the repository. Removing a source leaves its files intact.
 3. Put some nonempty sample documents there and click **Preview sort**. Preview writes a local report. It does not create the destination tree or transfer documents.
 4. Select a row to inspect both paths. Use **Assign selected** to correct a suggestion or resolve a **Review** row. Assignment checks those rows. Clear the search and switch to **Checked** before confirming because checks persist across filters.
-5. Try **COPY** first. Check **Results** and open the copies. A same-drive copy offers no protection against disk failure. Make an independent backup before using **MOVE**.
+5. Try **Copy & verify** first. Check **Results** and open the copies. A same-drive copy offers no protection against disk failure. Make an independent backup before using **Move checked…**.
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
 
 ## 01.10 · Custom organization rules
 
-Open **Rules…** and create a preset. **Built-in only** is the default and remains available to turn off all custom suggestions. Presets stay in your local SQLite database.
+Open **Rules** and create a preset. **Built-in only** is the default and remains available to turn off all custom suggestions. Presets stay in your local SQLite database.
 
 1. Choose **New preset** or **Duplicate**. **Add rule** opens an editor. Set a name, at least one condition and an action. **Use in draft** updates only the open editor.
 2. Use **Up**, **Down** and **Toggle** to prioritize rules. The first enabled match wins, including exclusions. Put exceptions above broad rules. Without a match, Library Sorter keeps its built-in suggestion.
@@ -35,11 +55,11 @@ These are examples to enter yourself. Conditions combine with AND. Extension lis
 
 **Suggest folder** chooses an existing Library layout entry on the file's original volume. A folder need not exist on disk yet. **Review** leaves the destination blank for manual assignment. **Exclude** omits the file from both sorting previews and names the rule in the preview report. It does not hide files from independent duplicate scans, the dashboard, archive indexing or whole-folder transfers.
 
-Custom rules run after the built-in suggestion cache. They cannot enable unsupported extensions, bypass scan exclusions, extract protected project assets or automatically check files. Empty files and sensitive matches cannot be routed by a custom suggestion. Already filed copies stay hidden in weekly preview unless you select **Full preview**.
+Custom rules run after the built-in suggestion cache. They cannot enable unsupported extensions, bypass scan exclusions, extract protected project assets or automatically check files. Empty files and sensitive matches cannot be routed by a custom suggestion. Already filed copies stay hidden in weekly preview unless you select **Include filed copies**.
 
 ## 01.09 · Offline archive search
 
-Open **Drives & archives**. The catalog is local. You can search a disconnected drive without reconnecting it.
+Open **Archives**. The catalog is local. You can search a disconnected drive without reconnecting it.
 
 | How files enter the catalog | What updates |
 | --- | --- |
@@ -64,9 +84,7 @@ The catalog stores private filenames, relative paths, dates, sizes, volume ident
 
 ## 01.08 · Visual storage dashboard
 
-![Sample storage dashboard showing capacity, archive review, duplicate bytes, file categories and the history chart](dashboard-example.svg)
-
-Choose **Storage** to analyze the selected source folders without changing your transfer checks. Choose a volume, a history window (30, 90 or 365 days) and an archive age (6, 12 or 24 months). **Refresh** repeats the measurement. **Stop scan** cancels the folder analysis.
+Choose **Storage** to analyze the selected source folders without changing your transfer checks. Choose a volume, a history window (30, 90 or 365 days) and an archive age (6, 12 or 24 months). **Refresh storage** repeats the measurement. **Stop scan** cancels the folder analysis.
 
 | View | How to read it |
 | --- | --- |
@@ -82,11 +100,11 @@ The dashboard and weekly preview save capacity samples in the local receipt data
 
 ## 01.07 · Interrupted transfer recovery
 
-**Transfer folder…** now saves a restart plan before copying. The local SQLite receipt records the original inventory, volume identities, destination parent and transfer phase. Keep the database and both drives intact. A completed copy is still an independent backup only if it lives on a separate physical device.
+**Transfers → Choose folder…** now saves a restart plan before copying. The local SQLite receipt records the original inventory, volume identities, destination parent and transfer phase. Keep the database and both drives intact. A completed copy is still an independent backup only if it lives on a separate physical device.
 
 - **Pause** waits for a safe boundary. **Resume** continues in the open window.
-- **Stop and save** ends the worker at a safe boundary and keeps partial progress. A large file or an operating system I/O call may take time to finish. Wait for the window to close before ejecting a drive.
-- After a crash or disconnect, reopen the app. It detects unfinished transfers automatically. Choose **Later** to leave them untouched or **Recovery…** to return to them.
+- **Stop and save** ends the worker at a safe boundary and keeps partial progress. A large file or an operating system I/O call may take time to finish. Wait for the worker to stop before ejecting a drive.
+- After a crash or disconnect, reopen the app. It detects unfinished transfers automatically. Leave them untouched by switching pages. Return to **Recovery** when ready.
 - Reconnect both drives, click **Refresh drives**, select a receipt and choose **Resume selected…**. Confirm again before a resumed move can remove originals. A different disk at the old letter is refused.
 
 | Saved phase | What recovery checks |
@@ -98,26 +116,26 @@ The dashboard and weekly preview save capacity samples in the local receipt data
 
 This is file-level recovery. A partially copied file can temporarily require room for both versions. Source changes, ambiguous stages, conflicting contents or an occupied destination may block recovery. Preserve both paths and inspect **Reports** before acting. There is no automatic deletion of partials or unattended restart.
 
-Only cross-drive **Transfer folder…** operations started with 01.07 support resume. Older receipts, standalone file batches, the separate **Copy project folder…** command and interrupted undo operations still require inspection. Keep an independent backup.
+Only cross-drive **Transfers → Choose folder…** operations started with 01.07 or later support resume. Older receipts, standalone file batches, the separate **Transfers → Choose project…** command and interrupted undo operations still require inspection. Keep an independent backup.
 
 ## 01.06 · Verified cross-drive folders
 
-1. Choose **Transfer folder…**, select a complete data folder, then select an existing parent on a different local volume. The destination must have room for the entire folder plus 1 GiB. An existing folder of the same name blocks the transfer.
+1. Choose **Transfers → Choose folder…**, select a complete data folder, then select an existing parent on a different local volume. The destination must have room for the entire folder plus 1 GiB. An existing folder of the same name blocks the transfer.
 2. Check the paths, file list, counts and size. This command uses the whole selected tree, including empty subfolders and unknown file types. It is independent of weekly exclusions and transfer checkboxes. Protected entries, links and detected system paths can block the entire transfer.
 3. Choose **Copy and verify** to retain the source. **Move and verify…** requires a second confirmation and releases source space only after verification. Recognized project and companion bundles are copy-only. Close applications, keep both drives connected and keep a separate backup.
 
-The app copies into a temporary sibling on the destination, flushes each file, checks SHA-256 and verifies both directory trees. It renames the completed folder into place without merging. For a move, it renames the source to a temporary holding path and commits the undo receipt before removing individual originals. Each removal rechecks both files. The receipt records the tree, file identities, hashes and temporary paths. Completed folders are searchable in **Drives & archives** and available to duplicate review.
+The app copies into a temporary sibling on the destination, flushes each file, checks SHA-256 and verifies both directory trees. It renames the completed folder into place without merging. For a move, it renames the source to a temporary holding path and commits the undo receipt before removing individual originals. Each removal rechecks both files. The receipt records the tree, file identities, hashes and temporary paths. Completed folders are searchable in **Archives** and available to duplicate review.
 
-**Rollback** — Reconnect both volumes and open **Receipts & undo**. Select the DRIVE-MOVE or DRIVE-COPY receipt. An unchanged destination and an unoccupied original location are required for move rollback. The app restores and verifies the source tree before parking the destination under `.LibrarySorter-Recovery`. A copy rollback also requires the original to be intact. Recovery data still takes space on the destination.
+**Rollback** — Reconnect both volumes and open **Recovery**. Select the DRIVE-MOVE or DRIVE-COPY receipt. An unchanged destination and an unoccupied original location are required for move rollback. The app restores and verifies the source tree before parking the destination under `.LibrarySorter-Recovery`. A copy rollback also requires the original to be intact. Recovery data still takes space on the destination.
 
-**If interrupted** — Stop editing the folders. Check both locations and the receipt before retrying. A failed transfer may leave a `.LibrarySorter-stage-` folder. An incomplete source cleanup can leave a `.LibrarySorter-hold-` folder containing some originals. A failed restore may leave a `.LibrarySorter-restore-` folder. Preserve these for inspection. A completed receipt supports undo. Check **Recovery…** for a resumable receipt. Other planned or uncertain records require manual review.
+**If interrupted** — Stop editing the folders. Check both locations and the receipt before retrying. A failed transfer may leave a `.LibrarySorter-stage-` folder. An incomplete source cleanup can leave a `.LibrarySorter-hold-` folder containing some originals. A failed restore may leave a `.LibrarySorter-restore-` folder. Preserve these for inspection. A completed receipt supports undo. Check **Recovery** for a resumable receipt. Other planned or uncertain records require manual review.
 
 Verification covers the normal data stream and relative hierarchy. Windows permissions, alternate data streams, folder timestamps, application references and device failure are outside that guarantee. Keep specialized data in its native backup workflow.
 
 ## 01.05 · Find duplicates
 
 1. Choose source folders with **Scan folders…**. To trim a transfer, preview first and check the files you plan to copy or move.
-2. Click **Find duplicates…**. Choose **No** for the selected source trees alone. Choose **Yes** to also compare recorded destinations on connected drives, including previously filed projects outside the selected trees. **Cancel scan** stops the comparison without applying decisions.
+2. Click **Duplicates → Find duplicates…**. Choose **No** for the selected source trees alone. Choose **Yes** to also compare recorded destinations on connected drives, including previously filed projects outside the selected trees. **Cancel scan** stops the comparison without applying decisions.
 3. Expand a group to see its paths and transfer status. Filter by **Only groups spanning multiple volumes** to compare drives. A matching backup can be intentional.
 4. Select a file and choose **Uncheck others** to exclude its checked peers from the current transfer. Selecting a file outside the batch leaves that file untouched and unchecks all its checked peers. **Uncheck group** excludes the whole group. **Reset** clears all staged changes, including hidden groups. **Apply unchecks** only clears checkboxes. Review the main list before starting a transfer.
 
@@ -138,7 +156,7 @@ Expand a folder with its arrow, then click the **Include** column or press Space
 
 After preview, use **Choose files by folder…** to check a folder, then clear individual files to leave behind. This tree includes all Ready files across filters. Review rows need a destination first. **Apply checks** updates the main list. Verify the paths and totals before confirming a copy or move. Saving new scan rules clears the current preview.
 
-Folder selection respects project safeguards. It groups individual files by source and keeps their suggested or assigned destinations. For an intact project hierarchy, use **Copy project folder**.
+Folder selection respects project safeguards. It groups individual files by source and keeps their suggested or assigned destinations. For an intact project hierarchy, use **Transfers > Choose project**.
 
 ## Weekly preview
 
@@ -152,7 +170,7 @@ Select folders once with **Add folder** and **Remove**. The list persists, inclu
 | A copy was undone, changed, deleted or is unavailable | Show the source again if accessible |
 | A selected volume is absent or ambiguous | Keep the selection and skip it. Never substitute a disk at its old letter. |
 
-Use **Full preview** to include filed copies and bypass classification reuse. Neither preview hashes file contents. Edits that preserve every checked metadata field can go unnoticed. Transfers and undo still check SHA-256. When an older copy predates the index, review it once. A same-name identical destination is recorded on the next copy attempt without rewriting it or making it eligible for undo.
+Use **Include filed copies** to include filed copies and bypass classification reuse. Neither preview hashes file contents. Edits that preserve every checked metadata field can go unnoticed. Transfers and undo still check SHA-256. When an older copy predates the index, review it once. A same-name identical destination is recorded on the next copy attempt without rewriting it or making it eligible for undo.
 
 ## Volume identification
 
@@ -179,18 +197,18 @@ Detection is incomplete. Keep sensitive, cloud-synced and live project folders o
 | Workflow | Examples | What happens |
 | --- | --- | --- |
 | Preview sort | CR3, NEF, JPEG, MOV, MP4, WAV, FLAC, SVG, STL, 3MF, G-code | Suggest a folder by extension. Verify files are independent before moving. |
-| Copy project folder | Blender scenes, OBJ and MTL pairs, video timelines, DAW sessions, RAW and XMP sets | Select the whole folder and a destination parent. Copy into a new subfolder with the same name. Originals stay in place. |
+| Transfers > Choose project | Blender scenes, OBJ and MTL pairs, video timelines, DAW sessions, RAW and XMP sets | Select the whole folder and a destination parent. Copy into a new subfolder with the same name. Originals stay in place. |
 
 See [creative.py](creative.py) for the extension lists. Preview skips folders containing recognized project markers, sidecars, companion media with the same stem or common resource directories. The check runs again before individual transfers. A marker can exclude the whole source. See **Reports** for exclusions.
 
-**Treat project detection as a warning system.** It cannot discover every reference, image sequence or library outside the selected tree. Close editing apps. Collect external dependencies into the project first. Use **Copy project folder** to preserve relative paths and empty directories. It includes unknown file types and refuses detected links, excluded entries and existing destinations. It does not rewrite absolute paths or pack external files. Open the new copy and check textures, footage, fonts and audio before relying on it.
+**Treat project detection as a warning system.** It cannot discover every reference, image sequence or library outside the selected tree. Close editing apps. Collect external dependencies into the project first. Use **Transfers > Choose project** to preserve relative paths and empty directories. It includes unknown file types and refuses detected links, excluded entries and existing destinations. It does not rewrite absolute paths or pack external files. Open the new copy and check textures, footage, fonts and audio before relying on it.
 
 ## Receipts and undo
 
 Each new operation commits its plan to a local SQLite database before changing files. Completed entries record destination identity and, for files, a SHA-256 digest. JSON Lines reports are readable exports. Editing them does not change the undo plan.
 
-1. Open **Receipts & undo** even after restarting. Select a batch and choose **View receipt** to inspect the paths. Undo the newest dependent batch first.
-2. Reconnect the original drives. New receipts resolve current letters by volume identity. Older receipts still require their original drive letters. Choose **Undo selected receipt** and confirm. The batch runs in reverse file order, then removes empty directories from the bottom up.
+1. Open **Recovery** even after restarting. Select a batch and choose **View receipt** to inspect the paths. Undo the newest dependent batch first.
+2. Reconnect the original drives. New receipts resolve current letters by volume identity. Older receipts still require their original drive letters. Choose **Undo selected…** and confirm. The batch runs in reverse file order, then removes empty directories from the bottom up.
 3. Review skipped entries. Resolve occupied paths or reconnect missing drives and retry. Already undone entries are ignored.
 
 | Action | Undo behavior |
@@ -210,7 +228,7 @@ Copies check for 1 GiB of remaining space and verify content. Existing names are
 
 [folders.txt](folders.txt) uses one line per parent, with children separated by pipes. For example, `08_Resources|Books|Manuals` adds two choices under Resources. Course folders like `CS_101` receive the subfolders defined in `SUBS`.
 
-Adding a folder makes it available for manual assignment. For custom routing, choose the new destination in **Rules…**. Built-in routing is defined in [sorter.py](sorter.py). Update `CLASSES`, the term checks in `classify()` and the folder tree together when changing semesters. Keep personal edits local.
+Adding a folder makes it available for manual assignment. For custom routing, choose the new destination in **Rules**. Built-in routing is defined in [sorter.py](sorter.py). Update `CLASSES`, the term checks in `classify()` and the folder tree together when changing semesters. Keep personal edits local.
 
 Run the [tests](test_sorter.py) from the repository root.
 
@@ -219,3 +237,5 @@ py -3 -m unittest -v
 ```
 
 The [recovery tests](test_recovery.py) and classifier tests use temporary directories and simulate Windows rename behavior. They do not exercise the GUI or physical drives. On Windows, verify preview, copy, collision handling and move/undo with disposable files before sorting a real collection.
+
+The [desktop tests](test_desktop.py) include a live window check. Run `py -3 -m unittest test_desktop.NativeSmoke -v` in a Windows desktop session. This opens each page using temporary local history. The check skips when no display is available.

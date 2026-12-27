@@ -7,6 +7,11 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
+02.00 DESKTOP
+Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
+Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
+opens first, check for interrupted jobs. Nothing resumes automatically.
+
 FIRST PASS
 1. Confirm D: is your intended archive disk. Create Library folders sets up
    the same structure on both drives. Optional for preview. This button
@@ -21,15 +26,15 @@ FIRST PASS
    document names (Ctrl or Shift for multiple), then Assign selected to
    choose one folder for the group. This also checks those rows.
 4. Click the first column or press Space on selected rows. Check visible
-   matches marks all Ready rows in your current filter. Checks persist
+   marks all Ready rows in your current filter. Checks persist
    across filters. Use Checked and clear the search to inspect the batch.
 5. Choose ONE action. Confirm only after checking the paths.
-   COPY is the recommended first test on a handful of files. It uses
+   Copy & verify is the recommended first test on a handful of files. It uses
    extra space on the SAME drive and compares SHA-256 hashes. Originals
-   stay put. This is not a backup. Full preview shows filed originals.
-   MOVE relocates the originals on the SAME drive. Use it instead of Copy
+   stay put. This is not a backup. Include filed copies shows filed originals.
+   Move checked relocates the originals on the SAME drive. Use it instead of Copy
    only after making an independent backup and closing apps. Existing
-   shortcuts, links and references can break. Receipts & undo works
+   shortcuts, links and references can break. Recovery works
    after reopening the app. It skips changed files and occupied paths.
    You cannot move over a copy. Both actions skip occupied filenames.
    If you copied a test batch, leave those originals in place for review.
@@ -45,7 +50,7 @@ clears the preview. Run Preview sort again, then review and check files.
 Select Built-in only to disable custom suggestions. See README.md 01.10.
 
 OFFLINE SEARCH
-Open Drives & archives and choose Index folder to inventory an existing
+Open Archives and choose Index folder to inventory an existing
 archive. Select a drive and use Name drive for a local nickname. Search
 by words, extensions, dates, minimum MiB, availability or drive. Results
 include preview metadata and recorded transfers. Refresh drives when
@@ -73,15 +78,15 @@ Older receipts and interrupted undo operations need manual inspection.
 See README.md section 01.07.
 
 CROSS-DRIVE FOLDERS
-Transfer folder uses an entire folder independently of weekly selections.
+In Transfers, Choose folder uses an entire folder independently of weekly selections.
 Choose a different drive and review the file list. Copy keeps originals.
 Move removes verified originals after confirmation. Keep a separate backup.
-Use Receipts & undo with both volumes connected. A move needs the unchanged
+Use Recovery with both volumes connected. A move needs the unchanged
 destination and space to restore. Do not discard partial staging or holding
 folders after an interruption. See README.md section 01.06.
 
 DUPLICATE REVIEW
-Find duplicates compares selected sources and optionally recorded targets.
+In Duplicates, Find duplicates compares selected sources and optionally recorded targets.
 Preview and check your batch first to use Uncheck others or Uncheck group.
 Apply unchecks only removes checks. Intentional backups can match too.
 Nothing is deleted. Extra bytes count copies beyond one per group.
@@ -99,28 +104,28 @@ Review paths before confirming Copy or Move. Cancel discards draft checks.
 Selecting a folder here still files each item into its assigned destination.
 
 PROJECTS AND UNDO
-Keep linked files together. Use Copy project folder for Blender scenes,
+Keep linked files together. Use Transfers > Choose project for Blender scenes,
 RAW and sidecar pairs, editing sessions and linked assets. Choose the
 whole closed project, then a destination parent. External drives work
 for project copies. External references are not collected or rewritten.
 Check the copy in its editor. Keep the original and an independent backup.
 
-Use Receipts & undo to inspect a batch and restore moves or relocate
+Use Recovery to inspect a batch and restore moves or relocate
 verified copies into .LibrarySorter-Recovery. These still take up space.
 Only empty folders created by the batch can be removed. Keep history.sqlite3
 in Reports. Interrupted or changed files may need manual review. See README.md.
 
 WEEKLY USE
 The selected sources are saved. Run Preview sort to reuse suggestions and
-skip unchanged filed copies. Full preview includes those files. Both use
+skip unchanged filed copies. Include filed copies includes those files. Both use
 metadata and recheck exclusions. Neither is a content integrity audit.
-Use Drives & archives to search recorded transfers, even offline. Refresh
+Use Archives to search recorded transfers, even offline. Refresh
 after connecting a disk. New receipts follow Windows volume identity if
 the letter changes. Legacy receipts still need the original letters.
 
 SCOPE
 Defaults when present: local Desktop, Downloads, Documents, D:\Coursework,
-D:\Acme Studios, D:\Freelance, and each Library\00_Inbox. Use Add folder for new Inboxes. Use Add folder for alternate
+D:\Acme Studios, D:\Freelance, and each Library\00_Inbox. Use Add folder for new Inboxes or alternate
 locations. No automatic migration from C to D. No folder synchronization.
 Rerun Preview after adding files. No background service or scheduled jobs.
 
