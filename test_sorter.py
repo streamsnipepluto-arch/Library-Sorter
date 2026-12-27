@@ -36,7 +36,7 @@ class Tests(unittest.TestCase):
             self.assertFalse(s.classify(t)[0],t)
     def test_scope_preview(self):
         self.write('Resume.pdf')
-        for f in ['Code/.git/config','Code/Resume.pdf','OneDrive/Resume.pdf','Backup/Resume.pdf','test.mov','~$Resume.docx','Unity/x.doc','App/.gitignore','App/package.json','App/Resume.doc']:
+        for f in ['Code/.git/config','Code/Resume.pdf','OneDrive/Resume.pdf','Backup/Resume.pdf','test.exe','~$Resume.docx','Unity/x.doc','App/.gitignore','App/package.json','App/Resume.doc']:
             self.write(f)
         self.assertEqual(len(self.scan()),1)
         self.assertFalse(self.lib.exists())

@@ -1,6 +1,10 @@
-"""Offline Windows document filing tool. Python 3.10+, standard library."""
+"""Offline Windows file and project organizer. Python 3.10+, standard library."""
 from pathlib import Path
 from dataclasses import dataclass
+import sys
+if sys.flags.isolated:
+    sys.path.append(str(Path(__file__).resolve().parent))
+import receipts, creative
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -77,13 +81,15 @@ def unsafe(st):
     # Hidden, system, reparse, offline, encrypted, recall-on-open/data-access.
     return stat.S_ISLNK(st.st_mode) or bool(getattr(st,'st_file_attributes',0)&0x445406)
 
-def ensure(p,create=False):
+def ensure(p,create=False,journal=None):
     for part in [*reversed(p.parents),p]:
         if part==Path(part.anchor): continue
         try: st=part.lstat()
         except FileNotFoundError:
             if not create: raise
+            key=journal.plan("mkdir",part) if journal else None
             part.mkdir()
+            if journal: journal.finish(key,folder_id(part))
             st=part.lstat()
         if not stat.S_ISDIR(st.st_mode) or unsafe(st): raise ValueError('Unsafe directory: '+str(part))
 
@@ -112,13 +118,137 @@ class Row:
     @property
     def status(self): return self.result or ('Ready' if self.folder else 'Review')
 
+def folder_id(p):
+    ensure(p)
+    st=p.lstat()
+    return (st.st_dev,st.st_ino)
+
+
+def check_project(p):
+    for parent in (p,*p.parents):
+        if parent==Path(parent.anchor): break
+        if parent.name.casefold() in creative.RESOURCES: raise ValueError('Select entire project instead')
+        entries=list(parent.iterdir())
+        if creative.boundary(entries) or any(e.name.casefold() in MARKERS for e in entries):
+            raise ValueError(f'Project or companion files in {parent}. Use Copy project folder.')
+
+
+def transfer(row,move,journal,project=False):
+    if not project:
+        ensure(row.src.parent)
+        check_project(row.src.parent)
+    if project and move:
+        raise ValueError('Project folders are copy only')
+    ensure(row.src.parent)
+    if stamp(row.src)!=row.sig: raise ValueError('Source changed - rescan')
+    sha=digest(row.src).hex()
+    base=row.parent if project else row.src.parent
+    relative=row.dst.relative_to(base) if project else Path(row.src.name)
+    recovery=base/'.LibrarySorter-Recovery'/journal.batch/relative
+    key=journal.plan('move' if move else 'copy',row.dst,row.src,row.sig,sha,str(recovery) if not move else None)
+    try:
+        result=apply(row,move,journal,sha)
+        if result not in ('Moved','Verified copy'):
+            journal.finish(key,state='skipped',detail=result)
+            return result
+        sig=stamp(row.dst)
+        if move and (sig!=row.sig or digest(row.dst).hex()!=sha or stamp(row.dst)!=sig):
+            raise ValueError('Destination changed during operation')
+        journal.finish(key,sig,detail=result)
+        return result
+    except Exception as ex:
+        journal.finish(key,row.sig,state='uncertain',detail=str(ex))
+        raise
+
+
+def restore_entry(entry):
+    target=Path(entry['target'])
+    sig=tuple(json.loads(entry['signature']))
+    if entry['kind']=='mkdir':
+        if folder_id(target)!=sig: raise ValueError('Folder replaced')
+        target.rmdir()  # Never recursive. A new file keeps the folder in place.
+        return 'Removed empty folder'
+    source=Path(entry['source'])
+    ensure(target.parent)
+    ensure(source.parent)
+    if stamp(target)!=sig or digest(target).hex()!=entry['sha256'] or stamp(target)!=sig:
+        raise ValueError('Changed or replaced destination')
+    if entry['kind']=='move':
+        rename_new(target,source)
+        return 'Restored original path'
+    if entry['kind']!='copy': raise ValueError('Unknown operation')
+    original=stamp(source)
+    if digest(source).hex()!=entry['sha256'] or stamp(source)!=original:
+        raise ValueError('Original changed, keeping copy')
+    # Retain a recoverable copy without allocating another file or deleting data.
+    recovery=Path(entry['recovery'])
+    ensure(recovery.parent,True)
+    if stamp(target)!=sig: raise ValueError('Destination changed')
+    rename_new(target,recovery)
+    return 'Copy retained at '+str(recovery)
+
+
+@dataclass
+class ProjectFile:
+    src:Path
+    dst:Path
+    sig:tuple
+    parent:Path
+
+
+def project_plan(source,parent):
+    ensure(source); ensure(parent)
+    target=parent/source.name
+    if source==Path(source.anchor) or parent.is_relative_to(source) or target==source:
+        raise ValueError('Choose a separate destination outside the source tree')
+    if any(blocked(part) for part in source.parts[1:]+parent.parts[1:]):
+        raise ValueError('Use local folders outside protected or synced paths')
+    if os.path.lexists(target): raise ValueError('Project destination already exists. No merging.')
+    dirs=[]; files=[]; stack=[source]
+    while stack:
+        p=stack.pop()
+        ensure(p)
+        dirs.append((p,folder_id(p)))
+        for f in sorted(p.iterdir()):
+            st=f.lstat()
+            if unsafe(st) or blocked(f.name) or f.name.casefold() in MARKERS:
+                raise ValueError('Unsafe or excluded project entry. No partial selection: '+str(f))
+            if stat.S_ISDIR(st.st_mode): stack.append(f)
+            else: files.append(ProjectFile(f,target/f.relative_to(source),stamp(f),parent))
+    if not files: raise ValueError('No files in project')
+    return target,dirs,files,folder_id(parent)
+
+
+def copy_project(source,parent,plan,progress=lambda msg:None):
+    target,dirs,files,parent_id=plan
+    if project_plan(source,parent)!=plan: raise ValueError('Project changed. Preview again.')
+    if shutil.disk_usage(parent).free<sum(f.sig[2] for f in files)+1024**3:
+        raise ValueError('Keep 1 GiB free')
+    with receipts.Receipt(logdir(),'PROJECT') as journal:
+        for p,identity in dirs:
+            if folder_id(parent)!=parent_id or folder_id(p)!=identity:
+                raise ValueError('Project folder or drive changed')
+            dst=target/p.relative_to(source)
+            ensure(dst.parent)
+            key=journal.plan('mkdir',dst)
+            dst.mkdir()
+            journal.finish(key,folder_id(dst))
+        for i,row in enumerate(files,1):
+            if folder_id(parent)!=parent_id: raise ValueError('Destination drive changed')
+            progress(f'Project copy {i}/{len(files)}')
+            if transfer(row,False,journal,True)!='Verified copy':
+                raise ValueError('Unexpected conflict. Review partial copy in Receipts.')
+    return f'Copied {len(files)} files. Check external links in the copied project.'
+
+
 def scan(pairs,progress=lambda msg:None):
     rows=[]; notes=[]; seen=set()
     for top,root in pairs:
         try:
             ensure(top)
             if top==HERE or top==Path(top.anchor) or any(blocked(x) for x in top.parts[1:]) or (top.is_relative_to(root) and not top.is_relative_to(root/'00_Inbox')):
-                raise ValueError('Choose a local document folder outside Library or its Inbox')
+                raise ValueError('Choose a local folder outside Library or its Inbox')
+            check_project(top)
             for ancestor in top.parents:
                 if ancestor==Path(top.anchor): break
                 if any((ancestor/m).exists() for m in MARKERS): raise ValueError('Inside project')
@@ -129,10 +259,12 @@ def scan(pairs,progress=lambda msg:None):
             p=stack.pop()
             if p in seen: continue
             seen.add(p)
-            if len(seen)%100==0: progress(f'{len(seen):,} folders   /   {len(rows):,} documents')
+            if len(seen)%100==0: progress(f'{len(seen):,} folders   /   {len(rows):,} files')
             try:
                 ensure(p)
                 entries=list(p.iterdir())
+                if creative.boundary(entries):
+                    notes.append(str(p)+' | project or companion files - use Copy project folder'); continue
                 if any(x.name.casefold() in MARKERS or x.suffix.lower() in {'.sln','.uproject','.prproj','.csproj','.aep','.blend','.py','.java','.cpp','.gitignore'} for x in entries):
                     notes.append(str(p)+' | project'); continue
                 for f in entries:
@@ -142,9 +274,11 @@ def scan(pairs,progress=lambda msg:None):
                         if stat.S_ISDIR(st.st_mode):
                             if blocked(f.name) or unsafe(st): notes.append(str(f)+' | excluded folder')
                             else: stack.append(f)
-                        elif f.suffix[1:].lower() in DOCS:
+                        elif f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA:
                             sig=stamp(f)
                             folder,reason=classify(str(f.with_suffix('')))
+                            media=creative.MEDIA.get(f.suffix[1:].lower())
+                            if media: folder,reason=media,'Media type - check linked projects before moving'
                             if not sig[2]: folder,reason='','Empty file'
                             rows.append(Row(f,root,sig,folder,reason))
                     except (ValueError,OSError) as e: notes.append(str(f)+' | '+str(e))
@@ -155,18 +289,19 @@ def rename_new(a,b):
     if os.name!='nt': raise OSError('Moves require Windows')
     os.rename(a,b) # Windows refuses an existing destination.
 
-def apply(row,move=False):
-    if row.folder not in DIRS: raise ValueError('Invalid destination')
+def apply(row,move=False,journal=None,sha=None):
+    if isinstance(row,ProjectFile) and move: raise ValueError('Cannot move individual project assets')
+    if not isinstance(row,ProjectFile) and row.folder not in DIRS: raise ValueError('Invalid destination')
     a,b=row.src,row.dst
     ensure(a.parent)
     if stamp(a)!=row.sig: raise ValueError('Source changed - rescan')
-    ensure(b.parent,True)
+    ensure(b.parent,True,journal)
     if a==b: return 'Already filed'
-    if a.anchor!=b.anchor or b.parent.stat().st_dev!=row.sig[0]: raise ValueError('Drive changed')
+    if not isinstance(row,ProjectFile) and (a.anchor!=b.anchor or b.parent.stat().st_dev!=row.sig[0]): raise ValueError('Drive changed')
     try: b.lstat()
     except FileNotFoundError: pass
     else:
-        if stamp(b)[2]==row.sig[2] and digest(a)==digest(b): return 'Same bytes - skipped'
+        if stamp(b)[2]==row.sig[2] and (sha or digest(a).hex())==digest(b).hex(): return 'Same bytes - skipped'
         return 'Name conflict - skipped'
     if move:
         rename_new(a,b)
@@ -182,7 +317,7 @@ def apply(row,move=False):
     else:
         with a.open('rb') as src,b.open('xb') as dst: shutil.copyfileobj(src,dst)
         shutil.copystat(a,b)
-    if digest(a)!=digest(b) or stamp(a)!=row.sig: raise ValueError('Verification failed - inspect copy')
+    if stamp(a)!=row.sig or (sha or digest(a).hex())!=digest(b).hex(): raise ValueError('Verification failed - inspect copy')
     return 'Verified copy'
 
 def reverse(row,sig):
@@ -205,13 +340,13 @@ def record(log,**args):
 
 def setup(roots):
     count=0
-    with newlog('folders') as log:
+    with receipts.Receipt(logdir(),"FOLDERS") as journal, newlog("folders") as log:
         for root in roots:
             for d in DIRS:
                 p=root/d
                 try:
                     existed=p.exists()
-                    ensure(p,True)
+                    ensure(p,True,journal)
                     record(log,path=p,status='present' if existed else 'created')
                     count+=not existed
                 except (OSError,ValueError) as e:
@@ -225,9 +360,9 @@ def defaults():
 
 class App:
     def __init__(self,w):
-        self.w=w; w.title('Library  /  Document sorter')
+        self.w=w; w.title('Library  /  Library Sorter')
         w.geometry(f'{min(1180,w.winfo_screenwidth()-40)}x{min(740,w.winfo_screenheight()-85)}'); w.minsize(915,560); w.configure(bg='#f3f5f6')
-        self.rows=[]; self.paths=defaults(); self.undo=[]; self.busy=False
+        self.rows=[]; self.paths=defaults(); self.busy=False
         self.events=queue.Queue()
         style=ttk.Style()
         style.theme_use('clam')
@@ -243,10 +378,11 @@ class App:
         def button(f,name,fn,accent=False):
             ttk.Button(f,text=name,command=lambda: None if self.busy else fn(),style='Accent.TButton' if accent else 'TButton').pack(side='left',padx=(0,6))
         f=band()
-        ttk.Label(f,text='Document sorter',font=('Segoe UI',19,'bold')).pack(side='left',padx=(0,20))
+        ttk.Label(f,text='Library Sorter',font=('Segoe UI',19,'bold')).pack(side='left',padx=(0,20))
         button(f,'Create Library folders',self.make)
+        button(f,'Copy project folder...',self.project)
         button(f,'Reports',lambda:os.startfile(logdir()))
-        ttk.Label(f,text='LOCAL ONLY    /    C + D',foreground='#00645b').pack(side='right')
+        ttk.Label(f,text='OFFLINE',foreground='#00645b').pack(side='right')
         f=band()
         self.sources=tk.Listbox(f,height=4,selectmode='extended',exportselection=False,font=('Segoe UI',10),relief='flat')
         self.sources.pack(side='left',expand=True,fill='both')
@@ -256,7 +392,7 @@ class App:
         button(f,'Add folder',self.add)
         button(f,'Remove selected',self.remove)
         button(f,'1   Preview sort',self.preview,True)
-        ttk.Label(band(),text='Preview reads names and paths. Check the rows you want to file. Filters do not clear checked rows.').pack(side='left')
+        ttk.Label(band(),text='Preview standalone files only. Use Copy project folder for linked assets. Checks persist across filters.').pack(side='left')
         f=band()
         self.query=tk.StringVar(); self.mode=tk.StringVar(value='All')
         ttk.Entry(f,textvariable=self.query,width=26).pack(side='left',padx=(0,6))
@@ -267,7 +403,7 @@ class App:
         button(f,'Assign selected...',self.assign)
         f=ttk.Frame(w); f.pack(expand=True,fill='both',padx=18,pady=4)
         tree=self.tree=ttk.Treeview(f,columns=('check','state','file','folder','reason'),show='headings')
-        for col,title,width in zip(tree['columns'],('File?','Status','Document','Destination folder','Reason'),(58,145,280,395,230)):
+        for col,title,width in zip(tree['columns'],('File?','Status','File','Destination folder','Reason'),(58,145,280,395,230)):
             tree.heading(col,text=title,anchor='w'); tree.column(col,width=width,minwidth=46,stretch=col in ('file','folder'))
         tree.tag_configure('Review',foreground='#965522'); tree.tag_configure('checked',background='#d5f2e9')
         y=ttk.Scrollbar(f,command=tree.yview); x=ttk.Scrollbar(f,command=tree.xview,orient='horizontal')
@@ -277,14 +413,14 @@ class App:
         tree.bind('<ButtonRelease-1>',self.toggle)
         tree.bind('<space>',self.toggle)
         tree.bind('<<TreeviewSelect>>',self.detail)
-        self.detailtext=tk.StringVar(value='Select a document to see its full path. Click the first column to check it.')
+        self.detailtext=tk.StringVar(value='Select a file to see its full path. Click the first column to check it.')
         ttk.Label(band(),textvariable=self.detailtext,wraplength=890,justify='left').pack(side='left')
         self.count=tk.StringVar()
         ttk.Label(band(),textvariable=self.count,font=('Segoe UI',10,'bold')).pack(side='left')
         f=band()
         button(f,'2   Copy checked + verify',lambda:self.run(False),True)
         button(f,'Move checked instead...',lambda:self.run(True))
-        button(f,'Undo session moves...',self.restore)
+        button(f,'Receipts & undo...',self.restore)
         self.status=tk.StringVar(value='Review the source list above, then preview.')
         ttk.Label(band(),textvariable=self.status,foreground='#00645b',wraplength=920).pack(side='left')
         w.protocol('WM_DELETE_WINDOW',self.close)
@@ -337,7 +473,7 @@ class App:
             with newlog('preview') as out:
                 for n in notes: record(out,excluded=n)
                 for r in rows: record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason)
-            return f'Preview complete. {len(notes)} exclusions or warnings in Reports. No documents changed.'
+            return f'Preview complete. {len(notes)} exclusions or warnings in Reports. No files changed.'
         self.work(task)
     def show(self,*_):
         if self.busy: return
@@ -357,7 +493,7 @@ class App:
     def summary(self):
         checked=[r for r in self.rows if r.checked]
         sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in ROOTS)
-        self.count.set(f'{len(self.rows):,} documents    /    {len(self.tree.get_children()):,} visible    /    {sum(r.status=="Review" for r in self.rows):,} need review    /    {len(checked):,} checked       {sizes}')
+        self.count.set(f'{len(self.rows):,} files    /    {len(self.tree.get_children()):,} visible    /    {sum(r.status=="Review" for r in self.rows):,} need review    /    {len(checked):,} checked       {sizes}')
     def detail(self,*_):
         sel=self.tree.selection()
         if self.busy or not sel: return
@@ -381,7 +517,7 @@ class App:
         self.show()
     def assign(self):
         chosen=[self.rows[int(i)] for i in self.tree.selection() if not self.rows[int(i)].result]
-        if not chosen: return messagebox.showinfo('Select rows','Select one or more document names. Use Ctrl or Shift to select a group.')
+        if not chosen: return messagebox.showinfo('Select rows','Select one or more file names. Use Ctrl or Shift to select a group.')
         box=tk.Toplevel(self.w); box.title('Choose destination'); box.transient(self.w)
         ttk.Label(box,text=f'{len(chosen)} selected. Each stays on its original drive.').pack(padx=16,pady=12)
         cb=ttk.Combobox(box,state='readonly',values=DIRS,width=78); cb.pack(padx=16)
@@ -392,42 +528,71 @@ class App:
         ttk.Button(box,text='Assign and check',command=accept).pack(pady=14); box.grab_set()
     def run(self,move):
         batch=[r for r in self.rows if r.checked and r.status=='Ready']
-        if not batch: return messagebox.showinfo('No checked documents','Check at least one suggested or manually assigned document first.')
+        if not batch: return messagebox.showinfo('No checked files','Check at least one suggested or manually assigned document first.')
+        if move and any(r.src.suffix.lower()[1:] in creative.MEDIA for r in batch):
+            if not messagebox.askyesno('Standalone media only','Moving linked assets can break projects. Have you verified every selected media file is independent?',default='no'): return
         self.query.set(''); self.mode.set('Checked')
         action='MOVE' if move else 'COPY'
-        note='Original paths will disappear. Links may break. Confirm you have a backup. Undo lasts only this session.' if move else 'Originals stay in place. Copies use additional space. No automatic cleanup.'
-        if not messagebox.askyesno(action+' checked documents?',f'{action} all {len(batch)} checked documents on their current drives?\n\n{note}\n\nExisting names are skipped. Close open documents first.',default='no'): return
+        note='Original paths will disappear. Links may break. Confirm you have a backup. Undo uses a saved receipt.' if move else 'Originals stay in place. Copies use additional space. No automatic cleanup.'
+        if not messagebox.askyesno(action+' checked files?',f'{action} all {len(batch)} checked files on their current drives?\n\n{note}\n\nExisting names are skipped. Close open files first.',default='no'): return
         self.mode.set('All')
         def task():
             ok=0
-            with newlog(action) as out:
+            with receipts.Receipt(logdir(),action) as journal, newlog(action) as out:
                 for i,r in enumerate(batch):
                     self.progress(f'{action}    {i+1} / {len(batch)}    {r.src.name}')
                     record(out,action=action,source=r.src,target=r.dst,status='planned')
                     try:
-                        r.result=apply(r,move)
-                        if r.result=='Moved': self.undo.append((r,r.sig))
+                        r.result=transfer(r,move,journal)
                         ok+=r.result in ('Moved','Verified copy')
                     except Exception as ex: r.result='Error'; r.reason=str(ex)
                     r.checked=False
                     record(out,source=r.src,target=r.dst,result=r.result,detail=r.reason)
             return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
         self.work(task)
+    def project(self):
+        src=filedialog.askdirectory(title='Choose the complete project folder',mustexist=True)
+        if not src: return
+        dest=filedialog.askdirectory(title='Choose a parent folder for the new copy',mustexist=True)
+        if not dest: return
+        src,parent=Path(src),Path(dest)
+        try: plan=project_plan(src,parent)
+        except (ValueError,OSError) as ex: return messagebox.showerror('Cannot copy project',str(ex))
+        target,dirs,files,parent_id=plan
+        if messagebox.askyesno('Copy entire project?',f'{src}\n→ {target}\n\n{len(files)} files, {len(dirs)} folders, {sum(f.sig[2] for f in files)/1048576:,.1f} MiB. Includes all file types. Close editing apps first. External links and absolute paths are not rewritten. Keep the original.',default='no'):
+            self.work(lambda:copy_project(src,parent,plan,self.progress))
+
     def restore(self):
-        if not self.undo: return messagebox.showinfo('Undo','No moves to undo in this session. Copies are never deleted.')
-        if not messagebox.askyesno('Restore original paths?',f'Undo all {len(self.undo)} moves from this session? Changes and collisions are skipped.',default='no'): return
-        def task():
-            with newlog('restore') as out:
-                for i in reversed(range(len(self.undo))):
-                    r,sig=self.undo[i]
-                    record(out,source=r.dst,target=r.src,status='planned')
-                    try:
-                        r.result=reverse(r,sig); self.undo.pop(i)
-                    except Exception as e: r.reason=str(e); r.result='Undo skipped'
-                    record(out,source=r.dst,target=r.src,result=r.result,detail=r.reason)
-            self.rows=[]
-            return f'Undo complete. {len(self.undo)} unrestored. Preview again for current paths.'
-        self.work(task)
+        rows=receipts.history(logdir())
+        if not rows: return messagebox.showinfo('Receipts','No recorded operations yet.')
+        box=tk.Toplevel(self.w); box.title('Operation receipts'); box.transient(self.w)
+        ttk.Label(box,text='Newest first    /    counts include folders. Review interrupted entries manually in Reports.').pack(pady=10)
+        listing=tk.Listbox(box,width=96,height=12,exportselection=False)
+        listing.pack(padx=15)
+        for r in rows:
+            listing.insert('end',f"{r['batch']}    {r['ready']} pending    {r['restored']} undone    {r['uncertain']} uncertain")
+        def accept():
+            if not listing.curselection(): return
+            batch=rows[listing.curselection()[0]]['batch']
+            if not messagebox.askyesno('Undo receipt?',batch+'\nRestore moves, relocate verified copies to .LibrarySorter-Recovery and remove only empty folders created by this batch. Copies still occupy space. Changes and collisions are skipped.',parent=box,default='no'): return
+            box.destroy()
+            def task():
+                done,skip=receipts.undo(logdir(),batch,restore_entry)
+                self.rows=[]
+                return f'{done} undone, {skip} skipped. See Reports for details and recovery paths.'
+            self.work(task)
+        def inspect():
+            if not listing.curselection(): return
+            batch=rows[listing.curselection()[0]]['batch']
+            db=receipts.connect(logdir())
+            try: receipts.export(db,logdir(),batch)
+            finally: db.close()
+            import subprocess
+            subprocess.Popen(['notepad.exe',str(logdir()/(batch+'.jsonl'))])
+        controls=ttk.Frame(box); controls.pack(pady=12)
+        ttk.Button(controls,text='View receipt',command=inspect).pack(side='left',padx=5)
+        ttk.Button(controls,text='Undo selected receipt',command=accept).pack(side='left',padx=5)
+        box.grab_set()
 
 if __name__=='__main__':
     win=tk.Tk()

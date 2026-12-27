@@ -1,0 +1,89 @@
+"""Local operation journal. Only the private database drives undo, never exported reports."""
+import json
+import sqlite3
+import time
+import uuid
+from pathlib import Path
+
+
+def connect(directory):
+    db = sqlite3.connect(directory / 'history.sqlite3', timeout=5)
+    db.row_factory = sqlite3.Row
+    db.execute('PRAGMA synchronous=FULL')
+    db.execute("""CREATE TABLE IF NOT EXISTS entries (
+        id INTEGER PRIMARY KEY, batch TEXT, kind TEXT, source TEXT, target TEXT,
+        signature TEXT, sha256 TEXT, state TEXT, detail TEXT, recovery TEXT)""")
+    return db
+
+
+class Receipt:
+    def __init__(self, directory, kind):
+        self.directory = directory
+        self.batch = time.strftime('%Y%m%d-%H%M%S-') + kind + '-' + uuid.uuid4().hex[:8]
+
+    def __enter__(self):
+        self.db = connect(self.directory)
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            export(self.db, self.directory, self.batch)
+        finally:
+            self.db.close()
+
+    def plan(self, kind, target, source=None, signature=None, sha='', recovery=None):
+        with self.db:
+            return self.db.execute(
+                """INSERT INTO entries(batch,kind,source,target,signature,sha256,state,recovery)
+                   VALUES(?,?,?,?,?,?,'planned',?)""",
+                (self.batch,kind,str(source or ''),str(target),json.dumps(signature),sha,recovery)
+            ).lastrowid
+
+    def finish(self, key, signature=None, state='done', detail=''):
+        with self.db:
+            self.db.execute('UPDATE entries SET signature=?,state=?,detail=? WHERE id=?',
+                            (json.dumps(signature),state,detail,key))
+
+
+def export(db, directory, batch):
+    path = directory / (batch + '.jsonl')
+    tmp = path.with_suffix('.tmp')
+    with tmp.open('w', encoding='utf8') as f:
+        for row in db.execute('SELECT * FROM entries WHERE batch=? ORDER BY id',(batch,)):
+            f.write(json.dumps(dict(row),ensure_ascii=False)+'\n')
+    tmp.replace(path)
+
+
+def history(directory):
+    db = connect(directory)
+    try:
+        return list(db.execute("""SELECT batch, sum(state='done') AS ready,
+            sum(state IN ('planned','undoing','uncertain')) AS uncertain,
+            sum(state='undone') AS restored FROM entries GROUP BY batch ORDER BY max(id) DESC"""))
+    finally:
+        db.close()
+
+
+def undo(directory, batch, restore):
+    db = connect(directory)
+    restored = skipped = 0
+    try:
+        rows = list(db.execute("SELECT * FROM entries WHERE batch=? AND state='done' ORDER BY (kind='mkdir'),id DESC",(batch,)))
+        for row in rows:
+            with db:
+                if not db.execute("UPDATE entries SET state='undoing' WHERE id=? AND state='done'",(row['id'],)).rowcount:
+                    continue
+            try:
+                detail = restore(row)
+                state = 'undone'
+                restored += 1
+            except (ValueError, OSError) as ex:
+                detail = str(ex)
+                state = 'done'
+                skipped += 1
+            with db:
+                db.execute("UPDATE entries SET state=?, detail=? WHERE id=?",(state,detail,row['id']))
+        export(db,directory,batch)
+        return restored, skipped
+    finally:
+        db.close()

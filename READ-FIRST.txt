@@ -1,4 +1,4 @@
-LIBRARY  /  Windows 11 document sorter
+LIBRARY  /  Windows 11 file and project sorter
 =====================================
 
 Extract the entire ZIP to a local folder. Keep the files together.
@@ -29,13 +29,25 @@ FIRST PASS
    stay put. This is not a backup. Repeating the scan still sees originals.
    MOVE relocates the originals on the SAME drive. Use it instead of Copy
    only after making an independent backup and closing apps. Existing
-   shortcuts, links and references can break. Undo session moves is
-   available only until you exit. It skips changed files and occupied paths.
+   shortcuts, links and references can break. Receipts & undo works
+   after reopening the app. It skips changed files and occupied paths.
    You cannot move over a copy. Both actions skip occupied filenames.
    If you copied a test batch, leave those originals in place for review.
 6. Filter Results. Open Reports for paths, skips or errors. Do not disconnect
    a drive mid-run. Failed copies can leave a partial file. Inspect errors
    before retrying. There is no automatic deletion or duplicate cleanup.
+
+PROJECTS AND UNDO
+Keep linked files together. Use Copy project folder for Blender scenes,
+RAW and sidecar pairs, editing sessions and linked assets. Choose the
+whole closed project, then a destination parent. External drives work
+for project copies. External references are not collected or rewritten.
+Check the copy in its editor. Keep the original and an independent backup.
+
+Use Receipts & undo to inspect a batch and restore moves or relocate
+verified copies into .LibrarySorter-Recovery. These still take up space.
+Only empty folders created by the batch can be removed. Keep history.sqlite3
+in Reports. Interrupted or changed files may need manual review. See README.md.
 
 SCOPE
 Defaults when present: local Desktop, Downloads, Documents, D:\Coursework,
@@ -45,14 +57,14 @@ locations. No automatic migration from C to D. No folder synchronization.
 Rerun Preview after adding files. No background service or scheduled jobs.
 
 File types: PDF, DOC/DOCX, ODT, RTF, TXT, XLS/XLSX, ODS, PPT/PPTX, ODP,
-CSV, TSV, MD, Pages, Numbers and EPUB. No photo or video
-imports. No OCR or document content analysis. Names and parent folders
+CSV, TSV, MD, Pages, Numbers and EPUB. See creative.py for media and 3D formats.
+Standalone media use file extensions. No OCR or document content analysis. Names and parent folders
 guide suggestions. Course terms reflect a fictional City College schedule and
 may need manual correction. Examples include PHYS 105 for Fall 2026
 and CS 102 for Spring 2027. MATH 202 requires an explicit matching term.
 Only some categories have automatic matches. All are available manually.
 
-Do not select live project, app, cloud-sync, backup or sensitive folders.
+For standalone sorting, do not select live project, app, cloud-sync, backup or sensitive folders.
 Common project markers, system folders, cloud names, hidden, encrypted,
 linked and offline entries are excluded where detected. A code or project
 marker can exclude the entire containing folder. Check preview reports.

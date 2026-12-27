@@ -9,3 +9,5 @@ Library/
 *.zip
 Thumbs.db
 Desktop.ini
+*.sqlite3*
+.LibrarySorter-Recovery/
