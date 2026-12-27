@@ -2,6 +2,7 @@
 from contextlib import closing
 from itertools import chain
 from pathlib import Path
+import filing_rules
 import archive_index
 import time
 import hashlib
@@ -54,6 +55,9 @@ class Index:
     def __init__(self,directory,full=False):
         self.directory = directory
         self.full = full
+        config=filing_rules.load(directory)
+        self.preset=config.active
+        self.custom=tuple(config.rules)
         self.cached = self.new = self.changed = self.filed = 0
         self.pending = []
         self.observed = []

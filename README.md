@@ -14,6 +14,29 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
 
+## 01.10 · Custom organization rules
+
+Open **Rules…** and create a preset. **Built-in only** is the default and remains available to turn off all custom suggestions. Presets stay in your local SQLite database.
+
+1. Choose **New preset** or **Duplicate**. **Add rule** opens an editor. Set a name, at least one condition and an action. **Use in draft** updates only the open editor.
+2. Use **Up**, **Down** and **Toggle** to prioritize rules. The first enabled match wins, including exclusions. Put exceptions above broad rules. Without a match, Library Sorter keeps its built-in suggestion.
+3. Select **Simulate on sources…** before saving. Compare built-in and proposed folders, filter to **Changed**, **Overlaps**, **Review** or **Excluded**, and inspect **Scan notes** for unavailable sources. The simulator includes eligible filed originals even if weekly preview would hide them. It does not transfer files, change checks or save the draft.
+4. **Save & activate** saves all preset edits, activates the selected preset and clears the current preview and checks. **Cancel** discards the editor session. Run **Preview sort** to review the new suggestions. Confirm transfers separately.
+
+### Example preset for a studio
+
+| Order | Rule | Conditions | Action |
+| --- | --- | --- | --- |
+| 1 | Leave drafts | Filename pattern `*draft*` | Exclude from sorting |
+| 2 | Inspect large videos | Extensions `mov, mp4` and minimum `2048` MiB | Review |
+| 3 | Sort camera photos | Extensions `cr3, jpg` and parent path contains `Camera Imports` | Suggest `05_Media/01_Photography` |
+
+These are examples to enter yourself. Conditions combine with AND. Extension lists accept alternatives, with or without a leading dot. Filename patterns are case-insensitive and include the extension. Use `*` for any sequence or `?` for one character. Parent text matches anywhere in the containing path. Minimum and maximum sizes are inclusive, as are local modification dates in `YYYY-MM-DD` format.
+
+**Suggest folder** chooses an existing Library layout entry on the file's original volume. A folder need not exist on disk yet. **Review** leaves the destination blank for manual assignment. **Exclude** omits the file from both sorting previews and names the rule in the preview report. It does not hide files from independent duplicate scans, the dashboard, archive indexing or whole-folder transfers.
+
+Custom rules run after the built-in suggestion cache. They cannot enable unsupported extensions, bypass scan exclusions, extract protected project assets or automatically check files. Empty files and sensitive matches cannot be routed by a custom suggestion. Already filed copies stay hidden in weekly preview unless you select **Full preview**.
+
 ## 01.09 · Offline archive search
 
 Open **Drives & archives**. The catalog is local. You can search a disconnected drive without reconnecting it.
@@ -187,7 +210,7 @@ Copies check for 1 GiB of remaining space and verify content. Existing names are
 
 [folders.txt](folders.txt) uses one line per parent, with children separated by pipes. For example, `08_Resources|Books|Manuals` adds two choices under Resources. Course folders like `CS_101` receive the subfolders defined in `SUBS`.
 
-Adding a folder makes it available for manual assignment. Automatic routing also requires a matching destination in [sorter.py](sorter.py). Update `CLASSES`, the term checks in `classify()` and the folder tree together when changing semesters. Keep personal edits local.
+Adding a folder makes it available for manual assignment. For custom routing, choose the new destination in **Rules…**. Built-in routing is defined in [sorter.py](sorter.py). Update `CLASSES`, the term checks in `classify()` and the folder tree together when changing semesters. Keep personal edits local.
 
 Run the [tests](test_sorter.py) from the repository root.
 

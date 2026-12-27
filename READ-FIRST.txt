@@ -37,6 +37,13 @@ FIRST PASS
    a drive mid-run. Failed copies can leave a partial file. Inspect errors
    before retrying. There is no automatic deletion or duplicate cleanup.
 
+ORGANIZATION RULES
+Choose Rules, create a preset and add rules. The first enabled match wins.
+Put exclusions before general suggestions. Simulate on sources compares the
+draft with built-in decisions and shows overlapping matches. Save & activate
+clears the preview. Run Preview sort again, then review and check files.
+Select Built-in only to disable custom suggestions. See README.md 01.10.
+
 OFFLINE SEARCH
 Open Drives & archives and choose Index folder to inventory an existing
 archive. Select a drive and use Name drive for a local nickname. Search

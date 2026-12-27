@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import archive_browser
+import archive_browser, filing_rules, rule_editor
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
@@ -295,8 +295,9 @@ def selectable_children(p):
     return sorted(children,key=lambda f:f.name.casefold())
 
 
-def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None):
+def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None,rules=None):
     rows=[]; notes=[]; seen=set()
+    if rules is None: rules=getattr(index,"custom",())
     for top,root in pairs:
         try:
             ensure(top)
@@ -337,6 +338,12 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
                         elif include_files and (f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA):
                             sig=stamp(f)
                             match=index.lookup(f,sig,suggestion,existing_signature) if index else suggestion(f,sig)
+                            if match is not None and rules:
+                                folder,why,_=filing_rules.decide(f,sig,match,rules,sys.modules[__name__])
+                                if folder is None:
+                                    notes.append(str(f)+' | excluded by '+why)
+                                    continue
+                                match=folder,why
                             if match is not None:
                                 rows.append(Row(f,root,sig,*match,volume=uid))
                     except (ValueError,OSError) as e: notes.append(str(f)+' | '+str(e))
@@ -489,6 +496,7 @@ class App:
         self.duplicate_button=ttk.Button(f,text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
         self.duplicate_button.pack(side='left',padx=(0,6))
         button(f,'Transfer folder…',self.drive_folder)
+        button(f,'Rules…',self.edit_rules)
         f=band()
         self.query=tk.StringVar(); self.mode=tk.StringVar(value='All')
         ttk.Entry(f,textvariable=self.query,width=26).pack(side='left',padx=(0,6))
@@ -624,6 +632,14 @@ class App:
         if not all(r.parent.is_dir() for r in ROOTS): return messagebox.showerror('Drive missing','Connect both C: and D: first.')
         if messagebox.askyesno('Create folders?',f'Confirm D: is your archive drive. Create or check {len(DIRS)} folders per drive in C:\\Library and D:\\Library? No files will be sorted.'):
             self.work(lambda:setup(ROOTS))
+    def edit_rules(self):
+        def saved(name):
+            self.rows=[]
+            self.mode.set('All')
+            self.query.set('')
+            self.status.set(f'Active preset · {name}. Run Preview sort to see its suggestions.')
+        rule_editor.Editor(self.w,logdir(),self.paths,sys.modules[__name__],saved)
+
     def preview(self):
         if not self.paths: return messagebox.showinfo('Sources','Add a folder to scan.')
         self.mode.set('All'); self.query.set('')
@@ -640,9 +656,10 @@ class App:
             storage.capacities(logdir(),index.mounts,int(time.time()),notes)
             self.rows=rows
             with newlog('preview') as out:
+                record(out,preset=index.preset)
                 for n in notes: record(out,excluded=n)
                 for r in rows: record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason)
-            return f'{index.new} new, {index.changed} changed, {index.cached} cached, {index.filed} already filed, {offline} offline sources. {len(notes)} notes in Reports.'
+            return f'{index.preset} · {index.new} new, {index.changed} changed, {index.cached} cached, {index.filed} already filed, {offline} offline sources. {len(notes)} notes in Reports.'
         self.work(task)
     def show(self,*_):
         if self.busy: return
