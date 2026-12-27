@@ -37,6 +37,16 @@ FIRST PASS
    a drive mid-run. Failed copies can leave a partial file. Inspect errors
    before retrying. There is no automatic deletion or duplicate cleanup.
 
+OFFLINE SEARCH
+Open Drives & archives and choose Index folder to inventory an existing
+archive. Select a drive and use Name drive for a local nickname. Search
+by words, extensions, dates, minimum MiB, availability or drive. Results
+include preview metadata and recorded transfers. Refresh drives when
+reconnecting. Reindex selected folder after moving files outside the app.
+Online means the drive is present. Show in folder rechecks file metadata.
+The index retains paths locally, including after a drive is unplugged.
+See README.md section 01.09.
+
 STORAGE DASHBOARD
 Open Storage and select a drive. Preview and Storage save one capacity
 sample per day. Whole-drive usage includes more than the selected files.

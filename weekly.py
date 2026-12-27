@@ -2,6 +2,8 @@
 from contextlib import closing
 from itertools import chain
 from pathlib import Path
+import archive_index
+import time
 import hashlib
 import json
 
@@ -54,6 +56,7 @@ class Index:
         self.full = full
         self.cached = self.new = self.changed = self.filed = 0
         self.pending = []
+        self.observed = []
         self.mounts = volumes.online()
         self.by_root = {root:uid for uid,root in self.mounts.items()}
         here = Path(__file__).parent
@@ -62,12 +65,15 @@ class Index:
 
     def __enter__(self):
         self.db = receipts.connect(self.directory)
+        archive_index.sync(self.db)
         volumes.remember(self.db,self.mounts)
         return self
 
     def flush(self):
         with self.db:
             self.db.executemany('INSERT OR REPLACE INTO scans VALUES(?,?,?,?,?,?)',self.pending)
+            self.db.executemany(archive_index.UPSERT,self.observed)
+        self.observed.clear()
         self.pending.clear()
 
     def __exit__(self,typ,exc,tb):
@@ -82,6 +88,8 @@ class Index:
         if uid is None:
             raise ValueError('Unknown or ambiguous volume')
         rel = str(path.relative_to(root))
+        self.observed.append(archive_index.record(uid,rel,signature,int(time.time()),"Preview"))
+        if len(self.observed)>=500: self.flush()
         sig = json.dumps(signature)
         if not self.full:
             copies = self.db.execute("""SELECT dst_vol,dst_rel,signature FROM locations

@@ -14,6 +14,31 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
 
+## 01.09 · Offline archive search
+
+Open **Drives & archives**. The catalog is local. You can search a disconnected drive without reconnecting it.
+
+| How files enter the catalog | What updates |
+| --- | --- |
+| **Preview sort** | Adds or refreshes eligible observations in selected sources, including unchanged files omitted from the weekly results. |
+| **Transfer receipts** | Imports completed destinations, including whole-folder transfers. Search by destination, original path or batch. Undo updates the recorded locations when you reopen or refresh the index. |
+| **Index folder…** | Inventories regular files of any extension in a chosen archive, including RAW, Blender, sidecars and unknown formats. This is separate from weekly scan rules and never makes files eligible for transfers. |
+
+### Find a file on an unplugged drive
+
+1. With the drive connected, choose **Index folder…** and select the archive folder. Choose its volume in the **All drives** filter and use **Name drive…** to give it a local nickname such as *Camera archive 2*. This does not rename the Windows volume.
+2. After disconnecting it, click **Refresh drives**. Enter space-separated words such as `session sunset`, extensions such as `cr3, jpg`, and choose **Offline**. All words must match. Extensions are alternatives. Set an optional minimum in MiB or inclusive local modification dates in `YYYY-MM-DD` format.
+3. Click **Search**. Sort by name, size, modification time or recorded time. Use **Next** and **Previous** for pages of 100 results. Select a row to see the stored path, drive identity, last sighting and receipt batch where available.
+4. Reconnect the named volume and **Refresh drives**. **Show in folder** checks volume identity and file metadata before opening its parent directory. **Copy path** can return a historical drive letter while offline. Verify the volume before using the path.
+
+### Keep metadata current
+
+**Online** describes the drive, not the current existence of every file. Reindex a saved folder after changes outside Library Sorter. A successful reindex marks paths no longer observed under that folder as **Missing**. A rename appears as a missing old path and a new path. **History** includes missing paths. Each path holds its latest metadata, not a version history. Weekly previews do not reconcile deletions.
+
+Reindexing updates one folder at a time. Cancellation, a missing root, an access error or a detected drive change before commit leaves its previous snapshot available. Protected, linked, hidden, offline, temporary and common synced or system entries can be excluded. Indexing never reads file contents or computes new hashes. Project protections still apply when sorting.
+
+The catalog stores private filenames, relative paths, dates, sizes, volume identities, nicknames and file signatures in `history.sqlite3`. No separate service or scheduled crawl runs. Index only folders whose metadata you want to retain. Removing a weekly source does not erase its catalog records. Do not share the database.
+
 ## 01.08 · Visual storage dashboard
 
 ![Sample storage dashboard showing capacity, archive review, duplicate bytes, file categories and the history chart](dashboard-example.svg)
@@ -106,9 +131,7 @@ Select folders once with **Add folder** and **Remove**. The list persists, inclu
 
 Use **Full preview** to include filed copies and bypass classification reuse. Neither preview hashes file contents. Edits that preserve every checked metadata field can go unnoticed. Transfers and undo still check SHA-256. When an older copy predates the index, review it once. A same-name identical destination is recorded on the next copy attempt without rewriting it or making it eligible for undo.
 
-## Drives and archives
-
-**Drives & archives** shows volume IDs, last seen times and mount points. Search the last recorded source or destination paths and batch names, including offline drives. Use **Search / refresh** after reconnecting. Up to 500 recent matches appear. Online indicates a detected volume. The catalog records completed transfers since this feature was installed and does not check current file existence or crawl unrelated archives.
+## Volume identification
 
 Windows drive-letter roots are matched by volume GUID and filesystem serial on this computer. A drive can return under a new letter. Reformatting or using another computer can change this identity. Only local fixed and removable lettered volumes are supported. The separate **Create Library folders** command still explicitly targets C: and D:. Normal filing creates needed folders under the selected volume's Library on demand.
 

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
+import archive_browser
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
@@ -565,29 +566,8 @@ class App:
             self.mode.set('Checked' if batch.chosen else 'All')
         selection.TransferPicker(self.w,batch,changed)
     def archives(self):
-        box=tk.Toplevel(self.w); box.title('Drives and archives'); box.transient(self.w)
-        q=tk.StringVar()
-        bar=ttk.Frame(box); bar.pack(fill='x',padx=12,pady=8)
-        ttk.Label(bar,text='Search recorded paths').pack(side='left')
-        search=ttk.Entry(bar,textvariable=q,width=42); search.pack(side='left',padx=8)
-        view=tk.Text(box,width=100,height=24,wrap='word')
-        view.pack(fill='both',expand=True,padx=12,pady=6)
-        def refresh(*_):
-            drives,mounts,results=weekly.catalog(logdir(),q.get())
-            view.config(state='normal'); view.delete('1.0','end')
-            for d in drives:
-                uid=d['uid']
-                status=str(mounts[uid]) if uid in mounts else 'Offline, last mounted at '+d['mount']
-                seen=time.strftime('%Y-%m-%d %H:%M',time.localtime(d['seen']))
-                view.insert('end',f'{uid}   {status}   Seen {seen}\n')
-            view.insert('end','\nLast recorded locations, up to 500 matches. Online means drive detected, file not rechecked.\n\n')
-            for uid,path,batch in results:
-                state='Online' if uid in mounts else 'Offline'
-                view.insert('end',f'{state} [{uid[-8:]}]   {path}\n{batch}\n\n')
-            view.config(state='disabled')
-        ttk.Button(bar,text='Search / refresh',command=refresh).pack(side='left')
-        search.bind('<Return>',refresh); refresh()
-        box.grab_set()
+        archive_browser.Browser(self.w,logdir(),sys.modules[__name__])
+
     def storage_overview(self):
         if self.busy: return
         cancel=threading.Event()
