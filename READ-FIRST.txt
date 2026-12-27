@@ -1,0 +1,68 @@
+LIBRARY  /  Windows 11 document sorter
+=====================================
+
+Extract the entire ZIP to a local folder. Keep the files together.
+Double-click Start.cmd as your normal Windows user. Requires Python 3.10+
+with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
+Python from https://www.python.org/downloads/windows/ with the launcher
+and Tcl/Tk selected. This program runs locally and sends no data.
+
+FIRST PASS
+1. Confirm D: is your intended archive disk. Create Library folders sets up
+   the same structure on both drives. Optional for preview. This button
+   creates missing folders and logs the results. No existing files change.
+2. Check the source list. Remove selected takes a folder off the list only.
+   Try Downloads by itself first. Add any other local C: or D: document
+   folders you want scanned. Subfolders are included. If permissions stop
+   setup, check write access to C:\Library and D:\Library.
+3. Preview sort creates a local report. Select a filename to see both paths.
+   Search by name, source path, category or reason in the box beside All.
+   Ready is a suggestion. Review has no automatic destination. Highlight
+   document names (Ctrl or Shift for multiple), then Assign selected to
+   choose one folder for the group. This also checks those rows.
+4. Click the first column or press Space on selected rows. Check visible
+   matches marks all Ready rows in your current filter. Checks persist
+   across filters. Use Checked and clear the search to inspect the batch.
+5. Choose ONE action. Confirm only after checking the paths.
+   COPY is the recommended first test on a handful of files. It uses
+   extra space on the SAME drive and compares SHA-256 hashes. Originals
+   stay put. This is not a backup. Repeating the scan still sees originals.
+   MOVE relocates the originals on the SAME drive. Use it instead of Copy
+   only after making an independent backup and closing apps. Existing
+   shortcuts, links and references can break. Undo session moves is
+   available only until you exit. It skips changed files and occupied paths.
+   You cannot move over a copy. Both actions skip occupied filenames.
+   If you copied a test batch, leave those originals in place for review.
+6. Filter Results. Open Reports for paths, skips or errors. Do not disconnect
+   a drive mid-run. Failed copies can leave a partial file. Inspect errors
+   before retrying. There is no automatic deletion or duplicate cleanup.
+
+SCOPE
+Defaults when present: local Desktop, Downloads, Documents, D:\Coursework,
+D:\Acme Studios, D:\Freelance, and each Library\00_Inbox. After creating new
+Inboxes, restart to include them automatically. Use Add folder for alternate
+locations. No automatic migration from C to D. No folder synchronization.
+Rerun Preview after adding files. No background service or scheduled jobs.
+
+File types: PDF, DOC/DOCX, ODT, RTF, TXT, XLS/XLSX, ODS, PPT/PPTX, ODP,
+CSV, TSV, MD, Pages, Numbers and EPUB. No photo or video
+imports. No OCR or document content analysis. Names and parent folders
+guide suggestions. Course terms reflect a fictional City College schedule and
+may need manual correction. Examples include PHYS 105 for Fall 2026
+and CS 102 for Spring 2027. MATH 202 requires an explicit matching term.
+Only some categories have automatic matches. All are available manually.
+
+Do not select live project, app, cloud-sync, backup or sensitive folders.
+Common project markers, system folders, cloud names, hidden, encrypted,
+linked and offline entries are excluded where detected. A code or project
+marker can exclude the entire containing folder. Check preview reports.
+These checks cannot detect every project, private file or sync provider.
+Choose narrower document-only folders if necessary. Avoid shared devices
+or shared Library folders for private documents. A copy can inherit its
+new parent folder's access permissions.
+
+Reports are local JSON Lines text files in %LOCALAPPDATA%\LibrarySorter\Reports.
+Each line is one record. They include private filenames and paths. Use
+Notepad to read them. Do not share unredacted logs. Moves log planned
+and completed paths for manual recovery after closing. If a run stops,
+check both locations before taking action.

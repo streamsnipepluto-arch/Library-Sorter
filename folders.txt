@@ -1,0 +1,17 @@
+00_Inbox|Downloads|Imports|Transfers|Unsorted
+01_Personal|01_Identity|02_Health|03_Fitness|04_Finances|05_Travel|06_Vehicles|07_Housing|08_Career|09_Goals|10_Journals
+01_Personal/08_Career|Resume|Applications|Portfolio
+02_Education|01_High School|02_City College|03_State University|04_Independent Studies|05_Certifications|06_Research|07_Academic Records
+02_Education/02_City College|2025_Fall|2026_Spring|2026_Fall|2027_Spring
+02_Education/02_City College/2026_Fall|CS_101|MATH_201|PHYS_105|MATH_202
+02_Education/02_City College/2027_Spring|CS_102|CS_103|PHYS_106|MATH_202
+03_Business|01_Acme Studios|02_SideProject|03_Freelance|04_Ventures
+03_Business/01_Acme Studios|01_Administration|02_Financial|03_Manufacturing|04_Products|05_Website|06_Marketing|07_Photography|08_Videography|09_Branding|10_Clients|11_Projects
+04_Development|01_Repositories|02_Applications|03_Automation|04_Websites|05_Game Development|06_Experiments|07_Databases|08_Documentation|09_Snippets
+05_Media|01_Photography|02_Videography|03_Screenshots|04_Screen Recordings|05_Audio|06_Music|07_Movies|08_Television|09_Memories|10_Original Imports
+05_Media/10_Original Imports|Phone|Camera|Action Camera|Pocket Camera|Other
+06_Creative|01_Photography Projects|02_Video Projects|03_Graphic Design|04_3D Modeling|05_3D Printing|06_Animation|07_VFX|08_Audio Production|09_Writing|10_Concepts
+07_Collections|01_Pokemon|02_Yu-Gi-Oh|03_Collectibles|04_Memorabilia|05_Inventory|06_Receipts|07_Valuations
+08_Resources|01_Books|02_Manuals|03_Templates|04_Fonts|05_Textures|06_3D Assets|07_Sound Effects|08_Stock Footage|09_Reference Images|10_Software Installers|11_Datasets
+09_Administration|01_Device Records|02_Software Licenses|03_System Configurations|04_Backup Reports|05_Storage Audits|06_Automation Logs|07_Organization|08_Procedures
+99_Legacy|Previous Computers|Previous Phones|Old Directory Structures|Pending Review
