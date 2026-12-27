@@ -295,7 +295,7 @@ def selectable_children(p):
     return sorted(children,key=lambda f:f.name.casefold())
 
 
-def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None,rules=None):
+def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None,rules=None,coverage=None):
     rows=[]; notes=[]; seen=set()
     if rules is None: rules=getattr(index,"custom",())
     for top,root in pairs:
@@ -326,6 +326,7 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
                 reason=project_reason(entries)
                 if reason:
                     notes.append(str(p)+' | '+reason); continue
+                if coverage is not None: coverage[uid,p]=len(entries)
                 include_files=not scope or scope.included(uid,p.relative_to(p.anchor))
                 for f in entries:
                     duplicates.checkpoint(cancel)
@@ -666,11 +667,11 @@ class App(desktop.Workspace):
                     record(out,source=r.src,target=r.dst,result=r.result,detail=r.reason)
             return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
         self.work(task)
-    def drive_folder(self,paths=(),uid=None):
+    def drive_folder(self,paths=(),uid=None,**options):
         if self.busy or self.w.grab_current() is not None:
             return
         try:
-            transfer_plan.Planner(self.w,sys.modules[__name__],self.approved_route,paths,uid)
+            transfer_plan.Planner(self.w,sys.modules[__name__],self.approved_route,paths,uid,**options)
         except (OSError,ValueError) as ex:
             messagebox.showerror('Cannot start plan',str(ex))
 

@@ -98,6 +98,24 @@ class Desktop(unittest.TestCase):
         again=dashboard.Dashboard(self.w,snap,None,host=host)
         again.drive.current.assert_any_call(1)
 
+    def test_advice_reviews_without_starting_transfer(self):
+        host=self.app.storage_body
+        host.plan_transfer=MagicMock()
+        root=Path('A/Film')
+        other=storage.Reading('2026-01-01',4<<30,1<<30,3<<30,1767225600)
+        snap=storage.Snapshot(other.measured,{'a':'A','b':'B'},{'a':Path('A'),'b':Path('B')},
+                              {'b':[other]},[],[],None,projects=(('a',root,1234,other.measured),))
+        view=dashboard.Dashboard(self.w,snap,None,host=host)
+        view.advice.tree.selection.return_value=('0',)
+        view.display('advice')
+        view.toggle()
+        view.toggle()
+        self.assertEqual(view.previous,'advice')
+        host.plan_transfer.assert_not_called()
+        view.advice.open()
+        host.plan_transfer.assert_called_once_with([root],'a',suggested='b',force_copy=True)
+        view.advice.canvas.create_rectangle.assert_called()
+
     def test_constellation_switch_and_offline(self):
         row=sorter.Row(Path('A/Media/image.jpg'),Path('Library'),(1,2,120,0),'','',True,volume='a')
         snap=storage.Snapshot(1700000000,{'a':'A','b':'B'},{'a':Path('A')},{},[row],[],None)

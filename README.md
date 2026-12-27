@@ -4,6 +4,22 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.07 · Intelligent Storage Recommendations
+
+Open **Storage → Refresh storage → Recommendations**. Choose a source volume and age. Select a row to see the evidence and projected destination space. The list shows up to 100 entries per category, largest first. Each estimate assumes that one suggestion runs alone. Estimates may overlap.
+
+![Example of routing an older shoot to a second drive with 384 GiB left](recommendations-example.svg)
+
+*Illustration with sample data and the [destination bar renderer](recommendations.py).*
+
+- **Archive** uses the selected folders and the 6, 12 or 24 month cutoff. Every entry must be accounted for by an eligible, nonempty file old enough by modification date or a fully covered subfolder. Skipped entries prevent a parent recommendation. Eligible siblings can still appear. Age alone cannot tell you whether a file is still needed.
+- **Project** uses metadata from **Archives → Index folder** on connected drives, including folders outside your weekly selection. Nested project and companion file markers roll up to the outermost indexed project folder. Sizes may be incomplete or stale. Reindex before planning and check external links. These plans allow copying only.
+- **Duplicates** uses the latest complete local SHA-256 report. It lists groups involving the selected volume. Extra bytes represent all reported copies beyond one, including intentional backups on other drives. **Review duplicates** opens Duplicates. Run **Find duplicates** again to verify current matches. No files are deleted.
+
+**Review plan** opens the existing planner. Choose a parent on the suggested drive, preview the full current inventory and approve explicitly. The suggestion uses the other online volume with the most free space measured during refresh and keeps a 1 GiB reserve. For a different drive, start a new plan from Transfers. With no suitable destination, planning from that row is disabled.
+
+A copy frees no source space. Move estimates use logical file sizes. The planner rechecks drive identities, capacity and project protection. Review any newly added files and confirm an independent backup before moving. Approved transfers use the existing verification, receipts and Recovery workflow.
+
 ## 02.06 · Live Transfer Visualization
 
 Start an approved folder plan from **Transfers** or resume a saved job from **Recovery**. The live panel opens automatically. It covers cross-drive folder transfers, including multi-folder plans. Weekly filing and the separate **Copy project** command keep their existing progress indicators.

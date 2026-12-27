@@ -3,6 +3,7 @@ from datetime import date,datetime
 import tkinter as tk
 from tkinter import ttk
 import storage
+import recommendations
 import hologram
 import drive_map
 import constellation
@@ -130,12 +131,12 @@ class Dashboard:
             combo.bind('<<ComboboxSelected>>',self.update)
             return combo
         labels=[f"{snapshot.drives[u]}   {u[-8:]}   {'Online' if u in snapshot.mounts else 'Offline'}" for u in self.uids]
-        self.drive=choose(labels or ['No local volume'],26)
+        self.drive=choose(labels or ['No local volume'],23)
         previous=getattr(host,'selected_volume',None)
         if previous in self.uids:
             self.drive.current(self.uids.index(previous))
-        self.days=choose(['90 days','30 days','365 days'],11)
-        self.months=choose(['12 months','6 months','24 months'],12)
+        self.days=choose(['90 days','30 days','365 days'],9)
+        self.months=choose(['12 months','6 months','24 months'],10)
         def reload():
             self.box.destroy()
             refresh()
@@ -146,6 +147,8 @@ class Dashboard:
         self.back.pack(side='right',padx=4)
         self.explorer=hologram.Explorer(box,self.show_report)
         planner=getattr(host,'plan_transfer',None)
+        self.advice=recommendations.View(box,planner,getattr(host,'review_duplicates',None))
+        ttk.Button(head,text='Recommendations',command=lambda:self.display('advice')).pack(side='right')
         self.graph=constellation.Explorer(box,getattr(host,'layout_directory',None),planner)
         self.scene=drive_map.Map(box,snapshot,self.uids,self.choose_drive,lambda:self.display('rings'),self.browse,planner)
         self.reports=box=ttk.Frame(self.box)
@@ -195,15 +198,16 @@ class Dashboard:
         self.update()
 
     def display(self,name):
-        panels={'folders':self.graph.frame,'map':self.scene.frame,'rings':self.explorer.frame,'reports':self.reports}
+        panels={'advice':self.advice.frame,'folders':self.graph.frame,'map':self.scene.frame,'rings':self.explorer.frame,'reports':self.reports}
         for panel in panels.values():
             panel.pack_forget()
         panels[name].pack(fill='both',expand=True)
+        if name=='advice': self.advice.load(self.data,self.uid,self.stats,self.age)
         self.reporting=name=='reports'
         if not self.reporting:
             self.previous=name
         self.back.configure(state='disabled' if name=='map' else 'normal')
-        self.switch.configure(text={'rings':'←  Rings','folders':'←  Folders','map':'←  Map'}[self.previous]
+        self.switch.configure(text={'advice':'←  Advice','rings':'←  Rings','folders':'←  Folders','map':'←  Map'}[self.previous]
                               if self.reporting else 'Reports  →')
 
     def toggle(self):
@@ -231,6 +235,7 @@ class Dashboard:
             self.host.selected_volume=self.uid
         self.age=int(self.months.get().split()[0])
         self.stats=storage.breakdown(self.data.rows,self.uid,self.data.measured,self.age)
+        if self.previous=='advice': self.advice.load(self.data,self.uid,self.stats,self.age)
         self.series=storage.period(self.data.history.get(self.uid,[]),int(self.days.get().split()[0]))
         drive_changed=self.scene.uid!=self.uid
         self.scene.select(self.uid,self.stats)

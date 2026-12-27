@@ -7,10 +7,16 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.06 DESKTOP
+02.07 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+STORAGE RECOMMENDATIONS
+Refresh Storage and select Recommendations. Review one estimate at a time.
+Index creative projects in Archives and run Find duplicates before refreshing
+to include those reports. Project suggestions are copy-only. Review plan
+requires a destination parent, a fresh preview and approval.
 
 FIRST PASS
 1. Confirm D: is your intended archive disk. Create Library folders sets up

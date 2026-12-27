@@ -1,5 +1,5 @@
 """Read-only route inspection and an explicit handoff to verified folder transfers."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import sin, cos, tau
 from pathlib import Path
 import queue
@@ -55,6 +55,7 @@ class Route:
     source: object
     dest: object
     size: int
+    force_copy: bool = False
 
     @property
     def allowed(self):
@@ -62,7 +63,7 @@ class Route:
 
     @property
     def copy_only(self):
-        return any(p.copy_only for p in self.items)
+        return self.force_copy or any(p.copy_only for p in self.items)
 
     def remaining(self,move):
         # Logical sizes only. Sparse files and allocation units can change actual usage.
@@ -162,7 +163,8 @@ def draw(c,width,route,move):
 
 class Planner:
     """One modal editor. The background inspector never invokes Tk or a transfer."""
-    def __init__(self,parent,fs,submit,paths=(),uid=None):
+    def __init__(self,parent,fs,submit,paths=(),uid=None,*,suggested=None,force_copy=False):
+        self.suggested,self.force_copy = suggested,force_copy
         self.fs,self.submit = fs,submit
         self.sources = [endpoint(path,fs,uid) for path in paths]
         self.destination = self.route = None
@@ -246,12 +248,20 @@ class Planner:
                 'Select folders and a destination, then preview the route.',fill=CYAN)
 
     def pick(self,source):
-        path = filedialog.askdirectory(parent=self.box,mustexist=True,
+        expected = None if source else self.suggested
+        options = {}
+        if expected is not None:
+            root = volumes.online().get(expected)
+            if not root:
+                messagebox.showerror('Drive unavailable','Refresh Storage and select again.',parent=self.box)
+                return
+            options['initialdir'] = str(root)
+        path = filedialog.askdirectory(parent=self.box,mustexist=True,**options,
             title='Choose a complete source folder' if source else 'Choose the destination parent')
         if not path:
             return
         try:
-            point = endpoint(Path(path),self.fs)
+            point = endpoint(Path(path),self.fs,expected)
             if source:
                 validate([*self.sources,point],self.destination)
                 self.sources.append(point)
@@ -305,6 +315,7 @@ class Planner:
             self.paint()
             self.status.configure(text=result)
             return
+        if self.force_copy: result = replace(result,force_copy=True)
         self.route = result
         self.copy.configure(state='normal')
         self.moving.configure(state='disabled' if result.copy_only else 'normal')

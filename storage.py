@@ -8,6 +8,7 @@ import json
 import shutil
 import time
 
+import recommendations
 import creative
 import duplicates
 import receipts
@@ -34,6 +35,8 @@ class Snapshot:
     notes: list
     report: object
     names: dict = field(default_factory=dict)
+    coverage: dict = field(default_factory=dict)
+    projects: tuple = ()
 
 
 def capacities(directory, mounts, now, notes):
@@ -75,8 +78,14 @@ def last_report(directory):
                 if not all(type(header.get(k)) is int and header[k]>=0
                            for k in ('extra_bytes','groups','notes','candidates')): continue
                 if type(header.get('include_targets')) is not bool: continue
-                if sum(1 for _ in stream)!=header['groups']+header['notes']: continue
-                return dict(header,measured=int(path.stat().st_mtime))
+                matches=[]
+                count=0
+                for count,line in enumerate(stream,1):
+                    if count<=header['groups']:
+                        match=recommendations.duplicate(json.loads(line))
+                        if match: matches.append(match)
+                if count!=header['groups']+header['notes']: continue
+                return dict(header,measured=int(path.stat().st_mtime),matches=matches)
         except (ValueError,OSError,UnicodeError):
             continue
     return None
@@ -88,7 +97,8 @@ def collect(directory,paths,fs,progress,cancel=None):
     pairs=[(volumes.resolve(uid,rel,mounts),mounts[uid]/'Library')
            for uid,rel in paths if uid in mounts]
     progress('Reading selected file sizes and dates…')
-    rows,notes=fs.scan(pairs,progress,scope=selection.Scope.load(directory),mounts=mounts,cancel=cancel)
+    coverage={}
+    rows,notes=fs.scan(pairs,progress,scope=selection.Scope.load(directory),mounts=mounts,cancel=cancel,coverage=coverage)
     duplicates.checkpoint(cancel)
     for uid,rel in paths:
         if uid not in mounts: notes.append(f'{rel} | Offline source [{uid[-8:]}]')
@@ -101,7 +111,8 @@ def collect(directory,paths,fs,progress,cancel=None):
     with closing(receipts.connect(directory)) as db:
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='volume_names'").fetchone():
             names = dict(db.execute('SELECT uid,label FROM volume_names'))
-    return Snapshot(now,drives,mounts,history,rows,notes,last_report(directory),names)
+        projects=recommendations.indexed(db,mounts,cancel)
+    return Snapshot(now,drives,mounts,history,rows,notes,last_report(directory),names,coverage,projects)
 
 
 def category(path):

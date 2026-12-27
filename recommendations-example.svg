@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="348" viewBox="0 0 840 348"><rect width="840" height="348" rx="14" fill="#101925"/><g font-family="Segoe UI, DejaVu Sans, sans-serif">
+<text x="18" y="32" font-size="19" fill="#65dfc1" font-weight="bold">Storage    /    Recommendations</text>
+<text x="650" y="32" font-size="12" fill="#91b2cc" font-weight="bold">02.07    /    EXAMPLE</text>
+<text x="18" y="62" font-size="11" fill="#91b2cc" font-weight="bold">REVIEW</text>
+<text x="196" y="62" font-size="11" fill="#91b2cc" font-weight="bold">FOLDER OR FILE</text>
+<text x="476" y="62" font-size="11" fill="#91b2cc" font-weight="bold">ESTIMATE</text>
+<text x="650" y="62" font-size="11" fill="#91b2cc" font-weight="bold">DESTINATION</text>
+<rect x="8" y="75" width="824" height="34" fill="#174044"/>
+<text x="18" y="97" font-size="14" fill="#65dfc1" font-weight="bold">Archive</text>
+<text x="196" y="97" font-size="14" fill="#65dfc1" font-weight="bold">Coast shoot</text>
+<text x="476" y="97" font-size="14" fill="#65dfc1" font-weight="bold">128.00 GiB</text>
+<text x="650" y="97" font-size="14" fill="#65dfc1" font-weight="bold">E:/</text>
+<text x="18" y="132" font-size="14" fill="#edf3fb" font-weight="bold">Project</text>
+<text x="196" y="132" font-size="14" fill="#edf3fb" font-weight="bold">Helmet assembly</text>
+<text x="476" y="132" font-size="14" fill="#edf3fb" font-weight="bold">46.00 GiB</text>
+<text x="650" y="132" font-size="14" fill="#edf3fb" font-weight="bold">E:/</text>
+<text x="18" y="167" font-size="14" fill="#edf3fb" font-weight="bold">Duplicates</text>
+<text x="196" y="167" font-size="14" fill="#edf3fb" font-weight="bold">Camera A.mov</text>
+<text x="476" y="167" font-size="14" fill="#edf3fb" font-weight="bold">16.00 GiB</text>
+<text x="650" y="167" font-size="14" fill="#edf3fb" font-weight="bold">Review only</text>
+<text x="18" y="205" font-size="13" fill="#acc4d6" font-weight="bold">804 files   ·   Last modified ≥ 12 months ago. A verified move could free 128.00 GiB. Copy frees 0 B.</text>
+<text x="18" y="244" font-size="13" fill="#65dfc1" font-weight="bold">C:/    →    E:/     /     128.00 GiB</text>
+<text x="530" y="244" font-size="13" fill="#ffbf79" font-weight="bold">384.00 GiB free after transfer</text>
+<rect x="18" y="257" width="402.0" height="8" fill="#476986"/>
+<rect x="420.0" y="257" width="100.5" height="8" fill="#ffbf79"/>
+<rect x="520.5" y="257" width="301.5" height="8" fill="#1a494a"/>
+<text x="18" y="287" font-size="13" fill="#99bcde" font-weight="bold">Destination    /    Used</text>
+<text x="196" y="287" font-size="13" fill="#ffbf79" font-weight="bold">Proposed</text>
+<text x="300" y="287" font-size="13" fill="#65dfc1" font-weight="bold">Remaining   ·   Includes 1 GiB reserve</text>
+<text x="18" y="325" font-size="13" fill="#65dfc1" font-weight="bold">Review plan   →   Choose a parent folder on E:/ and preview the full inventory.</text>
+</g></svg>
