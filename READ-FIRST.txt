@@ -7,7 +7,7 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.01 DESKTOP
+02.02 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
@@ -62,12 +62,18 @@ See README.md section 01.09.
 STORAGE DASHBOARD
 Open Storage and select a drive. Preview and Storage save one capacity
 sample per day. Whole-drive usage includes more than the selected files.
-Drag the hologram to rotate or tilt. Adjust Layer spacing to separate rings.
+Click a drive core or choose a volume from the list. Use the arrows for
+more drives. Refresh storage after connecting or disconnecting disks.
+Links show connectivity at scan time. Pause links stops the animation.
+Expand scanned folders to explore eligible files. Folder sizes include
+subfolders. Press Enter on More to load more entries. Offline readings
+are historical. Use Archives for indexed offline paths.
+Choose Inspect rings, then drag to rotate or tilt. Adjust Layer spacing.
 Select a ring or numbered button. The rings measure whole-drive usage,
 leading type by scanned bytes and archive candidates by scanned file count.
 A dash means no measurement. Offline capacity is historical.
 Choose Reports for the charts, files, folders, archive review and history.
-Choose Hologram to return. Neither view changes your files.
+Choose All drives to return. Neither view changes your files.
 Archive age uses the modification date. Duplicates shows the last scan
 across its original scope. Run Find duplicates again to update it.
 No files are moved or removed by the dashboard.

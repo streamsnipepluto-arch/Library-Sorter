@@ -1,7 +1,7 @@
 """Capacity history and read-only summaries of the selected standalone files."""
 from collections import Counter, defaultdict
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 import calendar
 import json
@@ -33,6 +33,7 @@ class Snapshot:
     rows: list
     notes: list
     report: object
+    names: dict = field(default_factory=dict)
 
 
 def capacities(directory, mounts, now, notes):
@@ -96,7 +97,11 @@ def collect(directory,paths,fs,progress,cancel=None):
         raise ValueError('Connected volumes changed. Refresh the dashboard.')
     now=int(time.time())
     drives,history=capacities(directory,mounts,now,notes)
-    return Snapshot(now,drives,mounts,history,rows,notes,last_report(directory))
+    names = {}
+    with closing(receipts.connect(directory)) as db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='volume_names'").fetchone():
+            names = dict(db.execute('SELECT uid,label FROM volume_names'))
+    return Snapshot(now,drives,mounts,history,rows,notes,last_report(directory),names)
 
 
 def category(path):

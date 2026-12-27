@@ -4,9 +4,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.02 · Multi-Drive Holographic Explorer
+
+Press **Ctrl+2** to open Storage. Select a drive core or use the **Volume** list. The amber core is selected. Each arc shows the fraction of that whole volume in use. Core sizes are identical regardless of capacity. The map shows up to six volumes per page with arrows for additional pages.
+
+![Illustration of the multi-drive map and expandable folder tree](drive-map-example.svg)
+
+*Sample data. The drive cores use the [map renderer](drive_map.py). Windows controls and fonts may vary.*
+
+- **Refresh storage** updates the snapshot after connecting or removing a drive. Selection follows the volume ID across a drive-letter change within this window. Names set in Archives appear after refresh.
+- **Pause links** stops the animated connections between online volumes. They indicate which drives were connected at scan time. They provide no evidence of a transfer or backup.
+- **Offline** means the last recorded letter and any capacity reading are historical. The inspector dates the last known reading. A dash means capacity is unavailable. Search **Archives** for previously indexed offline paths.
+- **Scanned folders** includes eligible source files only. Expand a folder to see nested folders and files. Folder totals include descendants, so adding a parent to its children double-counts them. The Largest folders report still uses direct files only. Double-click **More…** or select it and press Enter for another 100 entries.
+- **Inspect rings** opens the focused view below. **Reports** opens charts and tables. **All drives** returns to the map. Browsing uses snapshot metadata, leaves transfer checks intact and cannot start a file operation.
+
 ## 02.01 · Holographic Storage Engine
 
-Open **Storage** with **Ctrl+2** and choose a volume. Drag horizontally to rotate the rings and vertically to tilt them. Adjust **Layer spacing** to reveal overlapping surfaces. Select a ring or its numbered button to highlight it in amber. **Reset view** restores the initial camera and selection.
+Open **Storage** with **Ctrl+2** and choose a volume, then **Inspect rings**. Drag horizontally to rotate the rings and vertically to tilt them. Adjust **Layer spacing** to reveal overlapping surfaces. Select a ring or its numbered button to highlight it in amber. **Reset view** restores the initial camera and selection.
 
 ![Storage explorer illustration with sample data](hologram-example.svg)
 
@@ -22,7 +36,7 @@ Each ring uses a separate scale. Read the illuminated fraction of its circumfere
 
 A dash means the measurement is unavailable. Disconnected drives retain their last known capacity and date when recorded. Reconnect and refresh to measure files. The scan covers eligible source folders only. Review scan notes for missing or excluded paths. No ring selection changes transfer checks or moves files.
 
-Use **Reports** to see the charts, largest folders, duplicate summary and scan notes. **← Hologram** restores your viewing angle. The [renderer](hologram.py) projects the three layers onto Tk Canvas and runs locally without extra packages. It uses the same storage snapshot as the reports.
+Use **Reports** to see the charts, largest folders, duplicate summary and scan notes. **← Rings** restores your viewing angle. The [renderer](hologram.py) projects the three layers onto Tk Canvas and runs locally without extra packages. It uses the same storage snapshot as the reports.
 
 ## 02.00 · Desktop workspace
 

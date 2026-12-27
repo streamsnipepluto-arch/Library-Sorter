@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 import storage
 import hologram
+import drive_map
 from duplicates import size_text
 
 INK='#edf3fb'
@@ -109,6 +110,7 @@ def draw(c,width,series,live,online,stats,report,months):
 class Dashboard:
     def __init__(self,parent,snapshot,refresh,host=None):
         self.data=snapshot
+        self.host=host
         self.box=box=ttk.Frame(host) if host is not None else tk.Toplevel(parent)
         if host is not None: box.pack(fill='both',expand=True)
         if host is None:
@@ -128,6 +130,9 @@ class Dashboard:
             return combo
         labels=[f"{snapshot.drives[u]}   {u[-8:]}   {'Online' if u in snapshot.mounts else 'Offline'}" for u in self.uids]
         self.drive=choose(labels or ['No local volume'],26)
+        previous=getattr(host,'selected_volume',None)
+        if previous in self.uids:
+            self.drive.current(self.uids.index(previous))
         self.days=choose(['90 days','30 days','365 days'],11)
         self.months=choose(['12 months','6 months','24 months'],12)
         def reload():
@@ -136,9 +141,12 @@ class Dashboard:
         if host is None: ttk.Button(head,text='Refresh',command=reload).pack(side='right')
         self.switch=ttk.Button(head,text='Reports  →',command=self.toggle)
         self.switch.pack(side='right')
+        self.back=ttk.Button(head,text='All drives',command=lambda:self.display('map'))
+        self.back.pack(side='right',padx=4)
         self.explorer=hologram.Explorer(box,self.show_report)
-        self.explorer.frame.pack(fill='both',expand=True)
+        self.scene=drive_map.Map(box,snapshot,self.uids,self.choose_drive,lambda:self.display('rings'))
         self.reports=box=ttk.Frame(self.box)
+        self.previous='map'
         self.reporting=False
         self.chart=tk.Canvas(box,bg=BG,height=380,highlightthickness=0)
         box.bind('<Configure>',self.resize)
@@ -170,20 +178,29 @@ class Dashboard:
         pane.rowconfigure(0,weight=1)
         grid.bind('<<TreeviewSelect>>',self.selected)
         self.update()
+        self.display('map')
         if host is None:
             self.box.bind('<Escape>',lambda _:self.box.destroy())
             self.box.grab_set()
 
+    def choose_drive(self,uid):
+        self.drive.current(self.uids.index(uid))
+        self.update()
+
+    def display(self,name):
+        panels={'map':self.scene.frame,'rings':self.explorer.frame,'reports':self.reports}
+        for panel in panels.values():
+            panel.pack_forget()
+        panels[name].pack(fill='both',expand=True)
+        self.reporting=name=='reports'
+        if not self.reporting:
+            self.previous=name
+        self.back.configure(state='disabled' if name=='map' else 'normal')
+        self.switch.configure(text=('←  Rings' if self.previous=='rings' else '←  Map')
+                              if self.reporting else 'Reports  →')
+
     def toggle(self):
-        if self.reporting:
-            self.reports.pack_forget()
-            self.explorer.frame.pack(fill='both',expand=True)
-            self.switch.configure(text='Reports  →')
-        else:
-            self.explorer.frame.pack_forget()
-            self.reports.pack(fill='both',expand=True)
-            self.switch.configure(text='←  Hologram')
-        self.reporting=not self.reporting
+        self.display(self.previous if self.reporting else 'reports')
 
     def show_report(self,mode):
         self.mode.set(mode)
@@ -203,9 +220,12 @@ class Dashboard:
 
     def update(self,*_):
         self.uid=self.uids[self.drive.current()] if self.uids else None
+        if self.host is not None:
+            self.host.selected_volume=self.uid
         self.age=int(self.months.get().split()[0])
         self.stats=storage.breakdown(self.data.rows,self.uid,self.data.measured,self.age)
         self.series=storage.period(self.data.history.get(self.uid,[]),int(self.days.get().split()[0]))
+        self.scene.select(self.uid,self.stats)
         self.explorer.data=hologram.layers(self.data,self.uid,self.stats,self.age)
         self.explorer.select(self.explorer.active)
         self.paint(self.chart.winfo_width())

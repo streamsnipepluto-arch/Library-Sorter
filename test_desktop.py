@@ -78,6 +78,26 @@ class Desktop(unittest.TestCase):
         self.assertFalse(self.app.busy)
         self.app.storage_body.bind.assert_not_called()
 
+    def test_multi_drive_refresh_retains_volume_identity(self):
+        host=self.app.storage_body
+        snap=storage.Snapshot(1700000000,{'a':'C:/','b':'D:/'},{'a':Path('C:/'),'b':Path('D:/')},{},[],[],None)
+        view=dashboard.Dashboard(self.w,snap,None,host=host)
+        self.assertEqual(view.scene.uid,'a')
+        view.drive.current.return_value=1
+        view.choose_drive('b')
+        self.assertEqual(host.selected_volume,'b')
+        view.scene.open.opts['command']()
+        self.assertEqual(view.previous,'rings')
+        view.toggle()
+        view.toggle()
+        self.assertEqual(view.previous,'rings')
+        view.back.opts['command']()
+        self.assertEqual(view.previous,'map')
+        snap.drives['b']='Z:/'
+        snap.mounts['b']=Path('Z:/')
+        again=dashboard.Dashboard(self.w,snap,None,host=host)
+        again.drive.current.assert_any_call(1)
+
     def test_hologram_reports_round_trip(self):
         snap=storage.Snapshot(1700000000,{}, {}, {}, [], [],None)
         view=dashboard.Dashboard(self.w,snap,None,host=self.app.storage_body)
