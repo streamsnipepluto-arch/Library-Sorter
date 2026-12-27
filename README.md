@@ -14,6 +14,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
 
+## 01.05 · Find duplicates
+
+1. Choose source folders with **Scan folders…**. To trim a transfer, preview first and check the files you plan to copy or move.
+2. Click **Find duplicates…**. Choose **No** for the selected source trees alone. Choose **Yes** to also compare recorded destinations on connected drives, including previously filed projects outside the selected trees. **Cancel scan** stops the comparison without applying decisions.
+3. Expand a group to see its paths and transfer status. Filter by **Only groups spanning multiple volumes** to compare drives. A matching backup can be intentional.
+4. Select a file and choose **Uncheck others** to exclude its checked peers from the current transfer. Selecting a file outside the batch leaves that file untouched and unchecks all its checked peers. **Uncheck group** excludes the whole group. **Reset** clears all staged changes, including hidden groups. **Apply unchecks** only clears checkboxes. Review the main list before starting a transfer.
+
+The scan includes eligible files even if weekly preview normally hides them. Source exclusions and project safeguards still apply. Previously recorded destinations are optional, read-only comparison points. Disconnected volumes and unreadable files cannot establish a live match. Look in **Reports** for a private JSON Lines summary, hashes, paths and exclusions.
+
+The scanner groups nonempty files by byte length and computes fresh SHA-256 hashes only for shared sizes. It checks volume and file metadata around hashing and before reporting groups. Names and extensions may differ. It excludes linked files and counts overlapping paths once. Extra bytes are the logical size of all copies beyond one per group. This includes backups and does not predict actual free space. The scan never deletes files, moves them or changes receipts.
+
 ## 01.04 · Folder and file selection
 
 | Control | What it changes | How long it lasts |

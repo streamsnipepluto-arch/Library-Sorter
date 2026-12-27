@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import receipts, creative, volumes, weekly, selection
+import receipts, creative, volumes, weekly, selection, duplicates
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -98,10 +98,12 @@ def stamp(p):
     if unsafe(st) or not stat.S_ISREG(st.st_mode) or st.st_nlink!=1: raise ValueError('Linked, offline or protected file')
     return (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)
 
-def digest(p):
+def digest(p,cancel=None):
     h=hashlib.sha256()
     with p.open('rb') as f:
-        for block in iter(lambda:f.read(1048576),b''): h.update(block)
+        for block in iter(lambda:f.read(1048576),b''):
+            if cancel is not None: duplicates.checkpoint(cancel)
+            h.update(block)
     return h.digest()
 
 @dataclass
@@ -290,12 +292,13 @@ def selectable_children(p):
     return sorted(children,key=lambda f:f.name.casefold())
 
 
-def scan(pairs,progress=lambda msg:None,index=None,scope=None):
+def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None):
     rows=[]; notes=[]; seen=set()
     for top,root in pairs:
         try:
             ensure(top)
             uid=volumes.key(top)[0]
+            if mounts is not None and mounts.get(uid)!=Path(top.anchor): raise ValueError("Drive changed")
             if index and index.by_root.get(Path(top.anchor))!=uid: raise ValueError("Drive changed")
             if top==HERE or top==Path(top.anchor) or any(blocked(x) for x in top.parts[1:]) or (top.is_relative_to(root) and not top.is_relative_to(root/'00_Inbox')):
                 raise ValueError('Choose a local folder outside Library or its Inbox')
@@ -308,6 +311,7 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None):
             notes.append(str(top)+' | '+str(ex)); continue
         stack=[top]
         while stack:
+            duplicates.checkpoint(cancel)
             p=stack.pop()
             if p in seen: continue
             seen.add(p)
@@ -320,6 +324,7 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None):
                     notes.append(str(p)+' | '+reason); continue
                 include_files=not scope or scope.included(uid,p.relative_to(p.anchor))
                 for f in entries:
+                    duplicates.checkpoint(cancel)
                     try:
                         if f==HERE or f==root or f.name.startswith('~'): continue
                         st=f.lstat()
@@ -381,12 +386,40 @@ def logdir():
     p.mkdir(parents=True,exist_ok=True)
     return p
 
-def newlog(prefix):
-    return (logdir()/(prefix+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:6]+'.jsonl')).open('x',encoding='utf8')
+def newlog(prefix,directory=None):
+    return ((directory or logdir())/(prefix+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:6]+'.jsonl')).open('x',encoding='utf8')
 
 def record(log,**args):
     log.write(json.dumps(args,default=str,ensure_ascii=False)+'\n')
     log.flush()
+
+def duplicate_scan(paths,directory,include_targets,progress=lambda msg:None,cancel=None):
+    duplicates.checkpoint(cancel)
+    mounts=volumes.online()
+    offline={uid for uid,_ in paths if uid not in mounts}
+    pairs=[(volumes.resolve(uid,rel,mounts),mounts[uid]/'Library')
+           for uid,rel in paths if uid in mounts]
+    rows,notes=scan(pairs,progress,scope=selection.Scope.load(directory),mounts=mounts,cancel=cancel)
+    if include_targets:
+        files=duplicates.candidates(rows,directory,mounts,existing_signature,notes,offline,cancel)
+    else:
+        files=[duplicates.File(r.src,r.volume,r.sig) for r in rows]
+    hasher=digest if cancel is None else lambda path:digest(path,cancel)
+    groups=duplicates.compare(files,existing_signature,hasher,notes,progress,cancel)
+    duplicates.checkpoint(cancel)
+    excess=sum(g.excess for g in groups)
+    with newlog('duplicates',directory) as out:
+        record(out,candidates=len(files),groups=len(groups),extra_bytes=excess,
+               offline=sorted(offline),include_targets=include_targets,notes=len(notes))
+        for group in groups:
+            record(out,sha256=group.sha256,extra_bytes=group.excess,
+                   files=[dict(path=f.path,volume=f.uid,size=f.size,recorded=f.recorded)
+                          for f in group.files])
+        for note in notes: record(out,excluded=note)
+    summary=(f'{len(groups)} duplicate groups · {len(files):,} paths · {len(offline)} offline volumes · '
+             f'{len(notes)} exclusions or warnings. See Reports. Extra bytes count all but one file per group, including intentional backups.')
+    return groups,summary
+
 
 def setup(roots):
     count=0
@@ -447,6 +480,9 @@ class App:
         self.full=tk.BooleanVar(value=False)
         ttk.Checkbutton(f,text='Full preview (include filed copies)',variable=self.full).pack(side='left')
         button(f,'Choose files by folder…',self.pick_batch)
+        self.stop_scan=threading.Event()
+        self.duplicate_button=ttk.Button(f,text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
+        self.duplicate_button.pack(side='left',padx=(0,6))
         ttk.Label(f,text='Checks persist across filters.').pack(side='left')
         f=band()
         self.query=tk.StringVar(); self.mode=tk.StringVar(value='All')
@@ -545,18 +581,41 @@ class App:
         ttk.Button(bar,text='Search / refresh',command=refresh).pack(side='left')
         search.bind('<Return>',refresh); refresh()
         box.grab_set()
-    def work(self,fn):
+    def find_duplicates(self):
+        decision=messagebox.askyesnocancel('Compare duplicates',
+            'Also check previously recorded destinations on connected drives, including project copies outside the selected folders?\n\nYes includes recorded destinations. No compares selected sources only. This scan reads file contents and writes a local report. It does not change your files.',default='no')
+        if decision is None: return
+        paths=list(self.paths)
+        self.stop_scan.clear()
+        self.duplicate_button.configure(text='Cancel scan',command=self.stop_scan.set)
+        self.work(lambda:duplicate_scan(paths,logdir(),decision,self.progress,self.stop_scan),'duplicates')
+
+    def duplicate_review(self,result):
+        groups,summary=result
+        def updated():
+            self.query.set('')
+            self.mode.set('Checked' if any(r.checked for r in self.rows) else 'All')
+            self.show()
+        if groups:
+            duplicates.Review(self.w,groups,self.rows,summary,updated)
+        else:
+            messagebox.showinfo('Duplicate scan',summary)
+
+    def work(self,fn,event='done'):
         self.busy=True; self.status.set('Working...'); self.w.configure(cursor='watch')
         def worker():
-            try: self.events.put(('done',fn()))
+            try: self.events.put((event,fn()))
+            except duplicates.Cancelled: self.events.put(('done','Duplicate scan cancelled. Checks unchanged.'))
             except Exception as ex: self.events.put(('error',str(ex)))
         threading.Thread(target=worker).start()
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            self.status.set(msg)
+            self.status.set(msg[1] if k=='duplicates' else msg)
             if k=='progress': continue
+            self.duplicate_button.configure(text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
             self.busy=False; self.w.configure(cursor=''); self.show()
+            if k=='duplicates': self.duplicate_review(msg)
             if k=='error': messagebox.showerror('Operation stopped',msg)
         self.w.after(120,self.poll)
     def progress(self,msg): self.events.put(('progress',msg))

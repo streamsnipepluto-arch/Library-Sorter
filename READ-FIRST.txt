@@ -37,6 +37,13 @@ FIRST PASS
    a drive mid-run. Failed copies can leave a partial file. Inspect errors
    before retrying. There is no automatic deletion or duplicate cleanup.
 
+DUPLICATE REVIEW
+Find duplicates compares selected sources and optionally recorded targets.
+Preview and check your batch first to use Uncheck others or Uncheck group.
+Apply unchecks only removes checks. Intentional backups can match too.
+Nothing is deleted. Extra bytes count copies beyond one per group.
+Cancel scan to stop or use Reports to inspect results. See README.md.
+
 FOLDER AND FILE TREES
 Scan folders saves your weekly choices. Expand a branch with its arrow.
 Click Include or press Space. A dash means a mixed branch. To include
