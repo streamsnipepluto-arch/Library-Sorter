@@ -8,6 +8,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
+import dependency_map
 import drive_transfer as dt
 import volumes
 from duplicates import size_text
@@ -56,6 +57,7 @@ class Route:
     dest: object
     size: int
     force_copy: bool = False
+    nodes: tuple = ()
 
     @property
     def allowed(self):
@@ -95,7 +97,8 @@ def inspect(sources,dest,fs,directory):
         raise ValueError('Cannot measure volume capacity.')
     if any(endpoint(p.path,fs,p.uid)!=p for p in points):
         raise ValueError('Route changed during measurement. Preview again.')
-    return Route(tuple(plans),src,dst,total)
+    nodes=tuple(node for plan in plans for node in dependency_map.inspect(plan.source,plan.files,fs))
+    return Route(tuple(plans),src,dst,total,nodes=nodes)
 
 
 def execute(route,move,directory,fs,progress):
@@ -202,6 +205,7 @@ class Planner:
         self.summary.pack(side='left',padx=6)
         bottom = ttk.Frame(box)
         bottom.pack(side='bottom',fill='x',padx=14,pady=8)
+        self.links=button(bottom,'Dependency map',lambda:dependency_map.Viewer(self.box,self.route.nodes))
         button(bottom,'Cancel',box.destroy,'right')
         self.start = button(bottom,'Copy and verify',self.approve,'right',True)
         self.status = ttk.Label(box,wraplength=690,justify='left')
@@ -233,7 +237,7 @@ class Planner:
         self.files.delete(0,'end')
         self.summary.configure(text='Preview required')
         self.status.configure(text='Whole folders include files outside weekly selections. Review the inventory before approving.')
-        for b in [self.start,self.copy,self.moving]:
+        for b in [self.start,self.copy,self.moving,self.links]:
             b.configure(state='disabled')
         self.start.configure(text='Copy and verify')
         self.paint()
@@ -317,6 +321,9 @@ class Planner:
             return
         if self.force_copy: result = replace(result,force_copy=True)
         self.route = result
+        self.links.configure(state='normal' if result.nodes else 'disabled')
+        if result.nodes:
+            self.files.insert('end',dependency_map.summary(result.nodes))
         self.copy.configure(state='normal')
         self.moving.configure(state='disabled' if result.copy_only else 'normal')
         count = sum(len(p.files) for p in result.items)
@@ -350,7 +357,7 @@ class Planner:
                 'Verified originals will be removed.' if move else 'Originals stay in place.')
         if not self.route.allowed:
             note = 'Insufficient destination space including the 1 GiB reserve. '+note
-        self.status.configure(text=note+' Includes items outside weekly selections. Estimates use file sizes. Close editors and back up first. '
+        self.status.configure(text=(dependency_map.summary(self.route.nodes)+'\n' if self.route.nodes else '')+note+' Includes items outside weekly selections. Estimates use file sizes. Close editors and back up first. '
                               'External links may break. Each folder has its own receipt.')
         self.paint()
 

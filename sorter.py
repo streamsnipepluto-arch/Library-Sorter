@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
+import dependency_map
 import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
@@ -217,6 +218,13 @@ def project_plan(source,parent):
     if any(blocked(part) for part in source.parts[1:]+parent.parts[1:]):
         raise ValueError('Use local folders outside protected or synced paths')
     if os.path.lexists(target): raise ValueError('Project destination already exists. No merging.')
+    dirs,files=project_inventory(source,target,parent)
+    return target,dirs,files,(folder_id(parent),volumes.key(parent)[0],volumes.key(source)[0])
+
+
+def project_inventory(source,target,parent):
+    if source==Path(source.anchor) or any(blocked(part) for part in source.parts[1:]):
+        raise ValueError('Choose a local project folder outside protected or synced paths.')
     dirs=[]; files=[]; stack=[source]
     while stack:
         p=stack.pop()
@@ -229,7 +237,11 @@ def project_plan(source,parent):
             if stat.S_ISDIR(st.st_mode): stack.append(f)
             else: files.append(ProjectFile(f,target/f.relative_to(source),stamp(f),parent))
     if not files: raise ValueError('No files in project')
-    return target,dirs,files,(folder_id(parent),volumes.key(parent)[0],volumes.key(source)[0])
+    return dirs,files
+
+
+def project_links(src,files):
+    return dependency_map.inspect(src,{str(f.src.relative_to(src)):f.sig for f in files},sys.modules[__name__])
 
 
 def copy_project(source,parent,plan,progress=lambda msg:None):
@@ -541,7 +553,8 @@ class App(desktop.Workspace):
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            if k=='dashboard': self.status.set('Storage overview ready. Preview checks preserved.')
+            if k=='dependencies': self.status.set('Dependency scan finished. Review links before copying.')
+            elif k=='dashboard': self.status.set('Storage overview ready. Preview checks preserved.')
             else: self.status.set(msg[1] if k=='duplicates' else msg)
             if k=='progress': continue
             self.transfer_window=None
@@ -557,6 +570,13 @@ class App(desktop.Workspace):
             if k=='dashboard':
                 desktop.clear(self.storage_body)
                 dashboard.Dashboard(self.w,msg,self.storage_overview,host=self.storage_body)
+            if k=='dependencies':
+                src,parent,plan,nodes=msg
+                if nodes or plan is None:
+                    viewer=dependency_map.Viewer(self.w,nodes)
+                    self.w.wait_window(viewer.box)
+                if plan is not None:
+                    self.confirm_project(src,parent,plan)
             if k=='error': messagebox.showerror('Operation stopped',msg)
         self.w.after(120,self.poll)
     def progress(self,msg): self.events.put(('progress',msg))
@@ -685,14 +705,27 @@ class App(desktop.Workspace):
         self.start_transfer(lambda progress:transfer_plan.execute(
             route,move,logdir(),sys.modules[__name__],progress))
 
+    def dependencies(self):
+        path=filedialog.askdirectory(title='Inspect a complete project folder',mustexist=True)
+        if path:
+            src=Path(path)
+            def scan_links():
+                _,files=project_inventory(src,src,src.parent)
+                return src,None,None,project_links(src,files)
+            self.work(scan_links,'dependencies')
+
     def project(self):
         src=filedialog.askdirectory(title='Choose the complete project folder',mustexist=True)
         if not src: return
         dest=filedialog.askdirectory(title='Choose a parent folder for the new copy',mustexist=True)
         if not dest: return
         src,parent=Path(src),Path(dest)
-        try: plan=project_plan(src,parent)
-        except (ValueError,OSError) as ex: return messagebox.showerror('Cannot copy project',str(ex))
+        def preview_project():
+            plan=project_plan(src,parent)
+            return src,parent,plan,project_links(src,plan[2])
+        self.work(preview_project,'dependencies')
+
+    def confirm_project(self,src,parent,plan):
         target,dirs,files,parent_id=plan
         if messagebox.askyesno('Copy entire project?',f'{src}\n→ {target}\n\n{len(files)} files, {len(dirs)} folders, {sum(f.sig[2] for f in files)/1048576:,.1f} MiB. Includes all file types. Close editing apps first. External links and absolute paths are not rewritten. Keep the original.',default='no'):
             self.work(lambda:copy_project(src,parent,plan,self.progress))

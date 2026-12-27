@@ -220,6 +220,16 @@ class FolderTransfer(unittest.TestCase):
             tp.execute(route,False,self.logs,s,lambda _:None)
         self.assertFalse(list(self.b.iterdir()))
 
+    def test_missing_link_keeps_transfer_copy_only(self):
+        (self.source/'helmet.obj').write_text('mtllib lost.mtl')
+        route=self.route()
+        self.assertEqual(route.nodes[0].links[0].state,'Missing')
+        self.assertTrue(route.copy_only)
+        with self.assertRaises(ValueError):
+            tp.execute(route,True,self.logs,s,lambda _:None)
+        self.assertFalse(list(self.b.iterdir()))
+        self.assertFalse(list(self.logs.iterdir()))
+
     def test_protected_folder_locks_plan_to_copy(self):
         (self.source/'model.blend').write_bytes(b'project')
         route=self.route()

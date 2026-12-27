@@ -4,6 +4,27 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.09 · Project Dependency Visualizer
+
+Open **Transfers → Dependency map** and select a complete project folder. No destination is required. Choose a source file, then click a node or select a row. The map shows eight links at a time. Selecting a later row reveals its group. **Follow link** opens another recognized source within the map, such as an OBJ file’s material library.
+
+![Example of a helmet model with a missing decal and an external visor texture](dependency-map-example.svg)
+
+*Illustration using the [map renderer](dependency_map.py) and sample references.*
+
+| Status | Meaning |
+| --- | --- |
+| Included | The relative path matches a file in the selected folder inventory. |
+| Missing | The referenced relative path was absent from that inventory. Check the path in the editor. |
+| External | The reference uses an absolute path, URI or a path leaving the folder. It may depend on the original location. |
+| Unchecked | The path or directive needs manual review. |
+
+The reader checks glTF JSON image and buffer URIs, simple OBJ material and MTL texture directives, REAPER FILE entries and Final Cut Pro XML asset and media URLs. Embedded glTF data URIs are skipped. Uncompressed Blender files get a limited search for relative path strings. Treat those as hints, including any apparent missing files. Recognized unsupported formats, compressed Blender files, changed files and read failures get source notes. Nearby assets alone do not establish links.
+
+**Before copying**, review the source notes as well as the colored links. Copy project opens the viewer for recognized files before asking for confirmation. In the cross-drive planner, preview the route and open **Dependency map**. Each source folder is checked separately. A link between two selected folders still counts as external. Project protections remain copy-only. The map cannot prove that a project is self-contained. Verify the copy in its editor before relying on it.
+
+The scan uses the existing local project inventory safeguards and reads only inventoried project sources. It never follows external references, loads URLs, executes project code or rewrites paths. Limits are 8 MiB per source, 64 MiB of source bytes per folder scan and 1,000 distinct references per source. No dependency database is created.
+
 ## 02.08 · Storage Time Machine
 
 Open **Storage → Refresh storage → Time Machine**. Choose a drive and a 30, 90 or 365 day window. Drag across the chart or use **Earlier**, **Later** and **Latest**. The amber marker snaps to a recorded day. The dim line shows later readings. Gaps between points have no measurements.

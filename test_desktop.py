@@ -98,6 +98,18 @@ class Desktop(unittest.TestCase):
         again=dashboard.Dashboard(self.w,snap,None,host=host)
         again.drive.current.assert_any_call(1)
 
+    def test_dependency_viewer_navigation(self):
+        import dependency_map as dm
+        p=Path('Studio/ship.obj')
+        q=p.with_suffix('.mtl')
+        viewer=dm.Viewer(self.w,[dm.Node(p,(dm.Link('ship.mtl','Included','ship.mtl',q),)),dm.Node(q,())])
+        viewer.follow.configure.assert_called_with(state='normal')
+        viewer.jump()
+        viewer.choose.current.assert_any_call(1)
+        viewer.canvas.create_line.assert_called()
+        viewer.pick(MagicMock(x=viewer.hits[0][0],y=viewer.hits[0][1]))
+        viewer.tree.see.assert_called_with('0')
+
     def test_timeline_scrub_and_return(self):
         host=self.app.storage_body
         series=[storage.Reading('2026-01-0'+str(n),100,10*n,100-10*n,n) for n in (1,3,7)]

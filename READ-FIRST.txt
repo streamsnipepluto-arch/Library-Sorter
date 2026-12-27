@@ -7,10 +7,16 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.08 DESKTOP
+02.09 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+PROJECT DEPENDENCIES
+Open Transfers and choose Dependency map to inspect a project folder.
+Review missing, external and unchecked links along with source notes.
+Blender results are hints only. Check the copy in your editor. The map
+does not fetch, repair or rewrite references.
 
 STORAGE TIME MACHINE
 Refresh Storage each week, then open Time Machine. Choose a drive and drag

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="402" viewBox="0 0 860 402"><rect width="860" height="402" rx="14" fill="#101925"/><g font-family="Segoe UI,DejaVu Sans,sans-serif">
+<text x="20" y="29" text-anchor="start" font-size="13" fill="#6ae4fa" font-weight="bold">LIBRARY SORTER    /    PROJECT DEPENDENCIES</text>
+<text x="649" y="29" text-anchor="start" font-size="13" fill="#99b2c6" font-weight="bold">02.09    /    EXAMPLE</text>
+<text x="20" y="59" text-anchor="start" font-size="13" fill="#edf6ff" font-weight="bold">1 missing   ·   1 external   ·   0 unchecked   ·   6 included   ·   0 source notes</text>
+<g transform="translate(0,72)">
+<ellipse cx="430.0" cy="112.0" rx="192.98400000000004" ry="54.400000000000006" fill="none" stroke="#24425a"/>
+<ellipse cx="430.0" cy="112.0" rx="283.79999999999995" ry="80.0" fill="none" stroke="#24425a"/>
+<path d="M430.0 112L713.8 112.0" stroke="#ff8598" stroke-width="2" />
+<path d="M430.0 112L630.6769045007422 168.5685424949238" stroke="#436279" stroke-width="2" />
+<path d="M430.0 112L430.0 192.0" stroke="#436279" stroke-width="2" />
+<path d="M430.0 112L229.32309549925782 168.5685424949238" stroke="#436279" stroke-width="2" />
+<path d="M430.0 112L146.2 112.00000000000001" stroke="#436279" stroke-width="2" />
+<path d="M430.0 112L229.32309549925776 55.4314575050762" stroke="#436279" stroke-width="2" />
+<path d="M430.0 112L429.99999999999994 32.0" stroke="#436279" stroke-width="2" />
+<path d="M430.0 112L630.6769045007421 55.43145750507618" stroke="#436279" stroke-width="2" />
+<ellipse cx="430.0" cy="112.0" rx="36.0" ry="36.0" fill="#091520" stroke="#29718a"/>
+<ellipse cx="430.0" cy="112.0" rx="29.0" ry="29.0" fill="#091520" stroke="#6ae4fa"/>
+<ellipse cx="430.0" cy="112.0" rx="21.0" ry="21.0" fill="#091520" stroke="#29718a"/>
+<text x="430.0" y="116" text-anchor="middle" font-size="12" fill="#6ae4fa" font-weight="bold">GLTF</text>
+<text x="430.0" y="163" text-anchor="middle" font-size="12" fill="#99b2c6" font-weight="bold">Helmet.gltf</text>
+<ellipse cx="713.8" cy="112.0" rx="11.0" ry="11.0" fill="none" stroke="#ff8598"/>
+<ellipse cx="713.8" cy="112.0" rx="6.0" ry="6.0" fill="#ff8598" stroke="none"/>
+<text x="713.8" y="135.0" text-anchor="middle" font-size="12" fill="#ff8598" font-weight="bold">Decal.png</text>
+<ellipse cx="630.6769045007422" cy="168.5685424949238" rx="6.0" ry="6.0" fill="#ffc477" stroke="none"/>
+<text x="630.6769045007422" y="191.5685424949238" text-anchor="middle" font-size="12" fill="#ffc477" font-weight="bold">Visor.png</text>
+<ellipse cx="430.0" cy="192.0" rx="6.0" ry="6.0" fill="#6ae4fa" stroke="none"/>
+<text x="430.0" y="215.0" text-anchor="middle" font-size="12" fill="#6ae4fa" font-weight="bold">Helmet.bin</text>
+<ellipse cx="229.32309549925782" cy="168.5685424949238" rx="6.0" ry="6.0" fill="#6ae4fa" stroke="none"/>
+<text x="229.32309549925782" y="191.5685424949238" text-anchor="middle" font-size="12" fill="#6ae4fa" font-weight="bold">Albedo.png</text>
+<ellipse cx="146.2" cy="112.00000000000001" rx="6.0" ry="6.0" fill="#6ae4fa" stroke="none"/>
+<text x="146.2" y="135.0" text-anchor="middle" font-size="12" fill="#6ae4fa" font-weight="bold">Carbon.png</text>
+<ellipse cx="229.32309549925776" cy="55.4314575050762" rx="6.0" ry="6.0" fill="#6ae4fa" stroke="none"/>
+<text x="229.32309549925776" y="40.4314575050762" text-anchor="middle" font-size="12" fill="#6ae4fa" font-weight="bold">Trim.png</text>
+<ellipse cx="429.99999999999994" cy="32.0" rx="6.0" ry="6.0" fill="#6ae4fa" stroke="none"/>
+<text x="429.99999999999994" y="17.0" text-anchor="middle" font-size="12" fill="#6ae4fa" font-weight="bold">Normal.png</text>
+<ellipse cx="630.6769045007421" cy="55.43145750507618" rx="6.0" ry="6.0" fill="#6ae4fa" stroke="none"/>
+<text x="630.6769045007421" y="40.43145750507618" text-anchor="middle" font-size="12" fill="#6ae4fa" font-weight="bold">Metal.png</text>
+</g>
+<path d="M18 309L842 309" stroke="#30465c" stroke-width="1" />
+<text x="20" y="337" text-anchor="start" font-size="13" fill="#ff8598" font-weight="bold">Missing</text>
+<text x="175" y="337" text-anchor="start" font-size="13" fill="#edf6ff" font-weight="bold">textures/Decal.png</text>
+<text x="20" y="363" text-anchor="start" font-size="13" fill="#ffc477" font-weight="bold">External</text>
+<text x="175" y="363" text-anchor="start" font-size="13" fill="#edf6ff" font-weight="bold">D:/Library/Glass/Visor.png</text>
+<text x="20" y="389" text-anchor="start" font-size="13" fill="#6ae4fa" font-weight="bold">Included</text>
+<text x="175" y="389" text-anchor="start" font-size="13" fill="#edf6ff" font-weight="bold">meshes/Helmet.bin</text>
+</g></svg>

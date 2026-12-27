@@ -122,7 +122,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   02.08')
+        w.title('Library Sorter   /   02.09')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -146,7 +146,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    02.08',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    02.09',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
@@ -349,6 +349,7 @@ class Workspace:
                 label(card,title,17,TEXT,PANEL,True).pack(fill='x')
                 label(card,info,13,SUB,PANEL,wraplength=335,height=2).pack(fill='x',pady=6)
                 self.action(card,action,fn,i==0)
+                if i==1: self.action(card,'Dependency map…',self.dependencies)
             self.job_area=ttk.Frame(host)
             self.job_area.pack(fill='x',pady=7)
             label(self.job_area,'No active transfer. Review finished jobs below or open Recovery to undo.',12).pack(anchor='w')
