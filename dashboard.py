@@ -145,7 +145,7 @@ class Dashboard:
         self.back=ttk.Button(head,text='All drives',command=lambda:self.display('map'))
         self.back.pack(side='right',padx=4)
         self.explorer=hologram.Explorer(box,self.show_report)
-        self.graph=constellation.Explorer(box)
+        self.graph=constellation.Explorer(box,getattr(host,'layout_directory',None))
         self.scene=drive_map.Map(box,snapshot,self.uids,self.choose_drive,lambda:self.display('rings'),self.browse)
         self.reports=box=ttk.Frame(self.box)
         self.previous='map'
@@ -186,7 +186,7 @@ class Dashboard:
             self.box.grab_set()
 
     def browse(self,folder):
-        self.graph.load(self.scene.root,folder)
+        self.graph.load(self.scene.root,folder,self.uid)
         self.display('folders')
 
     def choose_drive(self,uid):
@@ -234,7 +234,7 @@ class Dashboard:
         drive_changed=self.scene.uid!=self.uid
         self.scene.select(self.uid,self.stats)
         if drive_changed and (self.graph.nav is not None or self.previous=='folders'):
-            self.graph.load(self.scene.root if self.previous=='folders' else None)
+            self.graph.load(self.scene.root if self.previous=='folders' else None,uid=self.uid)
         self.explorer.data=hologram.layers(self.data,self.uid,self.stats,self.age)
         self.explorer.select(self.explorer.active)
         self.paint(self.chart.winfo_width())

@@ -24,7 +24,7 @@ AMBER='#ffbf79'
 ACTIVE='#173831'
 PAGES={
     'Organize':'Review your sources and choose what to file.',
-    'Storage':'Click a drive to explore its scanned folders. Node size shows bytes and color shows the leading file type.',
+    'Storage':'Click a drive. Scroll to zoom, drag the background to pan or drag a node to arrange it.',
     'Duplicates':'Compare content across drives and adjust the current transfer.',
     'Archives':'Search local records, including drives that are offline.',
     'Transfers':'Copy a project or transfer an entire folder across drives.',
@@ -121,7 +121,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   02.03')
+        w.title('Library Sorter   /   02.04')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -145,7 +145,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    02.03',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    02.04',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
@@ -291,6 +291,7 @@ class Workspace:
         self.dashboard_button=self.action(f,'Refresh storage',self.storage_overview,True)
         label(f,'Capacity covers each volume. File analysis follows your source settings.',12).pack(side='left',padx=5)
         self.storage_body=ttk.Frame(host)
+        self.storage_body.layout_directory=self.fs.logdir()
         self.storage_body.pack(fill='both',expand=True)
 
     def duplicate_page(self):

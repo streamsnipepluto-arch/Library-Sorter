@@ -4,6 +4,26 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.04 · Spatial Navigation Engine
+
+Press **Ctrl+2** and click an online drive with scanned files. Or choose a folder in the drive tree and click **Constellation**. All children share a continuous map, including folders with thousands of entries.
+
+![Storage map of a sample Studio folder with twelve nodes](spatial-example.svg)
+
+*Illustration drawn with the folder renderer using sample data. Windows fonts and controls can vary.*
+
+| Action | Control |
+| --- | --- |
+| Zoom around a point | Roll the mouse wheel over it. The **+** and **−** buttons zoom around the center. |
+| Move the camera | Drag the background. **Fit** brings all children back into view. |
+| Find a child | Select a name in the scrollable list to center it. Double-click or press Enter to inspect it. |
+| Explore a dense area | Click a count marker to zoom in. More labels appear as space allows. |
+| Arrange the view | Drag a child node. Zoom in first if prompted. An occupied drop keeps the last clear position. |
+| Return to a parent | Click the center or **Parent**. The previous selection and camera are remembered while browsing. |
+| Restore automatic placement | Choose **Reset layout** and confirm. Only the current folder's saved positions are cleared. |
+
+Dragging never renames, transfers or changes a source file. Manually placed nodes persist across restarts in `spatial.sqlite3` in the local Reports folder. Its keys include volume identity, relative folder path and child names. Treat this database as private. Renamed items receive new layout keys. Camera position and zoom are session-only. **Fit** preserves saved positions.
+
 ## 02.03 · Interactive Folder Constellations
 
 Open **Storage** with **Ctrl+2** and click an online drive core with scanned files. To start deeper in the tree, choose a volume from the list, select a folder in **Scanned folders** and click **Constellation →**.
@@ -12,10 +32,10 @@ Open **Storage** with **Ctrl+2** and click an online drive core with scanned fil
 
 *Example with synthetic file sizes. The nodes use the [constellation renderer](constellation.py). Windows controls and fonts may vary.*
 
-- **Explore.** The center represents the current folder. Click a ringed node or its matching side button to enter a child folder. Click the center or **Parent** to return to the previous page and selection. **All drives** returns to the map.
-- **Inspect.** Hover over a node or focus its button for the type, size and path. The bottom field lets you select and copy a long path. Selecting a file shows its metadata without opening it or changing transfer checks.
-- **Compare.** Larger nodes represent more scanned bytes. Sizes are scaled to the largest child in the current folder across all its pages, with a minimum radius for small items. Read the numeric labels for exact comparisons. Color reflects the category with the most bytes across a folder's descendants. Ties and zero-byte folders appear as Mixed. A file uses its own category.
-- **Page.** Up to six children appear at once, folders first and then files, largest first within each group. Use the arrows beside the path to change pages. **Reports** and **← Folders** preserve your place.
+- **Explore.** The center represents the current folder. Click a ringed node or double-click its list entry to enter a child folder. Click the center or **Parent** to return to the previous view. **All drives** returns to the map.
+- **Inspect.** Hover over a node or select its name for the type, size and path. The bottom field lets you select and copy a long path. Selecting a file shows its metadata without opening it or changing transfer checks.
+- **Compare.** Larger nodes represent more scanned bytes. Sizes are scaled to the largest child in the current folder, with a minimum radius for small items. Read the numeric labels for exact comparisons. Color reflects the category with the most bytes across a folder's descendants. Ties and zero-byte folders appear as Mixed. A file uses its own category.
+- **Order.** The list shows folders first and then files, largest first within each group. **Reports** and **← Folders** preserve your place.
 - **Scope.** The graph uses the current eligible scan only. Empty folders, excluded paths and protected projects may be absent. It never rescans on expansion. Use **Refresh storage** after changes and **Archives** for indexed offline paths.
 
 ## 02.02 · Multi-Drive Holographic Explorer

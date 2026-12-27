@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock
 import constellation as graph
+import spatial
 from drive_map import hierarchy
 
 
@@ -26,15 +27,13 @@ class Constellations(unittest.TestCase):
         self.assertEqual(root.size,16)
         self.assertEqual(graph.dominant({'Video':0}),'Mixed')
 
-    def test_parent_restores_page_and_focus(self):
+    def test_parent_restores_selection(self):
         nav=graph.Navigation(sample())
-        nav.turn(1)
-        self.assertTrue(nav.activate(2))
+        self.assertTrue(nav.activate(8))
         self.assertEqual(nav.current.label,'Folder8')
         nav.up()
-        self.assertEqual((nav.index,nav.page),(2,1))
-        nav.turn(-2)
-        self.assertEqual(len(nav.visible),3)
+        self.assertEqual(nav.index,8)
+        self.assertEqual(len(nav.visible),15)
         self.assertEqual(nav.maximum,100)
 
     def test_start_from_tree(self):
@@ -45,7 +44,7 @@ class Constellations(unittest.TestCase):
         nav.up()
         self.assertEqual(nav.current.label,'Folder14')
         nav.up()
-        self.assertEqual((nav.index,nav.page),(2,2))
+        self.assertEqual(nav.index,14)
 
     def test_file_selection_never_opens_file(self):
         row=file('test.cr3',0)
@@ -54,19 +53,21 @@ class Constellations(unittest.TestCase):
         self.assertEqual(nav.visible[0].path,row.src)
         self.assertFalse(nav.stack)
         self.assertEqual(nav.visible[0].kind,'Photos')
-        graph.draw(MagicMock(),nav,470,320)
+        space=spatial.Space(["a"],{})
+        graph.draw(MagicMock(),nav,470,320,space,space.fit(470,320))
 
     def test_geometry_and_picking(self):
-        for n in range(1,7):
+        for n in (1,2,3,4,5,6,12,18):
             nav=graph.Navigation(hierarchy(Path('D:/'),[file(f'{i}/z.wav',1) for i in range(n)]))
             for width,height in [(470,320),(920,700)]:
                 view=graph.Explorer.__new__(graph.Explorer)
-                view.hits=graph.draw(MagicMock(),nav,width,height)
+                space=spatial.Space(list(range(n)),{})
+                view.hits=graph.draw(MagicMock(),nav,width,height,space,space.fit(width,height))
                 self.assertEqual(len(view.hits),n+1)
                 for x,y,r,i in view.hits:
                     self.assertGreaterEqual(min(x-r,y-r),0)
                     self.assertLessEqual(y+r+32,height)
-                    self.assertEqual(view.pick(SimpleNamespace(x=x,y=y)),i)
+                    self.assertEqual(view.hit(SimpleNamespace(x=x,y=y))[2],i)
 
     def test_animation_lifecycle(self):
         view=graph.Explorer.__new__(graph.Explorer)
@@ -74,11 +75,12 @@ class Constellations(unittest.TestCase):
         view.canvas=MagicMock()
         view.canvas.winfo_width.return_value=700
         view.canvas.winfo_height.return_value=500
-        view.timer=None
+        view.timer=view.camera=None
+        view.space=spatial.Space(list(range(15)),{})
         view.paint(animate=True)
         self.assertFalse(view.hits)
         view.stop()
         view.canvas.after_cancel.assert_called_once()
         view.paint()
-        self.assertEqual(len(view.hits),7)
+        self.assertEqual(len(view.hits),16)
         self.assertIsNone(view.timer)
