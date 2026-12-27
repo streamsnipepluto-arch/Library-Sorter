@@ -3,6 +3,7 @@ from datetime import date,datetime
 import tkinter as tk
 from tkinter import ttk
 import storage
+import hologram
 from duplicates import size_text
 
 INK='#edf3fb'
@@ -130,16 +131,22 @@ class Dashboard:
         self.days=choose(['90 days','30 days','365 days'],11)
         self.months=choose(['12 months','6 months','24 months'],12)
         def reload():
-            box.destroy()
+            self.box.destroy()
             refresh()
         if host is None: ttk.Button(head,text='Refresh',command=reload).pack(side='right')
+        self.switch=ttk.Button(head,text='Reports  →',command=self.toggle)
+        self.switch.pack(side='right')
+        self.explorer=hologram.Explorer(box,self.show_report)
+        self.explorer.frame.pack(fill='both',expand=True)
+        self.reports=box=ttk.Frame(self.box)
+        self.reporting=False
         self.chart=tk.Canvas(box,bg=BG,height=380,highlightthickness=0)
-        if host is not None: box.bind('<Configure>',self.resize)
+        box.bind('<Configure>',self.resize)
         self.chart.pack(fill='x',padx=0)
         self.chart.bind('<Configure>',lambda e:self.paint(e.width))
         nav=tk.Frame(box,bg=BG)
         nav.pack(fill='x',padx=0,pady=8)
-        self.mode=ttk.Combobox(nav,values=['Largest files','Largest folders','Archive review','Capacity history','Scan notes'],
+        self.mode=ttk.Combobox(nav,values=['Largest files','Leading file type','Largest folders','Archive review','Capacity history','Scan notes'],
                                state='readonly',width=20)
         self.mode.current(0)
         self.mode.pack(side='left')
@@ -164,8 +171,25 @@ class Dashboard:
         grid.bind('<<TreeviewSelect>>',self.selected)
         self.update()
         if host is None:
-            box.bind('<Escape>',lambda _:box.destroy())
-            box.grab_set()
+            self.box.bind('<Escape>',lambda _:self.box.destroy())
+            self.box.grab_set()
+
+    def toggle(self):
+        if self.reporting:
+            self.reports.pack_forget()
+            self.explorer.frame.pack(fill='both',expand=True)
+            self.switch.configure(text='Reports  →')
+        else:
+            self.explorer.frame.pack_forget()
+            self.reports.pack(fill='both',expand=True)
+            self.switch.configure(text='←  Hologram')
+        self.reporting=not self.reporting
+
+    def show_report(self,mode):
+        self.mode.set(mode)
+        self.table()
+        if not self.reporting:
+            self.toggle()
 
     def resize(self,event):
         height=max(265,min(380,event.height-230))
@@ -182,6 +206,8 @@ class Dashboard:
         self.age=int(self.months.get().split()[0])
         self.stats=storage.breakdown(self.data.rows,self.uid,self.data.measured,self.age)
         self.series=storage.period(self.data.history.get(self.uid,[]),int(self.days.get().split()[0]))
+        self.explorer.data=hologram.layers(self.data,self.uid,self.stats,self.age)
+        self.explorer.select(self.explorer.active)
         self.paint(self.chart.winfo_width())
         self.table()
 
@@ -211,9 +237,14 @@ class Dashboard:
         else:
             old=mode=='Archive review'
             files=self.stats['old' if old else 'files']
+            leading=mode=='Leading file type'
+            if leading:
+                name=self.stats['types'][0][0] if self.stats['total'] else None
+                files=[r for r in files if storage.category(r.src)==name]
             records=[(str(r.src),storage.category(r.src),datetime.fromtimestamp(r.sig[3]/1e9).strftime('%Y-%m-%d')
                       if r.sig[3]>0 else 'Unknown',size_text(r.sig[2])) for r in files[:200]]
             note='Top 200 · modification dates do not indicate last use' if old else 'Top 200 by size · select a row for its path'
+            if leading: note=f'{name} · top 200 by size'
         for col,title in zip(self.grid['columns'],titles):
             self.grid.heading(col,text=title,anchor='e' if col=='size' else 'w')
         for row in records: self.grid.insert('','end',values=row)

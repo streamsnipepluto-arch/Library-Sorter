@@ -4,13 +4,31 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.01 · Holographic Storage Engine
+
+Open **Storage** with **Ctrl+2** and choose a volume. Drag horizontally to rotate the rings and vertically to tilt them. Adjust **Layer spacing** to reveal overlapping surfaces. Select a ring or its numbered button to highlight it in amber. **Reset view** restores the initial camera and selection.
+
+![Storage explorer illustration with sample data](hologram-example.svg)
+
+*Illustration rendered with the ring drawing code and sample measurements. Actual Windows controls and fonts may differ.*
+
+Each ring uses a separate scale. Read the illuminated fraction of its circumference. The three percentages do not add together.
+
+| Ring | Measurement | Linked report |
+| --- | --- | --- |
+| 01 · Drive usage | Used bytes divided by whole volume capacity | Capacity history |
+| 02 · Leading file type | Bytes in the largest category divided by all eligible scanned bytes on this volume | Up to 200 largest files in that category |
+| 03 · Archive review | Nonempty files meeting the modification age threshold divided by the count of eligible scanned files | Up to 200 candidates by size |
+
+A dash means the measurement is unavailable. Disconnected drives retain their last known capacity and date when recorded. Reconnect and refresh to measure files. The scan covers eligible source folders only. Review scan notes for missing or excluded paths. No ring selection changes transfer checks or moves files.
+
+Use **Reports** to see the charts, largest folders, duplicate summary and scan notes. **← Hologram** restores your viewing angle. The [renderer](hologram.py) projects the three layers onto Tk Canvas and runs locally without extra packages. It uses the same storage snapshot as the reports.
+
 ## 02.00 · Desktop workspace
 
 Use the permanent sidebar or press Ctrl and a number to switch pages. The Windows launcher, saved sources, rule presets, archive index and receipt database carry over. Keep the existing Reports folder when updating.
 
-![Illustration of Storage with sample drive data](dashboard-example.svg)
-
-*Illustration with sample data. Windows fonts and spacing may vary.*
+[Earlier dashboard illustration with sample data](dashboard-example.svg)
 
 | Shortcut | Page | What to do here |
 | --- | --- | --- |

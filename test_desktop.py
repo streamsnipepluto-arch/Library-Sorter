@@ -27,6 +27,8 @@ class Fake(MagicMock):
         self.winfo_screenwidth.return_value=1280
         self.winfo_screenheight.return_value=800
         self.winfo_width.return_value=900
+        self.winfo_height.return_value=410
+        self.winfo_ismapped.return_value=False
         self.grab_current.return_value=None
         self.winfo_children.return_value=[]
         self.get_children.return_value=[]
@@ -43,7 +45,7 @@ class Desktop(unittest.TestCase):
         stack=ExitStack()
         self.addCleanup(stack.close)
         self.directory=Path(stack.enter_context(tempfile.TemporaryDirectory()))
-        for module,names in ((tk,'Label Canvas Frame Toplevel Listbox'),(ttk,'Frame Label Progressbar Style Button Checkbutton Entry Combobox Treeview Scrollbar')):
+        for module,names in ((tk,'Label Canvas Frame Toplevel Listbox Button Scale'),(ttk,'Frame Label Progressbar Style Button Checkbutton Entry Combobox Treeview Scrollbar')):
             for name in names.split(): stack.enter_context(patch.object(module,name,Fake))
         for name in ['StringVar','BooleanVar']:
             stack.enter_context(patch.object(tk,name,Variable))
@@ -75,6 +77,18 @@ class Desktop(unittest.TestCase):
             render.assert_called_once_with(self.w,snap,self.app.storage_overview,host=self.app.storage_body)
         self.assertFalse(self.app.busy)
         self.app.storage_body.bind.assert_not_called()
+
+    def test_hologram_reports_round_trip(self):
+        snap=storage.Snapshot(1700000000,{}, {}, {}, [], [],None)
+        view=dashboard.Dashboard(self.w,snap,None,host=self.app.storage_body)
+        for i,mode in enumerate(['Capacity history','Leading file type','Archive review']):
+            view.explorer.select(i)
+            view.explorer.report.opts['command']()
+            self.assertTrue(view.reporting)
+            view.mode.set.assert_called_with(mode)
+            view.toggle()
+            self.assertFalse(view.reporting)
+            self.assertEqual(view.explorer.active,i)
 
     def test_block_switch_and_close_during_job(self):
         app=self.app
