@@ -37,6 +37,14 @@ FIRST PASS
    a drive mid-run. Failed copies can leave a partial file. Inspect errors
    before retrying. There is no automatic deletion or duplicate cleanup.
 
+STORAGE DASHBOARD
+Open Storage and select a drive. Preview and Storage save one capacity
+sample per day. Whole-drive usage includes more than the selected files.
+Use the lower menu for largest files, folders, archive review or history.
+Archive age uses the modification date. Duplicates shows the last scan
+across its original scope. Run Find duplicates again to update it.
+No files are moved or removed by the dashboard.
+
 RECOVERY FOR TRANSFER FOLDER
 Pause or Stop and save takes effect between file operations. Wait until
 the worker has stopped before ejecting a drive. Reopen Library Sorter

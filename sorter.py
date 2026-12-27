@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery
+import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -463,7 +463,9 @@ class App:
         def button(f,name,fn,accent=False):
             ttk.Button(f,text=name,command=lambda: None if self.busy else fn(),style='Accent.TButton' if accent else 'TButton').pack(side='left',padx=(0,6))
         f=band()
-        ttk.Label(f,text='Library Sorter',font=('Segoe UI',19,'bold')).pack(side='left',padx=(0,20))
+        ttk.Label(f,text='Library Sorter',font=('Segoe UI',16,'bold')).pack(side='left',padx=(0,10))
+        self.dashboard_button=ttk.Button(f,text='Storage',style='Accent.TButton',command=lambda:None if self.busy else self.storage_overview())
+        self.dashboard_button.pack(side='left',padx=(0,6))
         button(f,'Create Library folders',self.make)
         button(f,'Copy project folder...',self.project)
         button(f,'Reports',lambda:os.startfile(logdir()))
@@ -586,6 +588,13 @@ class App:
         ttk.Button(bar,text='Search / refresh',command=refresh).pack(side='left')
         search.bind('<Return>',refresh); refresh()
         box.grab_set()
+    def storage_overview(self):
+        if self.busy: return
+        cancel=threading.Event()
+        paths=list(self.paths)
+        self.dashboard_button.configure(text='Stop scan',command=cancel.set)
+        self.work(lambda:storage.collect(logdir(),paths,sys.modules[__name__],self.progress,cancel),'dashboard')
+
     def find_duplicates(self):
         decision=messagebox.askyesnocancel('Compare duplicates',
             'Also check previously recorded destinations on connected drives, including project copies outside the selected folders?\n\nYes includes recorded destinations. No compares selected sources only. This scan reads file contents and writes a local report. It does not change your files.',default='no')
@@ -610,21 +619,24 @@ class App:
         self.busy=True; self.status.set('Working...'); self.w.configure(cursor='watch')
         def worker():
             try: self.events.put((event,fn()))
-            except duplicates.Cancelled: self.events.put(('done','Duplicate scan cancelled. Checks unchanged.'))
+            except duplicates.Cancelled: self.events.put(('done','Scan cancelled. Checks unchanged.'))
             except Exception as ex: self.events.put(('error',str(ex)))
         threading.Thread(target=worker).start()
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            if k!='drive_plan': self.status.set(msg[1] if k=='duplicates' else msg)
+            if k=='dashboard': self.status.set('Storage overview ready. Preview checks preserved.')
+            elif k!='drive_plan': self.status.set(msg[1] if k=='duplicates' else msg)
             if k=='progress': continue
             if self.transfer_window is not None:
                 self.transfer_window.destroy()
                 self.transfer_window=None
+            self.dashboard_button.configure(text='Storage',command=lambda:None if self.busy else self.storage_overview())
             self.duplicate_button.configure(text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
             self.busy=False; self.w.configure(cursor=''); self.show()
             if k=='drive_plan': self.confirm_drive(msg)
             if k=='duplicates': self.duplicate_review(msg)
+            if k=='dashboard': dashboard.Dashboard(self.w,msg,self.storage_overview)
             if k=='error': messagebox.showerror('Operation stopped',msg)
         self.w.after(120,self.poll)
     def progress(self,msg): self.events.put(('progress',msg))
@@ -645,6 +657,7 @@ class App:
                 rows,notes=scan(pairs,self.progress,index,selection.Scope.load(logdir()))
                 for uid,rel in self.paths:
                     if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
+            storage.capacities(logdir(),index.mounts,int(time.time()),notes)
             self.rows=rows
             with newlog('preview') as out:
                 for n in notes: record(out,excluded=n)

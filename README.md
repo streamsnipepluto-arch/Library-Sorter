@@ -14,6 +14,24 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
 
+## 01.08 · Visual storage dashboard
+
+![Sample storage dashboard showing capacity, archive review, duplicate bytes, file categories and the history chart](dashboard-example.svg)
+
+Choose **Storage** to analyze the selected source folders without changing your transfer checks. Choose a volume, a history window (30, 90 or 365 days) and an archive age (6, 12 or 24 months). **Refresh** repeats the measurement. **Stop scan** cancels the folder analysis.
+
+| View | How to read it |
+| --- | --- |
+| Drive capacity | Used, free and total space for the entire volume. Disconnected volumes show their last measurement when available. |
+| Selected files | Logical sizes of eligible files inside your scan rules. Excluded projects, protected paths and unsupported types are absent. This chart will rarely add up to whole-drive usage. |
+| Largest files and folders | Up to 200 entries, largest first. Folder totals include direct files only, so nested files count once. Select a row for its full path. |
+| Archive review | Nonempty files last modified at least the selected number of months ago, largest first. An old modification date cannot tell you when a file was last used. Nothing is moved automatically. |
+| Duplicates | Extra logical bytes from the last completed **Find duplicates** report across its original scan scope. Changing the selected drive does not filter this card. Run a fresh comparison after changes. Intentional backups can be included. |
+| Capacity history | The latest reading for each measured local calendar day. The chart connects actual readings and starts after two measured days. |
+| Scan notes | Errors, offline sources and exclusions across drives. Check here if expected content is missing. |
+
+The dashboard and weekly preview save capacity samples in the local receipt database, keyed by volume identity. The period ends at the latest measurement for each drive. There is no historical backfill, scheduled monitoring or automatic cleanup. A dashboard scan reads metadata and previous reports without hashing files.
+
 ## 01.07 · Interrupted transfer recovery
 
 **Transfer folder…** now saves a restart plan before copying. The local SQLite receipt records the original inventory, volume identities, destination parent and transfer phase. Keep the database and both drives intact. A completed copy is still an independent backup only if it lives on a separate physical device.

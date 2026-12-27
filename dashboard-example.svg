@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1042" height="442" viewBox="0 0 1042 442" font-family="Segoe UI, Arial, sans-serif"><rect width="1042" height="442" fill="#edf2f2"/><text x="16" y="29" font-weight="bold" fill="#112e34" font-size="19">Storage</text><text x="1024" y="28" fill="#49656a" font-size="13" text-anchor="end">Example data · 90 days</text><g transform="translate(16 46)">
+<rect x="0" y="0" width="1010" height="380" fill="#edf2f2"/>
+<rect x="0" y="0" width="361" height="124" fill="#112e34"/>
+<rect x="373" y="0" width="311" height="124" fill="white"/>
+<rect x="696" y="0" width="314" height="124" fill="white"/>
+<text x="18" y="25.2" font-size="12" font-weight="bold" fill="#abdad6" text-anchor="start">DRIVE CAPACITY</text>
+<text x="18" y="58.05" font-size="23" font-weight="bold" fill="white" text-anchor="start">351.00 GiB free</text>
+<rect x="18" y="77" width="325" height="9" fill="#dfe9e8"/>
+<rect x="18" y="77" width="210.925" height="9" fill="#35c8ad"/>
+<text x="18" y="108.55" font-size="13" font-weight="normal" fill="white" text-anchor="start">64.9% used  /  1,000.00 GiB total</text>
+<text x="391" y="25.2" font-size="12" font-weight="bold" fill="#49656a" text-anchor="start">ARCHIVE REVIEW</text>
+<text x="391" y="59.05" font-size="23" font-weight="bold" fill="#112e34" text-anchor="start">71.00 GiB</text>
+<text x="391" y="86.55" font-size="13" font-weight="bold" fill="#00796b" text-anchor="start">278 candidates</text>
+<text x="391" y="107.2" font-size="12" font-weight="normal" fill="#49656a" text-anchor="start">Last modified ≥ 12 months ago</text>
+<text x="714" y="24.85" font-size="11" font-weight="bold" fill="#49656a" text-anchor="start">DUPLICATES  /  ALL SCANNED DRIVES</text>
+<text x="714" y="59.05" font-size="23" font-weight="bold" fill="#112e34" text-anchor="start">18.00 GiB</text>
+<text x="714" y="86.2" font-size="12" font-weight="normal" fill="#49656a" text-anchor="start">43 groups · sources only</text>
+<text x="714" y="107.2" font-size="12" font-weight="normal" fill="#49656a" text-anchor="start">26 Dec 2026 · 12:00</text>
+<rect x="0" y="136" width="519" height="244" fill="white"/>
+<rect x="531" y="136" width="479" height="244" fill="white"/>
+<text x="18" y="165.95" font-size="17" font-weight="bold" fill="#112e34" text-anchor="start">Selected files</text>
+<text x="501" y="164.55" font-size="13" font-weight="normal" fill="#49656a" text-anchor="end">12,605   /   360.00 GiB</text>
+<text x="18" y="188.2" font-size="12" font-weight="normal" fill="#49656a" text-anchor="start">Eligible source files only · grouped by type</text>
+<text x="18" y="214.2" font-size="12" font-weight="normal" fill="#112e34" text-anchor="start">Video</text>
+<rect x="105" y="206" width="283" height="9" fill="#dfe9e8"/>
+<rect x="105" y="206" width="143.07222222222222" height="9" fill="#08796e"/>
+<text x="501" y="214.2" font-size="12" font-weight="bold" fill="#112e34" text-anchor="end">182.00 GiB</text>
+<text x="18" y="235.2" font-size="12" font-weight="normal" fill="#112e34" text-anchor="start">Photos</text>
+<rect x="105" y="227" width="283" height="9" fill="#dfe9e8"/>
+<rect x="105" y="227" width="75.46666666666667" height="9" fill="#4477af"/>
+<text x="501" y="235.2" font-size="12" font-weight="bold" fill="#112e34" text-anchor="end">96.00 GiB</text>
+<text x="18" y="256.2" font-size="12" font-weight="normal" fill="#112e34" text-anchor="start">Audio</text>
+<rect x="105" y="248" width="283" height="9" fill="#dfe9e8"/>
+<rect x="105" y="248" width="28.30000000000001" height="9" fill="#d68439"/>
+<text x="501" y="256.2" font-size="12" font-weight="bold" fill="#112e34" text-anchor="end">36.00 GiB</text>
+<text x="18" y="277.2" font-size="12" font-weight="normal" fill="#112e34" text-anchor="start">3D models</text>
+<rect x="105" y="269" width="283" height="9" fill="#dfe9e8"/>
+<rect x="105" y="269" width="17.29444444444445" height="9" fill="#845f98"/>
+<text x="501" y="277.2" font-size="12" font-weight="bold" fill="#112e34" text-anchor="end">22.00 GiB</text>
+<text x="18" y="298.2" font-size="12" font-weight="normal" fill="#112e34" text-anchor="start">Documents</text>
+<rect x="105" y="290" width="283" height="9" fill="#dfe9e8"/>
+<rect x="105" y="290" width="10.219444444444449" height="9" fill="#ad5268"/>
+<text x="501" y="298.2" font-size="12" font-weight="bold" fill="#112e34" text-anchor="end">13.00 GiB</text>
+<text x="18" y="319.2" font-size="12" font-weight="normal" fill="#112e34" text-anchor="start">Design</text>
+<rect x="105" y="311" width="283" height="9" fill="#dfe9e8"/>
+<rect x="105" y="311" width="6.288888888888891" height="9" fill="#52868d"/>
+<text x="501" y="319.2" font-size="12" font-weight="bold" fill="#112e34" text-anchor="end">8.00 GiB</text>
+<text x="18" y="340.2" font-size="12" font-weight="normal" fill="#112e34" text-anchor="start">3D printing</text>
+<rect x="105" y="332" width="283" height="9" fill="#dfe9e8"/>
+<rect x="105" y="332" width="2.3583333333333343" height="9" fill="#747953"/>
+<text x="501" y="340.2" font-size="12" font-weight="bold" fill="#112e34" text-anchor="end">3.00 GiB</text>
+<text x="549" y="165.95" font-size="17" font-weight="bold" fill="#112e34" text-anchor="start">Used space over time</text>
+<text x="549" y="188.2" font-size="12" font-weight="normal" fill="#49656a" text-anchor="start">Measured 26 Dec 2026 · 12:00</text>
+<text x="549" y="215.55" font-size="13" font-weight="bold" fill="#00796b" text-anchor="start">+217.00 GiB since first point</text>
+<text x="549" y="240.85" font-size="11" font-weight="normal" fill="#49656a" text-anchor="start">649.00 GiB</text>
+<polyline points="642 237 985 237" fill="none" stroke="#dce8e6" stroke-width="1"/>
+<text x="549" y="284.85" font-size="11" font-weight="normal" fill="#49656a" text-anchor="start">540.50 GiB</text>
+<polyline points="642 281 985 281" fill="none" stroke="#dce8e6" stroke-width="1"/>
+<text x="549" y="328.85" font-size="11" font-weight="normal" fill="#49656a" text-anchor="start">432.00 GiB</text>
+<polyline points="642 325 985 325" fill="none" stroke="#dce8e6" stroke-width="1"/>
+<polyline points="642.0 325.0 670.5833333333334 311.6175115207373 699.1666666666666 304.7235023041475 727.75 304.31797235023043 756.3333333333334 288.9078341013825 784.9166666666666 277.147465437788 813.5 301.073732718894 842.0833333333334 287.6912442396313 870.6666666666666 282.4193548387097 899.25 270.2534562211982 927.8333333333333 267.82027649769583 956.4166666666667 247.94930875576037 985.0 237.0" fill="none" stroke="#00796b" stroke-width="2"/>
+<circle cx="642.0" cy="325.0" r="2.5" fill="#00796b"/>
+<circle cx="670.5833333333334" cy="311.6175115207373" r="2.5" fill="#00796b"/>
+<circle cx="699.1666666666666" cy="304.7235023041475" r="2.5" fill="#00796b"/>
+<circle cx="727.75" cy="304.31797235023043" r="2.5" fill="#00796b"/>
+<circle cx="756.3333333333334" cy="288.9078341013825" r="2.5" fill="#00796b"/>
+<circle cx="784.9166666666666" cy="277.147465437788" r="2.5" fill="#00796b"/>
+<circle cx="813.5" cy="301.073732718894" r="2.5" fill="#00796b"/>
+<circle cx="842.0833333333334" cy="287.6912442396313" r="2.5" fill="#00796b"/>
+<circle cx="870.6666666666666" cy="282.4193548387097" r="2.5" fill="#00796b"/>
+<circle cx="899.25" cy="270.2534562211982" r="2.5" fill="#00796b"/>
+<circle cx="927.8333333333333" cy="267.82027649769583" r="2.5" fill="#00796b"/>
+<circle cx="956.4166666666667" cy="247.94930875576037" r="2.5" fill="#00796b"/>
+<circle cx="985.0" cy="237.0" r="2.5" fill="#00796b"/>
+<text x="642" y="355.85" font-size="11" font-weight="normal" fill="#49656a" text-anchor="start">2026-10-03</text>
+<text x="985" y="355.85" font-size="11" font-weight="normal" fill="#49656a" text-anchor="end">2026-12-26</text></g></svg>
