@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import desktop, filing_rules, transfer_plan
+import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
@@ -354,7 +354,7 @@ def rename_new(a,b):
     if os.name!='nt': raise OSError('Moves require Windows')
     os.rename(a,b) # Windows refuses an existing destination.
 
-def apply(row,move=False,journal=None,sha=None):
+def apply(row,move=False,journal=None,sha=None,meter=None):
     if isinstance(row,ProjectFile) and move: raise ValueError('Cannot move individual project assets')
     if not isinstance(row,ProjectFile) and row.folder not in DIRS: raise ValueError('Invalid destination')
     a,b=row.src,row.dst
@@ -372,7 +372,11 @@ def apply(row,move=False,journal=None,sha=None):
         rename_new(a,b)
         return 'Moved'
     if shutil.disk_usage(b.parent).free < row.sig[2]+1024**3: raise ValueError('Keep 1 GiB free')
-    if os.name=='nt':
+    if meter is not None:
+        meter.start_file(row.sig[2])
+        live_transfer.copy_bytes(a,b,meter.chunk)
+        meter.end_file()
+    elif os.name=='nt':
         import ctypes
         from ctypes import wintypes
         copy=ctypes.WinDLL('kernel32',use_last_error=True).CopyFileW

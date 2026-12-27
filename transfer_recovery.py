@@ -15,7 +15,8 @@ class Stopped(ValueError):
 
 
 class Controls:
-    def __init__(self, notify):
+    def __init__(self, notify, meter=None):
+        self.meter=meter
         self.notify=notify
         self.go=threading.Event()
         self.go.set()
@@ -33,11 +34,21 @@ class Controls:
 
     def __call__(self,message):
         if not self.go.is_set():
+            if self.meter:
+                previous=self.meter.phase
+                self.meter.phase='Paused'
+                self.meter.emit(True)
             self.notify('Paused at a safe boundary. Resume or stop and save.')
             self.go.wait()
+            if self.meter:
+                self.meter.phase=previous
+                self.meter.emit(True)
         if self.cancelled.is_set():
             raise Stopped('Stopped at a safe boundary. Open Recovery to resume.')
-        self.notify(message)
+        if self.meter:
+            self.meter.message(message)
+        else:
+            self.notify(message)
 
 
 @contextmanager
@@ -94,19 +105,28 @@ def stage_files(item,stage,data,fs,progress,checkpoint):
     remaining=sum(sig[2] for rel,sig in item.files.items()
                   if rel not in files or files[rel][2]!=sig[2])
     dt.check_space(stage,remaining)
+    meter=getattr(progress,'meter',None)
+    if meter:
+        meter.resume_bytes(remaining)
     for rel in sorted(item.dirs,key=lambda x:len(Path(x).parts)):
         if rel in dirs: continue
         dt.guard(stage/rel,dst,fs)
         (stage/rel).mkdir()
     hashes={}
     for i,(rel,sig) in enumerate(item.files.items(),1):
-        progress(f'Copying {i}/{len(item.files)} · {rel}')
+        if meter:
+            meter.state('Hashing source')
+        action='File' if meter else 'Copying'
+        progress(f'{action} {i}/{len(item.files)} · {rel}')
         a,b=item.source/rel,stage/rel
         dt.guard(a,src,fs)
         dt.guard(b,dst,fs)
         if fs.stamp(a)!=sig: raise ValueError('Source changed: '+str(a))
         sha=fs.digest(a).hex()
+        reused=False
         if rel in files:
+            if meter:
+                meter.state('Checking staged file')
             if fs.stamp(b)!=files[rel]: raise ValueError('Staged file changed during resume')
             if files[rel][2]<sig[2]:
                 # Preserve an interrupted file outside the published tree. Never overwrite it.
@@ -116,13 +136,17 @@ def stage_files(item,stage,data,fs,progress,checkpoint):
             elif fs.digest(b).hex()!=sha:
                 raise ValueError('Staged contents conflict: '+str(b))
             else:
+                reused=True
                 progress(f'Reusing verified file {i}/{len(item.files)} · {rel}')
         if rel not in files or files[rel][2]<sig[2]:
             row=fs.ProjectFile(a,b,sig,stage.parent)
-            if fs.apply(row,sha=sha)!='Verified copy':
+            options={'meter':meter} if meter else {}
+            if fs.apply(row,sha=sha,**options)!='Verified copy':
                 raise ValueError('Unexpected staging conflict: '+str(b))
         with b.open('rb+') as stream: os.fsync(stream.fileno())
         hashes[rel]=sha
+        if meter:
+            meter.verified(sig[2],reused)
     out_dirs,out_files=dt.inventory(stage,fs)
     if out_dirs.keys()!=item.dirs.keys() or out_files.keys()!=item.files.keys():
         raise ValueError('Staging tree changed')
@@ -144,7 +168,12 @@ def run(item,move,journal,key,data,fs,progress):
     if fs.folder_id(target.parent)!=item.parent_id:
         raise ValueError('Destination parent replaced')
     if move and item.copy_only: raise ValueError('Project or sidecar bundle is copy only.')
+    meter=getattr(progress,'meter',None)
     starting_phase=data['phase']
+    if meter:
+        meter.begin(item,move,'Inspecting folder')
+        if starting_phase!='staging':
+            meter.late_resume()
     if starting_phase not in ('staging','publish','hold','cleanup'):
         raise ValueError('Unknown recovery phase')
     if starting_phase=='staging':
@@ -155,12 +184,14 @@ def run(item,move,journal,key,data,fs,progress):
         data['phase']='publish'
         checkpoint()
     if data['phase']=='publish':
+        if meter: meter.state('Checking destination')
         progress('Checking destination before publication')
         if os.path.lexists(stage):
             dt.vacant(target)
             if starting_phase=='publish':
                 dt.check_tree(stage,data,dst,fs,progress=progress)
                 dt.check_tree(source,data,src,fs,True,progress)
+            if meter: meter.state('Publishing')
             progress('Publishing verified folder')
             dt.guard(stage,dst,fs)
             if fs.folder_id(target.parent)!=item.parent_id: raise ValueError('Destination changed')
@@ -178,6 +209,7 @@ def run(item,move,journal,key,data,fs,progress):
         if os.path.lexists(source):
             dt.vacant(hold)
             dt.check_tree(source,data,src,fs,True,progress)
+            if meter: meter.state('Securing original')
             progress('Securing original folder before cleanup')
             dt.guard(source,src,fs)
             dt.guard(target,dst,fs)

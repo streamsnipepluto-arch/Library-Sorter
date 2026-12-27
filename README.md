@@ -4,6 +4,21 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.06 · Live Transfer Visualization
+
+Start an approved folder plan from **Transfers** or resume a saved job from **Recovery**. The live panel opens automatically. It covers cross-drive folder transfers, including multi-folder plans. Weekly filing and the separate **Copy project** command keep their existing progress indicators.
+
+![Live transfer between two sample drives during the second folder of a move](live-transfer-example.svg)
+
+*Illustration drawn with the [live panel renderer](live_transfer.py) and sample data.*
+
+- **Moving dots** indicate recent copy activity. They stop during hashing, verification, pauses and cleanup. The panel hides speed and time estimates after 1.5 seconds without byte progress. A slow drive may still be working.
+- **Copy average** measures newly copied logical bytes per second during copying. **Copy time left** estimates the remaining byte transfer only. The estimate needs at least half a second of active copying and excludes hashing, verification, pauses and source cleanup.
+- **Copied or reused** includes bytes in the current copy and complete staged files accepted during recovery. **Staging checks passed** tracks bytes that passed initial file checks. On resume from a later phase, the saved staging total carries over. Reused bytes do not increase measured throughput.
+- **Free space** samples both volumes during worker updates, at most once a second. An unavailable reading can mean the drive identity changed. The existing capacity reserve and identity checks still apply.
+
+**100% copied does not mean the transfer is finished.** Wait for the completion message and check the receipt before disconnecting drives. Pause and stop requests take effect at safe boundaries, which can take time for large files. Resume from Recovery applies to one saved folder at a time.
+
 ## 02.05 · Holographic Transfer Planning
 
 Press **Ctrl+5** and choose **Plan transfer…**. You can also start in **Storage**. Ctrl-select whole folders in the drive tree and click **Plan selected folders…**, or enter a constellation folder and choose **Plan current folder…**. The latter uses the folder at the center, regardless of which child is highlighted.

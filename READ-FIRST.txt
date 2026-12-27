@@ -7,7 +7,7 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.05 DESKTOP
+02.06 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
@@ -89,6 +89,13 @@ Choose All drives to return. Neither view changes your files.
 Archive age uses the modification date. Duplicates shows the last scan
 across its original scope. Run Find duplicates again to update it.
 No files are moved or removed by the dashboard.
+
+LIVE TRANSFER DISPLAY
+After approving a folder plan or resuming a saved transfer, watch Transfers.
+Dots show recent byte activity. Copy time left excludes verification and
+cleanup. Reused files are counted separately from newly copied bytes.
+At 100% the app may still be checking files or releasing originals.
+Wait for completion and inspect the receipt before disconnecting drives.
 
 RECOVERY FOR TRANSFER FOLDER
 Pause or Stop and save takes effect between file operations. Wait until

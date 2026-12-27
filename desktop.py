@@ -5,6 +5,7 @@ import subprocess
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+import live_transfer
 import archive_browser
 import duplicates
 import receipts
@@ -121,7 +122,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   02.05')
+        w.title('Library Sorter   /   02.06')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -145,7 +146,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    02.05',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    02.06',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
@@ -416,8 +417,17 @@ class Workspace:
     def start_transfer(self,operation):
         self.navigate('Transfers')
         box=self.transfer_window=self.job_area
+        for child in self.pages['Transfers'].winfo_children():
+            if child is not box:
+                child.pack_forget()
         clear(box)
-        control=transfer_recovery.Controls(self.progress)
+        label(box,'Verified transfer',18,TEXT,bold=True).pack(anchor='w',pady=8)
+        meter=live_transfer.Meter()
+        control=transfer_recovery.Controls(self.progress,meter)
+        live_transfer.Panel(box,meter)
+        bar=ttk.Frame(box)
+        bar.pack(fill='x')
+        self.status.set('Checking transfer…')
         def toggle():
             if control.go.is_set():
                 control.pause()
@@ -426,15 +436,16 @@ class Workspace:
             else:
                 control.resume()
                 pause.configure(text='Pause')
-                self.status.set('Resuming…')
+                self.status.set('Transfer in progress.')
         def stop():
             control.cancel()
             pause.configure(state='disabled')
             cancel.configure(state='disabled')
             self.status.set('Stopping at the next safe boundary…')
-        pause=ttk.Button(box,text='Pause',command=toggle)
+        pause=ttk.Button(bar,text='Pause',command=toggle)
         pause.pack(side='left',padx=(0,6))
-        cancel=ttk.Button(box,text='Stop and save',command=stop)
+        cancel=ttk.Button(bar,text='Stop and save',command=stop)
         cancel.pack(side='left')
-        label(box,'Keep both drives connected until the operation stops.',12).pack(side='left',padx=10)
+        label(bar,'Keep both drives connected through final verification and cleanup.',12).pack(side='left',padx=10)
         self.work(lambda:operation(control))
+        self.status.set('Transfer in progress. Pause and stop take effect at safe boundaries.')

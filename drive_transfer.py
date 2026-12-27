@@ -85,6 +85,9 @@ def check_space(parent,size):
 
 
 def check_tree(root,manifest,uid,fs,original=False,progress=lambda msg:None):
+    meter=getattr(progress,'meter',None)
+    if meter:
+        meter.state('Verifying source' if original else 'Verifying destination')
     guard(root,uid,fs)
     dirs,files=inventory(root,fs)
     if set(files)!=set(manifest['hashes']): raise ValueError('Incomplete transfer manifest')
@@ -134,6 +137,9 @@ def stage_tree(source,stage,dirs,files,src,dst,fs,progress,expected=None):
 
 
 def retire(hold,target,manifest,src,dst,fs,progress):
+    meter=getattr(progress,'meter',None)
+    if meter:
+        meter.state('Releasing originals')
     # Never recursively delete a directory. Remove only unchanged, verified pairs.
     guard(hold,src,fs)
     dirs,files=inventory(hold,fs)

@@ -100,6 +100,9 @@ def inspect(sources,dest,fs,directory):
 def execute(route,move,directory,fs,progress):
     if not route.allowed or (move and route.copy_only):
         raise ValueError('This action is unavailable for the reviewed plan.')
+    meter=getattr(progress,'meter',None)
+    if meter:
+        meter.route(route.items,move)
     # Rebuild every manifest before committing even the first folder.
     for item in route.items:
         if dt.plan(item.source,item.target.parent,fs)!=item:
@@ -111,7 +114,12 @@ def execute(route,move,directory,fs,progress):
         prefix = f'Folder {i+1}/{count} · {item.source.name} · '
         try:
             progress(prefix+'Starting')
-            dt.execute(item,move,directory,fs,lambda msg:progress(prefix+msg),require_complete=True)
+            def report(msg):
+                progress(prefix+msg)
+            if meter:
+                meter.index=i
+                report.meter=meter
+            dt.execute(item,move,directory,fs,report,require_complete=True)
         except Exception as exc:
             raise ValueError(f'{i}/{count} completed. Stopped at {item.source}. '
                              f'Later folders were not started. Check Recovery. {exc}') from exc

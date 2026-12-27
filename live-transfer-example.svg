@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="430" viewBox="0 0 900 430" font-family="Segoe UI,Arial,sans-serif">
+<rect x="0" y="0" width="900" height="430" fill="#10151d"/>
+<text x="20" y="31.94" font-size="18" fill="#dce9f4" text-anchor="start" font-weight="bold">Verified transfer</text>
+<text x="755" y="29.63" font-size="11" fill="#99b2c6" text-anchor="start" font-weight="normal">SAMPLE DATA</text>
+<rect x="20" y="56" width="860" height="266" fill="#091520"/>
+<g transform="translate(20 56)">
+<ellipse cx="146.20000000000002" cy="107.0" rx="73.0" ry="21.0" fill="#102537" stroke="#2f6178"/>
+<ellipse cx="146.20000000000002" cy="98.0" rx="73.0" ry="21.0" fill="#102537" stroke="#2f6178"/>
+<ellipse cx="146.20000000000002" cy="89.0" rx="73.0" ry="21.0" fill="#102537" stroke="#2f6178"/>
+<ellipse cx="146.20000000000002" cy="80.0" rx="73.0" ry="21.0" fill="#102537" stroke="#2f6178"/>
+<ellipse cx="146.20000000000002" cy="71.0" rx="73.0" ry="21.0" fill="#0a1624" stroke="#6ae4fa"/>
+<polyline points="209.20 71.00 208.89 72.60 207.94 74.18 206.39 75.73 204.23 77.23 201.49 78.67 198.20 80.03 194.39 81.31 190.09 82.48 185.36 83.53 180.24 84.46 174.78 85.26 169.03 85.91 163.05 86.42 156.91 86.77 150.66 86.96 144.36 86.99 138.08 86.87 131.89 86.58 125.83 86.14 119.98 85.55 114.39 84.81 109.12 83.94 104.22 82.93 99.74 81.81 95.73 80.58 92.22 79.25 89.24 77.84 86.84 76.36" fill="none" stroke="#6ae4fa" stroke-width="2"/>
+<polyline points="83.20 71.00 83.51 69.40 84.46 67.82 86.01 66.27 88.17 64.77 90.91 63.33 94.20 61.97 98.01 60.69 102.31 59.52 107.04 58.47 112.16 57.54 117.62 56.74 123.37 56.09 129.35 55.58 135.49 55.23 141.74 55.04 148.04 55.01 154.32 55.13 160.51 55.42 166.57 55.86 172.42 56.45 178.01 57.19 183.28 58.06 188.18 59.07 192.66 60.19 196.67 61.42 200.18 62.75 203.16 64.16 205.56 65.64" fill="none" stroke="#6ae4fa" stroke-width="2"/>
+<text x="146.20000000000002" y="75.62" font-size="14" fill="#6ae4fa" text-anchor="middle" font-weight="bold">D:</text>
+<text x="146.20000000000002" y="152.96" font-size="12" fill="#99b2c6" text-anchor="middle" font-weight="bold">180.00 GiB free</text>
+<ellipse cx="713.8" cy="107.0" rx="73.0" ry="21.0" fill="#102537" stroke="#2f6178"/>
+<ellipse cx="713.8" cy="98.0" rx="73.0" ry="21.0" fill="#102537" stroke="#2f6178"/>
+<ellipse cx="713.8" cy="89.0" rx="73.0" ry="21.0" fill="#102537" stroke="#2f6178"/>
+<ellipse cx="713.8" cy="80.0" rx="73.0" ry="21.0" fill="#102537" stroke="#2f6178"/>
+<ellipse cx="713.8" cy="71.0" rx="73.0" ry="21.0" fill="#0a1624" stroke="#ffc477"/>
+<polyline points="776.80 71.00 776.49 72.60 775.54 74.18 773.99 75.73 771.83 77.23 769.09 78.67 765.80 80.03 761.99 81.31 757.69 82.48 752.96 83.53 747.84 84.46 742.38 85.26 736.63 85.91 730.65 86.42 724.51 86.77 718.26 86.96 711.96 86.99 705.68 86.87 699.49 86.58 693.43 86.14 687.58 85.55 681.99 84.81 676.72 83.94 671.82 82.93 667.34 81.81 663.33 80.58 659.82 79.25 656.84 77.84 654.44 76.36" fill="none" stroke="#ffc477" stroke-width="2"/>
+<polyline points="650.80 71.00 651.11 69.40 652.06 67.82 653.61 66.27 655.77 64.77 658.51 63.33 661.80 61.97 665.61 60.69 669.91 59.52 674.64 58.47 679.76 57.54 685.22 56.74 690.97 56.09 696.95 55.58 703.09 55.23 709.34 55.04 715.64 55.01 721.92 55.13 728.11 55.42 734.17 55.86 740.02 56.45 745.61 57.19 750.88 58.06 755.78 59.07 760.26 60.19 764.27 61.42 767.78 62.75 770.76 64.16 773.16 65.64" fill="none" stroke="#ffc477" stroke-width="2"/>
+<text x="713.8" y="75.62" font-size="14" fill="#ffc477" text-anchor="middle" font-weight="bold">E:</text>
+<text x="713.8" y="152.96" font-size="12" fill="#99b2c6" text-anchor="middle" font-weight="bold">1.06 TiB free</text>
+<text x="146.20000000000002" y="25.96" font-size="12" fill="#6ae4fa" text-anchor="middle" font-weight="bold">SOURCE</text>
+<text x="713.8" y="25.96" font-size="12" fill="#ffc477" text-anchor="middle" font-weight="bold">DESTINATION</text>
+<text x="430.0" y="25.96" font-size="12" fill="#99b2c6" text-anchor="middle" font-weight="bold">MOVE   /   Folder 2 of 3</text>
+<text x="430.0" y="60.61" font-size="17" fill="#6ae4fa" text-anchor="middle" font-weight="bold">Copying</text>
+<polyline points="232.20 92.00 627.80 92.00" fill="none" stroke="#163c53" stroke-width="5"/>
+<polyline points="232.20 92.00 627.80 92.00" fill="none" stroke="#459cb7" stroke-width="1"/>
+<ellipse cx="232.20000000000002" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="232.20000000000002" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="232.20000000000002" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="232.20000000000002" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="232.20000000000002" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="232.20000000000002" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<text x="430.0" y="130.96" font-size="12" fill="#99b2c6" text-anchor="middle" font-weight="bold">Copy average   320.00 MiB/s     /     Copy time left   5m 33s</text>
+<text x="430.0" y="174.62" font-size="14" fill="#6ae4fa" text-anchor="middle" font-weight="bold">156.00 GiB of 260.00 GiB copied or reused   ·   60.0%</text>
+<polyline points="36.00 192.00 824.00 192.00" fill="none" stroke="#263e51" stroke-width="7"/>
+<polyline points="36.00 192.00 508.80 192.00" fill="none" stroke="#6ae4fa" stroke-width="7"/>
+<text x="430.0" y="220.96" font-size="12" fill="#ffc477" text-anchor="middle" font-weight="bold">Staging checks passed   132.00 GiB     /     Reused   0 B</text>
+<text x="430.0" y="249.96" font-size="12" fill="#99b2c6" text-anchor="middle" font-weight="bold">Studio / Camera A / Take 14.mov</text>
+<ellipse cx="265.1666666666667" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="331.1" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="397.03333333333336" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="462.9666666666667" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="528.9" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+<ellipse cx="594.8333333333334" cy="92.0" rx="3.0" ry="3.0" fill="#6ae4fa" stroke=""/>
+</g>
+<rect x="20" y="339" width="90" height="32" fill="#223142"/>
+<text x="65.0" y="359.29" font-size="13" fill="#e3edf6" text-anchor="middle" font-weight="bold">Pause</text>
+<rect x="117" y="339" width="147" height="32" fill="#223142"/>
+<text x="190.5" y="359.29" font-size="13" fill="#e3edf6" text-anchor="middle" font-weight="bold">Stop and save</text>
+<text x="280" y="359.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">Keep both drives connected through final verification and cleanup.</text>
+<text x="20" y="404.96" font-size="12" fill="#6ae4fa" text-anchor="start" font-weight="normal">Transfer in progress. Pause and stop take effect at safe boundaries.</text>
+</svg>
