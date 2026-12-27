@@ -14,9 +14,24 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 See [READ-FIRST.txt](READ-FIRST.txt) for supported extensions, default sources and exclusions.
 
+## 01.04 · Folder and file selection
+
+| Control | What it changes | How long it lasts |
+| --- | --- | --- |
+| **Scan folders…** | Which source branches are eligible for preview | Saved locally across restarts |
+| **Choose files by folder…** | Which Ready files are checked for the next copy or move | Current preview only |
+
+Expand a folder with its arrow, then click the **Include** column or press Space. A check includes a branch, an empty box skips it and a dash indicates a mixed branch. Clicking a mixed branch includes it all. Click again to exclude it. A parent toggle replaces the settings for every child, including collapsed folders. Cancel or Escape discards edits.
+
+**Example** — To scan only the Finals folder inside a large Photography source, clear Photography, expand it and check Finals. Choose **Save folders**, then **Preview sort**. New folders under Finals are included. New siblings of Finals are skipped. The settings follow the volume across drive-letter changes and apply to overlapping sources and full previews. Removing a source retains its rules if added again.
+
+After preview, use **Choose files by folder…** to check a folder, then clear individual files to leave behind. This tree includes all Ready files across filters. Review rows need a destination first. **Apply checks** updates the main list. Verify the paths and totals before confirming a copy or move. Saving new scan rules clears the current preview.
+
+Folder selection respects project safeguards. It groups individual files by source and keeps their suggested or assigned destinations. For an intact project hierarchy, use **Copy project folder**.
+
 ## Weekly preview
 
-Select folders once with **Add folder** and **Remove selected**. The list persists, including an empty selection. Run **Preview sort** each week. The app walks the selected trees and rechecks exclusions and file metadata. It reuses suggestions for unchanged files and recalculates them if sorting rules change. No scheduled job runs.
+Select folders once with **Add folder** and **Remove**. The list persists, including an empty selection. Run **Preview sort** each week. The app walks the selected trees and rechecks exclusions and file metadata. It reuses suggestions for unchanged files and recalculates them if sorting rules change. No scheduled job runs.
 
 | What happened | What the next preview does |
 | --- | --- |

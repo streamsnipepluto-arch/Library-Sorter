@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import receipts, creative, volumes, weekly
+import receipts, creative, volumes, weekly, selection
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -263,7 +263,34 @@ def existing_signature(path):
     return stamp(path)
 
 
-def scan(pairs,progress=lambda msg:None,index=None):
+def project_reason(entries):
+    if creative.boundary(entries): return 'project or companion files - use Copy project folder'
+    if any(x.name.casefold() in MARKERS or x.suffix.lower() in {
+            '.sln','.uproject','.prproj','.csproj','.aep','.blend','.py','.java','.cpp','.gitignore'}
+            for x in entries): return 'project'
+    return ''
+
+
+def selectable_children(p):
+    ensure(p)
+    library=Path(p.anchor)/'Library'
+    if p==HERE or p==Path(p.anchor) or any(blocked(x) for x in p.parts[1:]) or (
+            p.is_relative_to(library) and not p.is_relative_to(library/'00_Inbox')):
+        raise ValueError('Protected folder')
+    check_project(p)
+    entries=list(p.iterdir())
+    reason=project_reason(entries)
+    if reason: raise ValueError(reason)
+    children=[]
+    for f in entries:
+        if f in (HERE,library) or blocked(f.name) or f.name.startswith('~'): continue
+        try: info=f.lstat()
+        except OSError: continue
+        if stat.S_ISDIR(info.st_mode) and not unsafe(info): children.append(f)
+    return sorted(children,key=lambda f:f.name.casefold())
+
+
+def scan(pairs,progress=lambda msg:None,index=None,scope=None):
     rows=[]; notes=[]; seen=set()
     for top,root in pairs:
         try:
@@ -272,6 +299,7 @@ def scan(pairs,progress=lambda msg:None,index=None):
             if index and index.by_root.get(Path(top.anchor))!=uid: raise ValueError("Drive changed")
             if top==HERE or top==Path(top.anchor) or any(blocked(x) for x in top.parts[1:]) or (top.is_relative_to(root) and not top.is_relative_to(root/'00_Inbox')):
                 raise ValueError('Choose a local folder outside Library or its Inbox')
+            if scope and scope.state(uid,top.relative_to(top.anchor))=='off': continue
             check_project(top)
             for ancestor in top.parents:
                 if ancestor==Path(top.anchor): break
@@ -287,18 +315,18 @@ def scan(pairs,progress=lambda msg:None,index=None):
             try:
                 ensure(p)
                 entries=list(p.iterdir())
-                if creative.boundary(entries):
-                    notes.append(str(p)+' | project or companion files - use Copy project folder'); continue
-                if any(x.name.casefold() in MARKERS or x.suffix.lower() in {'.sln','.uproject','.prproj','.csproj','.aep','.blend','.py','.java','.cpp','.gitignore'} for x in entries):
-                    notes.append(str(p)+' | project'); continue
+                reason=project_reason(entries)
+                if reason:
+                    notes.append(str(p)+' | '+reason); continue
+                include_files=not scope or scope.included(uid,p.relative_to(p.anchor))
                 for f in entries:
                     try:
                         if f==HERE or f==root or f.name.startswith('~'): continue
                         st=f.lstat()
                         if stat.S_ISDIR(st.st_mode):
                             if blocked(f.name) or unsafe(st): notes.append(str(f)+' | excluded folder')
-                            else: stack.append(f)
-                        elif f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA:
+                            elif not scope or scope.state(uid,f.relative_to(f.anchor))!='off': stack.append(f)
+                        elif include_files and (f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA):
                             sig=stamp(f)
                             match=index.lookup(f,sig,suggestion,existing_signature) if index else suggestion(f,sig)
                             if match is not None:
@@ -412,12 +440,14 @@ class App:
         self.sources.config(yscrollcommand=sb.set)
         self.listpaths()
         button(f,'Add folder',self.add)
-        button(f,'Remove selected',self.remove)
+        button(f,'Remove',self.remove)
+        button(f,'Scan folders…',self.pick_scope)
         button(f,'1   Preview sort',self.preview,True)
         f=band()
         self.full=tk.BooleanVar(value=False)
         ttk.Checkbutton(f,text='Full preview (include filed copies)',variable=self.full).pack(side='left')
-        ttk.Label(f,text='    Weekly preview skips unchanged copies. Checks persist across filters.').pack(side='left')
+        button(f,'Choose files by folder…',self.pick_batch)
+        ttk.Label(f,text='Checks persist across filters.').pack(side='left')
         f=band()
         self.query=tk.StringVar(); self.mode=tk.StringVar(value='All')
         ttk.Entry(f,textvariable=self.query,width=26).pack(side='left',padx=(0,6))
@@ -456,9 +486,12 @@ class App:
     def listpaths(self):
         self.sources.delete(0,'end')
         mounts=volumes.online()
+        scope=selection.Scope.load(logdir())
         for uid,rel in self.paths:
             root=mounts.get(uid)
-            self.sources.insert('end',str(root/rel) if root else f'Offline [{uid[-8:]}]   {rel}')
+            label=str(root/rel) if root else f'Offline [{uid[-8:]}]   {rel}'
+            prefix={'on':'','partial':'[Mixed]  ','off':'[Skipped]  '}[scope.state(uid,Path(rel))]
+            self.sources.insert('end',prefix+label)
         self.rows=[]
         if hasattr(self,'tree'): self.show()
     def add(self):
@@ -478,6 +511,16 @@ class App:
         for i in reversed(self.sources.curselection()): self.paths.pop(i)
         weekly.save(logdir(),self.paths)
         self.listpaths()
+    def pick_scope(self):
+        if not self.paths: return messagebox.showinfo('Sources','Add a folder first.')
+        selection.FolderPicker(self.w,self.paths,logdir(),selectable_children,self.listpaths)
+    def pick_batch(self):
+        batch=selection.Batch(self.rows)
+        if not batch.files: return messagebox.showinfo('Transfer','Preview and assign destinations to files first.')
+        def changed():
+            self.query.set('')
+            self.mode.set('Checked' if batch.chosen else 'All')
+        selection.TransferPicker(self.w,batch,changed)
     def archives(self):
         box=tk.Toplevel(self.w); box.title('Drives and archives'); box.transient(self.w)
         q=tk.StringVar()
@@ -531,7 +574,7 @@ class App:
                 pairs=[(volumes.resolve(uid,rel,index.mounts),index.mounts[uid]/'Library')
                        for uid,rel in self.paths if uid in index.mounts]
                 offline=len(self.paths)-len(pairs)
-                rows,notes=scan(pairs,self.progress,index)
+                rows,notes=scan(pairs,self.progress,index,selection.Scope.load(logdir()))
                 for uid,rel in self.paths:
                     if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
             self.rows=rows

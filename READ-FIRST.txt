@@ -11,9 +11,9 @@ FIRST PASS
 1. Confirm D: is your intended archive disk. Create Library folders sets up
    the same structure on both drives. Optional for preview. This button
    creates missing folders and logs the results. No existing files change.
-2. Check the source list. Remove selected takes a folder off the list only.
+2. Check the source list. Remove takes a folder off the list only.
    Try Downloads by itself first. Add any other local fixed or removable drive
-   folders you want scanned. Subfolders are included. If permissions stop
+   folders you want scanned. Use Scan folders to limit subfolders. If permissions stop
    setup, check write access to C:\Library and D:\Library.
 3. Preview sort creates a local report. Select a filename to see both paths.
    Search by name, source path, category or reason in the box beside All.
@@ -36,6 +36,17 @@ FIRST PASS
 6. Filter Results. Open Reports for paths, skips or errors. Do not disconnect
    a drive mid-run. Failed copies can leave a partial file. Inspect errors
    before retrying. There is no automatic deletion or duplicate cleanup.
+
+FOLDER AND FILE TREES
+Scan folders saves your weekly choices. Expand a branch with its arrow.
+Click Include or press Space. A dash means a mixed branch. To include
+only one subfolder, clear its parent and check that subfolder. Saving
+clears the old preview. New folders inherit their parent setting.
+
+After preview, Choose files by folder lists all Ready files across filters.
+Check folders or individual files. Apply checks updates this batch only.
+Review paths before confirming Copy or Move. Cancel discards draft checks.
+Selecting a folder here still files each item into its assigned destination.
 
 PROJECTS AND UNDO
 Keep linked files together. Use Copy project folder for Blender scenes,
