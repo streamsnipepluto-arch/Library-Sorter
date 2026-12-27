@@ -121,7 +121,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   02.04')
+        w.title('Library Sorter   /   02.05')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -145,7 +145,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    02.04',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    02.05',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
@@ -292,6 +292,7 @@ class Workspace:
         label(f,'Capacity covers each volume. File analysis follows your source settings.',12).pack(side='left',padx=5)
         self.storage_body=ttk.Frame(host)
         self.storage_body.layout_directory=self.fs.logdir()
+        self.storage_body.plan_transfer=self.drive_folder
         self.storage_body.pack(fill='both',expand=True)
 
     def duplicate_page(self):
@@ -334,7 +335,7 @@ class Workspace:
         if page=='Transfers':
             f=row(host,0)
             for i,(title,info,action,fn) in enumerate([
-                ('Transfer folder','Copy or move a complete folder to another drive.','Choose folder…',self.drive_folder),
+                ('Transfer planner','Preview whole folders and compare space on both drives.','Plan transfer…',self.drive_folder),
                 ('Copy project','Keep linked assets together and retain the source.','Choose project…',self.project)]):
                 card=tk.Frame(f,bg=PANEL,padx=16,pady=14)
                 card.grid(row=0,column=i,padx=(0,6) if i==0 else (6,0),sticky='nsew')

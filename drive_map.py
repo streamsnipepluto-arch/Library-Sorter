@@ -3,7 +3,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from math import cos, sin, tau
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, messagebox
 
 import storage
 from duplicates import size_text
@@ -168,7 +168,7 @@ def draw(canvas, items, selected, width, height):
 
 
 class Map:
-    def __init__(self,host,snapshot,uids,choose,focus,explore):
+    def __init__(self,host,snapshot,uids,choose,focus,explore,planner=None):
         self.items = cores(snapshot,uids)
         self.choose = choose
         self.explore = explore
@@ -197,11 +197,14 @@ class Map:
         self.open.pack(side='right')
         self.graph = ttk.Button(actions,text='Constellation  →',command=self.browse)
         self.graph.pack(side='left',fill='x',expand=True,padx=(0,5))
+        self.planner = planner
+        if planner:
+            ttk.Button(panel,text='Plan selected folders…',command=self.plan).pack(side='bottom',fill='x',pady=4)
         self.note = tk.Label(panel,bg=BG,fg=DIM,justify='left',anchor='w',wraplength=300,height=3)
         self.note.pack(side='bottom',fill='x')
         area = ttk.Frame(panel)
         area.pack(fill='both',expand=True)
-        tree = self.tree = ttk.Treeview(area,columns=('size',),selectmode='browse',height=4)
+        tree = self.tree = ttk.Treeview(area,columns=('size',),selectmode='extended',height=4)
         tree.heading('#0',text='Scanned folders',anchor='w')
         tree.heading('size',text='Size',anchor='e')
         tree.column('#0',width=199)
@@ -266,6 +269,12 @@ class Map:
                 self.note.configure(text='Use Archives for indexed paths or reconnect and refresh.')
             self.info.configure(text=message)
         self.paint()
+
+    def plan(self):
+        nodes = [self.nodes.get(k) for k in self.tree.selection()]
+        if not nodes or any(not isinstance(n,Folder) for n in nodes):
+            return messagebox.showinfo('Select folders','Select one or more whole folders. Use Ctrl for multiple folders.')
+        self.planner([n.path for n in nodes],self.uid)
 
     def browse(self):
         selection = self.tree.selection()

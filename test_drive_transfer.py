@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import drive_transfer as dt
+import transfer_plan as tp
+import transfer_recovery as recovery
 import receipts
 import sorter as s
 import volumes
@@ -172,3 +174,90 @@ class FolderTransfer(unittest.TestCase):
         self.mounts['b']=self.b
         self.assertEqual(self.undo(),(1,0))
         self.assertTrue((self.source/'sub/image.jpg').exists())
+
+    def route(self):
+        self.second=self.a/'Second'
+        self.second.mkdir()
+        (self.second/'notes.txt').write_bytes(b'abc')
+        sources=[tp.endpoint(p,s) for p in (self.source,self.second)]
+        return tp.inspect(sources,tp.endpoint(self.b,s),s,self.logs)
+
+    def test_plan_is_read_only_and_projects_both_actions(self):
+        route=self.route()
+        self.assertEqual(route.size,15)
+        self.assertEqual(route.remaining(False),(route.source.free,route.dest.free-15))
+        self.assertEqual(route.remaining(True),(route.source.free+15,route.dest.free-15))
+        self.assertFalse(list(self.b.iterdir()))
+        self.assertFalse(list(self.logs.iterdir()))
+
+    def test_overlap_and_duplicate_destinations(self):
+        src=tp.endpoint(self.source,s)
+        other=self.a/'other'/'SESSION'
+        other.mkdir(parents=True)
+        for bad in [self.source,self.source/'sub',other]:
+            with self.assertRaises(ValueError):
+                tp.validate([src,tp.endpoint(bad,s)],tp.endpoint(self.b,s))
+        with self.assertRaises(ValueError):
+            tp.validate([src],tp.endpoint(self.a,s))
+        with self.assertRaises(ValueError):
+            tp.endpoint(self.source,s,'previous-drive')
+
+    def test_full_route_rechecked_before_first_copy(self):
+        route=self.route()
+        (self.second/'notes.txt').write_text('changed')
+        with self.assertRaises(ValueError):
+            tp.execute(route,False,self.logs,s,lambda _:None)
+        self.assertFalse(list(self.b.iterdir()))
+        self.assertFalse(list(self.logs.iterdir()))
+
+    def test_combined_reserve(self):
+        from types import SimpleNamespace
+        disk=SimpleNamespace(free=dt.RESERVE+14,total=dt.RESERVE*2)
+        with patch.object(tp.shutil,'disk_usage',return_value=disk):
+            route=self.route()
+        self.assertFalse(route.allowed)
+        with self.assertRaises(ValueError):
+            tp.execute(route,False,self.logs,s,lambda _:None)
+        self.assertFalse(list(self.b.iterdir()))
+
+    def test_protected_folder_locks_plan_to_copy(self):
+        (self.source/'model.blend').write_bytes(b'project')
+        route=self.route()
+        self.assertTrue(route.copy_only)
+        with self.assertRaises(ValueError):
+            tp.execute(route,True,self.logs,s,lambda _:None)
+        self.assertFalse(list(self.b.iterdir()))
+
+    def test_multi_move_undo_each_receipt(self):
+        route=self.route()
+        tp.execute(route,True,self.logs,s,lambda _:None)
+        self.assertFalse(self.source.exists())
+        self.assertFalse(self.second.exists())
+        history=receipts.history(self.logs)
+        self.assertEqual(len(history),2)
+        for receipt in history:
+            self.assertEqual(receipts.undo(self.logs,receipt['batch'],s.restore_entry),(1,0))
+        self.assertEqual((self.second/'notes.txt').read_bytes(),b'abc')
+        self.assertEqual((self.source/'record.txt').read_bytes(),b'notes')
+
+    def test_stop_prevents_next_folder(self):
+        route=self.route()
+        def stop(msg):
+            if 'Copying 1/' in msg:
+                raise recovery.Stopped('Stopped')
+        with self.assertRaisesRegex(ValueError,'0/2 completed'):
+            tp.execute(route,False,self.logs,s,stop)
+        self.assertTrue(self.second.exists())
+        self.assertFalse((self.b/'Second').exists())
+        self.assertEqual(len(recovery.pending(self.logs)),1)
+
+    def test_partial_cleanup_halts_plan(self):
+        route=self.route()
+        def stop(msg):
+            if 'Releasing verified original 2/' in msg:
+                raise OSError('offline')
+        with self.assertRaisesRegex(ValueError,'cleanup incomplete'):
+            tp.execute(route,True,self.logs,s,stop)
+        self.assertFalse((self.b/'Second').exists())
+        self.assertTrue(self.second.exists())
+        self.assertEqual(len(recovery.pending(self.logs)),1)

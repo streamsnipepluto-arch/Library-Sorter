@@ -145,8 +145,9 @@ class Dashboard:
         self.back=ttk.Button(head,text='All drives',command=lambda:self.display('map'))
         self.back.pack(side='right',padx=4)
         self.explorer=hologram.Explorer(box,self.show_report)
-        self.graph=constellation.Explorer(box,getattr(host,'layout_directory',None))
-        self.scene=drive_map.Map(box,snapshot,self.uids,self.choose_drive,lambda:self.display('rings'),self.browse)
+        planner=getattr(host,'plan_transfer',None)
+        self.graph=constellation.Explorer(box,getattr(host,'layout_directory',None),planner)
+        self.scene=drive_map.Map(box,snapshot,self.uids,self.choose_drive,lambda:self.display('rings'),self.browse,planner)
         self.reports=box=ttk.Frame(self.box)
         self.previous='map'
         self.reporting=False

@@ -137,6 +137,45 @@ class Desktop(unittest.TestCase):
             app.close()
         self.w.destroy.assert_not_called()
 
+    def test_transfer_planner_requires_new_preview_after_edits(self):
+        from types import SimpleNamespace
+        import transfer_plan as tp
+        submit=MagicMock()
+        dialog=tp.Planner(self.w,sorter,submit)
+        disk=SimpleNamespace(free=10*1024**3,total=20*1024**3)
+        item=SimpleNamespace(source_uid='a',target_uid='b',source=Path('Studio'),target=Path('Archive/Studio'),
+                             dirs={'.':(0,0)},files={'a.wav':(0,0,3,0)},copy_only=False)
+        route=tp.Route((item,),disk,disk,3)
+        dialog.approve()
+        submit.assert_not_called()
+        dialog.results.put(route)
+        dialog.poll()
+        dialog.mode(True)
+        with patch.object(tp.messagebox,'askyesno',return_value=False):
+            dialog.approve()
+        submit.assert_not_called()
+        dialog.invalidate()
+        dialog.approve()
+        submit.assert_not_called()
+        dialog.results.put(route)
+        dialog.poll()
+        dialog.approve()
+        submit.assert_called_once_with(route,False)
+
+    def test_transfer_from_current_folder(self):
+        row=sorter.Row(Path('A/Media/image.jpg'),Path('Library'),(1,2,120,0),'','',True,volume='a')
+        snap=storage.Snapshot(1700000000,{'a':'A'},{'a':Path('A')},{},[row],[],None)
+        host=self.app.storage_body
+        host.plan_transfer=MagicMock()
+        view=dashboard.Dashboard(self.w,snap,None,host=host)
+        view.browse(view.scene.root)
+        view.graph.plan()
+        host.plan_transfer.assert_not_called()
+        view.graph.activate(0)
+        view.graph.plan()
+        host.plan_transfer.assert_called_once_with([Path('A/Media')],'a')
+        self.assertTrue(row.checked)
+
     def test_transfer_controls_embedded(self):
         app=self.app
         app.work=MagicMock()

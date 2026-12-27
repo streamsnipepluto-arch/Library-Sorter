@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import desktop, filing_rules
+import desktop, filing_rules, transfer_plan
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
 import tkinter as tk
@@ -533,7 +533,7 @@ class App(desktop.Workspace):
         while not self.events.empty():
             k,msg=self.events.get()
             if k=='dashboard': self.status.set('Storage overview ready. Preview checks preserved.')
-            elif k!='drive_plan': self.status.set(msg[1] if k=='duplicates' else msg)
+            else: self.status.set(msg[1] if k=='duplicates' else msg)
             if k=='progress': continue
             self.transfer_window=None
             self.dashboard_button.configure(text='Refresh storage',command=lambda:None if self.busy else self.storage_overview())
@@ -542,8 +542,7 @@ class App(desktop.Workspace):
             self.indicator.pack_forget()
             self.busy=False
             self.show()
-            if self.page in ('Transfers','Recovery') and k!='drive_plan': self.activity(self.page)
-            if k=='drive_plan': self.confirm_drive(msg)
+            if self.page in ('Transfers','Recovery'): self.activity(self.page)
             if k=='duplicates': self.duplicate_review(msg)
             elif self.page=='Duplicates': self.dupe_empty('Scan stopped. Choose Find duplicates to try again.')
             if k=='dashboard':
@@ -663,47 +662,19 @@ class App(desktop.Workspace):
                     record(out,source=r.src,target=r.dst,result=r.result,detail=r.reason)
             return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
         self.work(task)
-    def drive_folder(self):
-        raw=filedialog.askdirectory(title='Choose one complete folder to transfer',mustexist=True)
-        if not raw: return
-        dest=filedialog.askdirectory(title='Choose a parent folder on a different local drive',mustexist=True)
-        if not dest: return
-        source,parent=Path(raw),Path(dest)
-        self.work(lambda:drive_transfer.plan(source,parent,sys.modules[__name__]),'drive_plan')
+    def drive_folder(self,paths=(),uid=None):
+        if self.busy or self.w.grab_current() is not None:
+            return
+        try:
+            transfer_plan.Planner(self.w,sys.modules[__name__],self.approved_route,paths,uid)
+        except (OSError,ValueError) as ex:
+            messagebox.showerror('Cannot start plan',str(ex))
 
-    def confirm_drive(self,item):
-        self.status.set('Folder preview ready. No files changed.')
-        box=tk.Toplevel(self.w)
-        box.title('Transfer whole folder')
-        box.transient(self.w)
-        box.geometry(f'{min(820,self.w.winfo_screenwidth()-50)}x{min(580,self.w.winfo_screenheight()-80)}')
-        ttk.Label(box,text=f'{item.source}\n→ {item.target}',wraplength=730).pack(anchor='w',padx=15,pady=10)
-        ttk.Label(box,text=f'{len(item.files):,} files · {len(item.dirs):,} folders · {duplicates.size_text(item.size)} · Includes files outside weekly selections').pack(anchor='w',padx=15)
-        area=ttk.Frame(box)
-        area.pack(fill='both',expand=True,padx=15,pady=8)
-        listing=tk.Listbox(area)
-        scroll=ttk.Scrollbar(area,command=listing.yview)
-        scroll.pack(side='right',fill='y')
-        listing.configure(yscrollcommand=scroll.set)
-        listing.pack(fill='both',expand=True)
-        for rel,sig in item.files.items(): listing.insert('end',f'{duplicates.size_text(sig[2])}    {rel}')
-        warning=('Project or companion files detected. Only Copy is available.' if item.copy_only else
-                 'Move removes verified originals. Undo requires the unchanged destination and enough space on the original drive.')
-        ttk.Label(box,text=warning+' Close editing apps first. External references may break. Back up important files. Only file contents and the folder tree are verified.',wraplength=730).pack(anchor='w',padx=15)
-        bar=ttk.Frame(box)
-        bar.pack(fill='x',padx=15,pady=12)
-        def start(move):
-            if move and not messagebox.askyesno('Remove originals after verification?',
-                    f'Move {item.source} to {item.target}?\n\nAfter verification the source files will be removed. Keep an independent backup.',parent=box,default='no'): return
-            box.destroy()
-            self.rows=[]
-            self.start_transfer(lambda progress:drive_transfer.execute(item,move,logdir(),sys.modules[__name__],progress))
-        ttk.Button(bar,text='Copy and verify',command=lambda:start(False)).pack(side='left')
-        if not item.copy_only:
-            ttk.Button(bar,text='Move and verify…',command=lambda:start(True)).pack(side='left',padx=10)
-        ttk.Button(bar,text='Cancel',command=box.destroy).pack(side='right')
-        box.bind('<Escape>',lambda _:box.destroy())
-        box.grab_set()
+    def approved_route(self,route,move):
+        self.rows=[]
+        desktop.clear(self.storage_body)
+        self.start_transfer(lambda progress:transfer_plan.execute(
+            route,move,logdir(),sys.modules[__name__],progress))
 
     def project(self):
         src=filedialog.askdirectory(title='Choose the complete project folder',mustexist=True)

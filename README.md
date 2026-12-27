@@ -4,6 +4,22 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.05 · Holographic Transfer Planning
+
+Press **Ctrl+5** and choose **Plan transfer…**. You can also start in **Storage**. Ctrl-select whole folders in the drive tree and click **Plan selected folders…**, or enter a constellation folder and choose **Plan current folder…**. The latter uses the folder at the center, regardless of which child is highlighted.
+
+![Illustrated move preview for two folders between sample drives](transfer-plan-example.svg)
+
+*Sample measurements. The illustration uses the [planner](transfer_plan.py) to draw both capacity gauges. The arrow represents a proposed route.*
+
+1. Use **Add folder…** to select one or more complete folders on a single local volume. **Remove** only changes the plan. Choose **Destination…** and pick an existing parent folder on a different volume.
+2. Choose **Preview route**. Review the full inventory, including empty folders and files absent from the weekly scan. Each top-level folder keeps its name. Overlapping trees, duplicate destination names and existing targets block the plan. Changing a selection clears the preview.
+3. Switch between **Copy** and **Move** to compare projected usage and free space. Copy keeps original files. A move releases space only after verification. The estimates use logical file sizes. Compression, sparse files, allocation units and other disk activity can change actual results. All folders together must leave at least 1 GiB free on the destination.
+4. **Copy and verify** starts the copy. **Move and verify…** asks for a second confirmation. A detected project or companion bundle makes the entire plan copy-only. Split unrelated folders into another plan if needed. Close editors and keep an independent backup. External project references are never rewritten.
+5. The app checks all folder inventories again before the first transfer. It then processes folders in order, with independent SHA-256 verification and a receipt for each. Use **Transfers** for progress and **Recovery** for resume or undo.
+
+**If a folder stops or fails**, earlier completed folders remain in place. Check their receipts before undoing them individually. Resume any interrupted folder from Recovery where available. Unstarted folders need a new plan. The queue itself is temporary. Previewing or cancelling before approval does not create a transfer receipt or move files.
+
 ## 02.04 · Spatial Navigation Engine
 
 Press **Ctrl+2** and click an online drive with scanned files. Or choose a folder in the drive tree and click **Constellation**. All children share a continuous map, including folders with thousands of entries.
@@ -166,7 +182,7 @@ The dashboard and weekly preview save capacity samples in the local receipt data
 
 ## 01.07 · Interrupted transfer recovery
 
-**Transfers → Choose folder…** now saves a restart plan before copying. The local SQLite receipt records the original inventory, volume identities, destination parent and transfer phase. Keep the database and both drives intact. A completed copy is still an independent backup only if it lives on a separate physical device.
+After approval, **Transfers → Plan transfer…** saves a restart plan for each folder as it starts. The local SQLite receipt records the original inventory, volume identities, destination parent and transfer phase. Keep the database and both drives intact. A completed copy is still an independent backup only if it lives on a separate physical device.
 
 - **Pause** waits for a safe boundary. **Resume** continues in the open window.
 - **Stop and save** ends the worker at a safe boundary and keeps partial progress. A large file or an operating system I/O call may take time to finish. Wait for the worker to stop before ejecting a drive.
@@ -182,11 +198,11 @@ The dashboard and weekly preview save capacity samples in the local receipt data
 
 This is file-level recovery. A partially copied file can temporarily require room for both versions. Source changes, ambiguous stages, conflicting contents or an occupied destination may block recovery. Preserve both paths and inspect **Reports** before acting. There is no automatic deletion of partials or unattended restart.
 
-Only cross-drive **Transfers → Choose folder…** operations started with 01.07 or later support resume. Older receipts, standalone file batches, the separate **Transfers → Choose project…** command and interrupted undo operations still require inspection. Keep an independent backup.
+Only cross-drive **Transfers → Plan transfer…** operations started with 01.07 or later support resume. Older receipts, standalone file batches, the separate **Transfers → Choose project…** command and interrupted undo operations still require inspection. Keep an independent backup.
 
 ## 01.06 · Verified cross-drive folders
 
-1. Choose **Transfers → Choose folder…**, select a complete data folder, then select an existing parent on a different local volume. The destination must have room for the entire folder plus 1 GiB. An existing folder of the same name blocks the transfer.
+1. Choose **Transfers → Plan transfer…**, use **Add folder…**, then select an existing parent on another volume with **Destination…** and click **Preview route**. The destination must have room for the entire folder plus 1 GiB. An existing folder of the same name blocks the transfer.
 2. Check the paths, file list, counts and size. This command uses the whole selected tree, including empty subfolders and unknown file types. It is independent of weekly exclusions and transfer checkboxes. Protected entries, links and detected system paths can block the entire transfer.
 3. Choose **Copy and verify** to retain the source. **Move and verify…** requires a second confirmation and releases source space only after verification. Recognized project and companion bundles are copy-only. Close applications, keep both drives connected and keep a separate backup.
 

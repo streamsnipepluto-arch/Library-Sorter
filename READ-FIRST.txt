@@ -7,7 +7,7 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.04 DESKTOP
+02.05 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
@@ -101,8 +101,15 @@ Older receipts and interrupted undo operations need manual inspection.
 See README.md section 01.07.
 
 CROSS-DRIVE FOLDERS
-In Transfers, Choose folder uses an entire folder independently of weekly selections.
-Choose a different drive and review the file list. Copy keeps originals.
+In Transfers, choose Plan transfer. Add complete folders from one drive.
+In Storage you can also Ctrl-select folders and use Plan selected folders.
+Plan current folder in a constellation uses the center folder.
+Choose Destination on another volume and click Preview route. Review the
+whole inventory, including files outside weekly selections. Switch between
+Copy and Move for estimated free space. Keep 1 GiB free after transfer.
+Protected projects make the plan copy-only. Copy and verify keeps originals.
+If a transfer stops, inspect Recovery. Each folder has a separate receipt.
+Completed folders stay transferred. Replan any folders that never started.
 Move removes verified originals after confirmation. Keep a separate backup.
 Use Recovery with both volumes connected. A move needs the unchanged
 destination and space to restore. Do not discard partial staging or holding

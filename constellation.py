@@ -163,7 +163,7 @@ def draw(c,nav,width,height,space,camera,progress=1):
 
 
 class Explorer:
-    def __init__(self,host,directory=None):
+    def __init__(self,host,directory=None,planner=None):
         self.store = spatial.Layouts(directory) if directory else None
         self.views = {}
         self.drag = self.camera = None
@@ -188,6 +188,10 @@ class Explorer:
         panel.pack(side='right',fill='y',padx=10,pady=8)
         self.total = tk.Label(panel,fg=CYAN,bg=BG,font=('Segoe UI',-14,'bold'))
         self.total.pack(anchor='w',pady=4)
+        self.planner = planner
+        if planner:
+            self.plan_button = ttk.Button(panel,text='Plan current folder…',command=self.plan,state='disabled')
+            self.plan_button.pack(side='bottom',fill='x',pady=4)
         self.status = tk.Label(panel,fg=GOLD,bg=BG,wraplength=226,justify='left')
         self.status.pack(side='bottom',anchor='w')
         self.note = tk.Label(panel,fg=DIM,bg=BG,justify='left',wraplength=226,height=3)
@@ -225,6 +229,10 @@ class Explorer:
             self.nav.descend_to(target)
         self.refresh()
 
+    def plan(self):
+        if self.nav and self.nav.stack:
+            self.planner([self.nav.current.path],self.uid)
+
     def remember(self):
         if self.nav and self.camera:
             self.views[self.key] = self.camera
@@ -236,6 +244,8 @@ class Explorer:
         self.list.delete(0,'end')
         self.status.configure(text='')
         nav = self.nav
+        if self.planner:
+            self.plan_button.configure(state='normal' if nav and nav.stack else 'disabled')
         if not nav:
             self.canvas.delete('all')
             self.total.configure(text='No scanned files')

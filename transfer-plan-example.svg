@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="630" viewBox="0 0 900 630" font-family="Segoe UI,Arial,sans-serif">
+<rect x="0" y="0" width="900" height="630" fill="#10151d"/>
+<text x="20" y="27.61" font-size="17" fill="#dce9f4" text-anchor="start" font-weight="bold">Library Sorter   /   Transfer plan</text>
+<text x="756" y="25.63" font-size="11" fill="#99b2c6" text-anchor="start" font-weight="normal">SAMPLE DATA</text>
+<rect x="20" y="46" width="120" height="32" fill="#223142"/>
+<text x="80.0" y="66.29" font-size="13" fill="#e3edf6" text-anchor="middle" font-weight="bold">Add folder…</text>
+<rect x="146" y="46" width="90" height="32" fill="#223142"/>
+<text x="191.0" y="66.29" font-size="13" fill="#e3edf6" text-anchor="middle" font-weight="bold">Remove</text>
+<rect x="242" y="46" width="124" height="32" fill="#223142"/>
+<text x="304.0" y="66.29" font-size="13" fill="#e3edf6" text-anchor="middle" font-weight="bold">Destination…</text>
+<rect x="745" y="46" width="135" height="32" fill="#65dfc1"/>
+<text x="812.5" y="66.29" font-size="13" fill="#08121c" text-anchor="middle" font-weight="bold">Preview route</text>
+<rect x="20" y="87" width="860" height="48" fill="#19222f"/>
+<text x="30" y="104.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">D:/Studio/Clips</text>
+<text x="30" y="124.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">D:/Studio/Photos</text>
+<text x="20" y="159.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">To   E:/Archive</text>
+<rect x="20" y="174" width="860" height="158" fill="#091520"/>
+<g transform="translate(20 174)">
+<ellipse cx="180.6" cy="78.0" rx="66.0" ry="19.0" fill="#102537" stroke="#336078"/>
+<ellipse cx="180.6" cy="71.0" rx="66.0" ry="19.0" fill="#102537" stroke="#336078"/>
+<ellipse cx="180.6" cy="64.0" rx="66.0" ry="19.0" fill="#102537" stroke="#336078"/>
+<ellipse cx="180.6" cy="57.0" rx="66.0" ry="19.0" fill="#102537" stroke="#336078"/>
+<ellipse cx="180.6" cy="57.0" rx="66.0" ry="19.0" fill="#0a1624" stroke="#6ae4fa"/>
+<polyline points="180.65 43.00 182.87 43.01 185.10 43.04 187.32 43.10 189.52 43.17 191.72 43.27 193.89 43.39 196.05 43.52 198.18 43.68 200.29 43.86 202.36 44.06 204.41 44.28 206.41 44.52 208.38 44.77 210.30 45.05 212.18 45.35 214.01 45.66 215.79 45.99 217.52 46.33 219.19 46.70 220.80 47.07 222.35 47.47 223.83 47.88 225.25 48.30 226.60 48.73 227.88 49.18 229.09 49.64 230.22 50.11 231.28 50.59 232.26 51.08 233.16 51.59 233.99 52.09 234.73 52.61 235.38 53.13 235.96 53.66 236.44 54.20 236.85 54.73 237.17 55.28 237.40 55.82 237.54 56.37 237.60 56.91 237.57 57.46 237.45 58.01 237.25 58.55 236.96 59.09 236.58 59.63 236.12 60.17 235.57 60.70 234.94 61.23 234.23 61.74 233.43 62.25 232.56 62.76 231.60 63.25 230.57 63.74 229.46 64.21 228.27 64.68 227.01 65.13 225.68 65.57 224.29 65.99 222.82 66.41 221.29 66.80 219.70 67.19 218.05 67.55 216.34 67.91 214.58 68.24 212.77 68.56 210.90 68.86 208.99 69.14 207.04 69.40 205.04 69.65 203.01 69.87 200.95 70.08 198.85 70.26 196.73 70.43 194.58 70.57 192.41 70.70 190.22 70.80 188.01 70.88 185.80 70.94 183.58 70.98 181.35 71.00 179.12 71.00 176.90 70.97 174.68 70.92 172.46 70.86 170.27 70.77 168.08 70.66 165.92 70.53 163.78 70.38 161.66 70.20 159.57 70.01" fill="none" stroke="#6ae4fa" stroke-width="4"/>
+<text x="180.6" y="20.96" font-size="12" fill="#6ae4fa" text-anchor="middle" font-weight="bold">SOURCE   /   D:</text>
+<text x="180.6" y="60.63" font-size="11" fill="#6ae4fa" text-anchor="middle" font-weight="bold">56.0%</text>
+<text x="180.6" y="121.96" font-size="12" fill="#99b2c6" text-anchor="middle" font-weight="bold">Now   180.00 GiB free</text>
+<text x="180.6" y="144.62" font-size="14" fill="#6ae4fa" text-anchor="middle" font-weight="bold">After   440.00 GiB free</text>
+<ellipse cx="679.4" cy="78.0" rx="66.0" ry="19.0" fill="#102537" stroke="#336078"/>
+<ellipse cx="679.4" cy="71.0" rx="66.0" ry="19.0" fill="#102537" stroke="#336078"/>
+<ellipse cx="679.4" cy="64.0" rx="66.0" ry="19.0" fill="#102537" stroke="#336078"/>
+<ellipse cx="679.4" cy="57.0" rx="66.0" ry="19.0" fill="#102537" stroke="#336078"/>
+<ellipse cx="679.4" cy="57.0" rx="66.0" ry="19.0" fill="#0a1624" stroke="#ffc477"/>
+<polyline points="679.45 43.00 681.47 43.01 683.50 43.04 685.52 43.08 687.54 43.14 689.54 43.22 691.53 43.32 693.50 43.44 695.46 43.57 697.40 43.72 699.31 43.88 701.20 44.06 703.06 44.26 704.89 44.48 706.69 44.71 708.45 44.96 710.18 45.22 711.87 45.49 713.52 45.78 715.12 46.09 716.68 46.41 718.19 46.74 719.65 47.09 721.06 47.45 722.42 47.82 723.73 48.20 724.97 48.59 726.16 49.00 727.29 49.41 728.36 49.83 729.37 50.27 730.32 50.71 731.20 51.16 732.01 51.61 732.76 52.08 733.44 52.55 734.05 53.02 734.59 53.50 735.06 53.99 735.46 54.47 735.80 54.97 736.05 55.46 736.24 55.96 736.36 56.45 736.40 56.95 736.37 57.45 736.27 57.95 736.10 58.45 735.85 58.94 735.53 59.43 735.14 59.92 734.69 60.41 734.16 60.89 733.56 61.36 732.89 61.84 732.16 62.30 731.36 62.76 730.49 63.21 729.56 63.65 728.56 64.09 727.50 64.51 726.38 64.93 725.20 65.33 723.97 65.73 722.67 66.11 721.33 66.48 719.93 66.85 718.47 67.19 716.97 67.53 715.42 67.85 713.83 68.16 712.19 68.45 710.51 68.73 708.79 69.00 707.03 69.25 705.24 69.48 703.41 69.70 701.56 69.90 699.67 70.08 697.76 70.25 695.83 70.41 693.88 70.54 691.91 70.66 689.92 70.76 687.92 70.84 685.91 70.91 683.89 70.96 681.86 70.99 679.83 71.00 677.80 70.99 675.78 70.97" fill="none" stroke="#ffc477" stroke-width="4"/>
+<text x="679.4" y="20.96" font-size="12" fill="#ffc477" text-anchor="middle" font-weight="bold">DESTINATION   /   E:</text>
+<text x="679.4" y="60.63" font-size="11" fill="#ffc477" text-anchor="middle" font-weight="bold">51.0%</text>
+<text x="679.4" y="121.96" font-size="12" fill="#99b2c6" text-anchor="middle" font-weight="bold">Now   1.21 TiB free</text>
+<text x="679.4" y="144.62" font-size="14" fill="#ffc477" text-anchor="middle" font-weight="bold">After   980.00 GiB free</text>
+<polyline points="260.60 68.00 599.40 68.00" fill="none" stroke="#6ae4fa" stroke-width="2"/>
+<polyline points="409.00 62.00 414.00 68.00 409.00 74.00" fill="none" stroke="#6ae4fa" stroke-width="2"/>
+<polyline points="425.00 62.00 430.00 68.00 425.00 74.00" fill="none" stroke="#6ae4fa" stroke-width="2"/>
+<polyline points="441.00 62.00 446.00 68.00 441.00 74.00" fill="none" stroke="#6ae4fa" stroke-width="2"/>
+<text x="430.0" y="35.96" font-size="12" fill="#ffc477" text-anchor="middle" font-weight="bold">MOVE</text>
+<text x="430.0" y="52.62" font-size="14" fill="#6ae4fa" text-anchor="middle" font-weight="bold">260.00 GiB</text>
+<text x="430.0" y="97.96" font-size="12" fill="#99b2c6" text-anchor="middle" font-weight="bold">Estimated usage</text>
+<text x="430.0" y="122.96" font-size="12" fill="#ffc477" text-anchor="middle" font-weight="bold">1 GiB reserve</text>
+</g>
+<rect x="20" y="343" width="77" height="32" fill="#223142"/>
+<text x="58.5" y="363.29" font-size="13" fill="#e3edf6" text-anchor="middle" font-weight="bold">Copy</text>
+<rect x="103" y="343" width="77" height="32" fill="#223142"/>
+<text x="141.5" y="363.29" font-size="13" fill="#e3edf6" text-anchor="middle" font-weight="bold">Move</text>
+<text x="200" y="363.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">2 selected · 2 folders · 4 files · full folder inventory</text>
+<rect x="20" y="386" width="860" height="138" fill="#19222f"/>
+<text x="31" y="405.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">D:/Studio/Clips  →  E:/Archive/Clips</text>
+<text x="31" y="426.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">    120.00 GiB    Session A.mov</text>
+<text x="31" y="447.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">    92.00 GiB    Session B.mov</text>
+<text x="31" y="468.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">D:/Studio/Photos  →  E:/Archive/Photos</text>
+<text x="31" y="489.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">    30.00 GiB    Product walkaround.zip</text>
+<text x="31" y="510.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">    18.00 GiB    Shoot archive.zip</text>
+<text x="20" y="546.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">Verified originals will be removed. Includes items outside weekly selections. Estimates use file sizes.</text>
+<text x="20" y="564.29" font-size="13" fill="#dce9f4" text-anchor="start" font-weight="normal">Close editors and back up first. External links may break. Each folder has its own receipt.</text>
+<rect x="622" y="582" width="168" height="32" fill="#65dfc1"/>
+<text x="706.0" y="602.29" font-size="13" fill="#08121c" text-anchor="middle" font-weight="bold">Move and verify…</text>
+<rect x="796" y="582" width="84" height="32" fill="#223142"/>
+<text x="838.0" y="602.29" font-size="13" fill="#e3edf6" text-anchor="middle" font-weight="bold">Cancel</text>
+</svg>

@@ -162,7 +162,7 @@ def retire(hold,target,manifest,src,dst,fs,progress):
         folder.rmdir()
 
 
-def execute(item,move,directory,fs,progress=lambda msg:None):
+def execute(item,move,directory,fs,progress=lambda msg:None,*,require_complete=False):
     import transfer_recovery as recovery
     source,target=item.source,item.target
     if directory.is_relative_to(source): raise ValueError('Cannot transfer the active receipt database')
@@ -177,7 +177,10 @@ def execute(item,move,directory,fs,progress=lambda msg:None):
         saved=target.parent/'.LibrarySorter-Recovery'/journal.batch/target.name
         key=journal.plan('drive_move' if move else 'drive_copy',target,source,
                          manifest,recovery=str(saved))
-        return recovery.attempt(item,move,journal,key,manifest,fs,progress)
+        result=recovery.attempt(item,move,journal,key,manifest,fs,progress)
+        if require_complete and manifest["phase"]!="complete":
+            raise ValueError(result)
+        return result
 
 
 def restore(entry,fs):
