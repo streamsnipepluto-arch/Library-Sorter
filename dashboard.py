@@ -5,6 +5,7 @@ from tkinter import ttk
 import storage
 import hologram
 import drive_map
+import constellation
 from duplicates import size_text
 
 INK='#edf3fb'
@@ -144,7 +145,8 @@ class Dashboard:
         self.back=ttk.Button(head,text='All drives',command=lambda:self.display('map'))
         self.back.pack(side='right',padx=4)
         self.explorer=hologram.Explorer(box,self.show_report)
-        self.scene=drive_map.Map(box,snapshot,self.uids,self.choose_drive,lambda:self.display('rings'))
+        self.graph=constellation.Explorer(box)
+        self.scene=drive_map.Map(box,snapshot,self.uids,self.choose_drive,lambda:self.display('rings'),self.browse)
         self.reports=box=ttk.Frame(self.box)
         self.previous='map'
         self.reporting=False
@@ -183,12 +185,16 @@ class Dashboard:
             self.box.bind('<Escape>',lambda _:self.box.destroy())
             self.box.grab_set()
 
+    def browse(self,folder):
+        self.graph.load(self.scene.root,folder)
+        self.display('folders')
+
     def choose_drive(self,uid):
         self.drive.current(self.uids.index(uid))
         self.update()
 
     def display(self,name):
-        panels={'map':self.scene.frame,'rings':self.explorer.frame,'reports':self.reports}
+        panels={'folders':self.graph.frame,'map':self.scene.frame,'rings':self.explorer.frame,'reports':self.reports}
         for panel in panels.values():
             panel.pack_forget()
         panels[name].pack(fill='both',expand=True)
@@ -196,7 +202,7 @@ class Dashboard:
         if not self.reporting:
             self.previous=name
         self.back.configure(state='disabled' if name=='map' else 'normal')
-        self.switch.configure(text=('←  Rings' if self.previous=='rings' else '←  Map')
+        self.switch.configure(text={'rings':'←  Rings','folders':'←  Folders','map':'←  Map'}[self.previous]
                               if self.reporting else 'Reports  →')
 
     def toggle(self):
@@ -225,7 +231,10 @@ class Dashboard:
         self.age=int(self.months.get().split()[0])
         self.stats=storage.breakdown(self.data.rows,self.uid,self.data.measured,self.age)
         self.series=storage.period(self.data.history.get(self.uid,[]),int(self.days.get().split()[0]))
+        drive_changed=self.scene.uid!=self.uid
         self.scene.select(self.uid,self.stats)
+        if drive_changed and (self.graph.nav is not None or self.previous=='folders'):
+            self.graph.load(self.scene.root if self.previous=='folders' else None)
         self.explorer.data=hologram.layers(self.data,self.uid,self.stats,self.age)
         self.explorer.select(self.explorer.active)
         self.paint(self.chart.winfo_width())

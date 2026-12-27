@@ -7,7 +7,7 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.02 DESKTOP
+02.03 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
@@ -62,7 +62,13 @@ See README.md section 01.09.
 STORAGE DASHBOARD
 Open Storage and select a drive. Preview and Storage save one capacity
 sample per day. Whole-drive usage includes more than the selected files.
-Click a drive core or choose a volume from the list. Use the arrows for
+Click an online drive core with scanned files for Folder Constellations.
+Or choose a volume, select a tree folder and click Constellation.
+Click a ringed node to enter a folder. Parent or the center goes back.
+Hover for the path, size and leading type by scanned bytes. Larger nodes
+contain more scanned bytes. Arrows page through six children at a time.
+File selection is read-only. All drives returns to the map.
+Use the drive list or the arrows below the map for
 more drives. Refresh storage after connecting or disconnecting disks.
 Links show connectivity at scan time. Pause links stops the animation.
 Expand scanned folders to explore eligible files. Folder sizes include

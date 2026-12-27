@@ -79,6 +79,7 @@ class DriveMapTests(TestCase):
         items=dm.cores(s,['old','new','other'])
         for count in range(1,7):
             ui=dm.Map.__new__(dm.Map)
+            ui.root=None
             ui.choose=MagicMock()
             subset=(items*2)[:count]
             ui.hits,markers=dm.draw(MagicMock(),subset,'new',452,355)

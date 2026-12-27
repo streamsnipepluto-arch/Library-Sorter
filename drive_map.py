@@ -1,9 +1,11 @@
 """Read-only multi-volume scene. All paths and sizes come from one snapshot."""
+from collections import Counter
 from dataclasses import dataclass, field
 from math import cos, sin, tau
 import tkinter as tk
 from tkinter import ttk
 
+import storage
 from duplicates import size_text
 from hologram import BG, CYAN, DIM, GOLD
 
@@ -18,6 +20,8 @@ class Folder:
     count: int = 0
     children: dict = field(default_factory=dict)
     files: list = field(default_factory=list)
+
+    types: Counter = field(default_factory=Counter)
 
     def entries(self):
         folders = sorted(self.children.values(), key=lambda f: (-f.size, f.path.name.casefold()))
@@ -35,8 +39,10 @@ def hierarchy(mount, rows):
             continue
         if not parts or '..' in parts:
             continue
+        kind = storage.category(row.src)
         node = root
         for name in parts[:-1]:
+            node.types[kind] += row.sig[2]
             node.count += 1
             node.size += row.sig[2]
             key = name.casefold()
@@ -45,6 +51,7 @@ def hierarchy(mount, rows):
             node = node.children[key]
         node.count += 1
         node.size += row.sig[2]
+        node.types[kind] += row.sig[2]
         node.files.append(row)
     return root
 
@@ -161,9 +168,11 @@ def draw(canvas, items, selected, width, height):
 
 
 class Map:
-    def __init__(self,host,snapshot,uids,choose,focus):
+    def __init__(self,host,snapshot,uids,choose,focus,explore):
         self.items = cores(snapshot,uids)
         self.choose = choose
+        self.explore = explore
+        self.root = None
         self.snapshot = snapshot
         self.uid = None
         self.first = 0
@@ -182,8 +191,12 @@ class Map:
         self.title.pack(fill='x')
         self.info = tk.Label(panel,bg=BG,fg=DIM,justify='left',anchor='w',wraplength=300)
         self.info.pack(fill='x',pady=5)
-        self.open = ttk.Button(panel,text='Inspect rings  →',command=focus)
-        self.open.pack(side='bottom',fill='x')
+        actions = tk.Frame(panel,bg=BG)
+        actions.pack(side='bottom',fill='x')
+        self.open = ttk.Button(actions,text='Inspect rings',command=focus)
+        self.open.pack(side='right')
+        self.graph = ttk.Button(actions,text='Constellation  →',command=self.browse)
+        self.graph.pack(side='left',fill='x',expand=True,padx=(0,5))
         self.note = tk.Label(panel,bg=BG,fg=DIM,justify='left',anchor='w',wraplength=300,height=3)
         self.note.pack(side='bottom',fill='x')
         area = ttk.Frame(panel)
@@ -222,6 +235,8 @@ class Map:
         if uid==self.uid and hasattr(self,'nodes'):
             return
         self.uid = uid
+        self.root = None
+        self.graph.configure(state="disabled")
         self.nodes,self.pending,self.pages = {},{},{}
         self.tree.delete(*self.tree.get_children())
         self.first = next((i//PAGE*PAGE for i,c in enumerate(self.items) if c.uid==uid),0)
@@ -240,8 +255,9 @@ class Map:
                 if not core.current:
                     message = 'Last known · '+p.day+'\n'+message
             if core.online:
-                root = hierarchy(self.snapshot.mounts[uid],stats['files'])
+                self.root = root = hierarchy(self.snapshot.mounts[uid],stats['files'])
                 message += f'\n{root.count:,} scanned files · {size_text(root.size)}'
+                if root.count: self.graph.configure(state='normal')
                 self.populate('',root.entries())
                 if not root.count:
                     self.note.configure(text='No eligible files. Review scan folders and notes.')
@@ -250,6 +266,11 @@ class Map:
                 self.note.configure(text='Use Archives for indexed paths or reconnect and refresh.')
             self.info.configure(text=message)
         self.paint()
+
+    def browse(self):
+        selection = self.tree.selection()
+        node = self.nodes.get(selection[0]) if selection else None
+        self.explore(node if isinstance(node,Folder) else self.root)
 
     def populate(self,parent,entries,start=0):
         for node in entries[start:start+BATCH]:
@@ -288,6 +309,8 @@ class Map:
         for uid,x,y,right,bottom in self.hits:
             if x<=event.x<=right and y<=event.y<=bottom:
                 self.choose(uid)
+                if self.root and self.root.count:
+                    self.explore(self.root)
                 return
 
     def turn(self,step):

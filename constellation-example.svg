@@ -1,0 +1,319 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="850" viewBox="0 0 1240 850" font-family="Segoe UI, Arial, sans-serif"><rect x="0" y="0" width="1240" height="850" fill="#10151d"/>
+<rect x="0" y="0" width="179" height="850" fill="#0b1017"/>
+<polygon points="18,49 33,41 48,49 33,57" fill="#0b1017" stroke="#65dfc1" stroke-width="2"/>
+<polygon points="18,43 33,35 48,43 33,51" fill="#0b1017" stroke="#65dfc1" stroke-width="2"/>
+<polygon points="18,37 33,29 48,37 33,45" fill="#0b1017" stroke="#65dfc1" stroke-width="2"/>
+<text x="58" y="45.6" font-size="16" font-weight="bold" fill="#edf3fb" text-anchor="start">Library Sorter</text>
+<text x="19" y="107.85" font-size="11" font-weight="bold" fill="#a0b1c7" text-anchor="start">WORKSPACE</text>
+<g transform="translate(7 122)">
+<polyline points="17 15 24 15 26 18 35 18 35 28 17 28 17 15" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="20 22 31 22" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<text x="49" y="24.9" font-size="14" font-weight="normal" fill="#a0b1c7" text-anchor="start">Organize</text>
+</g>
+<g transform="translate(7 166)">
+<rect x="0" y="0" width="165" height="40" fill="#173831"/>
+<rect x="0" y="6" width="3" height="28" fill="#65dfc1"/>
+<polyline points="18 27 34 27" fill="none" stroke="#65dfc1" stroke-width="2"/>
+<polyline points="20 23 20 18" fill="none" stroke="#65dfc1" stroke-width="2"/>
+<polyline points="26 23 26 13" fill="none" stroke="#65dfc1" stroke-width="2"/>
+<polyline points="32 23 32 16" fill="none" stroke="#65dfc1" stroke-width="2"/>
+<text x="49" y="24.9" font-size="14" font-weight="bold" fill="#65dfc1" text-anchor="start">Storage</text>
+</g>
+<g transform="translate(7 210)">
+<polyline points="23 17 34 17 34 28 23 28 23 17" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="20 23 18 23 18 12 29 12 29 14" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<text x="49" y="24.9" font-size="14" font-weight="normal" fill="#a0b1c7" text-anchor="start">Duplicates</text>
+</g>
+<g transform="translate(7 254)">
+<polyline points="18 12 34 12 34 17 18 17 18 12" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="20 18 20 28 32 28 32 18" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="24 21 28 21" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<text x="49" y="24.9" font-size="14" font-weight="normal" fill="#a0b1c7" text-anchor="start">Archives</text>
+</g>
+<text x="19" y="325.85" font-size="11" font-weight="bold" fill="#a0b1c7" text-anchor="start">MANAGEMENT</text>
+<g transform="translate(7 340)">
+<polyline points="18 16 33 16 29 12" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="34 24 19 24 23 28" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<text x="49" y="24.9" font-size="14" font-weight="normal" fill="#a0b1c7" text-anchor="start">Transfers</text>
+</g>
+<g transform="translate(7 384)">
+<polyline points="18 13 18 19 24 19" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="18 19 22 14 28 13 33 16 34 22 30 27 24 28 20 25" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="26 17 26 21 29 23" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<text x="49" y="24.9" font-size="14" font-weight="normal" fill="#a0b1c7" text-anchor="start">Recovery</text>
+</g>
+<g transform="translate(7 428)">
+<polyline points="18 15 25 15" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="30 15 34 15" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="18 25 21 25" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="26 25 34 25" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="25 13 30 13 30 17 25 17 25 13" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<polyline points="21 23 26 23 26 27 21 27 21 23" fill="none" stroke="#a0b1c7" stroke-width="2"/>
+<text x="49" y="24.9" font-size="14" font-weight="normal" fill="#a0b1c7" text-anchor="start">Rules</text>
+</g>
+<rect x="24" y="760" width="130" height="31" fill="#19222f"/>
+<text x="36" y="779.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">Open reports</text>
+<text x="18" y="824.85" font-size="11" font-weight="bold" fill="#65dfc1" text-anchor="start">LOCAL ONLY    /    02.03</text>
+<g transform="translate(199 0)">
+<text x="0" y="40.1" font-size="26" font-weight="bold" fill="#edf3fb" text-anchor="start">Storage</text>
+<text x="0" y="64.55" font-size="13" font-weight="normal" fill="#a0b1c7" text-anchor="start">Click a drive to explore its scanned folders. Node size shows bytes and color shows the leading file type.</text>
+<rect x="0" y="82" width="137" height="31" fill="#65dfc1"/>
+<text x="12" y="101.55" font-size="13" font-weight="bold" fill="#0b1017" text-anchor="start">Refresh storage</text>
+<text x="153" y="102.2" font-size="12" font-weight="normal" fill="#a0b1c7" text-anchor="start">Capacity covers each volume. File analysis follows your source settings.</text>
+<text x="0" y="146.55" font-size="13" font-weight="bold" fill="#edf3fb" text-anchor="start">Volume</text>
+<rect x="64" y="126" width="228" height="31" fill="#19222f"/>
+<text x="76" y="145.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">D:   5e01c874   Online</text>
+<polyline points="271 140 275 144 279 140" fill="none" stroke="#a0b1c7" stroke-width="1"/>
+<rect x="302" y="126" width="113" height="31" fill="#19222f"/>
+<text x="314" y="145.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">90 days</text>
+<polyline points="394 140 398 144 402 140" fill="none" stroke="#a0b1c7" stroke-width="1"/>
+<rect x="425" y="126" width="113" height="31" fill="#19222f"/>
+<text x="437" y="145.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">12 months</text>
+<polyline points="517 140 521 144 525 140" fill="none" stroke="#a0b1c7" stroke-width="1"/>
+<rect x="795" y="126" width="103" height="31" fill="#19222f"/>
+<text x="807" y="145.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">All drives</text>
+<rect x="910" y="126" width="110" height="31" fill="#19222f"/>
+<text x="922" y="145.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">Reports →</text>
+<g transform="translate(0 169)">
+<rect x="0" y="0" width="1020" height="618" fill="#091520"/>
+<ellipse cx="364.5" cy="284.0" rx="158.19299999999998" ry="116.21280000000002" fill="none" stroke="#163043"/>
+<ellipse cx="364.5" cy="284.0" rx="255.14999999999998" ry="187.44" fill="none" stroke="#163043"/>
+<ellipse cx="364.5" cy="284.0" rx="324.04049999999995" ry="238.04880000000003" fill="none" stroke="#163043"/>
+<ellipse cx="13.0" cy="17.0" rx="1.4000000000000004" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="162.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="311.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="460.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="609.0" cy="301.0" rx="1.3999999999999773" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="29.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="178.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="327.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="476.0" cy="17.0" rx="1.3999999999999773" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="625.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="45.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="194.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="343.0" cy="301.0" rx="1.3999999999999773" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="492.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="641.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="61.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="210.0" cy="17.0" rx="1.4000000000000057" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="359.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="508.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="657.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="77.0" cy="301.0" rx="1.4000000000000057" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="226.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="375.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="524.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="673.0" cy="17.0" rx="1.3999999999999773" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="93.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="242.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="391.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="540.0" cy="301.0" rx="1.3999999999999773" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="689.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="109.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="258.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="407.0" cy="17.0" rx="1.3999999999999773" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="556.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="705.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="125.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="274.0" cy="301.0" rx="1.3999999999999773" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="423.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="572.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="721.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="141.0" cy="17.0" rx="1.4000000000000057" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="290.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="439.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="588.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="8.0" cy="301.0" rx="1.4000000000000004" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="157.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="306.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="455.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="604.0" cy="17.0" rx="1.3999999999999773" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="24.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="173.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="322.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="471.0" cy="301.0" rx="1.3999999999999773" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="620.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="40.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="189.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="338.0" cy="17.0" rx="1.3999999999999773" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="487.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="636.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="56.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="205.0" cy="301.0" rx="1.4000000000000057" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="354.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="503.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="652.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="72.0" cy="17.0" rx="1.4000000000000057" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="221.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="370.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="519.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="668.0" cy="301.0" rx="1.3999999999999773" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="88.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="237.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="386.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="535.0" cy="17.0" rx="1.3999999999999773" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="684.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="104.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="253.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="402.0" cy="301.0" rx="1.3999999999999773" ry="1.3999999999999773" fill="#275065" stroke="none"/>
+<ellipse cx="551.0" cy="372.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="700.0" cy="443.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="120.0" cy="514.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="269.0" cy="17.0" rx="1.3999999999999773" ry="1.3999999999999995" fill="#275065" stroke="none"/>
+<ellipse cx="418.0" cy="88.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="567.0" cy="159.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<ellipse cx="716.0" cy="230.0" rx="1.0" ry="1.0" fill="#275065" stroke="none"/>
+<polyline points="364.5 284.0 185.9 88.0" fill="none" stroke="#1a3e4b" stroke-width="4"/>
+<polyline points="364.5 284.0 185.9 88.0" fill="none" stroke="#46aebe" stroke-width="1"/>
+<ellipse cx="266.26725" cy="176.222" rx="2.0" ry="2.0" fill="#5ce4f6" stroke="none"/>
+<ellipse cx="257.337" cy="166.42400000000004" rx="2.0" ry="2.0" fill="#5ce4f6" stroke="none"/>
+<polyline points="364.5 284.0 109.4 261.3" fill="none" stroke="#21334d" stroke-width="4"/>
+<polyline points="364.5 284.0 109.4 261.3" fill="none" stroke="#6383c5" stroke-width="1"/>
+<ellipse cx="224.1675" cy="271.50399999999996" rx="2.0" ry="2.0" fill="#82aaff" stroke="none"/>
+<ellipse cx="211.41000000000003" cy="270.368" rx="2.0" ry="2.0" fill="#82aaff" stroke="none"/>
+<polyline points="364.5 284.0 185.9 434.5" fill="none" stroke="#3a3631" stroke-width="4"/>
+<polyline points="364.5 284.0 185.9 434.5" fill="none" stroke="#bf8f60" stroke-width="1"/>
+<ellipse cx="266.26725" cy="366.786" rx="2.0" ry="2.0" fill="#ffba76" stroke="none"/>
+<ellipse cx="257.337" cy="374.312" rx="2.0" ry="2.0" fill="#ffba76" stroke="none"/>
+<polyline points="364.5 284.0 543.1 88.0" fill="none" stroke="#2d304d" stroke-width="4"/>
+<polyline points="364.5 284.0 543.1 88.0" fill="none" stroke="#8f78c5" stroke-width="1"/>
+<ellipse cx="462.73275" cy="176.222" rx="2.0" ry="2.0" fill="#be9bff" stroke="none"/>
+<ellipse cx="471.663" cy="166.42400000000004" rx="2.0" ry="2.0" fill="#be9bff" stroke="none"/>
+<polyline points="364.5 284.0 619.6 261.3" fill="none" stroke="#353c35" stroke-width="4"/>
+<polyline points="364.5 284.0 619.6 261.3" fill="none" stroke="#ada66f" stroke-width="1"/>
+<ellipse cx="504.8325" cy="271.50399999999996" rx="2.0" ry="2.0" fill="#e7d98b" stroke="none"/>
+<ellipse cx="517.5899999999999" cy="270.368" rx="2.0" ry="2.0" fill="#e7d98b" stroke="none"/>
+<polyline points="364.5 284.0 543.1 434.5" fill="none" stroke="#3a2e42" stroke-width="4"/>
+<polyline points="364.5 284.0 543.1 434.5" fill="none" stroke="#bf739d" stroke-width="1"/>
+<ellipse cx="462.73275" cy="366.786" rx="2.0" ry="2.0" fill="#ff94c9" stroke="none"/>
+<ellipse cx="471.663" cy="374.312" rx="2.0" ry="2.0" fill="#ff94c9" stroke="none"/>
+<ellipse cx="185.895" cy="88.04000000000002" rx="58.22" ry="58.22" fill="#0e212d" stroke="none"/>
+<ellipse cx="185.895" cy="88.04000000000002" rx="54.43333333333334" ry="54.43333333333334" fill="#14303c" stroke="none"/>
+<ellipse cx="185.895" cy="88.04000000000002" rx="50.646666666666675" ry="50.646666666666675" fill="#1e4956" stroke="none"/>
+<ellipse cx="185.895" cy="88.04000000000002" rx="47.33333333333334" ry="47.33333333333334" fill="#1a404d" stroke="#5ce4f6"/>
+<ellipse cx="184.191" cy="85.91000000000003" rx="37.866666666666674" ry="37.866666666666674" fill="#235663" stroke="none"/>
+<ellipse cx="182.48700000000002" cy="83.78000000000002" rx="33.133333333333326" ry="33.13333333333334" fill="#2a6775" stroke="none"/>
+<ellipse cx="180.78300000000002" cy="81.65000000000002" rx="28.400000000000006" ry="28.400000000000006" fill="#317987" stroke="none"/>
+<ellipse cx="179.079" cy="79.52000000000002" rx="23.666666666666657" ry="23.66666666666667" fill="#388a99" stroke="none"/>
+<ellipse cx="177.375" cy="77.39000000000001" rx="18.933333333333337" ry="18.933333333333337" fill="#3f9cab" stroke="none"/>
+<ellipse cx="175.67100000000002" cy="75.26000000000002" rx="14.199999999999989" ry="14.2" fill="#46adbd" stroke="none"/>
+<ellipse cx="173.967" cy="73.13000000000002" rx="9.466666666666669" ry="9.466666666666669" fill="#4dbecf" stroke="none"/>
+<ellipse cx="185.895" cy="88.04000000000002" rx="58.69333333333333" ry="15.146666666666675" fill="none" stroke="#5ce4f6"/>
+<polyline points="244.4 66.0 245.6 69.6 246.6 73.2 247.4 76.9 247.9 80.6 248.3 84.3 248.4 88.0 248.3 91.8 247.9 95.5 247.4 99.2 246.6 102.9 245.6 106.5 244.4 110.1" fill="none" stroke="#ffc477" stroke-width="2"/>
+<polyline points="207.9 146.5 204.4 147.7 200.7 148.7 197.1 149.5 193.4 150.1 189.6 150.4 185.9 150.5 182.1 150.4 178.4 150.1 174.7 149.5 171.0 148.7 167.4 147.7 163.9 146.5" fill="none" stroke="#ffc477" stroke-width="2"/>
+<polyline points="127.4 110.1 126.2 106.5 125.2 102.9 124.4 99.2 123.9 95.5 123.5 91.8 123.4 88.0 123.5 84.3 123.9 80.6 124.4 76.9 125.2 73.2 126.2 69.6 127.4 66.0" fill="none" stroke="#ffc477" stroke-width="2"/>
+<polyline points="163.9 29.6 167.4 28.4 171.0 27.4 174.7 26.6 178.4 26.0 182.1 25.7 185.9 25.6 189.6 25.7 193.4 26.0 197.1 26.6 200.7 27.4 204.4 28.4 207.9 29.6" fill="none" stroke="#ffc477" stroke-width="2"/>
+<text x="185.895" y="164.72000000000003" font-size="12" font-weight="bold" fill="#ffc477" text-anchor="middle">Clips</text>
+<text x="185.895" y="180.72000000000003" font-size="12" font-weight="bold" fill="#5ce4f6" text-anchor="middle">182.00 GiB</text>
+<ellipse cx="109.35000000000002" cy="261.28" rx="45.31377381206883" ry="45.313773812068845" fill="#101e2d" stroke="none"/>
+<ellipse cx="109.35000000000002" cy="261.28" rx="42.36653649095866" ry="42.36653649095865" fill="#19283d" stroke="none"/>
+<ellipse cx="109.35000000000002" cy="261.28" rx="39.4192991698485" ry="39.4192991698485" fill="#273a58" stroke="none"/>
+<ellipse cx="109.35000000000002" cy="261.28" rx="36.84046651387711" ry="36.84046651387712" fill="#22344f" stroke="#82aaff"/>
+<ellipse cx="108.02374320550047" cy="259.6221790068755" rx="29.47237321110169" ry="29.472373211101683" fill="#2f4466" stroke="none"/>
+<ellipse cx="106.69748641100087" cy="257.96435801375105" rx="25.78832655971398" ry="25.78832655971398" fill="#395079" stroke="none"/>
+<ellipse cx="105.3712296165013" cy="256.3065370206266" rx="22.104279908326262" ry="22.104279908326248" fill="#435d8b" stroke="none"/>
+<ellipse cx="104.04497282200172" cy="254.64871602750208" rx="18.420233256938545" ry="18.420233256938545" fill="#4d699e" stroke="none"/>
+<ellipse cx="102.71871602750214" cy="252.99089503437762" rx="14.736186605550841" ry="14.736186605550827" fill="#5876b1" stroke="none"/>
+<ellipse cx="101.39245923300257" cy="251.33307404125316" rx="11.052139954163124" ry="11.052139954163124" fill="#6282c4" stroke="none"/>
+<ellipse cx="100.066202438503" cy="249.6752530481287" rx="7.368093302775421" ry="7.368093302775421" fill="#6c8fd6" stroke="none"/>
+<ellipse cx="109.35000000000002" cy="261.28" rx="45.6821784772076" ry="11.788949284440662" fill="none" stroke="#82aaff"/>
+<text x="109.35000000000002" y="324.10941579831774" font-size="12" font-weight="bold" fill="#e0f2fc" text-anchor="middle">Photography</text>
+<text x="109.35000000000002" y="340.10941579831774" font-size="12" font-weight="bold" fill="#82aaff" text-anchor="middle">96.00 GiB</text>
+<ellipse cx="185.895" cy="434.52" rx="32.03994317047378" ry="32.03994317047375" fill="#181f25" stroke="none"/>
+<ellipse cx="185.895" cy="434.52" rx="29.956044427678734" ry="29.956044427678762" fill="#292a2b" stroke="none"/>
+<ellipse cx="185.895" cy="434.52" rx="27.87214568488369" ry="27.87214568488372" fill="#463e36" stroke="none"/>
+<ellipse cx="185.895" cy="434.52" rx="26.048734284938035" ry="26.048734284938007" fill="#3d3832" stroke="#ffba76"/>
+<ellipse cx="184.95724556574226" cy="433.3478069571778" rx="20.83898742795043" ry="20.83898742795043" fill="#56493b" stroke="none"/>
+<ellipse cx="184.01949113148447" cy="432.17561391435555" rx="18.23411399945661" ry="18.23411399945661" fill="#6b5742" stroke="none"/>
+<ellipse cx="183.08173669722672" cy="431.00342087153336" rx="15.629240570962821" ry="15.629240570962793" fill="#806549" stroke="none"/>
+<ellipse cx="182.14398226296893" cy="429.8312278287111" rx="13.024367142469004" ry="13.024367142469032" fill="#947251" stroke="none"/>
+<ellipse cx="181.20622782871118" cy="428.65903478588893" rx="10.419493713975214" ry="10.419493713975214" fill="#a98058" stroke="none"/>
+<ellipse cx="180.2684733944534" cy="427.4868417430667" rx="7.814620285481396" ry="7.814620285481396" fill="#be8e5f" stroke="none"/>
+<ellipse cx="179.33071896019564" cy="426.3146487002445" rx="5.209746856987607" ry="5.209746856987579" fill="#d29c66" stroke="none"/>
+<ellipse cx="185.895" cy="434.52" rx="32.300430513323164" ry="8.335594971180171" fill="none" stroke="#ffba76"/>
+<text x="185.895" y="483.1043292561182" font-size="12" font-weight="bold" fill="#e0f2fc" text-anchor="middle">Audio</text>
+<text x="185.895" y="499.1043292561182" font-size="12" font-weight="bold" fill="#ffba76" text-anchor="middle">36.00 GiB</text>
+<ellipse cx="543.105" cy="88.04000000000002" rx="27.462958649366215" ry="27.462958649366243" fill="#141d2d" stroke="none"/>
+<ellipse cx="543.105" cy="88.04000000000002" rx="25.676749956724507" ry="25.676749956724535" fill="#21263d" stroke="none"/>
+<ellipse cx="543.105" cy="88.04000000000002" rx="23.8905412640828" ry="23.890541264082827" fill="#363658" stroke="none"/>
+<ellipse cx="543.105" cy="88.04000000000002" rx="22.32760865802129" ry="22.327608658021347" fill="#2f314f" stroke="#be9bff"/>
+<ellipse cx="542.3012060883112" cy="87.03525761038907" rx="17.862086926417078" ry="17.862086926417078" fill="#423f66" stroke="none"/>
+<ellipse cx="541.4974121766224" cy="86.0305152207781" rx="15.629326060614972" ry="15.629326060614943" fill="#514a79" stroke="none"/>
+<ellipse cx="540.6936182649337" cy="85.02577283116715" rx="13.396565194812752" ry="13.396565194812808" fill="#60568b" stroke="none"/>
+<ellipse cx="539.889824353245" cy="84.02103044155618" rx="11.163804329010645" ry="11.163804329010674" fill="#6f619e" stroke="none"/>
+<ellipse cx="539.0860304415562" cy="83.01628805194522" rx="8.931043463208539" ry="8.931043463208539" fill="#7f6cb1" stroke="none"/>
+<ellipse cx="538.2822365298674" cy="82.01154566233426" rx="6.698282597406433" ry="6.698282597406404" fill="#8e77c4" stroke="none"/>
+<ellipse cx="537.4784426181786" cy="81.0068032727233" rx="4.465521731604213" ry="4.4655217316042695" fill="#9d83d6" stroke="none"/>
+<ellipse cx="543.105" cy="88.04000000000002" rx="27.686234735946414" ry="7.144834770566831" fill="none" stroke="#be9bff"/>
+<text x="543.105" y="131.7124434285882" font-size="12" font-weight="bold" fill="#e0f2fc" text-anchor="middle">Models</text>
+<text x="543.105" y="147.7124434285882" font-size="12" font-weight="bold" fill="#be9bff" text-anchor="middle">22.00 GiB</text>
+<ellipse cx="619.65" cy="261.28" rx="23.671367567971288" ry="23.67136756797123" fill="#162126" stroke="none"/>
+<ellipse cx="619.65" cy="261.28" rx="22.131766425338924" ry="22.131766425338967" fill="#262e2e" stroke="none"/>
+<ellipse cx="619.65" cy="261.28" rx="20.592165282706674" ry="20.592165282706674" fill="#40463b" stroke="none"/>
+<ellipse cx="619.65" cy="261.28" rx="19.245014282903412" ry="19.245014282903426" fill="#383e36" stroke="#e7d98b"/>
+<ellipse cx="618.9571794858155" cy="260.4139743572693" rx="15.39601142632273" ry="15.396011426322744" fill="#4f5342" stroke="none"/>
+<ellipse cx="618.2643589716309" cy="259.5479487145387" rx="13.471509998032388" ry="13.471509998032403" fill="#61634b" stroke="none"/>
+<ellipse cx="617.5715384574464" cy="258.681923071808" rx="11.547008569742047" ry="11.547008569742061" fill="#747354" stroke="none"/>
+<ellipse cx="616.8787179432619" cy="257.8158974290774" rx="9.622507141451706" ry="9.622507141451706" fill="#87845d" stroke="none"/>
+<ellipse cx="616.1858974290774" cy="256.9498717863467" rx="7.698005713161365" ry="7.698005713161365" fill="#999466" stroke="none"/>
+<ellipse cx="615.4930769148929" cy="256.08384614361603" rx="5.773504284871024" ry="5.773504284871024" fill="#aca56f" stroke="none"/>
+<ellipse cx="614.8002564007083" cy="255.2178205008854" rx="3.8490028565806824" ry="3.8490028565806966" fill="#bfb578" stroke="none"/>
+<ellipse cx="619.65" cy="261.28" rx="23.863817710800276" ry="6.158404570529115" fill="none" stroke="#e7d98b"/>
+<text x="619.65" y="300.8834188534325" font-size="12" font-weight="bold" fill="#e0f2fc" text-anchor="middle">Documents</text>
+<text x="619.65" y="316.8834188534325" font-size="12" font-weight="bold" fill="#e7d98b" text-anchor="middle">13.00 GiB</text>
+<ellipse cx="543.105" cy="434.52" rx="20.955326014233265" ry="20.95532601423332" fill="#181d2a" stroke="none"/>
+<ellipse cx="543.105" cy="434.52" rx="19.592377980787205" ry="19.592377980787205" fill="#292636" stroke="none"/>
+<ellipse cx="543.105" cy="434.52" rx="18.229429947341146" ry="18.229429947341146" fill="#46354a" stroke="none"/>
+<ellipse cx="543.105" cy="434.52" rx="17.0368504180758" ry="17.036850418075858" fill="#3d3043" stroke="#ff94c9"/>
+<ellipse cx="542.4916733849493" cy="433.7533417311866" rx="13.629480334460709" ry="13.629480334460709" fill="#563d55" stroke="none"/>
+<ellipse cx="541.8783467698986" cy="432.98668346237315" rx="11.925795292653106" ry="11.925795292653106" fill="#6b4863" stroke="none"/>
+<ellipse cx="541.2650201548478" cy="432.22002519355976" rx="10.222110250845503" ry="10.222110250845503" fill="#805271" stroke="none"/>
+<ellipse cx="540.6516935397971" cy="431.4533669247463" rx="8.5184252090379" ry="8.5184252090379" fill="#945d80" stroke="none"/>
+<ellipse cx="540.0383669247464" cy="430.68670865593293" rx="6.814740167230298" ry="6.8147401672303545" fill="#a9688e" stroke="none"/>
+<ellipse cx="539.4250403096956" cy="429.9200503871195" rx="5.1110551254228085" ry="5.111055125422752" fill="#be729c" stroke="none"/>
+<ellipse cx="538.8117136946449" cy="429.1533921183061" rx="3.4073700836152057" ry="3.407370083615149" fill="#d27daa" stroke="none"/>
+<ellipse cx="543.105" cy="434.52" rx="21.125694518414093" ry="5.451792133784295" fill="none" stroke="#ff94c9"/>
+<text x="543.105" y="471.2086425518601" font-size="12" font-weight="bold" fill="#e0f2fc" text-anchor="middle">Design</text>
+<text x="543.105" y="487.2086425518601" font-size="12" font-weight="bold" fill="#ff94c9" text-anchor="middle">8.00 GiB</text>
+<ellipse cx="364.5" cy="284.0" rx="58.22000000000003" ry="58.22000000000001" fill="#0f212d" stroke="none"/>
+<ellipse cx="364.5" cy="284.0" rx="54.43333333333334" ry="54.43333333333334" fill="#16303c" stroke="none"/>
+<ellipse cx="364.5" cy="284.0" rx="50.64666666666665" ry="50.64666666666666" fill="#214956" stroke="none"/>
+<ellipse cx="364.5" cy="284.0" rx="47.333333333333314" ry="47.33333333333333" fill="#1d404e" stroke="#6ae4fa"/>
+<ellipse cx="362.796" cy="281.87" rx="37.866666666666674" ry="37.866666666666674" fill="#275664" stroke="none"/>
+<ellipse cx="361.092" cy="279.74" rx="33.133333333333326" ry="33.133333333333326" fill="#306777" stroke="none"/>
+<ellipse cx="359.388" cy="277.61" rx="28.399999999999977" ry="28.39999999999999" fill="#387989" stroke="none"/>
+<ellipse cx="357.684" cy="275.48" rx="23.666666666666686" ry="23.66666666666667" fill="#408a9b" stroke="none"/>
+<ellipse cx="355.98" cy="273.35" rx="18.933333333333337" ry="18.933333333333337" fill="#489cae" stroke="none"/>
+<ellipse cx="354.276" cy="271.22" rx="14.199999999999989" ry="14.199999999999989" fill="#50adc0" stroke="none"/>
+<ellipse cx="352.572" cy="269.09" rx="9.46666666666664" ry="9.46666666666664" fill="#58bed2" stroke="none"/>
+<ellipse cx="364.5" cy="284.0" rx="58.69333333333333" ry="15.146666666666647" fill="none" stroke="#6ae4fa"/>
+<text x="364.5" y="290.3" font-size="18" font-weight="bold" fill="#091520" text-anchor="middle">↑</text>
+<text x="364.5" y="361.73333333333335" font-size="12" font-weight="bold" fill="#6ae4fa" text-anchor="middle">Studio</text>
+<text x="752" y="158.9" font-size="14" font-weight="bold" fill="#6ae4fa" text-anchor="start">853 files   /   357.00 GiB</text>
+<rect x="752" y="176" width="253" height="31" fill="#243748"/>
+<text x="763" y="195.55" font-size="13" font-weight="normal" fill="#5ce4f6" text-anchor="start">›   Clips</text>
+<rect x="752" y="211" width="253" height="31" fill="#102434"/>
+<text x="763" y="230.55" font-size="13" font-weight="normal" fill="#82aaff" text-anchor="start">›   Photography</text>
+<rect x="752" y="246" width="253" height="31" fill="#102434"/>
+<text x="763" y="265.55" font-size="13" font-weight="normal" fill="#ffba76" text-anchor="start">›   Audio</text>
+<rect x="752" y="281" width="253" height="31" fill="#102434"/>
+<text x="763" y="300.55" font-size="13" font-weight="normal" fill="#be9bff" text-anchor="start">›   Models</text>
+<rect x="752" y="316" width="253" height="31" fill="#102434"/>
+<text x="763" y="335.55" font-size="13" font-weight="normal" fill="#e7d98b" text-anchor="start">›   Documents</text>
+<rect x="752" y="351" width="253" height="31" fill="#102434"/>
+<text x="763" y="370.55" font-size="13" font-weight="normal" fill="#ff94c9" text-anchor="start">›   Design</text>
+<text x="752" y="415.55" font-size="13" font-weight="normal" fill="#6ae4fa" text-anchor="start">Video   /   182.00 GiB</text>
+<text x="752" y="435.55" font-size="13" font-weight="normal" fill="#6ae4fa" text-anchor="start">58 files · leading type by size</text>
+<rect x="10" y="575" width="88" height="31" fill="#19222f"/>
+<text x="22" y="594.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">↑ Parent</text>
+<rect x="109" y="575" width="784" height="31" fill="#19222f"/>
+<text x="121" y="594.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">D:/Studio/Clips</text>
+<rect x="904" y="575" width="32" height="31" fill="#19222f"/>
+<text x="916" y="594.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">‹</text>
+<text x="949" y="594.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">1 / 1</text>
+<rect x="982" y="575" width="32" height="31" fill="#19222f"/>
+<text x="994" y="594.55" font-size="13" font-weight="normal" fill="#edf3fb" text-anchor="start">›</text>
+</g>
+<text x="0" y="828.2" font-size="12" font-weight="normal" fill="#65dfc1" text-anchor="start">Storage overview ready. Preview checks preserved.</text>
+<text x="812" y="827.85" font-size="11" font-weight="bold" fill="#a0b1c7" text-anchor="start">ILLUSTRATIVE DATA</text>
+</g></svg>

@@ -98,6 +98,24 @@ class Desktop(unittest.TestCase):
         again=dashboard.Dashboard(self.w,snap,None,host=host)
         again.drive.current.assert_any_call(1)
 
+    def test_constellation_switch_and_offline(self):
+        row=sorter.Row(Path('A/Media/image.jpg'),Path('Library'),(1,2,120,0),'','',True,volume='a')
+        snap=storage.Snapshot(1700000000,{'a':'A','b':'B'},{'a':Path('A')},{},[row],[],None)
+        view=dashboard.Dashboard(self.w,snap,None,host=self.app.storage_body)
+        view.scene.hits=[('a',0,0,90,90)]
+        view.scene.click(MagicMock(x=30,y=30))
+        self.assertEqual(view.previous,'folders')
+        view.graph.activate(0)
+        view.toggle()
+        view.toggle()
+        self.assertEqual(view.graph.nav.current.label,'Media')
+        self.assertTrue(row.checked)
+        view.drive.current.return_value=1
+        view.choose_drive('b')
+        self.assertIsNone(view.graph.nav)
+        self.assertFalse(view.graph.hits)
+        self.assertIsNone(view.scene.root)
+
     def test_hologram_reports_round_trip(self):
         snap=storage.Snapshot(1700000000,{}, {}, {}, [], [],None)
         view=dashboard.Dashboard(self.w,snap,None,host=self.app.storage_body)

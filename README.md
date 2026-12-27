@@ -4,6 +4,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 02.03 · Interactive Folder Constellations
+
+Open **Storage** with **Ctrl+2** and click an online drive core with scanned files. To start deeper in the tree, choose a volume from the list, select a folder in **Scanned folders** and click **Constellation →**.
+
+![Folder constellation showing six creative folders in a sample Studio directory](constellation-example.svg)
+
+*Example with synthetic file sizes. The nodes use the [constellation renderer](constellation.py). Windows controls and fonts may vary.*
+
+- **Explore.** The center represents the current folder. Click a ringed node or its matching side button to enter a child folder. Click the center or **Parent** to return to the previous page and selection. **All drives** returns to the map.
+- **Inspect.** Hover over a node or focus its button for the type, size and path. The bottom field lets you select and copy a long path. Selecting a file shows its metadata without opening it or changing transfer checks.
+- **Compare.** Larger nodes represent more scanned bytes. Sizes are scaled to the largest child in the current folder across all its pages, with a minimum radius for small items. Read the numeric labels for exact comparisons. Color reflects the category with the most bytes across a folder's descendants. Ties and zero-byte folders appear as Mixed. A file uses its own category.
+- **Page.** Up to six children appear at once, folders first and then files, largest first within each group. Use the arrows beside the path to change pages. **Reports** and **← Folders** preserve your place.
+- **Scope.** The graph uses the current eligible scan only. Empty folders, excluded paths and protected projects may be absent. It never rescans on expansion. Use **Refresh storage** after changes and **Archives** for indexed offline paths.
+
 ## 02.02 · Multi-Drive Holographic Explorer
 
 Press **Ctrl+2** to open Storage. Select a drive core or use the **Volume** list. The amber core is selected. Each arc shows the fraction of that whole volume in use. Core sizes are identical regardless of capacity. The map shows up to six volumes per page with arrows for additional pages.

@@ -1,0 +1,84 @@
+"""Folder graph tests use only synthetic scan rows."""
+from pathlib import PureWindowsPath as Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import MagicMock
+import constellation as graph
+from drive_map import hierarchy
+
+
+def file(name,size):
+    return SimpleNamespace(src=Path('D:/')/name,sig=(0,0,size,0))
+
+
+def sample():
+    return hierarchy(Path('D:/'),[file(f'Folder{i}/Sub/a.mov',100-i) for i in range(15)])
+
+
+class Constellations(unittest.TestCase):
+    def test_descendant_weight_and_ties(self):
+        root=hierarchy(Path('D:/'),[file('A/x.wav',8),file('A/sub/x.cr3',3),
+                                     file('A/sub/b.jpg',5),file('A/sub/c.pdf',0)])
+        a=root.children['a']
+        self.assertEqual(graph.describe(a).kind,'Mixed')
+        self.assertEqual(graph.describe(a.children['sub']).kind,'Photos')
+        self.assertEqual(root.types['Audio'],8)
+        self.assertEqual(root.size,16)
+        self.assertEqual(graph.dominant({'Video':0}),'Mixed')
+
+    def test_parent_restores_page_and_focus(self):
+        nav=graph.Navigation(sample())
+        nav.turn(1)
+        self.assertTrue(nav.activate(2))
+        self.assertEqual(nav.current.label,'Folder8')
+        nav.up()
+        self.assertEqual((nav.index,nav.page),(2,1))
+        nav.turn(-2)
+        self.assertEqual(len(nav.visible),3)
+        self.assertEqual(nav.maximum,100)
+
+    def test_start_from_tree(self):
+        root=sample()
+        nav=graph.Navigation(root)
+        nav.descend_to(root.children['folder14'].children['sub'])
+        self.assertEqual(nav.current.label,'Sub')
+        nav.up()
+        self.assertEqual(nav.current.label,'Folder14')
+        nav.up()
+        self.assertEqual((nav.index,nav.page),(2,2))
+
+    def test_file_selection_never_opens_file(self):
+        row=file('test.cr3',0)
+        nav=graph.Navigation(hierarchy(Path('D:/'),[row]))
+        self.assertFalse(nav.activate(0))
+        self.assertEqual(nav.visible[0].path,row.src)
+        self.assertFalse(nav.stack)
+        self.assertEqual(nav.visible[0].kind,'Photos')
+        graph.draw(MagicMock(),nav,470,320)
+
+    def test_geometry_and_picking(self):
+        for n in range(1,7):
+            nav=graph.Navigation(hierarchy(Path('D:/'),[file(f'{i}/z.wav',1) for i in range(n)]))
+            for width,height in [(470,320),(920,700)]:
+                view=graph.Explorer.__new__(graph.Explorer)
+                view.hits=graph.draw(MagicMock(),nav,width,height)
+                self.assertEqual(len(view.hits),n+1)
+                for x,y,r,i in view.hits:
+                    self.assertGreaterEqual(min(x-r,y-r),0)
+                    self.assertLessEqual(y+r+32,height)
+                    self.assertEqual(view.pick(SimpleNamespace(x=x,y=y)),i)
+
+    def test_animation_lifecycle(self):
+        view=graph.Explorer.__new__(graph.Explorer)
+        view.nav=graph.Navigation(sample())
+        view.canvas=MagicMock()
+        view.canvas.winfo_width.return_value=700
+        view.canvas.winfo_height.return_value=500
+        view.timer=None
+        view.paint(animate=True)
+        self.assertFalse(view.hits)
+        view.stop()
+        view.canvas.after_cancel.assert_called_once()
+        view.paint()
+        self.assertEqual(len(view.hits),7)
+        self.assertIsNone(view.timer)
