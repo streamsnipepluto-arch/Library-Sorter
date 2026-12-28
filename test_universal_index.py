@@ -54,8 +54,14 @@ class IndexTests(unittest.TestCase):
         sub.mkdir()
         f=sub/'sample'
         f.write_bytes(b'a')
+        # Fix both clocks after creating the child, before testing exact reuse.
+        for path in (f,sub): os.utime(path,(1700000000,1700000000))
         self.scan()
-        self.assertEqual(self.scan()['reused'],2)
+        def metadata():
+            return [dict(self.read()['Sub']),dict(self.read('Sub')['sample'])]
+        before=metadata()
+        reused=self.scan()['reused']
+        self.assertEqual(reused,2,f'Before {before!r}, after {metadata()!r}')
         f.write_bytes(b'abcd')
         self.assertEqual(self.scan()['size'],4)
         sub.rename(self.root/'Changed')
@@ -68,6 +74,21 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(self.scan()['folders'],0)
         self.assertFalse(self.read('Changed'))
         self.assertEqual(self.read()['Changed']['kind'],'File')
+
+    def test_directory_and_file_timestamps_change_independently(self):
+        sub=self.root/'Sub'
+        sub.mkdir()
+        f=sub/'sample'
+        f.write_bytes(b'x')
+        for path in (f,sub): os.utime(path,(1700000000,1700000000))
+        self.scan()
+        os.utime(sub,(1700000100,1700000100))
+        self.assertEqual(self.scan()['reused'],1)
+        self.assertEqual(self.read()['Sub']['modified'],sub.stat().st_mtime_ns)
+        os.utime(f,(1700000200,1700000200))
+        os.utime(sub,(1700000100,1700000100))
+        self.assertEqual(self.scan()['reused'],1)
+        self.assertEqual(self.read('Sub')['sample']['modified'],f.stat().st_mtime_ns)
 
     def test_cancel_and_drive_swap_keep_saved_state(self):
         (self.root/'original').touch()

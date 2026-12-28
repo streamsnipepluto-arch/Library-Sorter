@@ -27,6 +27,7 @@ class Totals:
     size:int=0
     issues:int=0
     reused:int=0
+    modified:int=0
     protected:bool=False
     issue:str=""
 
@@ -106,6 +107,8 @@ def walk(db,uid,root,directory,progress,cancel,project):
             totals.issues+=bool(issue)
         try:
             info=path.lstat()
+            # Use the directory's own metadata, not the parent enumeration's copy.
+            t.modified=info.st_mtime_ns
             if blocked(info,device) or not stat.S_ISDIR(info.st_mode):
                 raise OSError('Folder changed or became a link')
             with os.scandir(path) as stream:
@@ -138,7 +141,7 @@ def walk(db,uid,root,directory,progress,cancel,project):
                 t.files+=sub.files
                 t.size+=sub.size
                 t.folders+=1+sub.folders
-                record(entry.name,'Directory',sub.size,info.st_mtime_ns,sub.files,sub.folders,
+                record(entry.name,'Directory',sub.size,sub.modified,sub.files,sub.folders,
                        sub.protected,sub.issue)
             else:
                 t.files+=1

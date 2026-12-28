@@ -7,7 +7,7 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.10 DESKTOP
+03.10.1 DESKTOP
 For the full inventory choose Storage > Whole PC > Scan all drives.
 This records local names, sizes, dates and paths, including hidden and
 project files, in whole-pc.sqlite3 under Open reports. Keep it private.

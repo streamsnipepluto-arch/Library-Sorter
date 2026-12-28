@@ -33,6 +33,7 @@ class Inventory(graph.Explorer):
         self.info=ttk.Label(host,wraplength=820)
         self.info.pack(anchor='w',pady=4)
         super().__init__(host)
+        self.canvas.bind('<Leave>',lambda _:self.canvas.delete('preview'))
         self.records=[]
         self.reload()
 
@@ -131,6 +132,17 @@ class Inventory(graph.Explorer):
         else: self.note.configure(text='Empty folder')
         self.paint(animate=animate)
 
+    def hover(self,event):
+        self.canvas.delete('preview')
+        if self.drag or not self.nav: return
+        hit=self.hit(event)
+        self.canvas.configure(cursor='hand2' if hit else '')
+        if not hit or hit[2] is None or hit[2]<0: return
+        node=self.nav.visible[hit[2]]
+        label=f'{graph.short(node.label,42)}   /   {size_text(node.size)}'
+        self.canvas.create_text(12,self.canvas.winfo_height()-10,text=label,fill=graph.CYAN,anchor='sw',
+                                font=('Segoe UI',-13,'bold'),tags='preview')
+
     def describe(self,i):
         if i<0:
             self.path.set(str(self.mount/self.relative))
@@ -141,7 +153,7 @@ class Inventory(graph.Explorer):
         self.field.xview_moveto(1)
         note=item['issue']
         if not note and node.folder:
-            note=('Project markers · ' if item['project'] else '')+f"{item['folders']:,} folders · {item['files']:,} files"
+            note=('Project markers · ' if item['project'] else '')+f"{item['folders']:,} folders · {item['files']:,} files · {size_text(item['size'])}"
         self.note.configure(text=note or f'File · {size_text(node.size)} · read only',
                             fg=graph.GOLD if item['issue'] else graph.CYAN)
 

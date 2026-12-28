@@ -4,6 +4,12 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## 03.10.1 · Windows metadata and map readability
+
+The 03.10 Windows audit passed 301 of 302 tests. One unchanged-entry check reported one reused record instead of two. The original log did not identify the differing field. The scanner now uses each directory’s own timestamp. The fixture sets reproducible dates, reports both records if reuse fails, and separately checks timestamp-only updates. The two-record expectation remains in place. Rerun **Test.cmd** on Windows to confirm.
+
+Whole PC keeps the selected path stable while hovering and shows a separate preview on the canvas. At typical fit scales the map retains shaded nodes and labels up to eight entries where space permits. The first scan can show zero unchanged entries. Scan notes include deliberate exclusions such as junctions and the local index itself.
+
 ## 03.10 · Universal Storage Index
 
 Open **Storage → Whole PC → Scan all drives**. The first scan can take several minutes. The volume selector shows the last saved inventory for each drive. Click a folder orb or double-click a list entry to open it. Use **Parent** to return, **Next** for more entries and **Scan notes** to inspect skipped paths. **Source map** returns to the original organizer view.

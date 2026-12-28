@@ -56,6 +56,17 @@ class Constellations(unittest.TestCase):
         space=spatial.Space(["a"],{})
         graph.draw(MagicMock(),nav,470,320,space,space.fit(470,320))
 
+    def test_fit_labels_for_drive_root(self):
+        nav=graph.Navigation(hierarchy(Path('D:/'),[file(f'Folder{i}/z.wav',32-i) for i in range(32)]))
+        space=spatial.Space(list(range(32)),{})
+        canvas=MagicMock()
+        camera=space.fit(920,570)
+        self.assertLess(camera.scale,.55)
+        graph.draw(canvas,nav,920,570,space,camera)
+        labels=[call.kwargs['text'] for call in canvas.create_text.call_args_list]
+        self.assertIn('Folder0',labels)
+        self.assertIn('32 B',labels)
+
     def test_geometry_and_picking(self):
         for n in (1,2,3,4,5,6,12,18):
             nav=graph.Navigation(hierarchy(Path('D:/'),[file(f'{i}/z.wav',1) for i in range(n)]))

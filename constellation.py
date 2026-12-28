@@ -95,6 +95,7 @@ def draw(c,nav,width,height,space,camera,progress=1):
     cx,cy = project((0,0))
     nodes = nav.visible
     zoom = camera.scale
+    detail = zoom>=.55 or (len(nodes)<=60 and zoom>=.27)
     unit = min(48*zoom,90)
     def circle(x,y,r,fill='',edge=''):
         c.create_oval(x-r,y-r,x+r,y+r,fill=fill,outline=edge)
@@ -134,7 +135,7 @@ def draw(c,nav,width,height,space,camera,progress=1):
         color = COLORS[node.kind]
         x,y = cx+(x-cx)*progress,cy+(y-cy)*progress
         r = max(3,(10+32*sqrt(node.size/max(1,nav.maximum)))*min(zoom,2)*progress)
-        if zoom>=.55 or i==nav.index:
+        if detail or i==nav.index:
             c.create_line(cx,cy,x,y,fill=tint(color,.20),width=4)
             c.create_line(cx,cy,x,y,fill=tint(color,.74))
         hits.append((x,y,max(7,r*1.32),i))
@@ -142,7 +143,7 @@ def draw(c,nav,width,height,space,camera,progress=1):
     for x,y,r,i in labels:
         node = nodes[i]
         color = COLORS[node.kind]
-        if zoom>=.55:
+        if detail:
             orb(x,y,r,color,i==nav.index,node.folder is not None)
         else:
             circle(x,y,r,color,GOLD if i==nav.index else '')
@@ -151,7 +152,7 @@ def draw(c,nav,width,height,space,camera,progress=1):
             text(x,y+r*1.32+10,short(node.label,limit),GOLD if i==nav.index else '#e0f2fc')
             text(x,y+r*1.32+26,size_text(node.size),color)
     if -140<cx<width+140 and -140<cy<height+140:
-        if zoom>=.55:
+        if detail:
             orb(cx,cy,unit,CYAN,False,True)
             text(cx,cy,'↑' if nav.stack else '●',BG,18)
             if zoom>=.68:
@@ -159,6 +160,28 @@ def draw(c,nav,width,height,space,camera,progress=1):
         else:
             circle(cx,cy,max(3,unit),CYAN)
         hits.append((cx,cy,max(6,unit*1.3),-1))
+    # At fit scale, reserve space for the selection first, then larger entries.
+    if progress==1 and zoom<.68 and len(nodes)<=60:
+        boxes=[(x-r-2,y-r-2,x+r+2,y+r+2) for x,y,r,_ in hits]
+        placed=0
+        for x,y,r,i in sorted(labels,key=lambda v:(v[3]!=nav.index,-nodes[v[3]].size)):
+            name=short(nodes[i].label,15)
+            size=size_text(nodes[i].size)
+            half=max(len(name),len(size))*4+6
+            gap=r*1.32+19
+            positions=[(x,y+gap),(x,y-gap),(x+gap+half-13,y),(x-gap-half+13,y)]
+            if i==nav.index: positions.extend([(half+8,24),(width-half-8,24)])
+            for a,b in positions:
+                left,top,right,bottom=a-half,b-16,a+half,b+16
+                if left<0 or top<0 or right>width or bottom>height: continue
+                if any(l<right and h>left and t<bottom and k>top for l,t,h,k in boxes): continue
+                boxes.append((left,top,right,bottom))
+                c.create_rectangle(left,top,right,bottom,fill=BG,outline='')
+                text(a,b-7,name,GOLD if i==nav.index else '#e0f2fc',11)
+                text(a,b+7,size,COLORS[nodes[i].kind],10)
+                placed+=1
+                break
+            if placed>=8: break
     return hits
 
 

@@ -460,6 +460,10 @@ class Desktop(unittest.TestCase):
                 app.index_drives()
                 app.poll()
             self.assertEqual(len(view.rows),2)
+            view.hits=[(15,15,10,1)]
+            view.hover(MagicMock(x=15,y=15))
+            self.assertEqual(view.path.get(),str(root/'Empty'))
+            self.assertEqual(view.nav.index,0)
             view.activate(0)
             self.assertFalse(view.rows)
             view.parent()
