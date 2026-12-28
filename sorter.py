@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import dependency_map, pipelines
+import dependency_map, pipelines, media_metadata
 import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
@@ -122,6 +122,7 @@ class Row:
     event:Path|None=None
     pipeline:str=''
     hold:str=''
+    media:media_metadata.Capture|None=None
     @property
     def dst(self): return self.root/self.folder/self.src.name
     @property
@@ -625,6 +626,7 @@ class App(desktop.Workspace):
             self.work(lambda:setup(ROOTS))
     def preview(self,automatic=False):
         if not self.paths: return messagebox.showinfo('Sources','Add a folder to scan.')
+        self.media_view.set(False)
         self.mode.set('All'); self.query.set('')
         self.dupe_empty('Compare the current preview to find identical files.')
         self.listpaths()
@@ -641,6 +643,7 @@ class App(desktop.Workspace):
                        for uid,rel in paths if uid in index.mounts]
                 offline=len(paths)-len(pairs)
                 rows,notes=scan(pairs,self.progress,index,selection.Scope.load(logdir()),cancel=cancel)
+                media_metadata.enrich(rows,index.db,sys.modules[__name__],self.progress,cancel)
                 for uid,rel in paths:
                     if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
             storage.capacities(logdir(),index.mounts,int(time.time()),notes)
@@ -652,7 +655,8 @@ class App(desktop.Workspace):
                 for n in notes: record(out,excluded=n)
                 for r in rows:
                     record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason,
-                           pipeline=r.pipeline,checked=r.checked,status=r.status)
+                           pipeline=r.pipeline,checked=r.checked,status=r.status,
+                           media=vars(r.media) if r.media else None)
             duplicates.checkpoint(cancel)
             self.rows=rows
             self.previewed=True
@@ -665,17 +669,26 @@ class App(desktop.Workspace):
         self.detailtext.set('Click the first column to check a file. Select its name to see the full path.')
         self.tree.delete(*self.tree.get_children())
         query=self.query.get().casefold(); mode=self.mode.get()
+        details=self.media_view.get()
+        self.tree.heading('folder',text='Embedded date' if details else 'Destination folder')
+        self.tree.heading('reason',text='Camera / date quality' if details else 'Reason')
         for i,r in enumerate(self.rows):
             if mode=='Checked' and not r.checked: continue
             if mode=='Results' and not r.result: continue
             if mode=='Attention' and r.status not in ('Review','Conflict','Unchecked'): continue
+            if mode=='Date review' and (not r.media or r.media.status=='Capture'): continue
             if mode=='Duplicate' and r.status!='Duplicate': continue
             if mode in ('Ready','Review') and r.status!=mode: continue
-            if query and query not in (str(r.src)+' '+r.folder+' '+r.reason).casefold(): continue
+            if query and query not in (str(r.src)+' '+r.folder+' '+r.reason+' '+(r.media.label if r.media else '')).casefold(): continue
             self.tree.insert('','end',iid=str(i),values=self.values(r),tags=self.tags(r))
         self.summary()
     def values(self,r):
-        return ('[x]' if r.checked else '[ ]' if r.status=='Ready' else '-',r.status,r.src.name,str(r.dst.parent) if r.folder else 'Leave in place',r.reason)
+        destination=str(r.dst.parent) if r.folder else 'Leave in place'
+        detail=r.reason
+        if self.media_view.get():
+            destination=(r.media.date or '—') if r.media else '—'
+            detail=' · '.join(filter(None,(r.media.camera,r.media.status))) if r.media else '—'
+        return ('[x]' if r.checked else '[ ]' if r.status=='Ready' else '-',r.status,r.src.name,destination,detail)
     def tags(self,r): return ('checked' if r.checked else r.status,)
     def summary(self):
         state=getattr(self,'review_state',None)
@@ -691,15 +704,20 @@ class App(desktop.Workspace):
         checked=[r for r in self.rows if r.checked]
         self.organize_state(any(r.status=='Ready' for r in checked))
         sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in sorted({r.root for r in checked}))
+        if self.media_view.get():
+            media=[r.media for r in self.rows if r.media]
+            dated=sum(m.status in ('Capture','Local time') for m in media)
+            review=sum(m.status!='Capture' for m in media)
+            sizes=f'{dated:,} of {len(media):,} with capture dates   ·   {review:,} for date review'
         self.count.set(f'{len(self.tree.get_children()):,} of {len(self.rows):,} visible    /    {len(checked):,} checked across filters    {sizes}')
     def detail(self,*_):
         sel=self.tree.selection()
         if self.busy or not sel: return
         r=self.rows[int(sel[0])]
-        if r.hold:
-            self.detailtext.set(str(r.src)+'\n'+r.reason)
-            return
-        self.detailtext.set(str(r.src)+'\n'+(str(r.dst) if r.folder else r.reason))
+        detail=str(r.src)+'\n'+(str(r.dst) if r.folder and not r.hold else r.reason)
+        if r.media:
+            detail+='\n'+r.media.label
+        self.detailtext.set(detail)
     def toggle(self,e):
         if self.busy: return
         if e.keysym=='space': ids=self.tree.selection()

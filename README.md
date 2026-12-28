@@ -4,6 +4,26 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 03.01 · Media metadata
+
+Open **Organize → Preview sort** and turn on **Media details** above the results. Search for a camera name or a date such as `2026-12-01`. Select a row to see its path, proposed destination, date source and quality. Turn off **Media details** to return to the destination columns. Switching views and filtering preserves checks. With **Organize my files**, choose **No** at confirmation to inspect the plan first.
+
+The **Date review** filter includes every media row without an unambiguous capture date and offset. The counts cover the entire preview. A local capture date counts both as a capture date and as needing review because the offset is unknown.
+
+| Label | How to interpret it |
+| --- | --- |
+| Capture | An embedded original date or QuickTime creation-date key includes an offset. Verify camera clocks before comparing cameras. |
+| Local time | A capture date exists, but the time zone is unknown. |
+| Estimate | A movie header, legacy day field or Broadcast WAV origination time is the best available clue. |
+| Conflict | Comparable embedded dates disagree. Select the file to inspect a second value. |
+| Missing, Invalid, Unsupported or Unavailable | No usable date, malformed or out-of-bounds data, unsupported format or inaccessible file. |
+
+The [local reader](media_metadata.py) checks JPEG, PNG, WebP, classic TIFF and compatible raw files including DNG and CR2. Canon CR3 support covers recognized CMT1 and CMT2 blocks. HEIC, HEIF and AVIF support covers single-extent EXIF items stored at file offsets. MOV, MP4, M4V and M4A support includes selected QuickTime metadata keys and movie headers. WAV support covers Broadcast Wave origination fields. Proprietary layouts and compressed metadata can yield partial results. Maker and model are displayed when embedded. No additional installation is required.
+
+The reader prioritizes original dates over container timestamps and keeps the recorded offset. It does not infer camera identity from filenames, substitute filesystem dates, rename originals or change the 03.00 filing decisions. Unknown dates do not prevent ordinary filing. Project and companion exclusions still apply. Each metadata read has a 2 MiB and 8,192 read-request budget. Verification and duplicate checks can still read full files. Results are cached in local history by volume, relative path, signature and reader version. Local preview reports include the extracted fields. GPS and serial numbers are outside the selected fields.
+
+**Camera check** — Put copies of one standalone phone photo, one camera photo and one camera clip in a disposable folder. Use distinct stems and keep paired originals together elsewhere. Compare the displayed date, offset and device with the original camera or editor. If a file is missing from the preview entirely, check the source selection, previous filing history and project exclusions in Reports.
+
 ## 03.00 · Automatic organization pipelines
 
 **Organize → Organize my files** scans your saved sources and prepares a checked batch. It shows a summary with destination folders and the size to copy. Choose **Yes** to copy and verify, or **No** to keep the plan open for inspection. The automatic action leaves originals in place. Moving files remains a separate, explicitly confirmed action. There is no background schedule.
@@ -16,7 +36,7 @@ Choose one or more source rows and click **Set pipeline**. Choices are stored by
 | Event | Photos, videos and audio grouped under the selected event folder name. Existing subfolders and original filenames are preserved. Explicit filing rules take priority. |
 | Review | Nothing. Use Assign selected to choose a destination manually. |
 
-For example, add **LA COMIC CON** itself as a source and set it to **Event**. A clip at `LA COMIC CON/R50/clip.mp4` goes to `Library/05_Media/10_Original Imports/Camera/LA COMIC CON/Video/R50/clip.mp4` on that drive. This release uses folder context and file types. It does not read capture timestamps, rename clips or group phone imports by month.
+For example, add **LA COMIC CON** itself as a source and set it to **Event**. A clip at `LA COMIC CON/R50/clip.mp4` goes to `Library/05_Media/10_Original Imports/Camera/LA COMIC CON/Video/R50/clip.mp4` on that drive. Event routing uses folder context and file types. Embedded timestamps are available for review in 03.01. Automatic renaming and monthly grouping are separate future steps.
 
 ### What stays out of the batch
 

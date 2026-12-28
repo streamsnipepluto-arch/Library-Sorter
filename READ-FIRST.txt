@@ -7,10 +7,16 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.00 DESKTOP
+03.01 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+MEDIA DETAILS
+Choose Preview sort and turn on Media details above the results.
+Search by camera or date. Select Date review to find estimates, missing
+offsets and other uncertain dates. Click a file to see the date source.
+These details leave routing and filenames unchanged.
 
 ORGANIZE MY FILES
 Use disposable files first. Remove unwanted sources from the list. Select a

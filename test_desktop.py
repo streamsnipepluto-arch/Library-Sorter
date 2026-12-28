@@ -55,6 +55,30 @@ class Desktop(unittest.TestCase):
         self.w=Fake()
         self.app=sorter.App(self.w)
 
+    def test_media_details_and_date_review_preserve_checks(self):
+        from media_metadata import Capture
+        app=self.app
+        one=sorter.Row(Path('clip.mov'),Path('Library'),(1,2,1,0),'00_Inbox','Example',True,
+                       media=Capture('2026-12-01 11:12:13','Movie header','DJI','Pocket 3','Estimate'))
+        two=sorter.Row(Path('photo.jpg'),Path('Library'),(1,3,2,0),'00_Inbox','Example',
+                       media=Capture('2026-12-01 11:12:13-08:00','EXIF original','Canon','R50','Capture'))
+        app.rows=[one,two]
+        app.media_view.set(True)
+        app.mode.set('Date review')
+        app.tree.insert.reset_mock()
+        app.show()
+        self.assertEqual(app.tree.insert.call_count,1)
+        self.assertIn('DJI Pocket 3',app.values(one)[4])
+        self.assertIn('1 for date review',app.count.get())
+        app.mode.set('All')
+        app.query.set('Canon')
+        app.tree.insert.reset_mock()
+        app.show()
+        self.assertEqual(app.tree.insert.call_args.kwargs['iid'],'1')
+        self.assertTrue(one.checked)
+        app.media_view.set(False)
+        self.assertEqual(app.values(one)[3],str(one.dst.parent))
+
     def test_organize_approval_and_receipt(self):
         import volumes, pipelines, receipts
         app=self.app
@@ -80,6 +104,7 @@ class Desktop(unittest.TestCase):
             row,=app.rows
             self.assertTrue(row.checked)
             self.assertEqual(row.pipeline,'Event')
+            self.assertIsNotNone(row.media)
             confirm.return_value=True
             app.preview(True)
             app.poll()
