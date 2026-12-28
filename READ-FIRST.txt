@@ -7,10 +7,18 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.04 DESKTOP
+03.05 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+DOWNLOADS AND DESKTOP CLEANUP
+Select a source and choose Set pipeline > Cleanup. Organize my files
+checks loose files only. Recent files wait five minutes. Installers need
+an individual check. Inspect Attention and Checked across all sources.
+Yes copies and keeps originals. To clear a folder, choose No at the copy
+prompt, review the plan and use Move checked for standalone files.
+Use Recovery to undo a receipt. Test with disposable files first.
 
 PHONE IMPORTS
 Export originals to a local Windows folder first. Add the folder, select

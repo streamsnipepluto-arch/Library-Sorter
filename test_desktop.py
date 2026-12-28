@@ -177,6 +177,30 @@ class Desktop(unittest.TestCase):
                 self.assertEqual(row.dst.parent,root/'05_Media/10_Original Imports/Phone/2026/01/Live Photos')
                 self.assertEqual(row.dst.read_bytes(),row.src.read_bytes())
 
+    def test_cleanup_installer_requires_individual_check(self):
+        import pipelines as pp
+        app=self.app
+        installer=sorter.Row(Path('setup.msi'),Path('Library'),(1,2,10,0),
+                             '08_Resources/10_Software Installers','Installer',pipeline=pp.CLEANUP)
+        regular=sorter.Row(Path('list.csv'),Path('Library'),(1,3,10,0),
+                           '08_Resources/14_Spreadsheets','Table',pipeline=pp.CLEANUP)
+        app.rows=[installer,regular]
+        app.mode.set('Cleanup')
+        app.tree.get_children.return_value=('0','1')
+        app.mark(True)
+        self.assertFalse(installer.checked)
+        self.assertTrue(regular.checked)
+        self.assertIn('Cleanup',app.count.get())
+        with patch.object(sorter.messagebox,'showinfo'),patch.object(sorter.selection,'TransferPicker') as picker:
+            app.pick_batch()
+            self.assertNotIn(installer.src,picker.call_args.args[1].files)
+        app.tree.selection.return_value=('0',)
+        app.toggle(MagicMock(keysym='space'))
+        self.assertTrue(installer.checked)
+        with patch.object(sorter.messagebox,'askyesno',return_value=False) as confirm:
+            app.run(False)
+            self.assertIn('1 installer',confirm.call_args.args[1])
+
     def test_bulk_checks_skip_undated_event_rows(self):
         import pipelines as pp
         app=self.app

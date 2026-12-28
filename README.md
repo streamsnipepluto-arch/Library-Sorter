@@ -2,7 +2,33 @@
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
-**Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
+**Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
+
+## 03.05 · Downloads and Desktop cleanup
+
+Select **Downloads** or **Desktop** in Organize, then choose **Set pipeline → Cleanup**. Repeat for any other loose-file source. Each choice persists. **Organize my files** scans the immediate files in each Cleanup folder. A subfolder is scanned only if also configured as a source. Weekly remains the default for other sources.
+
+**To clear clutter**, choose **No** at the copy prompt. Inspect **Cleanup**, **Attention** and finally **Checked** across all sources. Uncheck anything you want to keep in place. Use **Move checked** and approve the move only for independent files. Inspect the receipt in **Recovery** to undo. **Yes** at the first prompt copies and verifies while leaving originals in place. Previously filed copies with unchanged signatures are skipped on later automatic runs, so decide between copying and moving before approval.
+
+| Loose file | Suggested Library destination |
+| --- | --- |
+| CS101 homework 1.pdf | 02_Education/02_City College/2026_Fall/CS_101/03_Assignments |
+| guide.pdf, notes.docx | 08_Resources/13_Documents |
+| data.csv, budget.xlsx | 08_Resources/14_Spreadsheets |
+| deck.pptx | 08_Resources/15_Presentations |
+| pack.zip, assets.7z, export.tar.gz | 08_Resources/12_Archives |
+| font.otf, font.ttf | 08_Resources/04_Fonts |
+| cover.webp, reference.jpg | 08_Resources/09_Reference Images |
+| Screenshot 42.png | 05_Media/03_Screenshots |
+| Screen Recording 1.mp4 | 05_Media/04_Screen Recordings |
+| part.stl, print.3mf | 06_Creative/05_3D Printing |
+| Setup.exe, tool.msi | 08_Resources/10_Software Installers, individually checked only |
+
+**Review behavior.** Custom exclusions and filing rules apply first. Recognized course and document matches take precedence over generic destinations. The sample courses are examples. Add rules for your own classes. Unclear assignments, conflicting courses, sensitive names and unknown executables stay for review. Decisions rely on names and extensions. They cannot establish that a file is safe or identify every sensitive document.
+
+**Download safeguards.** Files modified within five minutes, future-dated files and files with a matching temporary companion such as .part or .crdownload are deferred. Close downloads before running. The app rechecks before transfer. Temporary downloads and shortcuts outside the supported extensions are ignored. Archives stay intact. Installers are never launched, and neither folder checks nor **Check visible** select them. Verify the source yourself before checking one. Existing project protections can skip a whole source with project markers or related assets. Inspect **Open reports** if a folder appears empty.
+
+**Test on Windows.** Use an isolated folder with a document, ZIP, duplicate under another name, subfolder and an inert text fixture named Setup.exe. Use files older than five minutes. Confirm the subfolder is untouched and the installer stays unchecked. Approve a move of one disposable file, then undo the receipt and verify its original path and contents. The extra archive, installer and font formats are limited to automatic Cleanup. Manual Preview sort and rule simulation use the standard scan.
 
 ## 03.04 · Phone imports by month
 
@@ -90,11 +116,13 @@ Choose one or more source rows and click **Set pipeline**. Choices are stored by
 | Pipeline | What gets checked |
 | --- | --- |
 | Weekly (default) | Eligible documents and standalone media with a destination from your active preset or the built-in classifier. |
+| Cleanup | Loose files in the selected folder. Installers require individual checks. |
+| Phone | Local phone exports organized by capture month, with linked selection for likely Live Photos. |
 | Event | Photos, videos and audio grouped under the selected event folder name. Existing subfolders and original filenames are preserved. Explicit filing rules take priority. |
 | Event inbox | Each named immediate child is a separate shoot. Event files are grouped by local capture day. |
 | Review | Nothing. Use Assign selected to choose a destination manually. |
 
-For example, add **LA COMIC CON** itself as a source and set it to **Event**. A clip at `LA COMIC CON/R50/clip.mp4` recorded on 2026-10-02 goes to `Library/05_Media/10_Original Imports/Camera/LA COMIC CON/2026-10-02/Video/R50/clip.mp4` on that drive. Automatic renaming and monthly grouping are separate future steps.
+For example, add **LA COMIC CON** itself as a source and set it to **Event**. A clip at `LA COMIC CON/R50/clip.mp4` recorded on 2026-10-02 goes to `Library/05_Media/10_Original Imports/Camera/LA COMIC CON/2026-10-02/Video/R50/clip.mp4` on that drive. Use Timeline for optional event naming or Phone for monthly grouping.
 
 ### What stays out of the batch
 

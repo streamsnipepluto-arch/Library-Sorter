@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import phone, dependency_map, pipelines, media_metadata, timeline
+import cleanup, phone, dependency_map, pipelines, media_metadata, timeline
 import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
@@ -164,6 +164,9 @@ def transfer(row,move,journal,project=False):
         ensure(row.src.parent)
         if row.partner and (move or not phone.valid(row)):
             raise ValueError('Live Photo pairs require a verified Phone copy')
+        if row.pipeline==cleanup.MODE:
+            why=cleanup.pending(row.src,row.sig)
+            if why: raise ValueError(why)
         check_project(row.src.parent,row if row.pipeline==phone.MODE else None)
     if project and move:
         raise ValueError('Project folders are copy only')
@@ -333,9 +336,9 @@ def selectable_children(p):
 
 
 def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None,rules=None,coverage=None,config=None):
-    def personal(uid,path):
-        if not config: return False
-        return next((config[uid,p] for p in (path,*path.parents) if (uid,p) in config),None)==phone.MODE
+    def mode_at(uid,path):
+        if config:
+            return next((config[uid,p] for p in (path,*path.parents) if (uid,p) in config),None)
     rows=[]; notes=[]; seen=set()
     if rules is None: rules=getattr(index,"custom",())
     for top,root in pairs:
@@ -347,7 +350,7 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
             if top==HERE or top==Path(top.anchor) or any(blocked(x) for x in top.parts[1:]) or (top.is_relative_to(root) and not top.is_relative_to(root/'00_Inbox')):
                 raise ValueError('Choose a local folder outside Library or its Inbox')
             if scope and scope.state(uid,top.relative_to(top.anchor))=='off': continue
-            check_project(top,phone_scan=personal(uid,top))
+            check_project(top,phone_scan=mode_at(uid,top)==phone.MODE)
             for ancestor in top.parents:
                 if ancestor==Path(top.anchor): break
                 if any((ancestor/m).exists() for m in MARKERS): raise ValueError('Inside project')
@@ -364,7 +367,9 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
                 ensure(p)
                 entries=list(p.iterdir())
                 partners={}
-                if personal(uid,p):
+                mode=mode_at(uid,p)
+                loose=mode==cleanup.MODE
+                if mode==phone.MODE:
                     checked,partners,hidden=phone.inspect(entries)
                     if hidden:
                         notes.append(f'{p} | {len(hidden)} edited phone assets left with AAE sidecars')
@@ -382,9 +387,10 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
                         if f==HERE or f==root or f.name.startswith('~'): continue
                         st=f.lstat()
                         if stat.S_ISDIR(st.st_mode):
+                            if loose: continue
                             if blocked(f.name) or unsafe(st): notes.append(str(f)+' | excluded folder')
                             elif not scope or scope.state(uid,f.relative_to(f.anchor))!='off': stack.append(f)
-                        elif include_files and (f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA):
+                        elif include_files and (f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA or (loose and f.suffix[1:].lower() in cleanup.EXTRA)):
                             sig=stamp(f)
                             match=index.lookup(f,sig,suggestion,existing_signature) if index else suggestion(f,sig)
                             names=()
@@ -580,21 +586,22 @@ class App(desktop.Workspace):
             self.status.set(f'{mode} saved. Organize my files will use these choices.')
         for mode,description in [
             (pipelines.WEEKLY,'Use your rules and the usual document and media folders.'),
+            (pipelines.CLEANUP,'Loose Downloads or Desktop files only. Skip subfolders. Check installers individually.'),
             (pipelines.EVENT,'One shoot. Use the selected folder name and group by capture day. Undated files stay unchecked.'),
             (pipelines.INBOX,'Multiple shoots. Each named folder directly inside this source becomes an event. Keep nested camera folders.'),
             (pipelines.PHONE,'Local phone exports. File by year and month, separate screenshots and copy possible Live Photo pairs together.'),
             (pipelines.REVIEW,'Leave these files unchecked for manual assignment.')]:
             ttk.Button(box,text=mode,command=lambda m=mode:choose(m)).pack(anchor='w',padx=18)
-            ttk.Label(box,text=description,wraplength=440).pack(anchor='w',padx=18,pady=(3,13))
+            ttk.Label(box,text=description,wraplength=440).pack(anchor='w',padx=18,pady=(2,7))
         ttk.Label(box,text='Saving clears this preview. No files change.').pack(anchor='w',padx=18,pady=10)
 
     def pick_scope(self):
         if not self.paths: return messagebox.showinfo('Sources','Add a folder first.')
         selection.FolderPicker(self.w,self.paths,logdir(),selectable_children,self.listpaths)
     def pick_batch(self):
-        batch=selection.Batch([r for r in self.rows if not pipelines.needs_date(r)])
-        if any(pipelines.needs_date(r) and r.status=='Ready' for r in self.rows):
-            messagebox.showinfo('Undated files','Folder checks leave undated files unchanged. Check them individually in the main list.')
+        batch=selection.Batch([r for r in self.rows if not pipelines.individual(r)])
+        if any(pipelines.individual(r) and r.status=='Ready' for r in self.rows):
+            messagebox.showinfo('Individual checks','Folder checks leave installers and undated files unchanged. Check them individually in the main list.')
             if not batch.files: return
         if not batch.files: return messagebox.showinfo('Transfer','Preview and assign destinations to files first.')
         def changed():
@@ -715,7 +722,8 @@ class App(desktop.Workspace):
             if mode=='Checked' and not r.checked: continue
             if mode=='Results' and not r.result: continue
             if mode=='Attention' and r.status not in ('Review','Conflict','Unchecked') and not (
-                    r.status=='Ready' and pipelines.needs_date(r) and not r.checked): continue
+                    r.status=='Ready' and pipelines.individual(r) and not r.checked): continue
+            if mode=='Cleanup' and r.pipeline!=cleanup.MODE: continue
             if mode=='Phone' and r.pipeline!=phone.MODE: continue
             if mode=='Events' and not r.event: continue
             if mode=='Date review' and (not r.media or r.media.status=='Capture'): continue
@@ -750,6 +758,8 @@ class App(desktop.Workspace):
         sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in sorted({r.root for r in checked}))
         if self.mode.get()=='Events':
             sizes=pipelines.event_summary(self.rows)
+        elif self.mode.get()=='Cleanup':
+            sizes=cleanup.summary(self.rows)
         elif self.mode.get()=='Phone':
             sizes=phone.summary(self.rows)
         elif self.media_view.get():
@@ -791,7 +801,7 @@ class App(desktop.Workspace):
         linked={r.src:r for r in self.rows if r.partner}
         for i in (self.tree.get_children() if value else range(len(self.rows))):
             r=self.rows[int(i)]
-            if r.status=='Ready' and not (value and pipelines.needs_date(r)):
+            if r.status=='Ready' and not (value and pipelines.individual(r)):
                 r.checked=value
                 if r.partner in linked: linked[r.partner].checked=value
         self.show()
@@ -833,6 +843,9 @@ class App(desktop.Workspace):
             intro=(f'{summary}\n\n{locations}\n\nCopy and verify {size} on the source drives?'
                    '\nChoose No to inspect the plan or use Timeline for event names.\n\n')
         question=intro or f'{action} all {len(batch)} checked files on their current drives?\n\n'
+        apps=sum(cleanup.individual(r) for r in batch)
+        if apps:
+            question+=f'Includes {apps} installer or executable file(s). Files are never launched.\n\n'
         named=[r for r in batch if r.naming]
         if named:
             batch.sort(key=lambda r:(timeline.group(r),r.naming.number) if r.naming else (('~',''),0))

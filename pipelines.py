@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 import re
 
+import cleanup
 import creative
 import phone
 import duplicates
@@ -16,7 +17,8 @@ EVENT='Event'
 INBOX='Event inbox'
 REVIEW='Review'
 PHONE=phone.MODE
-MODES=(WEEKLY,EVENT,INBOX,PHONE,REVIEW)
+CLEANUP=cleanup.MODE
+MODES=(WEEKLY,EVENT,INBOX,PHONE,CLEANUP,REVIEW)
 EVENT_ROOT='05_Media/10_Original Imports/Camera'
 TYPES={'05_Media/01_Photography':'Photos','05_Media/02_Videography':'Video',
        '05_Media/05_Audio':'Audio'}
@@ -108,7 +110,12 @@ def route(row,configured,fs):
     else:
         mode=REVIEW
     row.pipeline=mode
-    if mode==REVIEW:
+    if mode==CLEANUP:
+        if row.src.parent!=top:
+            hold(row,'Unchecked','Cleanup handles loose files only')
+        else:
+            cleanup.route(row,fs)
+    elif mode==REVIEW:
         row.folder=''
         row.reason='Review pipeline · assign a destination manually'
     elif not row.sig[2] or not row.folder:
@@ -188,7 +195,7 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
     for group in groups:
         def priority(file):
             row=ready.get(file.path)
-            uncertain=row and needs_date(row)
+            uncertain=row and individual(row)
             return not file.recorded,bool(uncertain),str(file.path).casefold(),str(file.path)
         members=sorted(group.files,key=priority)
         for file in members[1:]:
@@ -217,8 +224,12 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
                 hold(row,'Conflict','Different files would share this destination')
         else:
             row=batch[0]
-            row.checked=not needs_date(row)
+            row.checked=not individual(row)
     phone.protect_pairs(rows,hold)
+
+
+def individual(row):
+    return needs_date(row) or cleanup.individual(row)
 
 
 def needs_date(row):
@@ -239,6 +250,6 @@ def event_summary(rows):
 def summary(rows,filed,offline,notes):
     ready=sum(r.checked for r in rows)
     same=sum(r.hold=='Duplicate' for r in rows)
-    events='\n'.join(filter(None,(event_summary(rows),phone.summary(rows))))
+    events='\n'.join(filter(None,(event_summary(rows),phone.summary(rows),cleanup.summary(rows))))
     return (f'{ready:,} checked · {len(rows)-ready-same:,} need attention · {same:,} duplicates skipped · '
             f'{filed:,} filed · {offline} offline sources · {len(notes)} scan notes in Reports'+('\n'+events if events else ''))

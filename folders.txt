@@ -12,6 +12,6 @@
 05_Media/10_Original Imports|Phone|Camera|Action Camera|Pocket Camera|Other
 06_Creative|01_Photography Projects|02_Video Projects|03_Graphic Design|04_3D Modeling|05_3D Printing|06_Animation|07_VFX|08_Audio Production|09_Writing|10_Concepts
 07_Collections|01_Pokemon|02_Yu-Gi-Oh|03_Collectibles|04_Memorabilia|05_Inventory|06_Receipts|07_Valuations
-08_Resources|01_Books|02_Manuals|03_Templates|04_Fonts|05_Textures|06_3D Assets|07_Sound Effects|08_Stock Footage|09_Reference Images|10_Software Installers|11_Datasets
+08_Resources|01_Books|02_Manuals|03_Templates|04_Fonts|05_Textures|06_3D Assets|07_Sound Effects|08_Stock Footage|09_Reference Images|10_Software Installers|11_Datasets|12_Archives|13_Documents|14_Spreadsheets|15_Presentations
 09_Administration|01_Device Records|02_Software Licenses|03_System Configurations|04_Backup Reports|05_Storage Audits|06_Automation Logs|07_Organization|08_Procedures
 99_Legacy|Previous Computers|Previous Phones|Old Directory Structures|Pending Review
