@@ -126,9 +126,11 @@ def stage(plan,all_rows,fs,db):
             raise ValueError(f'Another file targets {new.dst}')
         targets.add(target)
         # Refuse occupied names, including identical copies, without hashing on the UI thread.
-        path=new.root
+        path=new.link.path(new.src) if new.link else new.root
+        if new.link:
+            fs.destinations.validate(new.link,new,fs,db)
         try:
-            for part in ('',*new.dst.parent.relative_to(new.root).parts):
+            for part in ('',*new.dst.parent.relative_to(path).parts):
                 path=path/part
                 fs.ensure(path)
             new.dst.lstat()

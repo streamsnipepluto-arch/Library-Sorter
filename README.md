@@ -4,6 +4,31 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## 03.07 · My folders
+
+Use the folders you already have. Library Sorter does not guess your business, school or project paths. Each match belongs to one source on one volume. Start with **Copy** and a few disposable files.
+
+1. In **Organize**, select exactly one source, such as Downloads. Click **My folders**.
+2. Choose a file type or **Filename phrase**. For a phrase, type the words that appear in the filename. Click **Choose folder** and select an existing folder on that drive. This saves the match immediately and clears the preview. Select an existing match to update its folder. **Remove selected match** forgets the link and leaves files in place.
+3. Click **Done → Organize my files**. Choose **No** to review. Filter by **My folders** to inspect the resolved destinations and **Attention** to inspect any conflicts. Check the complete **Checked** list before approving **Review plan**. Previously filed copies stay skipped. **Recovery** uses the original receipt even after you remove a match.
+
+| Pipeline | Match to save | Example file | Choose your existing folder for |
+| --- | --- | --- | --- |
+| Cleanup | Filename phrase · Berserk Studios | Berserk Studios quotes.pdf | Studio paperwork |
+| Weekly | Filename phrase · CS 140 | CS140_HW01.pdf | Course assignments |
+| Weekly | Filename phrase · web development | Web-development notes.md | Development notes outside repositories |
+| Weekly or Cleanup | Photos or Videos | IMG_4120.JPG or interview.mp4 | Standalone media |
+| Event or Event inbox | Event imports | LA COMIC CON/R50/IMG_1.JPG | Parent of shoot folders |
+| Phone | Phone imports | IMG_4121.HEIC | Parent of year and month folders |
+
+**Matching order.** The closest configured source wins. Existing custom rules, sensitive-file holds and project protections take priority. Weekly and Cleanup use phrases before file types. Phrases match consecutive words in the filename stem, ignoring case and punctuation and splitting letters from digits. CS 140 matches CS140 but not CS1400. Multiple matching phrases require review. A specific phrase can route an otherwise unrecognized document or course. File type mappings alone do not override a document that needs review. Files without a match follow their usual pipeline. **Preview sort** remains manual.
+
+**Folder layout.** Standalone files go directly into the chosen folder. Event imports retain the event name, shooting date, media type, camera folders and optional Timeline names. Phone imports retain year, month and category, including Live Photos. Select the corresponding import match for these pipelines. Choosing **Assign selected** manually switches that row back to a standard Library destination.
+
+**Boundaries.** Select an existing local folder on the same drive, outside protected projects and system paths. Direct filing into code repositories and linked project trees is excluded. Use **Transfers** for whole projects or other drives. Use separate destinations for separate libraries. A destination cannot contain a configured source. Saved destination trees are excluded from organization scans to prevent repeat filing, including when they are inside a scanned folder. Mappings persist if a source is removed and re-added. Remove unused matches before removing the source to release these exclusions.
+
+**Safety check.** A missing, replaced or unsafe destination holds affected files for review. Select the new folder again after a move. Conflicting names are never overwritten. Test with a disposable existing destination, approve one copy, scan again and undo. Verify the original remains and the pre-existing destination folder is still there.
+
 ## 03.06 · One approval for a weekly plan
 
 Choose how each source is organized with **Set pipeline**, then choose what happens to its originals with **Copy or move**. The two settings are independent. Every source starts with **Copy**. **Move** removes originals from their current paths and can break links. Use it only for backed-up, standalone files.

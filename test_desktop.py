@@ -79,6 +79,40 @@ class Desktop(unittest.TestCase):
         app.media_view.set(False)
         self.assertEqual(app.values(one)[3],str(one.dst.parent))
 
+    def test_destination_editor(self):
+        import destinations, volumes
+        app=self.app
+        src=self.directory/'Downloads'
+        target=self.directory/'Studio'
+        src.mkdir()
+        target.mkdir()
+        app.paths=[volumes.key(src)]
+        app.sources.curselection.return_value=(0,)
+        buttons={}
+        entries=[]
+        tables=[]
+        def button(*args,**kwargs):
+            buttons[kwargs['text']]=kwargs['command']
+            return Fake(*args,**kwargs)
+        def entry(*args,**kwargs):
+            entries.append(kwargs['textvariable'])
+            return Fake(*args,**kwargs)
+        def tree(*args,**kwargs):
+            tables.append(Fake(*args,**kwargs))
+            return tables[-1]
+        with patch.object(ttk,'Entry',entry),patch.object(ttk,'Button',button), \
+                patch.object(ttk,'Treeview',tree),patch.object(sorter.filedialog,'askdirectory',return_value=str(target)):
+            destinations.editor(app)
+            entries[0].set('Berserk Studios')
+            buttons['Choose folder…']()
+            link,=destinations.read(self.directory)
+            self.assertEqual(link.path(src),target)
+            self.assertEqual(link.phrase,'berserk studios')
+            tables[0].selection.return_value=('0',)
+            buttons['Remove selected match']()
+            self.assertFalse(destinations.read(self.directory))
+            self.assertTrue(target.is_dir())
+
     def test_saved_mixed_plan_edit_rerun_and_undo(self):
         import os
         import volumes, weekly, receipts

@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 import re
 
+import destinations
 import cleanup
 import creative
 import phone
@@ -151,8 +152,8 @@ def hold(row,label,reason):
 
 def check_target(row,fs,cancel):
     # Check existing ancestors before probing the destination. Never create folders here.
-    path=row.root
-    for name in ('',*Path(row.folder).parts):
+    path=row.link.path(row.src) if row.link else row.root
+    for name in ('',*row.destination.relative_to(path).parts):
         path=path/name
         try:
             fs.ensure(path)
@@ -178,6 +179,7 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
         duplicates.checkpoint(cancel)
         route(row,configured,fs)
     phone.connect(rows,hold)
+    destinations.route(rows,configured,directory,fs,hold)
     ready={r.src:r for r in rows if r.status=='Ready'}
     if not ready:
         return

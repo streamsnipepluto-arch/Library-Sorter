@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import cleanup, phone, dependency_map, pipelines, media_metadata, timeline
+import destinations, cleanup, phone, dependency_map, pipelines, media_metadata, timeline
 import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
@@ -129,8 +129,11 @@ class Row:
     still:media_metadata.Capture|None=None
     origin:Path|None=None
     operation:str=''
+    link:destinations.Link|None=None
     @property
-    def dst(self): return self.root/self.folder/(self.naming.filename(self) if self.naming else self.src.name)
+    def destination(self): return self.link.directory(self) if self.link else self.root/self.folder
+    @property
+    def dst(self): return self.destination/(self.naming.filename(self) if self.naming else self.src.name)
     @property
     def status(self): return self.result or self.hold or ('Ready' if self.folder else 'Review')
 
@@ -164,6 +167,8 @@ def transfer(row,move,journal,project=False):
         if row.volume and (volumes.key(row.src)[0]!=row.volume or volumes.key(row.dst)[0]!=row.volume):
             raise ValueError('Drive changed since preview. Scan again.')
         ensure(row.src.parent)
+        if row.link:
+            destinations.validate(row.link,row,sys.modules[__name__],journal.db)
         if row.partner and (move or not phone.valid(row)):
             raise ValueError('Live Photo pairs require a verified Phone copy')
         if row.pipeline==cleanup.MODE:
@@ -341,6 +346,7 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
     def mode_at(uid,path):
         if config:
             return next((config[uid,p] for p in (path,*path.parents) if (uid,p) in config),None)
+    outputs={(l.uid,Path(l.target)) for l in destinations.links(index.db)} if index else set()
     rows=[]; notes=[]; seen=set()
     if rules is None: rules=getattr(index,"custom",())
     for top,root in pairs:
@@ -363,6 +369,9 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
             duplicates.checkpoint(cancel)
             p=stack.pop()
             if p in seen: continue
+            if outputs and any((uid,q.relative_to(q.anchor)) in outputs for q in (p,*p.parents)):
+                notes.append(str(p)+' | saved destination excluded from scanning')
+                continue
             seen.add(p)
             if len(seen)%100==0: progress(f'{len(seen):,} folders   /   {len(rows):,} files')
             try:
@@ -426,6 +435,9 @@ def apply(row,move=False,journal=None,sha=None,meter=None):
     a,b=row.src,row.dst
     ensure(a.parent)
     if stamp(a)!=row.sig: raise ValueError('Source changed - rescan')
+    if not isinstance(row,ProjectFile) and row.link:
+        if journal is None: raise ValueError('Saved folders require a receipt')
+        destinations.validate(row.link,row,sys.modules[__name__],journal.db)
     ensure(b.parent,True,journal)
     if a==b: return 'Already filed'
     if not isinstance(row,ProjectFile) and (a.anchor!=b.anchor or b.parent.stat().st_dev!=row.sig[0]): raise ValueError('Drive changed')
@@ -545,13 +557,15 @@ class App(desktop.Workspace):
         scope=selection.Scope.load(logdir())
         modes=pipelines.load(logdir())
         moving=weekly.moves(logdir())
+        mapped={(l.uid,Path(l.source)) for l in destinations.read(logdir())}
         for uid,rel in self.paths:
             root=mounts.get(uid)
             label=str(root/rel) if root else f'Offline [{uid[-8:]}]   {rel}'
             prefix={'on':'','partial':'[Mixed]  ','off':'[Skipped]  '}[scope.state(uid,Path(rel))]
             mode=modes.get((uid,Path(rel)),pipelines.WEEKLY)
             action='MOVE' if (uid,Path(rel)) in moving else 'Copy'
-            self.sources.insert('end',f'{action}   /   {mode}   /   '+prefix+label)
+            custom='  ·  My folders' if (uid,Path(rel)) in mapped else ''
+            self.sources.insert('end',f'{action}   /   {mode}{custom}   /   '+prefix+label)
         self.rows=[]
         self.previewed=False
         if hasattr(self,'storage_body'): desktop.clear(self.storage_body)
@@ -759,19 +773,20 @@ class App(desktop.Workspace):
             if mode=='Results' and not r.result: continue
             if mode=='Attention' and r.status not in ('Review','Conflict','Unchecked') and not (
                     r.status=='Ready' and pipelines.individual(r) and not r.checked): continue
+            if mode=='My folders' and not r.link: continue
             if mode=='Cleanup' and r.pipeline!=cleanup.MODE: continue
             if mode=='Phone' and r.pipeline!=phone.MODE: continue
             if mode=='Events' and not r.event: continue
             if mode=='Date review' and (not r.media or r.media.status=='Capture'): continue
             if mode=='Duplicate' and r.status!='Duplicate': continue
             if mode in ('Ready','Review') and r.status!=mode: continue
-            if query and query not in (str(r.src)+' '+r.dst.name+' '+r.folder+' '+r.reason+' '+(r.media.label if r.media else '')).casefold(): continue
+            if query and query not in (str(r.src)+' '+str(r.dst)+' '+r.folder+' '+r.reason+' '+(r.media.label if r.media else '')).casefold(): continue
             self.tree.insert('','end',iid=str(i),values=self.values(r),tags=self.tags(r))
         self.summary()
     def values(self,r):
         destination=str(r.dst.parent) if r.folder else 'Leave in place'
         detail=r.reason
-        if r.event and not self.media_view.get():
+        if r.event and not r.link and not self.media_view.get():
             destination=str(Path(r.folder).relative_to(pipelines.EVENT_ROOT))
         if self.media_view.get():
             destination=(r.media.date or '—') if r.media else '—'
@@ -855,6 +870,7 @@ class App(desktop.Workspace):
                 r.folder=cb.get()
                 r.event=None
                 r.naming=None
+                r.link=None
                 r.reason='Manual selection'
                 r.checked=True
             box.destroy(); self.mode.set('Checked')

@@ -7,10 +7,18 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.06 DESKTOP
+03.07 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+MY FOLDERS
+Select one source in Organize and click My folders. Pick a file type or
+enter a filename phrase like CS 140, then choose an existing folder on
+the same drive. Use Event imports or Phone imports to keep date folders.
+Organize my files uses these matches. Choose No to inspect My folders,
+Attention and Checked before Review plan. Start with disposable copies.
+Remove a match to stop using that destination. Existing files stay put.
 
 WEEKLY PLAN
 Select each source and choose Copy or move. Copy keeps originals and is
