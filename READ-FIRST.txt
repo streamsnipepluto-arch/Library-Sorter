@@ -19,7 +19,12 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.11 DESKTOP
+03.12 DESKTOP
+Storage > App cleanup reviews optional apps and trials. Keep hides an
+app from suggestions. Copy name helps you find it in Windows Settings.
+Windows handles all uninstalls. Recovery cannot reverse an uninstall.
+Scan again to refresh the list. You can review without removing anything.
+
 Before transferring, open Storage > Whole PC and enter a local personal
 folder. Clean up files lists the current page. Select with Ctrl or Shift.
 Move to bin preserves the bytes on this drive. It does not free space.

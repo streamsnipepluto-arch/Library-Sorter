@@ -21,6 +21,19 @@ If GitHub asks, sign in with the account that can access this repository. A Git 
 - The PowerShell equivalent for a clean main checkout is `git -C "$env:LOCALAPPDATA\Programs\Library-Sorter" pull --ff-only origin main`.
 - Use your usual Windows account. Settings, receipts and the index stay in `%LOCALAPPDATA%\LibrarySorter\Reports`. Keep that directory and the recovery bins. Once you confirm the new installation sees your history, check older ZIP folders for personal files or edits before removing them.
 
+## 03.12 · App cleanup
+
+Close the previous build and run **Update.cmd**. In **Storage → App cleanup**, use **Suggestions** to review selected optional Windows packages, vendor extras and software with trial labels. The shortlist uses names and package identifiers. It cannot determine actual usage, installation origin, subscription status or whether a program is safe to remove.
+
+- **All apps** shows the inventory, largest reported estimates first. Search by name or publisher. A dash means no size was reported. Sizes are estimates and do not predict reclaimed space.
+- **Keep** hides a suggestion across launches. Use the Keep filter and **Remove from Keep** to reverse that preference.
+- Select an app, use **Copy name** if helpful, then **Open Windows Settings**. Check the exact name and publisher before using Windows' uninstall control. Packaged apps request their own Settings page. For desktop programs paste the name into Installed apps. Use **Scan again** afterward.
+- Windows uninstalls can remove data and require reinstallation. Library Sorter cannot undo them. It never runs registry uninstall strings, removes packages, or deletes leftover folders. The shortcut is disabled for kept entries and recognized protected software. Protection is heuristic and incomplete.
+
+This local scan reads desktop uninstall metadata in the current user and machine registry views and queries main packages for the current user with Windows PowerShell. Hidden components, unregistered portable apps, other profiles and inaccessible records may be absent. Partial scans show a warning. Keep preferences and Settings requests are stored in `app-review.sqlite3` under **Open reports**. A request records neither a verified removal nor a recovery point.
+
+For a non-destructive Windows test, compare a known app with Installed apps, toggle Keep, reopen the dialog, remove the Keep preference and confirm that cancelling the Settings prompt leaves the program installed. No uninstall is required.
+
 ## 03.11 · Manual cleanup before transfer
 
 1. In **Storage → Whole PC** open a local personal folder containing unwanted files. Use **Next** to reach files if folders fill the first pages.

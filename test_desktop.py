@@ -502,6 +502,19 @@ class Desktop(unittest.TestCase):
             start.assert_called_once_with(prep.return_value)
             self.assertEqual(file.read_bytes(),b'sample')
 
+    def test_software_review_window(self):
+        import app_cleanup
+        with patch.object(app_cleanup.Review,'load'):
+            window=app_cleanup.Review(self.app)
+        window.apps=[app_cleanup.App('demo','Example Trial')]
+        window.mode.get.side_effect=lambda:'Suggestions'
+        window.render()
+        window.table.selection.return_value=('0',)
+        window.select()
+        window.copy_name()
+        window.w.clipboard_append.assert_called_once_with('Example Trial')
+        self.assertTrue(window.current.reason)
+
     def test_storage_embeds(self):
         snap=storage.Snapshot(1000,{}, {}, {}, [], [],None)
         self.app.events.put(('dashboard',snap))
