@@ -7,7 +7,12 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.08 DESKTOP
+03.09 DESKTOP
+Run Test.cmd first. Check the report for failures and skipped checks.
+See AUDIT-03.09.md for the Windows and physical-drive checklist.
+Use disposable files until you have verified the weekly plan and undo.
+If settings or files change before transfer, run Organize my files again.
+
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.

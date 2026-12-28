@@ -156,8 +156,8 @@ def check_project(p,phone_row=None,phone_scan=False):
                     raise ValueError('Phone companions changed. Scan again.')
                 if phone_row.partner and existing_signature(phone_row.partner)!=phone_row.partner_sig:
                     raise ValueError('Live Photo companion changed. Scan again.')
-            if parent==p and project_reason(entries):
-                raise ValueError('Project in '+str(parent))
+        if parent==p and project_reason(entries):
+            raise ValueError('Project in '+str(parent))
         if creative.boundary(entries) or any(e.name.casefold() in MARKERS for e in entries):
             raise ValueError(f'Project or companion files in {parent}. Use Copy project folder.')
 
@@ -286,7 +286,7 @@ def copy_project(source,parent,plan,progress=lambda msg:None):
     if project_plan(source,parent)!=plan: raise ValueError('Project changed. Preview again.')
     if shutil.disk_usage(parent).free<sum(f.sig[2] for f in files)+1024**3:
         raise ValueError('Keep 1 GiB free')
-    with receipts.Receipt(logdir(),'PROJECT') as journal:
+    with transfer_recovery.exclusive(logdir()),receipts.Receipt(logdir(),'PROJECT') as journal:
         for p,identity in dirs:
             if not unchanged() or folder_id(p)!=identity:
                 raise ValueError('Project folder or drive changed')
@@ -515,7 +515,7 @@ def duplicate_scan(paths,directory,include_targets,progress=lambda msg:None,canc
 
 def setup(roots):
     count=0
-    with receipts.Receipt(logdir(),"FOLDERS") as journal, newlog("folders") as log:
+    with transfer_recovery.exclusive(logdir()),receipts.Receipt(logdir(),"FOLDERS") as journal, newlog("folders") as log:
         for root in roots:
             for d in DIRS:
                 p=root/d
@@ -549,6 +549,7 @@ class App(desktop.Workspace):
         if self.editor and self.editor.dirty() and not messagebox.askyesno('Discard draft?', 'Close without saving your rule changes?',default='no'): return
         self.w.destroy()
     def listpaths(self):
+        self.plan_settings=None
         self.sources.delete(0,'end')
         self.remove_button.configure(state='disabled')
         self.pipeline_button.configure(state='disabled')
@@ -731,6 +732,7 @@ class App(desktop.Workspace):
             cancel=self.stop_scan
             self.auto_button.configure(text='Cancel scan',command=cancel.set)
         def task():
+            settings=weekly.snapshot(logdir()) if automatic else None
             with weekly.Index(logdir(),full) as index:
                 pairs=[(volumes.resolve(uid,rel,index.mounts),index.mounts[uid]/'Library')
                        for uid,rel in paths if uid in index.mounts]
@@ -744,6 +746,8 @@ class App(desktop.Workspace):
             if automatic:
                 pipelines.prepare(rows,config,logdir(),index.mounts,sys.modules[__name__],notes,self.progress,cancel)
                 weekly.bind(rows,config,weekly.moves(logdir()))
+                if settings!=weekly.snapshot(logdir()):
+                    raise ValueError('Settings changed during the scan. Run Organize my files again.')
             with newlog('organize' if automatic else 'preview') as out:
                 record(out,preset=index.preset,automatic=automatic,filed=index.filed,offline=offline)
                 for n in notes: record(out,excluded=n)
@@ -754,6 +758,7 @@ class App(desktop.Workspace):
                            media=vars(r.media) if r.media else None)
             duplicates.checkpoint(cancel)
             self.rows=rows
+            self.plan_settings=settings
             self.previewed=True
             if automatic:
                 return pipelines.summary(rows,index.filed,offline,notes)
@@ -819,6 +824,9 @@ class App(desktop.Workspace):
             dated=sum(m.status in ('Capture','Local time') for m in media)
             review=sum(m.status!='Capture' for m in media)
             sizes=f'{dated:,} of {len(media):,} with capture dates   ·   {review:,} for date review'
+        if checked and checked[0].operation and self.mode.get() in ('All','Checked','Move','Copy') and not self.media_view.get():
+            moving=sum(r.operation=='Move' for r in checked)
+            sizes=f'Move {moving:,}  ·  Copy {len(checked)-moving:,}    {sizes}'
         self.count.set(f'{len(self.tree.get_children()):,} of {len(self.rows):,} visible    /    {len(checked):,} checked across filters    {sizes}')
     def detail(self,*_):
         sel=self.tree.selection()
@@ -911,7 +919,16 @@ class App(desktop.Workspace):
             question+=f'{len(named)} files have timeline names, including {named[0].dst.name}.\n\n'
         if not messagebox.askyesno(title,question+note,default='no'): return
         self.mode.set('All')
+        settings=self.plan_settings
         def task():
+            with transfer_recovery.exclusive(logdir()):
+                if settings is not None:
+                    if settings!=weekly.snapshot(logdir()):
+                        raise ValueError('Filing settings changed. Run Organize my files again.')
+                    self.progress('Checking sources and destinations before starting…')
+                    weekly.preflight(batch,sys.modules[__name__],logdir())
+                return execute()
+        def execute():
             ok=0
             if planned:
                 saved=weekly.moves(logdir())

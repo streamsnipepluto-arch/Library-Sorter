@@ -680,4 +680,35 @@ class NativeSmoke(unittest.TestCase):
                         dashboard.Dashboard(root,storage.Snapshot(0,{}, {}, {}, [], [],None),None,host=app.storage_body)
                     root.update_idletasks()
                     self.assertTrue(app.pages[name].winfo_ismapped())
+            # Exercise actual Tk bindings and layout with disposable input.
+            # Decline approval and redirect the destination inside the fixture.
+            import volumes
+            app.navigate('Organize')
+            src=Path(folder)/'Downloads'
+            src.mkdir()
+            sample=src/'Resume.pdf'
+            sample.write_bytes(b'disposable desktop fixture')
+            app.paths=[volumes.key(src)]
+            app.listpaths()
+            target=Path(folder)/'Library'
+            scan=sorter.scan
+            def local_scan(pairs,*args,**kwargs):
+                return scan([(src,target)],*args,**kwargs)
+            def sync(fn,event='done'):
+                app.busy=True
+                app.events.put((event,fn()))
+            with patch.object(app,'work',sync),patch.object(sorter,'scan',local_scan), \
+                    patch.object(sorter.messagebox,'askyesno',return_value=False) as confirm:
+                app.auto_button.invoke()
+                app.poll()
+                root.update_idletasks()
+                confirm.assert_called_once()
+                self.assertEqual(len(app.tree.get_children()),1)
+                self.assertTrue(app.plan_button.winfo_ismapped())
+                self.assertTrue(app.plan_button.instate(['!disabled']))
+                self.assertIn('Copy 1',app.count.get())
+                app.plan_button.invoke()
+                self.assertEqual(confirm.call_count,2)
+                self.assertFalse(target.exists())
+                self.assertEqual(sample.read_bytes(),b'disposable desktop fixture')
             self.assertFalse(errors)

@@ -59,6 +59,44 @@ def bind(rows,configured,move_sources):
         row.operation='Move' if key in move_sources and not row.partner else 'Copy'
 
 
+def snapshot(directory):
+    """Compare only user settings, never volatile scan or receipt records."""
+    with closing(receipts.connect(directory)) as db:
+        db.execute('BEGIN')
+        tables=('sources','move_sources','scan_rules','pipelines','destinations')
+        return tuple(tuple(tuple(row) for row in db.execute('SELECT * FROM '+table+' ORDER BY rowid'))
+                     for table in tables)+(tuple(row[0] for row in db.execute(
+                         'SELECT value FROM settings WHERE name=?',(filing_rules.KEY,))),)
+
+
+def preflight(batch,fs,directory):
+    """Reject stale or overlapping plans before the first file is touched."""
+    sources={str(r.src).casefold() for r in batch}
+    targets=set()
+    parents=set()
+    seen=set()
+    with closing(receipts.connect(directory)) as db:
+        for r in batch:
+            target=str(r.dst).casefold()
+            if target in sources or target in targets:
+                raise ValueError(f'Overlapping paths. Review the checks for {r.dst}')
+            targets.add(target)
+            if (volumes.key(r.src)[0]!=r.volume or volumes.key(r.dst)[0]!=r.volume
+                    or fs.existing_signature(r.src)!=r.sig):
+                raise ValueError(f'File or drive changed. Scan again. {r.src}')
+            if r.src.parent not in parents:
+                fs.check_project(r.src.parent,r if r.pipeline==fs.phone.MODE else None)
+                parents.add(r.src.parent)
+            if r.link:
+                fs.destinations.validate(r.link,r,fs,db,seen)
+            try:
+                fs.ensure(r.dst.parent)
+                r.dst.lstat()
+            except FileNotFoundError:
+                continue
+            raise ValueError(f'Destination now occupied. Scan again. {r.dst}')
+
+
 def approval(batch,summary):
     lines=[]
     for action in ('Move','Copy'):

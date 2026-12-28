@@ -189,7 +189,11 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
     for uid in sorted(offline):
         notes.append(f'Offline archive {uid[-8:]} · duplicate coverage incomplete')
     failed=set()
-    groups=duplicates.compare(files,fs.existing_signature,lambda p:fs.digest(p,cancel),notes,progress,cancel,
+    # Historical-only size groups cannot affect any decision in this batch.
+    # Still verify all equal-size candidates, including previously filed copies.
+    sizes={r.sig[2] for r in ready.values()}
+    relevant=(file for file in files if file.size in sizes)
+    groups=duplicates.compare(relevant,fs.existing_signature,lambda p:fs.digest(p,cancel),notes,progress,cancel,
                               failed=failed)
     for path in failed:
         if path in ready:

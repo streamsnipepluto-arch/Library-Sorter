@@ -4,12 +4,27 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT=Path(__file__).resolve().parent
 MODULES="""archive_index constellation dependency_map desktop drive_map drive_transfer
 duplicates filing_rules hologram live_transfer recommendations recovery selection
-sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery""".split()
+sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration""".split()
+
+
+class TimedResult(unittest.TextTestResult):
+    def __init__(self,*args,**kwargs):
+        super().__init__(*args,**kwargs)
+        self.times=[]
+
+    def startTest(self,test):
+        self.started=time.perf_counter()
+        super().startTest(test)
+
+    def stopTest(self,test):
+        self.times.append((time.perf_counter()-self.started,test.id()))
+        super().stopTest(test)
 
 
 def main():
@@ -21,13 +36,19 @@ def main():
     with tempfile.TemporaryDirectory(prefix='SorterTest-',dir=Path.home() if os.name=='nt' else None) as folder, tempfile.NamedTemporaryFile(
             mode='w',encoding='utf-8',dir=reports,prefix='audit-',suffix='.txt',delete=False) as report:
         print('Report:',report.name,flush=True)
-        print('Library Sorter 03.08',datetime.now().isoformat(timespec='seconds'),
+        print('Library Sorter 03.09',datetime.now().isoformat(timespec='seconds'),
               sys.platform,sys.version.split()[0],file=report)
         print('Drive transfers use temporary fixtures and simulated volume identities. Physical drives and visual quality require manual checks.',file=report)
         tempfile.tempdir=folder
         os.environ['LOCALAPPDATA']=folder
         suite=unittest.defaultTestLoader.loadTestsFromNames(['test_'+name for name in MODULES])
-        result=unittest.TextTestRunner(stream=report,verbosity=2).run(suite)
+        result=unittest.TextTestRunner(stream=report,verbosity=2,resultclass=TimedResult).run(suite)
+        print('\nSlowest checks on this machine (including fixture setup)',file=report)
+        for seconds,name in sorted(result.times,reverse=True)[:5]:
+            print(f'{seconds:8.3f} s   {name}',file=report)
+        print('\nDesktop and storage follow-up',file=report)
+        print('Confirm the weekly buttons, counts and destination paths fit your screen at normal scaling.',file=report)
+        print('Use only disposable files to check real external transfers and Recovery.',file=report)
         label='FAILED' if not result.wasSuccessful() or not result.testsRun else 'INCOMPLETE' if result.skipped else 'PASSED'
         summary=(f'{label}   {result.testsRun} tests   {len(result.failures)} failures   '
                  f'{len(result.errors)} errors   {len(result.skipped)} skipped')

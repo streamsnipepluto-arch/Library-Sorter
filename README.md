@@ -4,6 +4,14 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## 03.09 · Weekly integration audit
+
+Read the [audit findings and Windows checklist](AUDIT-03.09.md) before using real files. Run **Test.cmd** after extracting the entire ZIP. The Linux run passed 289 checks and skipped one native window check. Windows and physical-drive validation remain open.
+
+The weekly plan now shows separate Move and Copy counts in the main selection summary. It checks for changed settings, conflicting paths and stale files before starting, and shares a lock with Recovery and folder transfers. If the plan becomes stale, correct the problem and run **Organize my files** again. Later changes can still interrupt a batch. Review the receipt for completed operations.
+
+Weekly scans skip content hashing for historical file sizes absent from the current batch. The full Duplicates view remains available. The test report includes the five slowest checks and manual follow-up steps.
+
 ## 03.08 · Discover existing folders
 
 Use the setup wizard to find destinations for **one source at a time**. Start by setting its pipeline. The source is where new files arrive. The search folder is where you already keep organized work.
