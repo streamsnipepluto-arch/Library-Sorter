@@ -4,6 +4,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## One Windows installation
+
+Close the app. In PowerShell with Git for Windows installed, run this once.
+
+```powershell
+$app = Join-Path $env:LOCALAPPDATA 'Programs\Library-Sorter'
+git clone https://github.com/streamsnipepluto-arch/Library-Sorter.git "$app"
+if ($LASTEXITCODE -eq 0) { explorer.exe "$app" }
+```
+
+If GitHub asks, sign in with the account that can access this repository. A Git clone contains a hidden `.git` folder. A downloaded ZIP cannot update itself.
+
+- Use **Start.cmd** for normal offline launches. Pin the installation folder to Quick access.
+- Close Library Sorter and any running tests, then double-click **Update.cmd** and choose **Y**. This contacts GitHub and fast-forwards a clean main branch. It stops for tracked edits, local-only commits or a different branch. It never resets the checkout. Run **Test.cmd** to audit the new version.
+- The PowerShell equivalent for a clean main checkout is `git -C "$env:LOCALAPPDATA\Programs\Library-Sorter" pull --ff-only origin main`.
+- Use your usual Windows account. Settings, receipts and the index stay in `%LOCALAPPDATA%\LibrarySorter\Reports`. Keep that directory and the recovery bins. Once you confirm the new installation sees your history, check older ZIP folders for personal files or edits before removing them.
+
 ## 03.11 · Manual cleanup before transfer
 
 1. In **Storage → Whole PC** open a local personal folder containing unwanted files. Use **Next** to reach files if folders fill the first pages.

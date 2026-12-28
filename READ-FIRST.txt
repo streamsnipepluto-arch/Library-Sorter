@@ -1,7 +1,19 @@
 LIBRARY  /  Windows 11 file and project sorter
 =====================================
 
-Extract the entire ZIP to a local folder. Keep the files together.
+ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
+Run these lines in PowerShell to keep a single installation off the desktop.
+
+$app = Join-Path $env:LOCALAPPDATA 'Programs\Library-Sorter'
+git clone https://github.com/streamsnipepluto-arch/Library-Sorter.git "$app"
+if ($LASTEXITCODE -eq 0) { explorer.exe "$app" }
+
+Pin that folder to Quick access. For future updates close Library Sorter
+and any tests, double-click Update.cmd and choose Y. Only the updater
+contacts GitHub. Use Test.cmd to audit and Start.cmd to launch.
+Keep %LOCALAPPDATA%\LibrarySorter\Reports for your history and index.
+
+ZIP users can still extract the entire ZIP and run offline without Git.
 Double-click Start.cmd as your normal Windows user. Requires Python 3.10+
 with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
