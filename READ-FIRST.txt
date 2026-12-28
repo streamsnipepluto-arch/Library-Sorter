@@ -7,7 +7,7 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.02 DESKTOP
+03.03 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
@@ -18,6 +18,13 @@ For several shoots, choose Event inbox on the parent folder. Each named
 child folder becomes an event. Click Organize my files and choose No to
 inspect the plan. Dates follow the camera's local calendar. Check files
 without a reliable date individually to file them in Undated.
+
+OPTIONAL MULTI-CAMERA NAMES
+Choose No at the event copy prompt. Open Timeline, choose a prefix and
+adjust each camera's clock if needed. Preview order, then Use names.
+Check the entire Checked list before Copy & verify. Original files keep
+their names. For moves, Recovery can restore the original name and path.
+Leave Timeline closed to keep original names at the destination too.
 
 MEDIA DETAILS
 Choose Preview sort and turn on Media details above the results.

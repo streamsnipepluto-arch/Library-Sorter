@@ -4,6 +4,22 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 03.03 · Multi-camera timeline
+
+Leave Timeline closed to keep original names. To number a shoot across cameras, use disposable copies for the first run.
+
+1. Put each camera in a separate folder such as `LA COMIC CON/R50` and `LA COMIC CON/DJI`. Select **Event** on the shoot or **Event inbox** on its parent. Click **Organize my files** and choose **No** at the copy prompt to review.
+2. Check the files you want, then open **Timeline**. Select an event and set the prefix, starting number and format. The timeline includes all checked, ready, dated files for that event on that drive, even across filters. Undated, held and rule-routed items stay outside the timeline.
+3. Select each camera to edit its label, signed correction in seconds and optional UTC offset. If a clock ran 12 seconds fast, enter `-12`. Use **Preview order** after edits. Preview shows the corrected local times, original paths and proposed names.
+4. Choose **Use names** to update the plan. Inspect **Checked** before approving **Copy & verify** or **Move checked**. Other checked files will also transfer. Reopen Timeline and choose **Restore original plan** to reset the checked timeline files in that event. A fresh scan discards the entire draft.
+5. Use **Recovery** with the receipt to undo. A move restores the source name and path if safe. A copy leaves the source intact and undo retains the verified copy in recovery. Metadata inside the files never changes. Use whole-project copy for linked footage.
+
+For example, a DJI clip at 10:00:00 and an R50 photo at 10:00:01 in the same zone become `LACC_0001_DJI.MP4` and `LACC_0002_R50.JPG` with the first format. You can omit the camera label or include the corrected date and time. Each file keeps its extension, media category and nested folders. A midnight correction can change the shooting day.
+
+**Clock assumptions.** The first subfolder and embedded camera name identify each group. Separate identical cameras into distinct top-level folders. Corrections apply to this plan only, up to one day in either direction. When every clock lacks a zone, ordering assumes a shared local clock. When some timestamps have zones, supply the missing offsets. Existing offsets take priority. Offsets are fixed, so split imports across daylight-saving changes if needed. Zoned times sort by UTC, with source path breaking ties. The app cannot infer clock drift.
+
+**Numbering.** The local receipt database tracks the highest approved number attempted per drive and event name. Late arrivals append even if captured earlier. Numbers can have gaps after skips, errors or undo. Earlier files are never renumbered. The counter does not track external edits or imports made with another database. An occupied destination blocks staging, and transfers check again before writing.
+
 ## 03.02 · Event recognition and shooting days
 
 For **one shoot**, add the named folder and select **Set pipeline → Event**. For **recurring imports**, add a parent folder such as Camera Imports and choose **Set pipeline → Event inbox** once. Place each named shoot directly inside it. Click **Organize my files**. Choose **No** to inspect destinations before approving any copies. The **Events** filter shows event rows, a count of shooting days across events and any undated files awaiting review.

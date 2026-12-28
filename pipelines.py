@@ -86,8 +86,9 @@ def event_folder(src,top,capture=None):
 
 
 def valid_event(row):
+    capture=row.naming.capture(row.media) if row.naming else row.media
     return (row.event is not None and bool(row.folder)
-            and row.folder==event_folder(row.src,row.event,row.media))
+            and row.folder==event_folder(row.src,row.event,capture))
 
 
 def sources(paths,mounts,settings):

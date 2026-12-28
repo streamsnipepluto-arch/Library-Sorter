@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import dependency_map, pipelines, media_metadata
+import dependency_map, pipelines, media_metadata, timeline
 import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
@@ -123,8 +123,9 @@ class Row:
     pipeline:str=''
     hold:str=''
     media:media_metadata.Capture|None=None
+    naming:timeline.Name|None=None
     @property
-    def dst(self): return self.root/self.folder/self.src.name
+    def dst(self): return self.root/self.folder/(self.naming.filename(self) if self.naming else self.src.name)
     @property
     def status(self): return self.result or self.hold or ('Ready' if self.folder else 'Review')
 
@@ -159,6 +160,10 @@ def transfer(row,move,journal,project=False):
     base=row.parent if project else row.src.parent
     relative=row.dst.relative_to(base) if project else Path(row.src.name)
     recovery=base/'.LibrarySorter-Recovery'/journal.batch/relative
+    if not project and row.naming:
+        if row.hold or not pipelines.valid_event(row):
+            raise ValueError('Invalid timeline destination')
+        timeline.reserve(journal.db,row)
     key=journal.plan('move' if move else 'copy',row.dst,row.src,row.sig,sha,str(recovery) if not move else None)
     try:
         result=apply(row,move,journal,sha)
@@ -380,7 +385,7 @@ def rename_new(a,b):
 def apply(row,move=False,journal=None,sha=None,meter=None):
     if isinstance(row,ProjectFile) and move: raise ValueError('Cannot move individual project assets')
     if not isinstance(row,ProjectFile):
-        if row.hold or (row.folder not in DIRS and not pipelines.valid_event(row)):
+        if row.hold or ((row.naming or row.folder not in DIRS) and not pipelines.valid_event(row)):
             raise ValueError('Invalid destination or held file')
     a,b=row.src,row.dst
     ensure(a.parent)
@@ -686,7 +691,7 @@ class App(desktop.Workspace):
             if mode=='Date review' and (not r.media or r.media.status=='Capture'): continue
             if mode=='Duplicate' and r.status!='Duplicate': continue
             if mode in ('Ready','Review') and r.status!=mode: continue
-            if query and query not in (str(r.src)+' '+r.folder+' '+r.reason+' '+(r.media.label if r.media else '')).casefold(): continue
+            if query and query not in (str(r.src)+' '+r.dst.name+' '+r.folder+' '+r.reason+' '+(r.media.label if r.media else '')).casefold(): continue
             self.tree.insert('','end',iid=str(i),values=self.values(r),tags=self.tags(r))
         self.summary()
     def values(self,r):
@@ -697,7 +702,7 @@ class App(desktop.Workspace):
         if self.media_view.get():
             destination=(r.media.date or '—') if r.media else '—'
             detail=' · '.join(filter(None,(r.media.camera,r.media.status))) if r.media else '—'
-        return ('[x]' if r.checked else '[ ]' if r.status=='Ready' else '-',r.status,r.src.name,destination,detail)
+        return ('[x]' if r.checked else '[ ]' if r.status=='Ready' else '-',r.status,(r.src.name+' → '+r.dst.name if r.naming else r.src.name),destination,detail)
     def tags(self,r): return ('checked' if r.checked else r.status,)
     def summary(self):
         state=getattr(self,'review_state',None)
@@ -758,6 +763,7 @@ class App(desktop.Workspace):
             for r in chosen:
                 r.folder=cb.get()
                 r.event=None
+                r.naming=None
                 r.reason='Manual selection'
                 r.checked=True
             box.destroy(); self.mode.set('Checked')
@@ -778,8 +784,12 @@ class App(desktop.Workspace):
             if len(destinations)>4:
                 locations+=f'\n…and {len(destinations)-4} more destinations'
             intro=(f'{summary}\n\n{locations}\n\nCopy and verify {size} on the source drives?'
-                   '\nChoose No to inspect or change the plan.\n\n')
+                   '\nChoose No to inspect the plan or use Timeline for event names.\n\n')
         question=intro or f'{action} all {len(batch)} checked files on their current drives?\n\n'
+        named=[r for r in batch if r.naming]
+        if named:
+            batch.sort(key=lambda r:(timeline.group(r),r.naming.number) if r.naming else (('~',''),0))
+            question+=f'{len(named)} files have timeline names, including {named[0].dst.name}.\n\n'
         if not messagebox.askyesno(action+' checked files?',question+note+'\n\nExisting names are skipped. Close open files first.',default='no'): return
         self.mode.set('All')
         def task():

@@ -110,6 +110,18 @@ class Desktop(unittest.TestCase):
             app.show()
             self.assertIn('1 shooting day',app.count.get())
             self.assertIsNotNone(row.media)
+            buttons={}
+            def button(*args,**kw):
+                buttons[kw['text']]=kw['command']
+                return Fake(*args,**kw)
+            with patch.object(ttk,'Button',button):
+                sorter.timeline.open_dialog(app)
+                buttons['Use names']()
+                self.assertEqual(row.dst.name,'LA_COMIC_CON_0001_Camera.mov')
+                self.assertFalse(root.exists())
+                sorter.timeline.open_dialog(app)
+                buttons['Restore original plan']()
+                self.assertEqual(row.dst.name,clip.name)
             confirm.return_value=True
             app.preview(True)
             app.poll()

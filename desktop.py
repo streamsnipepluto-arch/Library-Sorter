@@ -122,7 +122,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   03.02')
+        w.title('Library Sorter   /   03.03')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -146,7 +146,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    03.02',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    03.03',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
@@ -273,6 +273,7 @@ class Workspace:
         label(f,'Review suggestions',15,TEXT,bold=True).pack(side='left')
         self.media_view=tk.BooleanVar(value=False)
         ttk.Checkbutton(f,text='Media details',variable=self.media_view,command=self.show).pack(side='left',padx=12)
+        self.action(f,'Timeline…',lambda:self.fs.timeline.open_dialog(self))
         self.query=tk.StringVar()
         self.mode=tk.StringVar(value='All')
         self.filter=ttk.Entry(f,textvariable=self.query,width=22)
