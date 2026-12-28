@@ -7,7 +7,14 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.09.1 DESKTOP
+03.10 DESKTOP
+For the full inventory choose Storage > Whole PC > Scan all drives.
+This records local names, sizes, dates and paths, including hidden and
+project files, in whole-pc.sqlite3 under Open reports. Keep it private.
+Scan notes explains skipped paths. Click a folder or double-click its
+list entry. Next shows more entries. Offline drives show saved data.
+Source map returns to eligible files. Indexing never adds sort sources.
+
 Run Test.cmd first. Check the report for failures and skipped checks.
 See AUDIT-03.09.md for the Windows and physical-drive checklist.
 Use disposable files until you have verified the weekly plan and undo.

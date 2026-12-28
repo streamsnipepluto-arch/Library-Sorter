@@ -122,7 +122,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   03.09.1')
+        w.title('Library Sorter   /   03.10')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -146,7 +146,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    03.09.1',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    03.10',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
@@ -198,7 +198,9 @@ class Workspace:
             if self.editor is None: self.open_editor()
             else: self.editor.paths=list(self.paths)
         if page in ('Transfers','Recovery'): self.activity(page)
-        if page=='Storage' and not self.storage_body.winfo_children(): self.storage_overview()
+        if page=='Storage':
+            if self.whole_pc: self.inventory.reload()
+            elif not self.storage_body.winfo_children(): self.storage_overview()
 
     def check_recovery(self):
         if self.page=='Organize' and not self.busy and transfer_recovery.pending(self.fs.logdir()):
@@ -366,15 +368,46 @@ class Workspace:
             ('REVIEW',f'{sum(r.status=="Review" for r in self.rows):,}',AMBER),
             ('CHECKED SIZE',duplicates.size_text(sum(r.sig[2] for r in self.rows if r.checked)),BLUE)])
 
+    def toggle_inventory(self):
+        if self.busy: return
+        self.whole_pc=not self.whole_pc
+        self.restore_storage_button()
+        if self.whole_pc:
+            from inventory_view import Inventory
+            self.storage_body.pack_forget()
+            self.time_button.pack_forget()
+            self.scope_switch.configure(text='← Source map')
+            self.scope_hint.configure(text='Whole PC · Read only · No changes to sorting or transfers')
+            self.inventory_host.pack(fill='both',expand=True)
+            if self.inventory is None:
+                self.inventory=Inventory(self.inventory_host,self.fs.logdir())
+            else: self.inventory.reload()
+        else:
+            self.inventory_host.pack_forget()
+            self.scope_switch.configure(text='Whole PC')
+            self.time_button.pack(side='left',before=self.scope_hint,padx=(0,6))
+            self.scope_hint.configure(text='Eligible source files only. Choose Whole PC to browse all indexed paths.')
+            self.storage_body.pack(fill='both',expand=True)
+            if not self.storage_body.winfo_children(): self.storage_overview()
+
+    def restore_storage_button(self):
+        self.dashboard_button.configure(text='Scan all drives' if self.whole_pc else 'Refresh storage',
+            command=lambda:None if self.busy else self.index_drives() if self.whole_pc else self.storage_overview())
+
     def storage_page(self):
         host=self.pages['Storage']
         f=row(host,1)
+        self.whole_pc=False
+        self.inventory=None
+        self.inventory_host=ttk.Frame(host)
+        self.scope_switch=self.action(f,'Whole PC',self.toggle_inventory)
         self.dashboard_button=self.action(f,'Refresh storage',self.storage_overview,True)
         def timeline():
             if self.storage_body.winfo_children():
                 self.storage_body.open_timeline()
-        self.action(f,'Time Machine',timeline)
-        label(f,'Space covers the whole drive. The map shows eligible files in your chosen folders.',12).pack(side='left',padx=5)
+        self.time_button=self.action(f,'Time Machine',timeline)
+        self.scope_hint=label(f,'Eligible source files only. Choose Whole PC to browse all indexed paths.',12)
+        self.scope_hint.pack(side='left',padx=5)
         self.storage_body=ttk.Frame(host)
         self.storage_body.layout_directory=self.fs.logdir()
         self.storage_body.plan_transfer=self.drive_folder

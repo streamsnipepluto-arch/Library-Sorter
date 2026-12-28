@@ -4,11 +4,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## 03.10 · Universal Storage Index
+
+Open **Storage → Whole PC → Scan all drives**. The first scan can take several minutes. The volume selector shows the last saved inventory for each drive. Click a folder orb or double-click a list entry to open it. Use **Parent** to return, **Next** for more entries and **Scan notes** to inspect skipped paths. **Source map** returns to the original organizer view.
+
+- **Coverage.** Browse identifiable fixed and removable local drives, including hidden entries, system directories where readable, empty folders, unknown formats and project trees. A diamond flags a folder with project markers. An exclamation mark indicates a skipped or inaccessible entry. Windows network shares, ambiguous drives and volumes without an identifiable local drive letter are outside this scan. Links, junctions and cloud reparse points are listed without traversing them.
+- **Totals.** Logical file sizes count paths, including hard links. Compression, inaccessible trees and filesystem overhead can make disk usage different. Each page contains up to 60 entries, folders first. The drive totals include all pages. Offline paths reflect the last saved mount. The saved date matters even if a drive is currently online.
+- **Refresh.** Each explicit scan enumerates metadata again, reuses unchanged records and removes stale entries on scanned drives. No file contents are hashed or copied. Stopping the scan or changing drive identities before commit rolls back the update. A denied drive root keeps its previous snapshot. A denied subfolder gets a note and its previously visible children are removed from the current inventory.
+- **Privacy.** Names, relative paths, drive identifiers, modification times, sizes and notes are stored locally in `whole-pc.sqlite3` under **Open reports**. Treat this database as private. To forget all Whole PC snapshots, close the app and remove only that database. Leave receipt and recovery files alone.
+- **Sorting stays separate.** This view has no transfer actions. It never changes chosen sources, eligibility rules, checked files or Time Machine history. Project markers are hints. Existing transfer safeguards still apply in the source view.
+
+Run **Test.cmd** from a fresh extraction. For the desktop check, create an empty folder and an unfamiliar file outside your sources. Scan and locate both in Whole PC, return to Source map and confirm your checks are unchanged. Rename the sample, refresh, and verify the old path disappears. Stop another scan and confirm the last saved snapshot remains. Disconnect an idle external drive safely between scans and check its offline label.
+
 ## 03.09.1 · Windows audit follow-up
 
 The 03.09 Windows audit reported two errors converting early archive dates and one failure checking the Organize table. Archive review now handles dates before the Unix epoch without asking Windows to convert them. The desktop check processes window events for up to two seconds and reports geometry if the widget stays hidden. Both changes need a fresh Windows run. Extract into a new folder and run **Test.cmd** before using real files.
 
-**What the map counts.** Capacity covers the entire volume. Storage draws the eligible files from your selected sources and the folders leading to them. Empty folders, excluded project trees and folders with no eligible files can disappear from this view. Check your sources under **Organize** and use **Refresh storage** after changes. **All drives** changes the view without expanding scan permissions or sources.
+**What the source map counts.** Capacity covers the entire volume. Storage draws the eligible files from your selected sources and the folders leading to them. Empty folders, excluded project trees and folders with no eligible files can disappear from this view. Check your sources under **Organize** and use **Refresh storage** after changes. **All drives** changes the view without expanding scan permissions or sources.
 
 ## 03.09 · Weekly integration audit
 

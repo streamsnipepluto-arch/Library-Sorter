@@ -657,6 +657,13 @@ class App(desktop.Workspace):
             self.query.set('')
             self.mode.set('Checked' if any(r.checked for r in self.rows) else 'All')
         selection.TransferPicker(self.w,batch,changed)
+    def index_drives(self):
+        if self.busy or not self.whole_pc: return
+        import universal_index
+        cancel=threading.Event()
+        self.dashboard_button.configure(text='Stop scan',command=cancel.set)
+        self.work(lambda:universal_index.scan(logdir(),self.progress,cancel,project_reason),'inventory')
+
     def storage_overview(self):
         if self.busy: return
         cancel=threading.Event()
@@ -685,11 +692,14 @@ class App(desktop.Workspace):
         while not self.events.empty():
             k,msg=self.events.get()
             if k=='dependencies': self.status.set('Dependency scan finished. Review links before copying.')
+            elif k=='inventory':
+                self.status.set('Whole PC index saved locally. Sort selections unchanged.' if not msg else
+                                'Access denied · previous records retained for '+', '.join(msg))
             elif k=='dashboard': self.status.set('Storage overview ready. Preview checks preserved.')
             else: self.status.set(msg[1] if k=='duplicates' else msg)
             if k=='progress': continue
             self.transfer_window=None
-            self.dashboard_button.configure(text='Refresh storage',command=lambda:None if self.busy else self.storage_overview())
+            self.restore_storage_button()
             self.duplicate_button.configure(text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
             self.auto_button.configure(text='Organize my files',command=lambda:None if self.busy else self.preview(True))
             self.indicator.stop()
@@ -699,6 +709,7 @@ class App(desktop.Workspace):
             if self.page in ('Transfers','Recovery'): self.activity(self.page)
             if k=='duplicates': self.duplicate_review(msg)
             elif self.page=='Duplicates': self.dupe_empty('Scan stopped. Choose Find duplicates to try again.')
+            if k=='inventory': self.inventory.reload()
             if k=='dashboard':
                 desktop.clear(self.storage_body)
                 dashboard.Dashboard(self.w,msg,self.storage_overview,host=self.storage_body)

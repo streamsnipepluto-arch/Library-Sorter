@@ -439,6 +439,37 @@ class Desktop(unittest.TestCase):
         self.assertEqual(app.editor.draft.active,'Draft')
         self.assertTrue(app.editor.dirty())
 
+    def test_inventory_read_only_navigation(self):
+        import volumes
+        app=self.app
+        sample=sorter.Row(Path('clip.mov'),Path('Library'),(1,2,1,0),'00_Inbox','Example',True)
+        app.rows=[sample]
+        paths=list(app.paths)
+        root=self.directory/'drive'
+        root.mkdir()
+        (root/'Empty').mkdir()
+        (root/'File.bin').touch()
+        with patch.object(volumes,'online',return_value={'test':root}),patch.object(volumes,'identify',return_value='test'):
+            app.toggle_inventory()
+            view=app.inventory
+            self.assertFalse(view.records)
+            self.assertIsNone(view.planner)
+            def sync(fn,event):
+                app.events.put((event,fn()))
+            with patch.object(app,'work',sync):
+                app.index_drives()
+                app.poll()
+            self.assertEqual(len(view.rows),2)
+            view.activate(0)
+            self.assertFalse(view.rows)
+            view.parent()
+            self.assertEqual(len(view.rows),2)
+            with patch.object(app,'storage_overview'):
+                app.toggle_inventory()
+            self.assertEqual(app.paths,paths)
+            self.assertEqual(app.rows,[sample])
+            self.assertTrue(sample.checked)
+
     def test_storage_embeds(self):
         snap=storage.Snapshot(1000,{}, {}, {}, [], [],None)
         self.app.events.put(('dashboard',snap))
@@ -709,6 +740,18 @@ class NativeSmoke(unittest.TestCase):
                         app.browser.show(0,(0,[]))
                     if name=='Storage':
                         dashboard.Dashboard(root,storage.Snapshot(0,{}, {}, {}, [], [],None),None,host=app.storage_body)
+                        import universal_index, volumes
+                        fixture=Path(folder)/'mock-drive'
+                        fixture.mkdir()
+                        (fixture/'Empty').mkdir()
+                        with patch.object(volumes,'online',return_value={'fixture':fixture}),patch.object(volumes,'identify',return_value='fixture'):
+                            universal_index.scan(Path(folder),lambda _:None)
+                            app.toggle_inventory()
+                            wait_visible(root,app.inventory.canvas,errors)
+                            app.inventory.activate(0)
+                            self.assertEqual(app.inventory.rows,[])
+                            app.inventory.parent()
+                            app.toggle_inventory()
                     wait_visible(root,app.pages[name],errors)
             # Exercise actual Tk bindings and layout with disposable input.
             # Decline approval and redirect the destination inside the fixture.
