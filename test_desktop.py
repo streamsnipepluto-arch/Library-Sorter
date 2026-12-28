@@ -502,6 +502,30 @@ class Desktop(unittest.TestCase):
             start.assert_called_once_with(prep.return_value)
             self.assertEqual(file.read_bytes(),b'sample')
 
+    def test_deep_review_navigation_and_export(self):
+        import deep_storage as deep,deep_view
+        out=deep.Analysis({'a':dict(label='D1 · online',mount='C:/',online=True,measured=1700000000,
+                                    files=1,folders=1,size=12,issues=0)})
+        out.add(deep.FOLDERS,('a','.','Personal', 'Directory',12,0,1,False),'Folder')
+        out.assign_codes()
+        with patch.object(deep_view.View,'load'):
+            v=deep_view.View(self.app)
+        v.ready(out)
+        self.assertEqual(v.items[0].name,'Personal')
+        v.table.selection.return_value=('0',)
+        v.select()
+        self.assertEqual(v.detail.get(),'C:/Personal')
+        with patch.object(deep,'children',return_value=[]):
+            v.open(None)
+            self.assertEqual(v.items,[])
+            v.up()
+        self.assertEqual(len(v.items),1)
+        with patch.object(deep_view.review_export,'preview') as preview:
+            v.preview()
+            self.assertNotIn('Personal',preview.call_args.kwargs['deep_text'])
+        v.close()
+        self.assertTrue(v.cancel.is_set())
+
     def test_software_review_window(self):
         import app_cleanup
         with patch.object(app_cleanup.Review,'load'):

@@ -93,19 +93,20 @@ def report(view,visible_only=False,include_storage=True):
     return json.dumps(data,ensure_ascii=False,indent=2)
 
 
-def save(directory,text):
+def save(directory,text,deep=False):
     exports=directory/'Share'
     exports.mkdir(exist_ok=True)
-    prefix=datetime.now().strftime('Cleanup-review-%Y%m%d-%H%M%S-')
+    prefix=('Deep-storage-' if deep else 'Cleanup-review-')+datetime.now().strftime('%Y%m%d-%H%M%S-')
     with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=exports,prefix=prefix,
                                      suffix='.txt',delete=False) as out:
         out.write(text)
         return out.name
 
 
-def preview(view):
+def preview(view,deep_text=None):
     w=tk.Toplevel(view.w)
-    w.title('Export cleanup report')
+    deep=deep_text is not None
+    w.title('Export deep storage report' if deep else 'Export cleanup report')
     w.transient(view.w)
     w.geometry(f'{min(840,w.winfo_screenwidth()-50)}x{min(620,w.winfo_screenheight()-90)}')
     w.grab_set()
@@ -113,7 +114,9 @@ def preview(view):
         w.destroy()
         view.w.grab_set()
     w.protocol('WM_DELETE_WINDOW',close)
-    ttk.Label(w,text='Review and edit before sharing. Installed software can reveal personal information. '
+    intro=('All ranked views for the selected drive scope. IDs replace names and paths. The separate duplicate summary covers all scanned sources. ' if deep else
+           'Review and edit before sharing. Installed software can reveal personal information. ')
+    ttk.Label(w,text=intro+
               'Only the text below will be saved. Nothing is uploaded.',wraplength=690).pack(anchor='w',padx=14,pady=10)
     options=ttk.Frame(w)
     options.pack(fill='x',padx=14)
@@ -130,13 +133,14 @@ def preview(view):
     scroll.configure(command=text.yview)
     def fill():
         text.delete('1.0','end')
-        text.insert('1.0',report(view,filtered.get(),include.get()))
+        text.insert('1.0',deep_text if deep else report(view,filtered.get(),include.get()))
         text.yview_moveto(0)
     for title,var in [('Only apps currently shown',filtered),('Include saved drive summaries',include)]:
         ttk.Checkbutton(options,text=title,variable=var,command=fill).pack(side='left',padx=(0,8))
     ttk.Label(options,text='Changing options resets edits.').pack(side='left')
+    if deep: options.pack_forget()
     def write():
-        try: path=save(view.directory,text.get('1.0','end-1c'))
+        try: path=save(view.directory,text.get('1.0','end-1c'),deep)
         except OSError as ex: return messagebox.showerror('Could not save',str(ex),parent=w)
         close()
         if messagebox.askyesno('Saved locally',f'{path}\\n\\nOpen the Share folder? Attach only the report you reviewed.',parent=view.w):

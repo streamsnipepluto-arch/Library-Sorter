@@ -32,6 +32,34 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
+## 03.14 · Deep Storage Analysis
+
+Close Library Sorter, run **Update.cmd**, then **Start.cmd → Storage → Deep analysis**. The tool reads the existing Whole PC index in the background without opening the indexed files. If no snapshot exists or you need current data, run **Whole PC → Scan all drives** first. Online status is checked when analysis starts. Offline paths and timestamps are historical. The view has no cleanup actions.
+
+Select **All saved drives** or one drive. Each view ranks up to 100 entries by logical bytes. Double-click a folder or press Enter to inspect up to 100 immediate children. Use **Back** to return. Selecting an entry shows its saved path locally. **Copy saved path** copies that text without opening it.
+
+| View | Interpretation |
+| --- | --- |
+| Largest folders, Largest files, Drive roots | Overlapping rankings. A folder already includes its descendants. Shared files and virtual disks can overstate physical usage. |
+| Desktop, Downloads, AppData | Direct entries in standard profile folders, including Local, LocalLow and Roaming app directories across profiles. Custom or redirected folders may appear only in the general rankings. |
+| Game libraries | Folder patterns for Steam games and Workshop content, Xbox, Epic, EA, Origin, GOG, Riot and Ubisoft. Folder names alone cannot confirm a current installation. Use the launcher to manage games. |
+| Creative caches and temp | Adobe caches and preview paths, Blender caches, backups and local Temp. Autosaves and simulations can be valuable. Check the project before clearing anything. |
+| Virtual disks | Docker and possible WSL images plus other virtual disks. Keep these files intact and manage them in the owning application. |
+| Old installers and archives | Known archive, disk image or installer extensions and setup-like EXE names with modification dates at least 180 days before the drive snapshot. This does not measure last use. |
+| Unmatched app folders | A heuristic comparing system-drive folder names against a fresh local app and publisher list. Partial inventory disables this comparison. Portable software, shared resources and custom names can all appear here. An unmatched folder does not establish an abandoned installation. |
+
+The duplicate estimate uses the latest complete, internally consistent **Duplicates** comparison across its original sources and any included targets. It stays separate when filtering drives. Run **Duplicates → Find duplicates** for a new comparison. No duplicate estimate is inferred from names or sizes.
+
+### Sharing results
+
+Choose **Export analysis**. Review the text and choose **Save report**. Open **Open reports → Share** for the new `Deep-storage-*.txt` file. The report includes all ranked views for the chosen drive scope plus the separate duplicate summary. It excludes filenames, paths, app names, drive letters and persistent drive IDs. Categories, logical sizes, modification-age groupings and snapshot times can still be sensitive. Only the reviewed text is saved. Nothing is uploaded automatically.
+
+Use the local ID column to look up an entry mentioned in the report. The same ranked entry keeps its ID across views in this analysis. IDs may change after rescanning. Unranked children display a dash and stay out of the report. Parent IDs appear only for ranked parents.
+
+### Validation
+
+Run **Test.cmd**. On Windows compare a familiar folder with its saved contents, switch drives and inspect an offline snapshot. Confirm that the preview omits personal paths, cancel it, then save a separate report. A Linux test with 2,903,034 synthetic entries across two volumes ranked the saved index in about 7.7 seconds. This excludes filesystem indexing and Windows software discovery.
+
 ## 03.13 · Export a cleanup report
 
 Run **Update.cmd**, launch Library Sorter and choose **Storage → App cleanup → Export report** after the software scan finishes. The preview includes all scanned apps by default, even if you are viewing Suggestions. Use **Only apps currently shown** to export a filtered list. Set the options before editing. Changing an option rebuilds the preview.
