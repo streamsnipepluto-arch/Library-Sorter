@@ -8,6 +8,7 @@ import time
 import hashlib
 import json
 
+import duplicates
 import receipts
 import volumes
 
@@ -29,7 +30,60 @@ def save(directory, choices):
     with closing(receipts.connect(directory)) as db, db:
         db.execute('DELETE FROM sources')
         db.executemany('INSERT OR IGNORE INTO sources VALUES(?,?)',choices)
+        db.execute("""DELETE FROM move_sources WHERE NOT EXISTS (
+            SELECT 1 FROM sources WHERE sources.uid=move_sources.uid AND sources.rel=move_sources.rel)""")
         db.execute("INSERT OR REPLACE INTO settings VALUES('sources','saved')")
+
+
+def moves(directory):
+    with closing(receipts.connect(directory)) as db:
+        return {(uid,Path(rel)) for uid,rel in db.execute('SELECT uid,rel FROM move_sources')}
+
+
+def set_action(directory,choices,action):
+    if action not in ('Copy','Move'):
+        raise ValueError('Choose Copy or Move')
+    sql=('INSERT OR IGNORE INTO move_sources VALUES(?,?)' if action=='Move'
+         else 'DELETE FROM move_sources WHERE uid=? AND rel=?')
+    with closing(receipts.connect(directory)) as db,db:
+        db.executemany(sql,[(uid,str(Path(rel))) for uid,rel in choices])
+
+
+def bind(rows,configured,move_sources):
+    """Bind to the same nearest source as routing. Never inherit a parent's Move."""
+    for row in rows:
+        row.origin=next((p for p in row.src.parents if (row.volume,p) in configured),None)
+        if row.origin is None:
+            raise ValueError('Missing source in weekly plan. Scan again.')
+        key=row.volume,row.origin.relative_to(row.origin.anchor)
+        row.operation='Move' if key in move_sources and not row.partner else 'Copy'
+
+
+def approval(batch,summary):
+    lines=[]
+    for action in ('Move','Copy'):
+        group=[r for r in batch if r.operation==action]
+        if not group: continue
+        size=duplicates.size_text(sum(r.sig[2] for r in group))
+        unit='file' if len(group)==1 else 'files'
+        lines.append(f'{action.upper()}   {len(group):,} {unit}  ·  {size}')
+        counts={}
+        for row in group:
+            counts[row.origin]=counts.get(row.origin,0)+1
+        for origin,count in list(counts.items())[:4]:
+            lines.append(f'  {origin}  ({count:,})')
+        if len(counts)>4:
+            lines.append(f'  …and {len(counts)-4} other sources')
+    targets=sorted({str(r.dst.parent) for r in batch})
+    lines.extend(['','Destinations on the original drives',*targets[:3]])
+    if len(targets)>3:
+        lines.append(f'…and {len(targets)-3} other folders')
+    pairs=sum(bool(r.partner) for r in batch)//2
+    if pairs:
+        lines.append(f'{pairs} possible Live Photo pair(s) will be copied together.')
+    if summary:
+        lines.extend(['',summary])
+    return '\n'.join(lines)+'\n\n'
 
 
 def catalog(directory, query=''):

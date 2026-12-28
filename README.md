@@ -4,11 +4,33 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## 03.06 · One approval for a weekly plan
+
+Choose how each source is organized with **Set pipeline**, then choose what happens to its originals with **Copy or move**. The two settings are independent. Every source starts with **Copy**. **Move** removes originals from their current paths and can break links. Use it only for backed-up, standalone files.
+
+| Example local source | Pipeline | Suggested action |
+| --- | --- | --- |
+| Downloads | Cleanup | Move after checking the source for linked assets |
+| Camera Imports | Event inbox | Copy |
+| iPhone Export | Phone | Copy |
+| Unsorted projects | Review | Leave unchecked and use Transfers for whole projects |
+
+1. Select one or more source rows, choose **Copy or move**, then **Use Copy** or **Use Move**. The source list shows the saved action. Saving clears the draft without transferring files.
+2. Click **Organize my files**. The approval groups checked files by action with counts, sizes, source folders and a destination preview. **Yes** executes the whole checked plan on the original drives. The default answer is **No**.
+3. Choose **No** to inspect individual files, adjust checks or apply Timeline names. **Copy** and **Move** filters show ready rows by planned action, including unchecked rows. **Checked** shows the complete selection across filters. Choose **Review plan** for an updated approval without another scan.
+4. Open **Recovery** to inspect or undo the weekly receipt. Each successful copy or move is recorded separately in the same batch. A failure can leave earlier successes in place. Undo checks the files first, restores moved originals when safe and retains undone copies in recovery storage.
+
+**Overrides.** The manual **Move checked** and **Copy & verify** buttons apply one action to every checked file for that run. They do not change saved preferences. Live Photo pairs always copy in weekly plans, and manual moves of pairs are blocked. **Preview sort** remains manual. No background process runs.
+
+**Persistence.** Preferences follow the volume identity and relative source folder. A nested source uses its own setting, defaulting to Copy. Removing a source clears its Move preference. Re-adding it keeps its pipeline and starts with Copy. Previously filed, unchanged copies stay skipped even if the action later changes. A drive change or an edited file can stop a transfer.
+
+**Windows acceptance test.** In a disposable setup, use two separate source folders with different standalone files. Set one to Move and one to Copy. Decline the first approval, verify both originals remain and inspect each row. Use Review plan and approve. Confirm only the Move source lost its file, rerun to check for repeats, then undo the weekly receipt. Verify the original filenames and contents in both folders.
+
 ## 03.05 · Downloads and Desktop cleanup
 
 Select **Downloads** or **Desktop** in Organize, then choose **Set pipeline → Cleanup**. Repeat for any other loose-file source. Each choice persists. **Organize my files** scans the immediate files in each Cleanup folder. A subfolder is scanned only if also configured as a source. Weekly remains the default for other sources.
 
-**To clear clutter**, choose **No** at the copy prompt. Inspect **Cleanup**, **Attention** and finally **Checked** across all sources. Uncheck anything you want to keep in place. Use **Move checked** and approve the move only for independent files. Inspect the receipt in **Recovery** to undo. **Yes** at the first prompt copies and verifies while leaving originals in place. Previously filed copies with unchanged signatures are skipped on later automatic runs, so decide between copying and moving before approval.
+**To clear clutter**, select the source and choose **Copy or move → Use Move** for independent files. Choose **No** at the weekly prompt to inspect **Cleanup**, **Attention** and finally **Checked** across all sources. Uncheck anything you want to keep in place and choose **Review plan**. Previously filed copies with unchanged signatures are skipped on later automatic runs, so decide between copying and moving before approval.
 
 | Loose file | Suggested Library destination |
 | --- | --- |
@@ -58,10 +80,10 @@ First export originals to a local folder on Windows. Keep the still and movie to
 
 Leave Timeline closed to keep original names. To number a shoot across cameras, use disposable copies for the first run.
 
-1. Put each camera in a separate folder such as `LA COMIC CON/R50` and `LA COMIC CON/DJI`. Select **Event** on the shoot or **Event inbox** on its parent. Click **Organize my files** and choose **No** at the copy prompt to review.
+1. Put each camera in a separate folder such as `LA COMIC CON/R50` and `LA COMIC CON/DJI`. Select **Event** on the shoot or **Event inbox** on its parent. Click **Organize my files** and choose **No** at the weekly prompt to review.
 2. Check the files you want, then open **Timeline**. Select an event and set the prefix, starting number and format. The timeline includes all checked, ready, dated files for that event on that drive, even across filters. Undated, held and rule-routed items stay outside the timeline.
 3. Select each camera to edit its label, signed correction in seconds and optional UTC offset. If a clock ran 12 seconds fast, enter `-12`. Use **Preview order** after edits. Preview shows the corrected local times, original paths and proposed names.
-4. Choose **Use names** to update the plan. Inspect **Checked** before approving **Copy & verify** or **Move checked**. Other checked files will also transfer. Reopen Timeline and choose **Restore original plan** to reset the checked timeline files in that event. A fresh scan discards the entire draft.
+4. Choose **Use names** to update the plan. Inspect **Checked** and choose **Review plan** to keep the saved actions. Other checked files will also transfer. Reopen Timeline and choose **Restore original plan** to reset the checked timeline files in that event. A fresh scan discards the entire draft.
 5. Use **Recovery** with the receipt to undo. A move restores the source name and path if safe. A copy leaves the source intact and undo retains the verified copy in recovery. Metadata inside the files never changes. Use whole-project copy for linked footage.
 
 For example, a DJI clip at 10:00:00 and an R50 photo at 10:00:01 in the same zone become `LACC_0001_DJI.MP4` and `LACC_0002_R50.JPG` with the first format. You can omit the camera label or include the corrected date and time. Each file keeps its extension, media category and nested folders. A midnight correction can change the shooting day.
@@ -109,7 +131,7 @@ The reader prioritizes original dates over container timestamps and keeps the re
 
 ## 03.00 · Automatic organization pipelines
 
-**Organize → Organize my files** scans your saved sources and prepares a checked batch. It shows a summary with destination folders and the size to copy. Choose **Yes** to copy and verify, or **No** to keep the plan open for inspection. The automatic action leaves originals in place. Moving files remains a separate, explicitly confirmed action. There is no background schedule.
+**Organize → Organize my files** scans your saved sources and prepares a checked batch. Choose **Yes** to run the displayed Copy and Move actions or **No** to inspect the plan. Copy is the default. There is no background schedule.
 
 Choose one or more source rows and click **Set pipeline**. Choices are stored by drive identity and relative source path, including after removing and re-adding a source. When sources overlap, the deepest configured source wins.
 

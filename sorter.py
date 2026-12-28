@@ -127,6 +127,8 @@ class Row:
     partner:Path|None=None
     partner_sig:tuple|None=None
     still:media_metadata.Capture|None=None
+    origin:Path|None=None
+    operation:str=''
     @property
     def dst(self): return self.root/self.folder/(self.naming.filename(self) if self.naming else self.src.name)
     @property
@@ -538,15 +540,18 @@ class App(desktop.Workspace):
         self.sources.delete(0,'end')
         self.remove_button.configure(state='disabled')
         self.pipeline_button.configure(state='disabled')
+        self.operation_button.configure(state='disabled')
         mounts=volumes.online()
         scope=selection.Scope.load(logdir())
         modes=pipelines.load(logdir())
+        moving=weekly.moves(logdir())
         for uid,rel in self.paths:
             root=mounts.get(uid)
             label=str(root/rel) if root else f'Offline [{uid[-8:]}]   {rel}'
             prefix={'on':'','partial':'[Mixed]  ','off':'[Skipped]  '}[scope.state(uid,Path(rel))]
             mode=modes.get((uid,Path(rel)),pipelines.WEEKLY)
-            self.sources.insert('end',f'{mode}   /   '+prefix+label)
+            action='MOVE' if (uid,Path(rel)) in moving else 'Copy'
+            self.sources.insert('end',f'{action}   /   {mode}   /   '+prefix+label)
         self.rows=[]
         self.previewed=False
         if hasattr(self,'storage_body'): desktop.clear(self.storage_body)
@@ -570,6 +575,35 @@ class App(desktop.Workspace):
         for i in reversed(selected): self.paths.pop(i)
         weekly.save(logdir(),self.paths)
         self.listpaths()
+    def configure_operation(self):
+        choices=[self.paths[i] for i in self.sources.curselection()]
+        if not choices: return
+        box=tk.Toplevel(self.w)
+        box.title('Weekly file action')
+        box.transient(self.w)
+        box.grab_set()
+        box.bind('<Escape>',lambda _:box.destroy())
+        ttk.Label(box,text=f'Organize my files · {len(choices)} selected sources',
+                  font=('Segoe UI',-17,'bold')).pack(anchor='w',padx=18,pady=12)
+        mounts=volumes.online()
+        for uid,rel in choices[:4]:
+            path=str(mounts[uid]/rel) if uid in mounts else f'Offline [{uid[-8:]}]  {rel}'
+            ttk.Label(box,text=path,wraplength=430).pack(anchor='w',padx=18)
+        if len(choices)>4:
+            ttk.Label(box,text=f'…and {len(choices)-4} more').pack(anchor='w',padx=18)
+        def save(action):
+            weekly.set_action(logdir(),choices,action)
+            box.destroy()
+            self.listpaths()
+            self.status.set(f'{action} saved. Choose Organize my files to review the plan.')
+        for action,description in [
+                ('Copy','Keep originals and verify the new copies. This uses additional space.'),
+                ('Move','Remove originals from their old paths. Links can break. Use only for independent files with a backup. Live Photo pairs always copy.')]:
+            ttk.Button(box,text='Use '+action,command=lambda a=action:save(a)).pack(anchor='w',padx=18,pady=(12,3))
+            ttk.Label(box,text=description,wraplength=430).pack(anchor='w',padx=18)
+        ttk.Label(box,text='Saving clears the preview. Every run requires approval.').pack(padx=18,pady=14)
+        ttk.Button(box,text='Cancel',command=box.destroy).pack(anchor='e',padx=18,pady=(0,12))
+
     def configure_pipeline(self):
         choices=[self.paths[i] for i in self.sources.curselection()]
         if not choices: return
@@ -661,7 +695,7 @@ class App(desktop.Workspace):
                 if plan is not None:
                     self.confirm_project(src,parent,plan)
             if k=='organized' and any(r.checked for r in self.rows):
-                self.run(False,summary=msg)
+                self.run(None,summary=msg)
             if k=='error': messagebox.showerror('Operation stopped',msg)
         self.w.after(120,self.poll)
     def progress(self,msg): self.events.put(('progress',msg))
@@ -695,12 +729,13 @@ class App(desktop.Workspace):
             storage.capacities(logdir(),index.mounts,int(time.time()),notes)
             if automatic:
                 pipelines.prepare(rows,config,logdir(),index.mounts,sys.modules[__name__],notes,self.progress,cancel)
+                weekly.bind(rows,config,weekly.moves(logdir()))
             with newlog('organize' if automatic else 'preview') as out:
                 record(out,preset=index.preset,automatic=automatic,filed=index.filed,offline=offline)
                 for n in notes: record(out,excluded=n)
                 for r in rows:
                     record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason,
-                           pipeline=r.pipeline,checked=r.checked,status=r.status,event=r.event,
+                           pipeline=r.pipeline,operation=r.operation,origin=r.origin,checked=r.checked,status=r.status,event=r.event,
                            shooting_day=pipelines.shooting_day(r.media) if r.event else None,
                            media=vars(r.media) if r.media else None)
             duplicates.checkpoint(cancel)
@@ -720,6 +755,7 @@ class App(desktop.Workspace):
         self.tree.heading('reason',text='Camera / date quality' if details else 'Reason')
         for i,r in enumerate(self.rows):
             if mode=='Checked' and not r.checked: continue
+            if mode in ('Copy','Move') and (r.operation!=mode or r.status!='Ready'): continue
             if mode=='Results' and not r.result: continue
             if mode=='Attention' and r.status not in ('Review','Conflict','Unchecked') and not (
                     r.status=='Ready' and pipelines.individual(r) and not r.checked): continue
@@ -740,7 +776,8 @@ class App(desktop.Workspace):
         if self.media_view.get():
             destination=(r.media.date or '—') if r.media else '—'
             detail=' · '.join(filter(None,(r.media.camera,r.media.status))) if r.media else '—'
-        return ('[x]' if r.checked else '[ ]' if r.status=='Ready' else '-',r.status,(r.src.name+' → '+r.dst.name if r.naming else r.src.name),destination,detail)
+        state=r.operation if r.operation and r.status=='Ready' else r.status
+        return ('[x]' if r.checked else '[ ]' if r.status=='Ready' else '-',state,(r.src.name+' → '+r.dst.name if r.naming else r.src.name),destination,detail)
     def tags(self,r): return ('checked' if r.checked else r.status,)
     def summary(self):
         state=getattr(self,'review_state',None)
@@ -825,24 +862,30 @@ class App(desktop.Workspace):
     def run(self,move,summary=None):
         batch=[r for r in self.rows if r.checked and r.status=='Ready']
         if not batch: return messagebox.showinfo('No checked files','Check at least one suggested or manually assigned document first.')
+        planned=move is None
+        if planned and any(r.operation not in ('Copy','Move') or r.origin is None for r in batch):
+            return messagebox.showinfo('Weekly plan','Choose Organize my files to build a weekly plan.')
         sources={r.src for r in batch}
-        if any(r.partner and (move or r.partner not in sources) for r in batch):
-            return messagebox.showinfo('Live Photos','Check both parts of each Live Photo and choose Copy & verify, or uncheck the pair.')
-        if move and any(r.src.suffix.lower()[1:] in creative.MEDIA for r in batch):
-            if not messagebox.askyesno('Standalone media only','Moving linked assets can break projects. Have you verified every selected media file is independent?',default='no'): return
+        moving={r.src for r in batch if (r.operation=='Move' if planned else move)}
+        if any(r.partner and (r.src in moving or r.partner not in sources) for r in batch):
+            return messagebox.showinfo('Live Photos','Keep both files checked and use the weekly plan or Copy & verify.')
         self.query.set(''); self.mode.set('All' if summary else 'Checked')
-        action='MOVE' if move else 'COPY'
-        note='Original paths will disappear. Links may break. Confirm you have a backup. Undo uses a saved receipt.' if move else 'Originals stay in place. Copies use additional space. No automatic cleanup.'
-        intro=''
-        if summary:
-            size=duplicates.size_text(sum(r.sig[2] for r in batch))
-            destinations=sorted({str(r.dst.parent) for r in batch})
-            locations='\n'.join(destinations[:4])
-            if len(destinations)>4:
-                locations+=f'\n…and {len(destinations)-4} more destinations'
-            intro=(f'{summary}\n\n{locations}\n\nCopy and verify {size} on the source drives?'
-                   '\nChoose No to inspect the plan or use Timeline for event names.\n\n')
-        question=intro or f'{action} all {len(batch)} checked files on their current drives?\n\n'
+        action='WEEKLY' if planned else 'MOVE' if move else 'COPY'
+        title='Approve weekly plan?' if planned else action+' all checked files?'
+        if planned and not summary:
+            remaining=sum(not r.checked and not r.result for r in self.rows)
+            summary=f'{len(batch):,} checked across all filters · {remaining:,} left out'
+        question=weekly.approval(batch,summary) if planned else f'{action} all {len(batch)} checked files on their current drives?\n\n'
+        note=''
+        if not planned and any(r.operation and r.operation.upper()!=action for r in batch):
+            note+='This overrides the weekly actions for all checked files this time.\n'
+        if moving:
+            note+='MOVE removes originals from their old paths. Links may break. Confirm you have a backup and all moved media are standalone.\n'
+        if len(moving)<len(batch):
+            note+='COPY keeps originals and uses additional space.\n'
+        note+='Recovery uses one receipt. Existing names are skipped. Close open files first.'
+        if planned:
+            note+='\n\nYes runs the checked plan. No lets you edit it, then choose Review plan.'
         apps=sum(cleanup.individual(r) for r in batch)
         if apps:
             question+=f'Includes {apps} installer or executable file(s). Files are never launched.\n\n'
@@ -850,15 +893,22 @@ class App(desktop.Workspace):
         if named:
             batch.sort(key=lambda r:(timeline.group(r),r.naming.number) if r.naming else (('~',''),0))
             question+=f'{len(named)} files have timeline names, including {named[0].dst.name}.\n\n'
-        if not messagebox.askyesno(action+' checked files?',question+note+'\n\nExisting names are skipped. Close open files first.',default='no'): return
+        if not messagebox.askyesno(title,question+note,default='no'): return
         self.mode.set('All')
         def task():
             ok=0
+            if planned:
+                saved=weekly.moves(logdir())
+                for r in batch:
+                    key=r.volume,r.origin.relative_to(r.origin.anchor)
+                    if (r.src in moving)!=(key in saved and not r.partner):
+                        raise ValueError('Weekly actions changed. Run Organize my files again.')
             peers={r.src:r for r in batch if r.partner}
             with receipts.Receipt(logdir(),action) as journal, newlog(action) as out:
                 for i,r in enumerate(batch):
-                    self.progress(f'{action}    {i+1} / {len(batch)}    {r.src.name}')
-                    record(out,action=action,source=r.src,target=r.dst,status='planned')
+                    operation='MOVE' if r.src in moving else 'COPY'
+                    self.progress(f'{operation}    {i+1} / {len(batch)}    {r.src.name}')
+                    record(out,action=operation,source=r.src,target=r.dst,status='planned')
                     try:
                         if r.partner:
                             peer=peers[r.partner]
@@ -869,11 +919,11 @@ class App(desktop.Workspace):
                                     pipelines.check_target(item,sys.modules[__name__],None)
                                     if item.hold:
                                         raise ValueError('Live Photo destination changed. Scan again.')
-                        r.result=transfer(r,move,journal)
+                        r.result=transfer(r,r.src in moving,journal)
                         ok+=r.result in ('Moved','Verified copy')
                     except Exception as ex: r.result='Error'; r.reason=str(ex)
                     r.checked=False
-                    record(out,source=r.src,target=r.dst,result=r.result,detail=r.reason)
+                    record(out,action=operation,source=r.src,target=r.dst,result=r.result,detail=r.reason)
             return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
         self.work(task)
     def drive_folder(self,paths=(),uid=None,**options):

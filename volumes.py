@@ -53,6 +53,7 @@ def schema(db):
         CREATE INDEX IF NOT EXISTS src_lookup ON locations(src_vol,src_rel);
         CREATE TABLE IF NOT EXISTS scan_rules(uid TEXT, rel TEXT, enabled INTEGER, PRIMARY KEY(uid,rel));
         CREATE TABLE IF NOT EXISTS sources(uid TEXT, rel TEXT, PRIMARY KEY(uid,rel));
+        CREATE TABLE IF NOT EXISTS move_sources(uid TEXT, rel TEXT, PRIMARY KEY(uid,rel));
         CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT);
         CREATE TABLE IF NOT EXISTS scans(uid TEXT, rel TEXT, sig TEXT, rules TEXT,
             folder TEXT, reason TEXT, PRIMARY KEY(uid,rel));

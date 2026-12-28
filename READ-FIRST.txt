@@ -7,17 +7,27 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.05 DESKTOP
+03.06 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+WEEKLY PLAN
+Select each source and choose Copy or move. Copy keeps originals and is
+the default. Move removes originals from their old paths and can break
+links. Use Move only for independent files with a backup. Removing a
+source clears its Move preference. Live Photo pairs always copy.
+Choose Organize my files. Yes runs all displayed actions. No lets you
+inspect Checked, edit the plan and choose Review plan without rescanning.
+Recovery lists one weekly receipt for both actions. Manual Copy & verify
+and Move checked override the plan for all checked files for that run.
 
 DOWNLOADS AND DESKTOP CLEANUP
 Select a source and choose Set pipeline > Cleanup. Organize my files
 checks loose files only. Recent files wait five minutes. Installers need
 an individual check. Inspect Attention and Checked across all sources.
-Yes copies and keeps originals. To clear a folder, choose No at the copy
-prompt, review the plan and use Move checked for standalone files.
+To clear loose standalone files, choose Use Move for this source before
+scanning. Check the weekly plan before approval.
 Use Recovery to undo a receipt. Test with disposable files first.
 
 PHONE IMPORTS
@@ -36,7 +46,7 @@ inspect the plan. Dates follow the camera's local calendar. Check files
 without a reliable date individually to file them in Undated.
 
 OPTIONAL MULTI-CAMERA NAMES
-Choose No at the event copy prompt. Open Timeline, choose a prefix and
+Choose No at the weekly prompt. Open Timeline, choose a prefix and
 adjust each camera's clock if needed. Preview order, then Use names.
 Check the entire Checked list before Copy & verify. Original files keep
 their names. For moves, Recovery can restore the original name and path.
@@ -52,7 +62,7 @@ ORGANIZE MY FILES
 Use disposable files first. Remove unwanted sources from the list. Select a
 source and click Set pipeline. Weekly uses normal filing suggestions. Event
 groups photos, video and audio under the source folder name. Review keeps
-files unchecked. Choose Organize my files. Yes copies and verifies the batch.
+files unchecked. Choose Organize my files. Yes runs the displayed actions.
 No leaves it open for review. See README.md for the LA COMIC CON test.
 Preview sort is manual and does not use the automatic pipelines.
 

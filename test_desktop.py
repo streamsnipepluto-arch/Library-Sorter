@@ -79,6 +79,91 @@ class Desktop(unittest.TestCase):
         app.media_view.set(False)
         self.assertEqual(app.values(one)[3],str(one.dst.parent))
 
+    def test_saved_mixed_plan_edit_rerun_and_undo(self):
+        import os
+        import volumes, weekly, receipts
+        app=self.app
+        downloads=self.directory/'Downloads'
+        camera=self.directory/'Camera'
+        downloads.mkdir()
+        camera.mkdir()
+        moving=downloads/'Resume.pdf'
+        copying=camera/'still.jpg'
+        moving.write_bytes(b'example resume')
+        copying.write_bytes(b'standalone image')
+        app.paths=[volumes.key(p) for p in (downloads,camera)]
+        weekly.save(self.directory,app.paths)
+        app.sources.curselection.return_value=(0,)
+        buttons={}
+        def button(*args,**kw):
+            buttons[kw['text']]=kw['command']
+            return Fake(*args,**kw)
+        with patch.object(ttk,'Button',button):
+            app.configure_operation()
+            buttons['Use Move']()
+        self.assertEqual(len(weekly.moves(self.directory)),1)
+        root=self.directory/'Library'
+        scan=sorter.scan
+        def local_scan(pairs,*args,**kwargs):
+            return scan([(p,root) for p,_ in pairs],*args,**kwargs)
+        def synchronous(fn,event='done'):
+            app.busy=True
+            app.events.put((event,fn()))
+        with patch.object(app,'work',synchronous),patch.object(sorter,'scan',local_scan), \
+                patch.object(sorter,'rename_new',os.rename), \
+                patch.object(sorter.messagebox,'askyesno',return_value=False) as confirm:
+            app.preview(True)
+            app.poll()
+            confirm.assert_called_once()
+            self.assertEqual(confirm.call_args.kwargs['default'],'no')
+            for item in ('MOVE','COPY',str(downloads),str(camera)):
+                self.assertIn(item,confirm.call_args.args[1])
+            self.assertFalse(root.exists())
+            self.assertTrue(moving.exists())
+            rows={r.src:r for r in app.rows}
+            self.assertEqual(app.values(rows[moving])[1],'Move')
+            self.assertEqual(app.values(rows[copying])[1],'Copy')
+            rows[moving].checked=False
+            app.run(None)
+            self.assertNotIn('MOVE',confirm.call_args.args[1])
+            self.assertFalse(root.exists())
+            rows[moving].checked=True
+            confirm.reset_mock()
+            confirm.return_value=True
+            app.plan_button.opts['command']()
+            app.poll()
+            confirm.assert_called_once()
+            self.assertFalse(moving.exists())
+            self.assertTrue(copying.exists())
+            self.assertEqual(rows[moving].dst.read_bytes(),b'example resume')
+            self.assertEqual(rows[copying].dst.read_bytes(),b'standalone image')
+            receipt,=receipts.history(self.directory)
+            app.preview(True)
+            app.poll()
+            self.assertFalse(app.rows)
+            confirm.assert_called_once()
+            self.assertEqual(receipts.undo(self.directory,receipt['batch'],sorter.restore_entry)[1],0)
+            self.assertEqual(moving.read_bytes(),b'example resume')
+            self.assertEqual(copying.read_bytes(),b'standalone image')
+            self.assertFalse(any(r.dst.exists() for r in rows.values()))
+
+    def test_stale_weekly_operation_stops_before_transfer(self):
+        import weekly, volumes, receipts
+        src=self.directory/'Resume.pdf'
+        src.write_bytes(b'example')
+        app=self.app
+        uid,rel=volumes.key(self.directory)
+        row=sorter.Row(src,self.directory/'Library',sorter.stamp(src),'00_Inbox','Test',
+                       checked=True,volume=uid,operation='Move',origin=self.directory)
+        app.rows=[row]
+        weekly.set_action(self.directory,[(uid,rel)],'Copy')
+        with patch.object(app,'work',lambda fn:fn()),patch.object(sorter.messagebox,'askyesno',return_value=True):
+            with self.assertRaisesRegex(ValueError,'actions changed'):
+                app.run(None)
+        self.assertTrue(src.exists())
+        self.assertFalse(row.dst.exists())
+        self.assertFalse(receipts.history(self.directory))
+
     def test_organize_approval_and_receipt(self):
         import volumes, pipelines, receipts
         app=self.app
@@ -148,6 +233,7 @@ class Desktop(unittest.TestCase):
         (src/'IMG_001.MOV').write_bytes(box(b'moov',apple(dict(creationdate='2026-01-02T03:04:06'))))
         app.paths=[volumes.key(src)]
         pipelines.save(self.directory,app.paths,pipelines.PHONE)
+        sorter.weekly.set_action(self.directory,app.paths,'Move')
         root=self.directory/'Library'
         scan=sorter.scan
         def local_scan(pairs,*args,**kwargs):
@@ -161,6 +247,7 @@ class Desktop(unittest.TestCase):
             app.poll()
             self.assertEqual(len(app.rows),2)
             self.assertTrue(all(r.checked for r in app.rows))
+            self.assertTrue(all(r.operation=='Copy' for r in app.rows))
             app.tree.selection.return_value=('0',)
             app.toggle(SimpleNamespace(keysym='space'))
             self.assertFalse(any(r.checked for r in app.rows))
@@ -170,7 +257,7 @@ class Desktop(unittest.TestCase):
                 message.assert_called_once()
             self.assertFalse(root.exists())
             with patch.object(sorter.messagebox,'askyesno',return_value=True):
-                app.run(False)
+                app.run(None)
                 app.poll()
             self.assertEqual(len(receipts.history(self.directory)),1)
             for row in app.rows:

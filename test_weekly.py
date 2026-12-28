@@ -36,6 +36,28 @@ class WeeklyTests(unittest.TestCase):
             self.assertEqual(s.transfer(row,False,journal),'Verified copy')
         return row,journal.batch
 
+    def test_action_lifecycle_and_nested_defaults(self):
+        choice=self.uid,self.rel
+        weekly.save(self.base,[choice])
+        self.assertFalse(weekly.moves(self.base))
+        with self.assertRaises(ValueError):
+            weekly.set_action(self.base,[choice],'Delete')
+        weekly.set_action(self.base,[choice],'Move')
+        nested=self.source/'inside'
+        nested.mkdir()
+        child=nested/'Resume.pdf'
+        child.write_bytes(b'child')
+        weekly.save(self.base,[choice,volumes.key(nested)])
+        _,rows=self.preview()
+        configured={(self.uid,p):'Weekly' for p in (nested,self.source)}
+        weekly.bind(rows,configured,weekly.moves(self.base))
+        self.assertEqual({r.src:r.operation for r in rows},{self.file:'Move',child:'Copy'})
+        weekly.bind(rows,configured,{('another-drive',Path(self.rel))})
+        self.assertTrue(all(r.operation=='Copy' for r in rows))
+        weekly.save(self.base,[volumes.key(nested)])
+        weekly.save(self.base,[choice,volumes.key(nested)])
+        self.assertFalse(weekly.moves(self.base))
+
     def test_restart_uses_cache_and_new_files(self):
         self.assertEqual(self.preview()[0].new,1)
         with patch.object(s,'classify',side_effect=AssertionError('reclassified')):
