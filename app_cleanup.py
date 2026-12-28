@@ -176,6 +176,9 @@ class Review:
         ttk.Label(top,text='Search').pack(side='left',padx=8)
         self.query=tk.StringVar()
         ttk.Entry(top,textvariable=self.query).pack(side='left',fill='x',expand=True)
+        import review_export
+        self.export=ttk.Button(top,text='Export report…',command=lambda:review_export.preview(self),state='disabled')
+        self.export.pack(side='right')
         self.refresh=ttk.Button(top,text='Scan again',command=self.load)
         self.refresh.pack(side='left',padx=8)
         self.summary=ttk.Label(band(),wraplength=790)
@@ -204,6 +207,7 @@ class Review:
         self.load()
 
     def load(self):
+        self.export.configure(state='disabled')
         self.refresh.configure(state='disabled')
         self.apps=[]
         self.notes=['Reading installed software…']
@@ -221,6 +225,7 @@ class Review:
             except Empty:
                 self.w.after(100,poll)
                 return
+            self.export.configure(state='normal')
             self.refresh.configure(state='normal')
             self.render()
         threading.Thread(target=run,daemon=True).start()

@@ -10,7 +10,7 @@ import unittest
 ROOT=Path(__file__).resolve().parent
 MODULES="""archive_index constellation dependency_map desktop drive_map drive_transfer
 duplicates filing_rules hologram live_transfer recommendations recovery selection
-sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup""".split()
+sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export""".split()
 
 
 class TimedResult(unittest.TextTestResult):
@@ -36,7 +36,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='SorterTest-',dir=Path.home() if os.name=='nt' else None) as folder, tempfile.NamedTemporaryFile(
             mode='w',encoding='utf-8',dir=reports,prefix='audit-',suffix='.txt',delete=False) as report:
         print('Report:',report.name,flush=True)
-        print('Library Sorter 03.12',datetime.now().isoformat(timespec='seconds'),
+        print('Library Sorter 03.13',datetime.now().isoformat(timespec='seconds'),
               sys.platform,sys.version.split()[0],file=report)
         print('Drive transfers use temporary fixtures and simulated volume identities. Physical drives and visual quality require manual checks.',file=report)
         tempfile.tempdir=folder

@@ -21,6 +21,16 @@ If GitHub asks, sign in with the account that can access this repository. A Git 
 - The PowerShell equivalent for a clean main checkout is `git -C "$env:LOCALAPPDATA\Programs\Library-Sorter" pull --ff-only origin main`.
 - Use your usual Windows account. Settings, receipts and the index stay in `%LOCALAPPDATA%\LibrarySorter\Reports`. Keep that directory and the recovery bins. Once you confirm the new installation sees your history, check older ZIP folders for personal files or edits before removing them.
 
+## 03.13 · Export a cleanup report
+
+Run **Update.cmd**, launch Library Sorter and choose **Storage → App cleanup → Export report** after the software scan finishes. The preview includes all scanned apps by default, even if you are viewing Suggestions. Use **Only apps currently shown** to export a filtered list. Set the options before editing. Changing an option rebuilds the preview.
+
+The text report includes app names, publishers, versions, estimated sizes, Keep choices, protection flags, suggestion reasons and scan warnings. If available, it includes the last saved Whole PC summaries for all drives. These show drive letters, scan dates, counts and logical sizes in standard categories. Personal folder totals combine profiles. Nested categories overlap. You can omit storage entirely. For fresher totals, run **Whole PC → Scan all drives** first.
+
+The export skips indexed filenames, arbitrary folder names, drive IDs, raw scan errors and registry keys. It masks common paths and email addresses in app metadata. This cannot guarantee anonymity. Read the preview and edit sensitive details before choosing **Save report**. Edits change the output only. The app writes a new UTF-8 text file in **Open reports → Share** and offers to open that folder. It never uploads the report.
+
+For help prioritizing cleanup, attach just the reviewed **Cleanup-review-…txt** file and mention software or workflows you rely on. Keep the database files and receipts private. App presence alone cannot establish usage or whether a dependency is safe to remove.
+
 ## 03.12 · App cleanup
 
 Close the previous build and run **Update.cmd**. In **Storage → App cleanup**, use **Suggestions** to review selected optional Windows packages, vendor extras and software with trial labels. The shortlist uses names and package identifiers. It cannot determine actual usage, installation origin, subscription status or whether a program is safe to remove.

@@ -19,7 +19,13 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.12 DESKTOP
+03.13 DESKTOP
+Storage > App cleanup > Export report creates a local cleanup summary.
+By default it includes all scanned apps and saved drive summaries.
+Set options first, then edit out any private details and choose Save report.
+Open reports > Share contains the new Cleanup-review text file.
+Share only the reviewed file. Nothing uploads automatically.
+
 Storage > App cleanup reviews optional apps and trials. Keep hides an
 app from suggestions. Copy name helps you find it in Windows Settings.
 Windows handles all uninstalls. Recovery cannot reverse an uninstall.
