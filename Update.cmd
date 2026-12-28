@@ -14,18 +14,20 @@ where git >nul 2>&1 || (
 echo Close Library Sorter and any running tests before updating.
 choice /c YN /n /m "Update this installation from GitHub? [Y/N] "
 if not "%errorlevel%"=="1" exit /b 0
-git symbolic-ref --quiet --short HEAD | findstr /x /l "main" >nul || goto local
+git symbolic-ref --quiet HEAD | findstr /x /l "refs/heads/main" >nul || goto local
 git diff --quiet HEAD -- || goto local
-git fetch origin main || goto failed
-git merge-base --is-ancestor HEAD FETCH_HEAD || goto local
+echo Checking GitHub for updates...
+git fetch --no-write-fetch-head --refmap= origin refs/heads/main:refs/remotes/origin/main || goto failed
+git merge-base --is-ancestor HEAD refs/remotes/origin/main || goto local
 rem Parse the whole final block before Git can replace this script.
 (
-  git -c merge.autoStash=false merge --ff-only --no-edit FETCH_HEAD
+  git -c merge.autoStash=false merge --ff-only --no-edit refs/remotes/origin/main
   if errorlevel 1 (
     echo Update stopped. Check the Git message above.
     pause
     exit /b 1
   )
+  echo Library Sorter is up to date with the fetched main branch.
   git log -1 --oneline
   echo Ready. Run Test.cmd to check this build or Start.cmd to open Library Sorter.
   pause

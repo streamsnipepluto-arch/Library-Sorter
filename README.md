@@ -18,8 +18,19 @@ If GitHub asks, sign in with the account that can access this repository. A Git 
 
 - Use **Start.cmd** for normal offline launches. Pin the installation folder to Quick access.
 - Close Library Sorter and any running tests, then double-click **Update.cmd** and choose **Y**. This contacts GitHub and fast-forwards a clean main branch. It stops for tracked edits, local-only commits or a different branch. It never resets the checkout. Run **Test.cmd** to audit the new version.
-- The PowerShell equivalent for a clean main checkout is `git -C "$env:LOCALAPPDATA\Programs\Library-Sorter" pull --ff-only origin main`.
+- If an older updater or Git pull reports multiple branches, close the app and use the recovery commands below from the clean main checkout. They select one remote branch explicitly, even when FETCH_HEAD has multiple entries.
 - Use your usual Windows account. Settings, receipts and the index stay in `%LOCALAPPDATA%\LibrarySorter\Reports`. Keep that directory and the recovery bins. Once you confirm the new installation sees your history, check older ZIP folders for personal files or edits before removing them.
+
+### Update an older Git installation from PowerShell
+
+```powershell
+$app = Join-Path $env:LOCALAPPDATA 'Programs\Library-Sorter'
+git -C "$app" fetch --no-write-fetch-head --refmap= origin refs/heads/main:refs/remotes/origin/main
+if ($LASTEXITCODE -eq 0) {
+    git -C "$app" merge --ff-only refs/remotes/origin/main
+    if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
+}
+```
 
 ## 03.13 · Export a cleanup report
 
