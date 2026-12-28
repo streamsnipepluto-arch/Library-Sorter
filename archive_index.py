@@ -68,11 +68,11 @@ def sync(db):
         pending=db.execute("""SELECT e.*,l.src_vol,l.src_rel,l.dst_vol,l.dst_rel
             FROM entries e JOIN locations l ON e.id=l.entry
             LEFT JOIN catalog_events a ON a.entry=e.id
-            WHERE e.kind IN ('move','copy','drive_move','drive_copy')
+            WHERE e.kind IN ('move','copy','drive_move','drive_copy','bin')
             AND e.state IN ('done','matched','undone') AND (a.state IS NULL OR a.state!=e.state)
             ORDER BY e.id""")
         for row in pending:
-            moved=row['kind'] in ('move','drive_move') and row['state']!='matched'
+            moved=row['kind'] in ('move','drive_move','bin') and row['state']!='matched'
             undone=row['state']=='undone'
             folder=row['kind'].startswith('drive_')
             data=json.loads(row['signature'])
@@ -82,7 +82,8 @@ def sync(db):
             for suffix,sig in files.items():
                 rel=Path(row['dst_rel'])/suffix
                 src=Path(row['src_rel'])/suffix
-                if undone:
+                if row['kind']=='bin': pass
+                elif undone:
                     db.execute('UPDATE catalog SET missing=1 WHERE uid=? AND pathkey=? AND signature=?',
                                (row['dst_vol'],key(rel),json.dumps(sig)))
                 else:

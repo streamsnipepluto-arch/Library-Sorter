@@ -122,7 +122,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   03.10.1')
+        w.title('Library Sorter   /   03.11')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -146,7 +146,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    03.10.1',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    03.11',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
@@ -377,10 +377,10 @@ class Workspace:
             self.storage_body.pack_forget()
             self.time_button.pack_forget()
             self.scope_switch.configure(text='← Source map')
-            self.scope_hint.configure(text='Whole PC · Read only · No changes to sorting or transfers')
+            self.scope_hint.configure(text='Open a personal folder to review files for cleanup.')
             self.inventory_host.pack(fill='both',expand=True)
             if self.inventory is None:
-                self.inventory=Inventory(self.inventory_host,self.fs.logdir())
+                self.inventory=Inventory(self.inventory_host,self.fs.logdir(),self)
             else: self.inventory.reload()
         else:
             self.inventory_host.pack_forget()
@@ -526,7 +526,9 @@ class Workspace:
             finally: db.close()
             subprocess.Popen(['notepad.exe',str(directory/(batch+'.jsonl'))])
             return
-        if not messagebox.askyesno('Undo receipt?',batch+'\nRestore moves and relocate verified copies to .LibrarySorter-Recovery. Keep both drives connected. Changed files and occupied paths are skipped. Retained copies still use space.',default='no'): return
+        if '-manual-bin-' in batch:
+            if not messagebox.askyesno('Restore from Library Sorter bin?',batch+'\nRestore files to their original folders? Changed files, missing folders and occupied paths are skipped.',default='no'): return
+        elif not messagebox.askyesno('Undo receipt?',batch+'\nRestore moves and relocate verified copies to .LibrarySorter-Recovery. Keep both drives connected. Changed files and occupied paths are skipped. Retained copies still use space.',default='no'): return
         self.rows=[]
         def task():
             done,skip=receipts.undo(directory,batch,self.fs.restore_entry)

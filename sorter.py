@@ -222,6 +222,13 @@ def restore_entry(entry):
     ensure(source.parent)
     if stamp(target)!=sig or digest(target).hex()!=entry['sha256'] or stamp(target)!=sig:
         raise ValueError('Changed or replaced destination')
+    if entry['kind']=='bin':
+        import manual_bin
+        if target.parent!=Path.home()/manual_bin.BIN or not manual_bin.personal(source.parent):
+            raise ValueError('Unexpected bin or restore location')
+        drive_transfer.vacant(source)
+        rename_new(target,source)
+        return 'Restored from Library Sorter bin'
     if entry['kind']=='move':
         rename_new(target,source)
         return 'Restored original path'
@@ -657,6 +664,23 @@ class App(desktop.Workspace):
             self.query.set('')
             self.mode.set('Checked' if any(r.checked for r in self.rows) else 'All')
         selection.TransferPicker(self.w,batch,changed)
+    def start_bin(self,choices):
+        import manual_bin
+        if self.busy: return
+        self.rows=[]
+        self.previewed=False
+        self.plan_settings=None
+        self.dupe_empty('Run a new comparison after cleanup.')
+        desktop.clear(self.storage_body)
+        self.show()
+        def task():
+            try:
+                batch=manual_bin.move(logdir(),choices,sys.modules[__name__],self.progress)
+                return (True,f'{len(choices)} moved to bin. Undo in Recovery · {batch}. Rescan to refresh totals.')
+            except Exception as ex:
+                return (False,f'Cleanup stopped. Check Recovery for any files already moved. {ex}')
+        self.work(task,'manual-bin')
+
     def index_drives(self):
         if self.busy or not self.whole_pc: return
         import universal_index
@@ -691,7 +715,8 @@ class App(desktop.Workspace):
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            if k=='dependencies': self.status.set('Dependency scan finished. Review links before copying.')
+            if k=='manual-bin': self.status.set(msg[1])
+            elif k=='dependencies': self.status.set('Dependency scan finished. Review links before copying.')
             elif k=='inventory':
                 self.status.set('Whole PC index saved locally. Sort selections unchanged.' if not msg else
                                 'Access denied · previous records retained for '+', '.join(msg))
@@ -709,6 +734,9 @@ class App(desktop.Workspace):
             if self.page in ('Transfers','Recovery'): self.activity(self.page)
             if k=='duplicates': self.duplicate_review(msg)
             elif self.page=='Duplicates': self.dupe_empty('Scan stopped. Choose Find duplicates to try again.')
+            if k=='manual-bin':
+                self.inventory.refresh()
+                if not msg[0]: messagebox.showerror('Cleanup stopped',msg[1])
             if k=='inventory': self.inventory.reload()
             if k=='dashboard':
                 desktop.clear(self.storage_body)

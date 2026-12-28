@@ -4,6 +4,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## 03.11 · Manual cleanup before transfer
+
+1. In **Storage → Whole PC** open a local personal folder containing unwanted files. Use **Next** to reach files if folders fill the first pages.
+2. Choose **Clean up files**. The dialog lists individual files from the current page, with none selected. Use Ctrl or Shift to select, check the names and total, then choose **Move to bin**. Confirmation defaults to No.
+3. After cleanup, **[Bin]** marks removed entries in the saved view. Rescan for current totals and prepare a fresh sort or transfer plan. The previous sort preview clears on approval.
+4. To restore, use **Recovery → manual-bin receipt → Undo selected**. Restore the batch before moving its containing folder. Undo skips missing parent folders, occupied names and changed files. If interrupted, inspect the receipt and use Undo to recover verified files that reached the bin.
+
+This is a same-drive move to `%USERPROFILE%\.LibrarySorter-Bin`. It preserves the bytes and does not reclaim disk space. No automatic purge or permanent delete is provided. Leave the bin and receipt database in place. A batch can finish partially. Each move is journaled and verified separately.
+
+Cleanup is limited to files inside Desktop, Documents, Downloads, Pictures, Music and Videos under the current local profile. Offline snapshots, folders, other drives, protected paths, known project or companion folders and linked files are excluded. An unrelated project marker in the same folder can also block cleanup. Detection cannot identify every external reference. Select only files you know are disposable.
+
+**Windows check.** Use a disposable Downloads subfolder with two text files. Scan, open cleanup and cancel first. Confirm both remain. Move one to the bin, verify the other stays, then undo the manual-bin receipt and compare the restored contents.
+
 ## 03.10.1 · Windows metadata and map readability
 
 The 03.10 Windows audit passed 301 of 302 tests. One unchanged-entry check reported one reused record instead of two. The original log did not identify the differing field. The scanner now uses each directory’s own timestamp. The fixture sets reproducible dates, reports both records if reuse fails, and separately checks timestamp-only updates. The two-record expectation remains in place. Rerun **Test.cmd** on Windows to confirm.
@@ -18,7 +31,7 @@ Open **Storage → Whole PC → Scan all drives**. The first scan can take sever
 - **Totals.** Logical file sizes count paths, including hard links. Compression, inaccessible trees and filesystem overhead can make disk usage different. Each page contains up to 60 entries, folders first. The drive totals include all pages. Offline paths reflect the last saved mount. The saved date matters even if a drive is currently online.
 - **Refresh.** Each explicit scan enumerates metadata again, reuses unchanged records and removes stale entries on scanned drives. No file contents are hashed or copied. Stopping the scan or changing drive identities before commit rolls back the update. A denied drive root keeps its previous snapshot. A denied subfolder gets a note and its previously visible children are removed from the current inventory.
 - **Privacy.** Names, relative paths, drive identifiers, modification times, sizes and notes are stored locally in `whole-pc.sqlite3` under **Open reports**. Treat this database as private. To forget all Whole PC snapshots, close the app and remove only that database. Leave receipt and recovery files alone.
-- **Sorting stays separate.** This view has no transfer actions. It never changes chosen sources, eligibility rules, checked files or Time Machine history. Project markers are hints. Existing transfer safeguards still apply in the source view.
+- **Sorting stays separate.** Browsing never changes chosen sources, eligibility rules, checked files or Time Machine history. A separately confirmed manual cleanup clears the sort preview. Project markers are hints. Existing transfer safeguards still apply in the source view.
 
 Run **Test.cmd** from a fresh extraction. For the desktop check, create an empty folder and an unfamiliar file outside your sources. Scan and locate both in Whole PC, return to Source map and confirm your checks are unchanged. Rename the sample, refresh, and verify the old path disappears. Stop another scan and confirm the last saved snapshot remains. Disconnect an idle external drive safely between scans and check its offline label.
 

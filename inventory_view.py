@@ -1,4 +1,4 @@
-"""Paged, read-only projection of a saved drive inventory."""
+"""Paged drive inventory with a separate manual review dialog."""
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,6 +8,7 @@ from tkinter import ttk
 
 import constellation as graph
 from duplicates import size_text
+import manual_bin
 import spatial
 import storage
 import universal_index as index
@@ -15,7 +16,8 @@ import volumes
 
 
 class Inventory(graph.Explorer):
-    def __init__(self,host,directory):
+    def __init__(self,host,directory,app=None):
+        self.app=app
         self.directory=directory
         self.bar=ttk.Frame(host)
         self.bar.pack(fill='x',pady=4)
@@ -24,6 +26,8 @@ class Inventory(graph.Explorer):
         self.drive.bind('<<ComboboxSelected>>',self.select)
         self.notes=ttk.Button(self.bar,text='Scan notes',command=self.toggle)
         self.notes.pack(side='left',padx=6)
+        self.clean=ttk.Button(self.bar,text='Clean up files…',command=self.review,state='disabled')
+        self.clean.pack(side='left')
         self.next=ttk.Button(self.bar,text='Next →',command=lambda:self.turn(1))
         self.next.pack(side='right')
         self.position=ttk.Label(self.bar)
@@ -39,6 +43,7 @@ class Inventory(graph.Explorer):
 
     def reload(self):
         self.frame.pack_forget()
+        self.clean.configure(state="disabled")
         self.notes.configure(state='disabled')
         self.prev.configure(state='disabled')
         self.next.configure(state='disabled')
@@ -87,7 +92,13 @@ class Inventory(graph.Explorer):
         self.offset=max(0,self.offset+direction*index.PAGE)
         self.refresh()
 
+    def review(self):
+        if self.app and not self.app.busy and self.candidates:
+            manual_bin.review(self.app,self.mount/self.relative,self.uid,self.candidates)
+
     def refresh(self,animate=False):
+        self.candidates=[]
+        self.clean.configure(state='disabled',text='Clean up files…')
         self.stop()
         self.hits=[]
         self.drag=self.camera=self.nav=None
@@ -110,6 +121,15 @@ class Inventory(graph.Explorer):
         self.up.configure(state='normal' if self.stack or self.issues else 'disabled')
         here=self.mount/self.relative
         self.path.set(str(here))
+        removed=set()
+        if not self.issues and self.uid in self.mounts and manual_bin.personal(here):
+            try:
+                removed=manual_bin.in_bin(self.directory,self.uid,self.relative,self.rows)
+                self.candidates=[r for r in self.rows if r['kind']=='File' and r['name'] not in removed]
+            except (sqlite3.Error,OSError,ValueError):
+                self.status.configure(text='Cannot check removal receipts.')
+            if self.candidates: self.clean.configure(state='normal',text=f'Clean up files ({len(self.candidates)})…')
+        self.removed=removed
         visible=[]
         for item in self.rows:
             path=self.mount/item['parent']/item['name']
@@ -120,6 +140,7 @@ class Inventory(graph.Explorer):
                 kind='Other'
             visible.append(graph.Node(path,item['size'],kind,item if folder else None))
             prefix='! ' if item['issue'] else '◆ ' if item['project'] else '› ' if folder else '· '
+            if item['name'] in removed: prefix='[Bin] '
             self.list.insert('end',prefix+item['name'])
         self.total.configure(text='Skipped paths' if self.issues else f'{len(visible)} entries on this page')
         self.key=(self.uid,str(self.relative),self.offset,self.issues)
@@ -151,10 +172,10 @@ class Inventory(graph.Explorer):
         node=self.nav.visible[i]
         self.path.set(str(node.path))
         self.field.xview_moveto(1)
-        note=item['issue']
+        note='Moved to bin · rescan to refresh totals' if item['name'] in self.removed else item['issue']
         if not note and node.folder:
             note=('Project markers · ' if item['project'] else '')+f"{item['folders']:,} folders · {item['files']:,} files · {size_text(item['size'])}"
-        self.note.configure(text=note or f'File · {size_text(node.size)} · read only',
+        self.note.configure(text=note or f'File · {size_text(node.size)}',
                             fg=graph.GOLD if item['issue'] else graph.CYAN)
 
     def activate(self,i):

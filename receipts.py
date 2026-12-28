@@ -78,11 +78,11 @@ def _undo(directory,batch,restore):
     db = connect(directory)
     restored = skipped = 0
     try:
-        rows = list(db.execute("SELECT * FROM entries WHERE batch=? AND state='done' ORDER BY (kind='mkdir'),id DESC",(batch,)))
+        rows = list(db.execute("SELECT * FROM entries WHERE batch=? AND (state='done' OR (kind='bin' AND state IN ('planned','undoing'))) ORDER BY (kind='mkdir'),id DESC",(batch,)))
         mounts = volumes.online()
         for row in rows:
             with db:
-                if not db.execute("UPDATE entries SET state='undoing' WHERE id=? AND state='done'",(row['id'],)).rowcount:
+                if not db.execute("UPDATE entries SET state='undoing' WHERE id=? AND state=?",(row['id'],row['state'])).rowcount:
                     continue
             try:
                 detail = restore(volumes.remap(db,row,mounts))
@@ -90,7 +90,7 @@ def _undo(directory,batch,restore):
                 restored += 1
             except (ValueError, OSError) as ex:
                 detail = str(ex)
-                state = 'done'
+                state = row['state']
                 skipped += 1
             with db:
                 db.execute("UPDATE entries SET state=?, detail=? WHERE id=?",(state,detail,row['id']))

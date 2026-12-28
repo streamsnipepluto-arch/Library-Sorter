@@ -7,7 +7,13 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.10.1 DESKTOP
+03.11 DESKTOP
+Before transferring, open Storage > Whole PC and enter a local personal
+folder. Clean up files lists the current page. Select with Ctrl or Shift.
+Move to bin preserves the bytes on this drive. It does not free space.
+Undo the manual-bin receipt in Recovery before moving the parent folder.
+Keep the bin and Reports directory. Test with disposable files first.
+
 For the full inventory choose Storage > Whole PC > Scan all drives.
 This records local names, sizes, dates and paths, including hidden and
 project files, in whole-pc.sqlite3 under Open reports. Keep it private.

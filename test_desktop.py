@@ -474,6 +474,34 @@ class Desktop(unittest.TestCase):
             self.assertEqual(app.rows,[sample])
             self.assertTrue(sample.checked)
 
+    def test_manual_cleanup_dialog_is_opt_in(self):
+        import manual_bin
+        app=self.app
+        folder=self.directory/'Downloads'
+        folder.mkdir()
+        file=folder/'discard.txt'
+        file.write_bytes(b'sample')
+        row=dict(kind='File',name=file.name,issue='',size=6,modified=file.stat().st_mtime_ns)
+        table=Fake()
+        buttons={}
+        def button(*args,**kwargs):
+            buttons[kwargs['text']]=kwargs
+            return Fake()
+        with patch.object(ttk,'Treeview',return_value=table),patch.object(ttk,'Button',side_effect=button), \
+                patch.object(manual_bin,'prepare',return_value=(manual_bin.Choice(file,'demo',sorter.stamp(file),(1,2)),)) as prep, \
+                patch.object(app,'start_bin') as start,patch.object(sorter.messagebox,'askyesno',return_value=False) as ask:
+            manual_bin.review(app,folder,'demo',[row])
+            self.assertEqual(buttons['Move to bin…']['state'],'disabled')
+            prep.assert_not_called()
+            table.selection.return_value=('0',)
+            buttons['Move to bin…']['command']()
+            start.assert_not_called()
+            self.assertEqual(ask.call_args.kwargs['default'],'no')
+            ask.return_value=True
+            buttons['Move to bin…']['command']()
+            start.assert_called_once_with(prep.return_value)
+            self.assertEqual(file.read_bytes(),b'sample')
+
     def test_storage_embeds(self):
         snap=storage.Snapshot(1000,{}, {}, {}, [], [],None)
         self.app.events.put(('dashboard',snap))
