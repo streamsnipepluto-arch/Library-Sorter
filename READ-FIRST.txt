@@ -7,10 +7,18 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.03 DESKTOP
+03.04 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+PHONE IMPORTS
+Export originals to a local Windows folder first. Add the folder, select
+Set pipeline > Phone and click Organize my files. Choose No to review.
+Check the Phone filter for year/month folders and Attention for issues.
+Matching still and MOV names indicate possible Live Photos. Check both
+together and use Copy & verify. Keep both originals until verified.
+See README.md for screenshot cues, pairing limits and recovery steps.
 
 EVENT IMPORTS
 For one shoot, select its folder and choose Set pipeline > Event.

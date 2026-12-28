@@ -132,6 +132,51 @@ class Desktop(unittest.TestCase):
             self.assertFalse(app.rows)
             self.assertEqual(confirm.call_count,2)
 
+    def test_phone_import_and_linked_selection(self):
+        import volumes, pipelines, receipts
+        from test_media_metadata import u,box,tiff,apple
+        from types import SimpleNamespace
+        app=self.app
+        src=self.directory/'DCIM'
+        src.mkdir()
+        payload=u(6)+b'Exif\0\0'+tiff({272:'iPhone',0x9003:'2026:01:02 03:04:05'})
+        info=box(b'iinf',u(0)+u(1,2)+box(b'infe',u(2<<24)+u(7,2)+u(0,2)+b'Exif\0'))
+        def meta(offset):
+            loc=box(b'iloc',u(0)+b'\x44\0'+u(1,2)+u(7,2)+u(0,2)+u(1,2)+u(offset)+u(len(payload)))
+            return box(b'meta',u(0)+info+loc)
+        (src/'IMG_001.HEIC').write_bytes(meta(len(meta(0))+8)+box(b'mdat',payload))
+        (src/'IMG_001.MOV').write_bytes(box(b'moov',apple(dict(creationdate='2026-01-02T03:04:06'))))
+        app.paths=[volumes.key(src)]
+        pipelines.save(self.directory,app.paths,pipelines.PHONE)
+        root=self.directory/'Library'
+        scan=sorter.scan
+        def local_scan(pairs,*args,**kwargs):
+            return scan([(src,root)],*args,**kwargs)
+        def synchronous(fn,event='done'):
+            app.busy=True
+            app.events.put((event,fn()))
+        with patch.object(app,'work',synchronous),patch.object(sorter,'scan',local_scan), \
+                patch.object(sorter.messagebox,'askyesno',return_value=False):
+            app.preview(True)
+            app.poll()
+            self.assertEqual(len(app.rows),2)
+            self.assertTrue(all(r.checked for r in app.rows))
+            app.tree.selection.return_value=('0',)
+            app.toggle(SimpleNamespace(keysym='space'))
+            self.assertFalse(any(r.checked for r in app.rows))
+            app.toggle(SimpleNamespace(keysym='space'))
+            with patch.object(sorter.messagebox,'showinfo') as message:
+                app.run(True)
+                message.assert_called_once()
+            self.assertFalse(root.exists())
+            with patch.object(sorter.messagebox,'askyesno',return_value=True):
+                app.run(False)
+                app.poll()
+            self.assertEqual(len(receipts.history(self.directory)),1)
+            for row in app.rows:
+                self.assertEqual(row.dst.parent,root/'05_Media/10_Original Imports/Phone/2026/01/Live Photos')
+                self.assertEqual(row.dst.read_bytes(),row.src.read_bytes())
+
     def test_bulk_checks_skip_undated_event_rows(self):
         import pipelines as pp
         app=self.app

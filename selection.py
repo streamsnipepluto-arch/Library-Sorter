@@ -53,6 +53,8 @@ class Batch:
                 self.groups.setdefault(folder,set()).add(path)
 
     def members(self,path):
+        peer=getattr(self.files.get(path),'partner',None)
+        if peer in self.files: return {path,peer}
         return self.groups.get(path,{path})
 
     def state(self,path):

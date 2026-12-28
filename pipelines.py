@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 import creative
+import phone
 import duplicates
 import receipts
 import volumes
@@ -14,7 +15,8 @@ WEEKLY='Weekly'
 EVENT='Event'
 INBOX='Event inbox'
 REVIEW='Review'
-MODES=(WEEKLY,EVENT,INBOX,REVIEW)
+PHONE=phone.MODE
+MODES=(WEEKLY,EVENT,INBOX,PHONE,REVIEW)
 EVENT_ROOT='05_Media/10_Original Imports/Camera'
 TYPES={'05_Media/01_Photography':'Photos','05_Media/02_Videography':'Video',
        '05_Media/05_Audio':'Audio'}
@@ -168,6 +170,7 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
     for row in rows:
         duplicates.checkpoint(cancel)
         route(row,configured,fs)
+    phone.connect(rows,hold)
     ready={r.src:r for r in rows if r.status=='Ready'}
     if not ready:
         return
@@ -185,7 +188,7 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
     for group in groups:
         def priority(file):
             row=ready.get(file.path)
-            uncertain=row and row.event is not None and shooting_day(row.media)=='Undated'
+            uncertain=row and needs_date(row)
             return not file.recorded,bool(uncertain),str(file.path).casefold(),str(file.path)
         members=sorted(group.files,key=priority)
         for file in members[1:]:
@@ -215,10 +218,11 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
         else:
             row=batch[0]
             row.checked=not needs_date(row)
+    phone.protect_pairs(rows,hold)
 
 
 def needs_date(row):
-    return row.event is not None and shooting_day(row.media)=='Undated'
+    return (row.event is not None and shooting_day(row.media)=='Undated') or (row.pipeline==PHONE and '/Undated/' in row.folder)
 
 
 def event_summary(rows):
@@ -235,6 +239,6 @@ def event_summary(rows):
 def summary(rows,filed,offline,notes):
     ready=sum(r.checked for r in rows)
     same=sum(r.hold=='Duplicate' for r in rows)
-    events=event_summary(rows)
+    events='\n'.join(filter(None,(event_summary(rows),phone.summary(rows))))
     return (f'{ready:,} checked · {len(rows)-ready-same:,} need attention · {same:,} duplicates skipped · '
             f'{filed:,} filed · {offline} offline sources · {len(notes)} scan notes in Reports'+('\n'+events if events else ''))

@@ -4,6 +4,30 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 03.04 · Phone imports by month
+
+First export originals to a local folder on Windows. Keep the still and movie together when exporting Live Photos. Library Sorter reads local files only. It cannot browse a connected iPhone directly or download from iCloud.
+
+1. In **Organize**, add the export folder or local DCIM folder. Select it and choose **Set pipeline → Phone**. Use a dedicated folder for these imports.
+2. Click **Organize my files**. Choose **No** to inspect the plan. Select **Phone** to see suggested destinations and **Attention** for unresolved items. The **Checked** list spans all sources and filters.
+3. Approve **Copy & verify**. The original filenames and embedded metadata stay intact. Add later exports to the same source and run again. Unchanged, previously filed copies are skipped. Use **Recovery** to undo a batch.
+
+| Local export | Example destination under 05_Media/10_Original Imports/Phone |
+| --- | --- |
+| IMG_0123.HEIC captured Dec 31 local time | 2026/12/Photos/IMG_0123.HEIC |
+| IMG_0124.MOV captured Jan 1 | 2027/01/Videos/IMG_0124.MOV |
+| IMG_0125.HEIC and IMG_0125.MOV | 2027/01/Live Photos/ (both original names) |
+| Screenshot_20270102-120000.png | 2027/01/Screenshots/Screenshot_20270102-120000.png |
+| IMG_0126.PNG without a capture date | Undated/Photos/IMG_0126.PNG (unchecked) |
+
+**Dates and screenshots.** The recorded local capture date wins. A screenshot name beginning with Screenshot or Screen Shot, or an immediate Screenshots or Screen Shots folder, identifies a screenshot. When metadata is missing or unsupported, a valid YYYYMMDD or YYYY-MM-DD after the screenshot prefix can supply its date. A generic IMG filename alone cannot identify a screenshot. Other undated standalone media require an individual check. Non-photo and non-video files go to review unless covered by a custom rule.
+
+**Possible Live Photos.** A single HEIC, HEIF, JPG or JPEG and one MOV with matching stems in one directory are candidates. Pairing uses filenames and capture times, without verifying Apple's asset identifiers. The still sets the month, including across midnight. If both have dates, they must agree within ten seconds. Mixed zoned and unzoned times are compared by wall clock. A missing still date, conflicting timestamps, rule override, missing scan member, duplicate or destination conflict keeps the pair out of automatic copying. Export both parts together before scanning. Files exported separately can appear as standalone media.
+
+**Safeguards.** Pair selection is linked and copy-only. Each file is verified and receipted separately. A failure between writes can leave one copy. Check Results and undo the batch before retrying. AAE edits and matching originals stay in the source. Inspect scan notes for exclusions. Custom rules still apply to standalone files. This DCIM and companion exception applies only during automatic Phone organization. Manual **Preview sort** keeps the original project exclusions.
+
+**First desktop test.** Use a disposable export with a Live Photo, a dated screenshot and a standalone video. Check the month, toggle one half of the pair and verify both checks change. Copy, rerun to confirm no repeats, then undo and confirm the export is intact.
+
 ## 03.03 · Multi-camera timeline
 
 Leave Timeline closed to keep original names. To number a shoot across cameras, use disposable copies for the first run.
@@ -74,7 +98,7 @@ For example, add **LA COMIC CON** itself as a source and set it to **Event**. A 
 
 ### What stays out of the batch
 
-- Protected project trees, companion pairs and excluded folders stay outside the plan. This includes protected DCIM and Footage directories. Use the project workflow for linked assets. Review scan notes under **Open reports**.
+- Protected project trees, companion pairs and excluded folders stay outside the plan. This includes protected DCIM and Footage directories, with the limited Phone exception above. Use the project workflow for linked assets. Review scan notes under **Open reports**.
 - **Attention** filters the list to ambiguous or sensitive items, destination conflicts and failed checks. **Duplicate** shows duplicate holds. Resolve conflicts at the source and rerun. Existing destination files are never overwritten.
 - Duplicate comparison covers eligible ready candidates and reachable destinations in transfer receipts. Equal-size candidates are compared by SHA-256. Recorded copies take priority, otherwise one candidate per group is preferred by path. Other originals stay put. This is not a whole-drive search. Disconnected archive content cannot be verified.
 - Previously filed copies with unchanged recorded signatures are skipped, even after changing pipelines. **Preview sort** is the manual workflow. It leaves files unchecked and ignores pipeline assignments. Use **Include filed copies in preview** to revisit old copies.

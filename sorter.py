@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import dependency_map, pipelines, media_metadata, timeline
+import phone, dependency_map, pipelines, media_metadata, timeline
 import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
@@ -124,6 +124,9 @@ class Row:
     hold:str=''
     media:media_metadata.Capture|None=None
     naming:timeline.Name|None=None
+    partner:Path|None=None
+    partner_sig:tuple|None=None
+    still:media_metadata.Capture|None=None
     @property
     def dst(self): return self.root/self.folder/(self.naming.filename(self) if self.naming else self.src.name)
     @property
@@ -135,11 +138,21 @@ def folder_id(p):
     return (st.st_dev,st.st_ino)
 
 
-def check_project(p):
+def check_project(p,phone_row=None,phone_scan=False):
     for parent in (p,*p.parents):
         if parent==Path(parent.anchor): break
-        if parent.name.casefold() in creative.RESOURCES: raise ValueError('Select entire project instead')
+        personal=phone_scan or phone_row is not None
+        if parent.name.casefold() in creative.RESOURCES and not (personal and parent.name.casefold()=='dcim'): raise ValueError('Select entire project instead')
         entries=list(parent.iterdir())
+        if personal:
+            entries,partners,hidden=phone.inspect(entries)
+            if parent==p and phone_row is not None:
+                if phone_row.src in hidden or partners.get(phone_row.src)!=phone_row.partner:
+                    raise ValueError('Phone companions changed. Scan again.')
+                if phone_row.partner and existing_signature(phone_row.partner)!=phone_row.partner_sig:
+                    raise ValueError('Live Photo companion changed. Scan again.')
+            if parent==p and project_reason(entries):
+                raise ValueError('Project in '+str(parent))
         if creative.boundary(entries) or any(e.name.casefold() in MARKERS for e in entries):
             raise ValueError(f'Project or companion files in {parent}. Use Copy project folder.')
 
@@ -149,7 +162,9 @@ def transfer(row,move,journal,project=False):
         if row.volume and (volumes.key(row.src)[0]!=row.volume or volumes.key(row.dst)[0]!=row.volume):
             raise ValueError('Drive changed since preview. Scan again.')
         ensure(row.src.parent)
-        check_project(row.src.parent)
+        if row.partner and (move or not phone.valid(row)):
+            raise ValueError('Live Photo pairs require a verified Phone copy')
+        check_project(row.src.parent,row if row.pipeline==phone.MODE else None)
     if project and move:
         raise ValueError('Project folders are copy only')
     ensure(row.src.parent)
@@ -317,7 +332,10 @@ def selectable_children(p):
     return sorted(children,key=lambda f:f.name.casefold())
 
 
-def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None,rules=None,coverage=None):
+def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None,rules=None,coverage=None,config=None):
+    def personal(uid,path):
+        if not config: return False
+        return next((config[uid,p] for p in (path,*path.parents) if (uid,p) in config),None)==phone.MODE
     rows=[]; notes=[]; seen=set()
     if rules is None: rules=getattr(index,"custom",())
     for top,root in pairs:
@@ -329,7 +347,7 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
             if top==HERE or top==Path(top.anchor) or any(blocked(x) for x in top.parts[1:]) or (top.is_relative_to(root) and not top.is_relative_to(root/'00_Inbox')):
                 raise ValueError('Choose a local folder outside Library or its Inbox')
             if scope and scope.state(uid,top.relative_to(top.anchor))=='off': continue
-            check_project(top)
+            check_project(top,phone_scan=personal(uid,top))
             for ancestor in top.parents:
                 if ancestor==Path(top.anchor): break
                 if any((ancestor/m).exists() for m in MARKERS): raise ValueError('Inside project')
@@ -345,7 +363,15 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
             try:
                 ensure(p)
                 entries=list(p.iterdir())
-                reason=project_reason(entries)
+                partners={}
+                if personal(uid,p):
+                    checked,partners,hidden=phone.inspect(entries)
+                    if hidden:
+                        notes.append(f'{p} | {len(hidden)} edited phone assets left with AAE sidecars')
+                        entries=[f for f in entries if f not in hidden]
+                else:
+                    checked=entries
+                reason=project_reason(checked)
                 if reason:
                     notes.append(str(p)+' | '+reason); continue
                 if coverage is not None: coverage[uid,p]=len(entries)
@@ -369,7 +395,7 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
                                     continue
                                 match=folder,why
                             if match is not None:
-                                rows.append(Row(f,root,sig,*match,volume=uid,rule_match=bool(names)))
+                                rows.append(Row(f,root,sig,*match,volume=uid,rule_match=bool(names),partner=partners.get(f)))
                     except (ValueError,OSError) as e:
                         if coverage is not None: coverage.pop((uid,p),None)
                         notes.append(str(f)+' | '+str(e))
@@ -385,7 +411,9 @@ def rename_new(a,b):
 def apply(row,move=False,journal=None,sha=None,meter=None):
     if isinstance(row,ProjectFile) and move: raise ValueError('Cannot move individual project assets')
     if not isinstance(row,ProjectFile):
-        if row.hold or ((row.naming or row.folder not in DIRS) and not pipelines.valid_event(row)):
+        if row.partner and (move or not phone.valid(row)):
+            raise ValueError('Live Photo pairs are copy only')
+        if row.hold or ((row.naming or row.folder not in DIRS) and not pipelines.valid_event(row) and not phone.valid(row)):
             raise ValueError('Invalid destination or held file')
     a,b=row.src,row.dst
     ensure(a.parent)
@@ -554,6 +582,7 @@ class App(desktop.Workspace):
             (pipelines.WEEKLY,'Use your rules and the usual document and media folders.'),
             (pipelines.EVENT,'One shoot. Use the selected folder name and group by capture day. Undated files stay unchecked.'),
             (pipelines.INBOX,'Multiple shoots. Each named folder directly inside this source becomes an event. Keep nested camera folders.'),
+            (pipelines.PHONE,'Local phone exports. File by year and month, separate screenshots and copy possible Live Photo pairs together.'),
             (pipelines.REVIEW,'Leave these files unchecked for manual assignment.')]:
             ttk.Button(box,text=mode,command=lambda m=mode:choose(m)).pack(anchor='w',padx=18)
             ttk.Label(box,text=description,wraplength=440).pack(anchor='w',padx=18,pady=(3,13))
@@ -565,7 +594,7 @@ class App(desktop.Workspace):
     def pick_batch(self):
         batch=selection.Batch([r for r in self.rows if not pipelines.needs_date(r)])
         if any(pipelines.needs_date(r) and r.status=='Ready' for r in self.rows):
-            messagebox.showinfo('Undated event files','Folder checks leave undated files unchanged. Check them individually in the main list.')
+            messagebox.showinfo('Undated files','Folder checks leave undated files unchanged. Check them individually in the main list.')
             if not batch.files: return
         if not batch.files: return messagebox.showinfo('Transfer','Preview and assign destinations to files first.')
         def changed():
@@ -651,13 +680,13 @@ class App(desktop.Workspace):
                 pairs=[(volumes.resolve(uid,rel,index.mounts),index.mounts[uid]/'Library')
                        for uid,rel in paths if uid in index.mounts]
                 offline=len(paths)-len(pairs)
-                rows,notes=scan(pairs,self.progress,index,selection.Scope.load(logdir()),cancel=cancel)
+                config=pipelines.sources(paths,index.mounts,pipelines.load(logdir())) if automatic else None
+                rows,notes=scan(pairs,self.progress,index,selection.Scope.load(logdir()),cancel=cancel,config=config)
                 media_metadata.enrich(rows,index.db,sys.modules[__name__],self.progress,cancel)
                 for uid,rel in paths:
                     if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
             storage.capacities(logdir(),index.mounts,int(time.time()),notes)
             if automatic:
-                config=pipelines.sources(paths,index.mounts,pipelines.load(logdir()))
                 pipelines.prepare(rows,config,logdir(),index.mounts,sys.modules[__name__],notes,self.progress,cancel)
             with newlog('organize' if automatic else 'preview') as out:
                 record(out,preset=index.preset,automatic=automatic,filed=index.filed,offline=offline)
@@ -687,6 +716,7 @@ class App(desktop.Workspace):
             if mode=='Results' and not r.result: continue
             if mode=='Attention' and r.status not in ('Review','Conflict','Unchecked') and not (
                     r.status=='Ready' and pipelines.needs_date(r) and not r.checked): continue
+            if mode=='Phone' and r.pipeline!=phone.MODE: continue
             if mode=='Events' and not r.event: continue
             if mode=='Date review' and (not r.media or r.media.status=='Capture'): continue
             if mode=='Duplicate' and r.status!='Duplicate': continue
@@ -720,6 +750,8 @@ class App(desktop.Workspace):
         sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in sorted({r.root for r in checked}))
         if self.mode.get()=='Events':
             sizes=pipelines.event_summary(self.rows)
+        elif self.mode.get()=='Phone':
+            sizes=phone.summary(self.rows)
         elif self.media_view.get():
             media=[r.media for r in self.rows if r.media]
             dated=sum(m.status in ('Capture','Local time') for m in media)
@@ -731,7 +763,7 @@ class App(desktop.Workspace):
         if self.busy or not sel: return
         r=self.rows[int(sel[0])]
         detail=str(r.src)+'\n'+(str(r.dst) if r.folder and not r.hold else r.reason)
-        if r.event and pipelines.needs_date(r) and not r.hold:
+        if pipelines.needs_date(r) and not r.hold:
             detail+='\nCheck individually to file in Undated.'
         if r.media:
             detail+='\n'+r.media.label
@@ -741,19 +773,31 @@ class App(desktop.Workspace):
         if e.keysym=='space': ids=self.tree.selection()
         elif self.tree.identify_column(e.x)=='#1': ids=[self.tree.identify_row(e.y)]
         else: return
+        linked={r.src:(str(j),r) for j,r in enumerate(self.rows) if r.partner}
+        seen=set()
         for i in ids:
-            if not i: continue
+            if not i or i in seen: continue
             r=self.rows[int(i)]
             if r.status=='Ready':
+                if r.partner in linked:
+                    j,other=linked[r.partner]
+                    seen.add(j)
+                    other.checked=not r.checked
+                    if self.tree.exists(j):
+                        self.tree.item(j,values=self.values(other),tags=self.tags(other))
                 r.checked=not r.checked; self.tree.item(i,values=self.values(r),tags=self.tags(r))
         self.summary()
     def mark(self,value):
+        linked={r.src:r for r in self.rows if r.partner}
         for i in (self.tree.get_children() if value else range(len(self.rows))):
             r=self.rows[int(i)]
-            if r.status=='Ready' and not (value and pipelines.needs_date(r)): r.checked=value
+            if r.status=='Ready' and not (value and pipelines.needs_date(r)):
+                r.checked=value
+                if r.partner in linked: linked[r.partner].checked=value
         self.show()
     def assign(self):
         chosen=[self.rows[int(i)] for i in self.tree.selection() if not self.rows[int(i)].result and not self.rows[int(i)].hold]
+        if any(r.partner for r in chosen): return messagebox.showinfo('Live Photos','Keep both files together in the Phone plan.')
         if not chosen: return messagebox.showinfo('Select rows','Select one or more file names. Use Ctrl or Shift to select a group.')
         box=tk.Toplevel(self.w); box.title('Choose destination'); box.transient(self.w)
         ttk.Label(box,text=f'{len(chosen)} selected. Each stays on its original drive.').pack(padx=16,pady=12)
@@ -771,6 +815,9 @@ class App(desktop.Workspace):
     def run(self,move,summary=None):
         batch=[r for r in self.rows if r.checked and r.status=='Ready']
         if not batch: return messagebox.showinfo('No checked files','Check at least one suggested or manually assigned document first.')
+        sources={r.src for r in batch}
+        if any(r.partner and (move or r.partner not in sources) for r in batch):
+            return messagebox.showinfo('Live Photos','Check both parts of each Live Photo and choose Copy & verify, or uncheck the pair.')
         if move and any(r.src.suffix.lower()[1:] in creative.MEDIA for r in batch):
             if not messagebox.askyesno('Standalone media only','Moving linked assets can break projects. Have you verified every selected media file is independent?',default='no'): return
         self.query.set(''); self.mode.set('All' if summary else 'Checked')
@@ -794,11 +841,21 @@ class App(desktop.Workspace):
         self.mode.set('All')
         def task():
             ok=0
+            peers={r.src:r for r in batch if r.partner}
             with receipts.Receipt(logdir(),action) as journal, newlog(action) as out:
                 for i,r in enumerate(batch):
                     self.progress(f'{action}    {i+1} / {len(batch)}    {r.src.name}')
                     record(out,action=action,source=r.src,target=r.dst,status='planned')
                     try:
+                        if r.partner:
+                            peer=peers[r.partner]
+                            if peer.result and peer.result!='Verified copy':
+                                raise ValueError('Companion copy failed. Review the receipt.')
+                            if not peer.result:
+                                for item in (r,peer):
+                                    pipelines.check_target(item,sys.modules[__name__],None)
+                                    if item.hold:
+                                        raise ValueError('Live Photo destination changed. Scan again.')
                         r.result=transfer(r,move,journal)
                         ok+=r.result in ('Moved','Verified copy')
                     except Exception as ex: r.result='Error'; r.reason=str(ex)
