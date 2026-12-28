@@ -16,6 +16,7 @@ def when(stamp):
 
 class View:
     def __init__(self,app):
+        self.app=app
         self.directory=app.fs.logdir()
         self.cancel=threading.Event()
         self.out=None
@@ -51,6 +52,8 @@ class View:
         footer=band('bottom')
         self.finish=ttk.Button(footer,text='Cancel',command=self.close)
         self.finish.pack(side='right')
+        self.compare=ttk.Button(footer,text='Find copies…',state='disabled',command=self.compare_folder)
+        self.compare.pack(side='right')
         self.copy=ttk.Button(footer,text='Copy saved path',state='disabled',command=self.copy_path)
         self.copy.pack(side='right',padx=8)
         self.detail=tk.StringVar()
@@ -120,6 +123,7 @@ class View:
         self.table.delete(*self.table.get_children())
         self.detail.set('')
         self.copy.configure(state='disabled')
+        self.compare.configure(state='disabled')
         self.back.configure(state='normal' if self.stack else 'disabled')
         group=self.group.get()
         if self.stack:
@@ -149,7 +153,14 @@ class View:
     def select(self,*_):
         a=self.selected()
         self.copy.configure(state='normal' if a else 'disabled')
+        self.compare.configure(state='normal' if a and a.kind=='Directory' and a.size and self.out.drives[a.uid]['online'] else 'disabled')
         self.detail.set(str(self.out.drives[a.uid]['mount'])+a.path if a else '')
+
+    def compare_folder(self):
+        import duplicate_view
+        item=self.selected()
+        if item and item.kind=='Directory':
+            duplicate_view.View(self.app,item,self.w)
 
     def copy_path(self):
         if self.selected():

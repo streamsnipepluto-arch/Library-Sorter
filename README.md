@@ -17,11 +17,11 @@ if ($LASTEXITCODE -eq 0) { explorer.exe "$app" }
 If GitHub asks, sign in with the account that can access this repository. A Git clone contains a hidden `.git` folder. A downloaded ZIP cannot update itself.
 
 - Use **Start.cmd** for normal offline launches. Pin the installation folder to Quick access.
-- Close Library Sorter and any running tests, then double-click **Update.cmd** and choose **Y**. This contacts GitHub and fast-forwards a clean main branch. It stops for tracked edits, local-only commits or a different branch. It never resets the checkout. Run **Test.cmd** to audit the new version.
+- For updates, close the app and tests. Use the PowerShell commands below from a clean main branch. Run **Test.cmd** to audit the new version.
 - If an older updater or Git pull reports multiple branches, close the app and use the recovery commands below from the clean main checkout. They select one remote branch explicitly, even when FETCH_HEAD has multiple entries.
 - Use your usual Windows account. Settings, receipts and the index stay in `%LOCALAPPDATA%\LibrarySorter\Reports`. Keep that directory and the recovery bins. Once you confirm the new installation sees your history, check older ZIP folders for personal files or edits before removing them.
 
-### Update an older Git installation from PowerShell
+### Update from PowerShell
 
 ```powershell
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Library-Sorter'
@@ -31,6 +31,26 @@ if ($LASTEXITCODE -eq 0) {
     if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
 }
 ```
+
+## 03.15 · Universal Duplicate Intelligence
+
+**Start with one folder.** Open **Storage → Deep analysis → Largest folders**, select an online folder and choose **Find copies → Compare folder**. The focused check starts with fresh hashing enabled. It looks for other indexed folders with the same logical size and file count, then compares live contents. A matching group must contain the selected path. Choose the result to see the saved paths. Project IDs in a previous export may change after a rescan.
+
+**Compare across drives.** Refresh **Storage → Whole PC → Scan all drives** if the index is out of date. Then use **Duplicates → Whole PC**. Choose files, folders or both and a size threshold. The default includes all indexed nonempty candidates on connected volumes. A folder threshold applies to the whole tree. Even tiny files and empty subdirectories inside it matter. Allow time and free space for the local cache, temporary sorting and results. A first scan can read hundreds of gigabytes and take hours. Use Cancel to keep the last completed result. Completed fingerprint batches may be retained for reuse.
+
+| Result | Interpretation |
+| --- | --- |
+| SHA-256 | Every matched file was hashed in this run. Folder fingerprints include exact relative names, entry types, sizes, subdirectories and file digests. Root folder names may differ. Permissions, alternate data streams and external references are outside the comparison. |
+| Cached | At least one fingerprint came from an earlier run with matching volume, path and file metadata. Metadata can miss changes. Enable **Rehash all candidates** for a fresh comparison. |
+| Backup, Project, Managed | Conservative name and project-marker hints. Unflagged copies may also be intentional. These results have no move, delete or automatic selection controls. |
+| File excess | One logical copy retained per file group. Fresh unflagged excess excludes cached and flagged groups. Folder sizes overlap and never increase the file estimate. Hard links, filesystem allocation and independent backup requirements affect actual savings. |
+| Skipped | Inaccessible, changed, protected, linked or excluded entries can prevent comparison of an entire folder. Offline indexes are counted separately. Missing matches cannot establish that all content is unique. |
+
+The original **Find duplicates** button still compares selected sort sources. Its reports and the separate duplicate summary in Deep analysis remain scoped to those sources. Whole PC results never change Organize selections.
+
+**Privacy and history.** The newest completed Whole PC or focused review replaces the previous one. The local files `content-fingerprints.sqlite3` and `whole-pc-matches.sqlite3` under Open reports contain sensitive metadata and paths. Keep them private. **Export** previews a separate `Duplicate-review-*.txt` file with aggregate counts, skip reasons and up to 100 groups per type. No filenames, paths, hashes or drive identities are included. Save a report before running a different scope if you want both summaries.
+
+**Validation.** Use disposable folders with identical contents and different root names. Check that adding an empty child folder or renaming a file breaks the folder match, while equal file contents still match. Repeat with cached and fresh hashing. Cancel a scan and check the prior result. The Linux suite used simulated volume identities. A synthetic index with 2,903,034 entries produced 295,980 candidates in about 5.2 seconds, excluding file reads, SHA-256 work and verification. Desktop and physical-drive behavior need a Windows check.
 
 ## 03.14 · Deep Storage Analysis
 

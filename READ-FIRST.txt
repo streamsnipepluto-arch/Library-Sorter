@@ -8,9 +8,13 @@ $app = Join-Path $env:LOCALAPPDATA 'Programs\Library-Sorter'
 git clone https://github.com/streamsnipepluto-arch/Library-Sorter.git "$app"
 if ($LASTEXITCODE -eq 0) { explorer.exe "$app" }
 
-Pin that folder to Quick access. For future updates close Library Sorter
-and any tests, double-click Update.cmd and choose Y. Only the updater
-contacts GitHub. Use Test.cmd to audit and Start.cmd to launch.
+For future updates close Library Sorter and tests. In PowerShell run
+
+cd "$env:LOCALAPPDATA\Programs\Library-Sorter"
+git fetch origin
+if ($LASTEXITCODE -eq 0) { git merge --ff-only origin/main }
+
+Use Test.cmd to audit and Start.cmd to launch.
 Keep %LOCALAPPDATA%\LibrarySorter\Reports for your history and index.
 
 ZIP users can still extract the entire ZIP and run offline without Git.
@@ -19,7 +23,14 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.14 DESKTOP
+03.15 DESKTOP
+For one project use Storage > Deep analysis > Largest folders.
+Select the folder and choose Find copies > Compare folder.
+For all indexed online drives use Duplicates > Whole PC > Start scan.
+Rehash all candidates reads the bytes again. Cached matches are provisional.
+Review paths locally. Backups can be intentional. Nothing is removed.
+Export saves a separate Duplicate-review report without names or paths.
+
 Open Storage > Deep analysis to rank the last Whole PC index.
 If empty, use Whole PC > Scan all drives first. Double-click a folder
 to inspect its largest entries. Switch views to Desktop or AppData.

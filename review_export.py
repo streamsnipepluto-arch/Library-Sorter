@@ -93,20 +93,22 @@ def report(view,visible_only=False,include_storage=True):
     return json.dumps(data,ensure_ascii=False,indent=2)
 
 
-def save(directory,text,deep=False):
+def save(directory,text,deep=False,duplicate=False):
     exports=directory/'Share'
     exports.mkdir(exist_ok=True)
-    prefix=('Deep-storage-' if deep else 'Cleanup-review-')+datetime.now().strftime('%Y%m%d-%H%M%S-')
+    prefix=('Duplicate-review-' if duplicate else 'Deep-storage-' if deep else 'Cleanup-review-')+datetime.now().strftime('%Y%m%d-%H%M%S-')
     with tempfile.NamedTemporaryFile(mode='w',encoding='utf-8',dir=exports,prefix=prefix,
                                      suffix='.txt',delete=False) as out:
         out.write(text)
         return out.name
 
 
-def preview(view,deep_text=None):
+def preview(view,deep_text=None,duplicate_text=None):
     w=tk.Toplevel(view.w)
+    duplicate=duplicate_text is not None
+    if duplicate: deep_text=duplicate_text
     deep=deep_text is not None
-    w.title('Export deep storage report' if deep else 'Export cleanup report')
+    w.title('Export duplicate review' if duplicate else 'Export deep storage report' if deep else 'Export cleanup report')
     w.transient(view.w)
     w.geometry(f'{min(840,w.winfo_screenwidth()-50)}x{min(620,w.winfo_screenheight()-90)}')
     w.grab_set()
@@ -116,6 +118,7 @@ def preview(view,deep_text=None):
     w.protocol('WM_DELETE_WINDOW',close)
     intro=('All ranked views for the selected drive scope. IDs replace names and paths. The separate duplicate summary covers all scanned sources. ' if deep else
            'Review and edit before sharing. Installed software can reveal personal information. ')
+    if duplicate: intro='Top 100 file and folder groups per type. Names, paths, drive identities and hashes are omitted. '
     ttk.Label(w,text=intro+
               'Only the text below will be saved. Nothing is uploaded.',wraplength=690).pack(anchor='w',padx=14,pady=10)
     options=ttk.Frame(w)
@@ -140,7 +143,7 @@ def preview(view,deep_text=None):
     ttk.Label(options,text='Changing options resets edits.').pack(side='left')
     if deep: options.pack_forget()
     def write():
-        try: path=save(view.directory,text.get('1.0','end-1c'),deep)
+        try: path=save(view.directory,text.get('1.0','end-1c'),deep,duplicate)
         except OSError as ex: return messagebox.showerror('Could not save',str(ex),parent=w)
         close()
         if messagebox.askyesno('Saved locally',f'{path}\\n\\nOpen the Share folder? Attach only the report you reviewed.',parent=view.w):

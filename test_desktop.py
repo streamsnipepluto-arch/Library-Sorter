@@ -526,6 +526,24 @@ class Desktop(unittest.TestCase):
         v.close()
         self.assertTrue(v.cancel.is_set())
 
+    def test_whole_duplicate_review_is_separate(self):
+        import duplicate_view
+        app=self.app
+        item=sorter.Row(Path('demo.txt'),Path('Library'),(1,2,10,0),'00_Inbox','Test',True)
+        app.rows=[item]
+        v=duplicate_view.View(app)
+        summary=dict(mode='Both',measured=1700000000,indexed_files=123,minimum=0,counts={'hashed':2},
+            groups={'Directory':1},extra=0,verified=0,skipped={},offline=0,index_notes=0)
+        row=dict(id=1,copies=2,drives=2,files=1,size=33,extra=33,guard='Project',cached=0)
+        with patch.object(duplicate_view.ud,'groups',return_value=[row]),patch.object(duplicate_view.ud,'paths',return_value=['a','b']):
+            v.show(summary)
+            v.table.selection.return_value=('0',)
+            v.select()
+            self.assertEqual(v.current,row)
+            self.assertTrue(item.checked)
+            self.assertEqual(app.rows,[item])
+            v.close()
+
     def test_software_review_window(self):
         import app_cleanup
         with patch.object(app_cleanup.Review,'load'):
