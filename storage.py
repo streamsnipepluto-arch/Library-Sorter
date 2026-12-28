@@ -157,10 +157,14 @@ def category(path):
 
 
 def cutoff(now,months):
+    if now<=0: return 0
     current=datetime.fromtimestamp(now)
     year,month=divmod(current.year*12+current.month-1-months,12)
     day=min(current.day,calendar.monthrange(year,month+1)[1])
-    return current.replace(year=year,month=month+1,day=day).timestamp()
+    limit=current.replace(year=year,month=month+1,day=day)
+    # Windows can reject pre-epoch local dates. Only positive mtimes qualify.
+    if limit<=datetime.fromtimestamp(0): return 0
+    return limit.timestamp()
 
 
 def breakdown(rows,uid,now,months):

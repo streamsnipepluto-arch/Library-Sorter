@@ -17,6 +17,16 @@ import volumes
 
 
 class StorageTests(unittest.TestCase):
+    def test_early_archive_cutoff(self):
+        class WindowsDate(datetime):
+            def timestamp(self):
+                if self<datetime.fromtimestamp(0):
+                    raise OSError(22,'Invalid argument')
+                return super().timestamp()
+        with patch.object(storage,'datetime',WindowsDate):
+            for now in (-1,0,7,1000):
+                self.assertEqual(storage.cutoff(now,12),0)
+
     def setUp(self):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

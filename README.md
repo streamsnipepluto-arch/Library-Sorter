@@ -4,6 +4,12 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## 03.09.1 · Windows audit follow-up
+
+The 03.09 Windows audit reported two errors converting early archive dates and one failure checking the Organize table. Archive review now handles dates before the Unix epoch without asking Windows to convert them. The desktop check processes window events for up to two seconds and reports geometry if the widget stays hidden. Both changes need a fresh Windows run. Extract into a new folder and run **Test.cmd** before using real files.
+
+**What the map counts.** Capacity covers the entire volume. Storage draws the eligible files from your selected sources and the folders leading to them. Empty folders, excluded project trees and folders with no eligible files can disappear from this view. Check your sources under **Organize** and use **Refresh storage** after changes. **All drives** changes the view without expanding scan permissions or sources.
+
 ## 03.09 · Weekly integration audit
 
 Read the [audit findings and Windows checklist](AUDIT-03.09.md) before using real files. Run **Test.cmd** after extracting the entire ZIP. The Linux run passed 289 checks and skipped one native window check. Windows and physical-drive validation remain open.

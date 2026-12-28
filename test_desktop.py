@@ -3,6 +3,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import MagicMock,patch
 import tempfile
+import time
 import tkinter as tk
 from tkinter import ttk
 import unittest
@@ -650,6 +651,37 @@ class Desktop(unittest.TestCase):
         self.assertTrue(self.app.stats.create_rectangle.called)
 
 
+def wait_visible(root,widget,errors,timeout=2):
+    deadline=time.monotonic()+timeout
+    while True:
+        root.update()
+        if errors: raise errors[0][1]
+        if widget.winfo_viewable() and widget.winfo_width()>1 and widget.winfo_height()>1:
+            return
+        if time.monotonic()>=deadline:
+            raise AssertionError(f'{widget} not visible, mapped={widget.winfo_ismapped()}, '
+                                 f'geometry={widget.winfo_geometry()}, parent={widget.winfo_parent()}, '
+                                 f'parent geometry={widget.master.winfo_geometry() if widget.master else "-"}, '
+                                 f'window={root.winfo_geometry()}')
+        time.sleep(.01)
+
+
+class VisibilityTests(unittest.TestCase):
+    def test_delayed_mapping(self):
+        root=MagicMock()
+        widget=MagicMock()
+        widget.winfo_viewable.side_effect=[False,True]
+        widget.winfo_width.return_value=widget.winfo_height.return_value=40
+        wait_visible(root,widget,[])
+        self.assertEqual(root.update.call_count,2)
+
+    def test_hidden_widget_fails(self):
+        root=MagicMock()
+        root.winfo_viewable.return_value=False
+        with self.assertRaisesRegex(AssertionError,'not visible'):
+            wait_visible(root,root,[],timeout=0)
+
+
 class NativeSmoke(unittest.TestCase):
     def test_open_and_switch(self):
         try: root=tk.Tk()
@@ -661,25 +693,23 @@ class NativeSmoke(unittest.TestCase):
             app=sorter.App(root)
             errors=[]
             root.report_callback_exception=lambda *args:errors.append(args)
+            wait_visible(root,root,errors)
             with patch.object(app,'storage_overview'):
                 for name in desktop.PAGES:
                     app.navigate(name)
                     if name=='Organize':
                         app.rows=[sorter.Row(Path('demo.txt'),Path('Library'),(1,2,10,0),'00_Inbox','Test')]
                         app.show()
-                        root.update_idletasks()
-                        self.assertTrue(app.tree.winfo_ismapped())
+                        wait_visible(root,app.tree,errors)
                         app.rows=[]
                         app.show()
-                        root.update_idletasks()
-                        self.assertTrue(app.guide.winfo_ismapped())
+                        wait_visible(root,app.guide,errors)
                     if name=='Archives':
                         app.browser.toggle_filters()
                         app.browser.show(0,(0,[]))
                     if name=='Storage':
                         dashboard.Dashboard(root,storage.Snapshot(0,{}, {}, {}, [], [],None),None,host=app.storage_body)
-                    root.update_idletasks()
-                    self.assertTrue(app.pages[name].winfo_ismapped())
+                    wait_visible(root,app.pages[name],errors)
             # Exercise actual Tk bindings and layout with disposable input.
             # Decline approval and redirect the destination inside the fixture.
             import volumes
@@ -704,7 +734,7 @@ class NativeSmoke(unittest.TestCase):
                 root.update_idletasks()
                 confirm.assert_called_once()
                 self.assertEqual(len(app.tree.get_children()),1)
-                self.assertTrue(app.plan_button.winfo_ismapped())
+                wait_visible(root,app.plan_button,errors)
                 self.assertTrue(app.plan_button.instate(['!disabled']))
                 self.assertIn('Copy 1',app.count.get())
                 app.plan_button.invoke()
