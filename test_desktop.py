@@ -55,6 +55,41 @@ class Desktop(unittest.TestCase):
         self.w=Fake()
         self.app=sorter.App(self.w)
 
+    def test_organize_approval_and_receipt(self):
+        import volumes, pipelines, receipts
+        app=self.app
+        src=self.directory/'LA COMIC CON'
+        src.mkdir()
+        clip=src/'clip.mov'
+        clip.write_bytes(b'footage')
+        app.paths=[volumes.key(src)]
+        pipelines.save(self.directory,app.paths,pipelines.EVENT)
+        root=self.directory/'Library'
+        scan=sorter.scan
+        def local_scan(pairs,*args,**kwargs):
+            return scan([(p,root) for p,_ in pairs],*args,**kwargs)
+        def synchronous(fn,event='done'):
+            app.busy=True
+            app.events.put((event,fn()))
+        with patch.object(app,'work',synchronous),patch.object(sorter,'scan',local_scan), \
+                patch.object(sorter.messagebox,'askyesno',return_value=False) as confirm:
+            app.preview(True)
+            app.poll()
+            confirm.assert_called_once()
+            self.assertFalse(root.exists())
+            row,=app.rows
+            self.assertTrue(row.checked)
+            self.assertEqual(row.pipeline,'Event')
+            confirm.return_value=True
+            app.preview(True)
+            app.poll()
+            self.assertEqual(row.dst.read_bytes(),clip.read_bytes())
+            self.assertEqual(len(receipts.history(self.directory)),1)
+            app.preview(True)
+            app.poll()
+            self.assertFalse(app.rows)
+            self.assertEqual(confirm.call_count,2)
+
     def test_guided_start_preview_and_approval(self):
         app=self.app
         self.assertFalse(app.reviewing)

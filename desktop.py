@@ -24,7 +24,7 @@ BLUE='#88baff'
 AMBER='#ffbf79'
 ACTIVE='#173831'
 PAGES={
-    'Organize':'Choose folders, preview suggestions, then decide which files to copy or move.',
+    'Organize':'Choose sources. Organize my files prepares a verified copy plan for your approval.',
     'Storage':'Click a drive. Scroll to zoom, drag the background to pan or drag a node to arrange it.',
     'Duplicates':'Compare content across drives and adjust the current transfer.',
     'Archives':'Search local records, including drives that are offline.',
@@ -122,7 +122,7 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   02.10')
+        w.title('Library Sorter   /   03.00')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
@@ -146,7 +146,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    02.10',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    03.00',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))
@@ -233,22 +233,26 @@ class Workspace:
         self.action(f,'Add folder…',self.add)
         self.remove_button=self.action(f,'Remove from list',self.remove)
         self.remove_button.configure(state='disabled')
+        self.pipeline_button=self.action(f,'Set pipeline…',self.configure_pipeline)
         self.scope_button=self.action(f,'Choose subfolders…',self.pick_scope)
         f=row(host,2)
         self.sources=tk.Listbox(f,height=3,selectmode='extended',exportselection=False,
                                 font=('Segoe UI',-13),highlightthickness=1,relief='flat')
         self.sources.pack(side='left',expand=True,fill='both')
-        self.sources.bind('<<ListboxSelect>>',lambda _:self.remove_button.configure(
-            state='normal' if self.sources.curselection() else 'disabled'))
+        def selected(*_):
+            for button in (self.pipeline_button,self.remove_button):
+                button.configure(state='normal' if self.sources.curselection() else 'disabled')
+        self.sources.bind('<<ListboxSelect>>',selected)
         sb=ttk.Scrollbar(f,command=self.sources.yview)
         sb.pack(side='left',fill='y')
         self.sources.config(yscrollcommand=sb.set)
         self.listpaths()
         f=row(host,7)
-        self.preview_button=self.action(f,'Preview sort',self.preview,True)
+        self.auto_button=self.action(f,'Organize my files',lambda:self.preview(True),True)
+        self.preview_button=self.action(f,'Preview sort',self.preview)
         self.action(f,'Create Library folders…',self.make,side='right',margin=0)
         self.full=tk.BooleanVar(value=False)
-        ttk.Checkbutton(f,text='Include filed copies',variable=self.full).pack(side='left',padx=4)
+        ttk.Checkbutton(f,text='Include filed copies in preview',variable=self.full).pack(side='left',padx=4)
         self.guide=guide=ttk.Frame(host)
         self.prompt=label(guide,size=18,fg=TEXT,bold=True)
         self.prompt.pack(anchor='w',pady=(14,3))
@@ -272,7 +276,7 @@ class Workspace:
         self.filter=ttk.Entry(f,textvariable=self.query,width=22)
         self.filter.pack(side='right')
         label(f,'Search').pack(side='right',padx=6)
-        ttk.Combobox(f,textvariable=self.mode,values=['All','Ready','Review','Checked','Results'],
+        ttk.Combobox(f,textvariable=self.mode,values=['All','Ready','Review','Attention','Duplicate','Checked','Results'],
                      state='readonly',width=10).pack(side='right',padx=6)
         self.detailtext=tk.StringVar()
         self.count=tk.StringVar()
@@ -307,6 +311,7 @@ class Workspace:
     def organize_state(self,checked):
         active=bool(self.rows)
         count=len(self.paths)
+        self.auto_button.configure(state='normal' if count else 'disabled')
         self.scope_button.configure(state='normal' if count else 'disabled')
         self.source_title.configure(text=f'Source folders   /   {count}')
         self.preview_button.configure(state='normal' if count else 'disabled',
@@ -332,8 +337,8 @@ class Workspace:
                 title='No eligible files in this preview'
                 hint='Check skipped folders and offline drives, or include filed copies and preview again. Open reports for scan details.'
             else:
-                title='Ready to preview'
-                hint='Preview sort shows suggested destinations. It won’t copy, move or delete files. Remove any folders you want to leave out.'
+                title='Ready to organize'
+                hint='Organize my files checks matches and asks before copying. Select a source and choose Set pipeline to keep an event together. Preview sort is manual.'
             self.prompt.configure(text=title)
             self.guidance.configure(text=hint)
 

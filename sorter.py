@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
-import dependency_map
+import dependency_map, pipelines
 import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
@@ -118,10 +118,14 @@ class Row:
     checked:bool=False
     result:str=''
     volume:str=''
+    rule_match:bool=False
+    event:Path|None=None
+    pipeline:str=''
+    hold:str=''
     @property
     def dst(self): return self.root/self.folder/self.src.name
     @property
-    def status(self): return self.result or ('Ready' if self.folder else 'Review')
+    def status(self): return self.result or self.hold or ('Ready' if self.folder else 'Review')
 
 def folder_id(p):
     ensure(p)
@@ -351,14 +355,15 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
                         elif include_files and (f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA):
                             sig=stamp(f)
                             match=index.lookup(f,sig,suggestion,existing_signature) if index else suggestion(f,sig)
+                            names=()
                             if match is not None and rules:
-                                folder,why,_=filing_rules.decide(f,sig,match,rules,sys.modules[__name__])
+                                folder,why,names=filing_rules.decide(f,sig,match,rules,sys.modules[__name__])
                                 if folder is None:
                                     notes.append(str(f)+' | excluded by '+why)
                                     continue
                                 match=folder,why
                             if match is not None:
-                                rows.append(Row(f,root,sig,*match,volume=uid))
+                                rows.append(Row(f,root,sig,*match,volume=uid,rule_match=bool(names)))
                     except (ValueError,OSError) as e:
                         if coverage is not None: coverage.pop((uid,p),None)
                         notes.append(str(f)+' | '+str(e))
@@ -373,7 +378,9 @@ def rename_new(a,b):
 
 def apply(row,move=False,journal=None,sha=None,meter=None):
     if isinstance(row,ProjectFile) and move: raise ValueError('Cannot move individual project assets')
-    if not isinstance(row,ProjectFile) and row.folder not in DIRS: raise ValueError('Invalid destination')
+    if not isinstance(row,ProjectFile):
+        if row.hold or (row.folder not in DIRS and not pipelines.valid_event(row)):
+            raise ValueError('Invalid destination or held file')
     a,b=row.src,row.dst
     ensure(a.parent)
     if stamp(a)!=row.sig: raise ValueError('Source changed - rescan')
@@ -490,13 +497,16 @@ class App(desktop.Workspace):
     def listpaths(self):
         self.sources.delete(0,'end')
         self.remove_button.configure(state='disabled')
+        self.pipeline_button.configure(state='disabled')
         mounts=volumes.online()
         scope=selection.Scope.load(logdir())
+        modes=pipelines.load(logdir())
         for uid,rel in self.paths:
             root=mounts.get(uid)
             label=str(root/rel) if root else f'Offline [{uid[-8:]}]   {rel}'
             prefix={'on':'','partial':'[Mixed]  ','off':'[Skipped]  '}[scope.state(uid,Path(rel))]
-            self.sources.insert('end',prefix+label)
+            mode=modes.get((uid,Path(rel)),pipelines.WEEKLY)
+            self.sources.insert('end',f'{mode}   /   '+prefix+label)
         self.rows=[]
         self.previewed=False
         if hasattr(self,'storage_body'): desktop.clear(self.storage_body)
@@ -520,6 +530,28 @@ class App(desktop.Workspace):
         for i in reversed(selected): self.paths.pop(i)
         weekly.save(logdir(),self.paths)
         self.listpaths()
+    def configure_pipeline(self):
+        choices=[self.paths[i] for i in self.sources.curselection()]
+        if not choices: return
+        box=tk.Toplevel(self.w)
+        box.title('Choose how to organize')
+        box.transient(self.w)
+        box.grab_set()
+        box.bind('<Escape>',lambda _:box.destroy())
+        ttk.Label(box,text=f'Apply to {len(choices)} selected source folders',font=('Segoe UI',-17,'bold')).pack(anchor='w',padx=18,pady=12)
+        def choose(mode):
+            pipelines.save(logdir(),choices,mode)
+            box.destroy()
+            self.listpaths()
+            self.status.set(f'{mode} saved. Organize my files will use these choices.')
+        for mode,description in [
+            (pipelines.WEEKLY,'Use your rules and the usual document and media folders.'),
+            (pipelines.EVENT,'Use the selected folder name as the event. Keep camera subfolders under Photos, Video or Audio.'),
+            (pipelines.REVIEW,'Leave these files unchecked for manual assignment.')]:
+            ttk.Button(box,text=mode,command=lambda m=mode:choose(m)).pack(anchor='w',padx=18)
+            ttk.Label(box,text=description,wraplength=440).pack(anchor='w',padx=18,pady=(3,13))
+        ttk.Label(box,text='Saving clears this preview. No files change.').pack(anchor='w',padx=18,pady=10)
+
     def pick_scope(self):
         if not self.paths: return messagebox.showinfo('Sources','Add a folder first.')
         selection.FolderPicker(self.w,self.paths,logdir(),selectable_children,self.listpaths)
@@ -551,7 +583,7 @@ class App(desktop.Workspace):
         self.busy=True; self.status.set('Working…'); self.indicator.pack(side='right'); self.indicator.start(14)
         def worker():
             try: self.events.put((event,fn()))
-            except duplicates.Cancelled: self.events.put(('done','Scan cancelled. Checks unchanged.'))
+            except duplicates.Cancelled: self.events.put(('done','Organization cancelled. No files transferred.' if event=='organized' else 'Scan cancelled. Checks unchanged.'))
             except Exception as ex: self.events.put(('error',str(ex)))
         threading.Thread(target=worker).start()
     def poll(self):
@@ -564,6 +596,7 @@ class App(desktop.Workspace):
             self.transfer_window=None
             self.dashboard_button.configure(text='Refresh storage',command=lambda:None if self.busy else self.storage_overview())
             self.duplicate_button.configure(text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
+            self.auto_button.configure(text='Organize my files',command=lambda:None if self.busy else self.preview(True))
             self.indicator.stop()
             self.indicator.pack_forget()
             self.busy=False
@@ -581,6 +614,8 @@ class App(desktop.Workspace):
                     self.w.wait_window(viewer.box)
                 if plan is not None:
                     self.confirm_project(src,parent,plan)
+            if k=='organized' and any(r.checked for r in self.rows):
+                self.run(False,summary=msg)
             if k=='error': messagebox.showerror('Operation stopped',msg)
         self.w.after(120,self.poll)
     def progress(self,msg): self.events.put(('progress',msg))
@@ -588,29 +623,43 @@ class App(desktop.Workspace):
         if not all(r.parent.is_dir() for r in ROOTS): return messagebox.showerror('Drive missing','Connect both C: and D: first.')
         if messagebox.askyesno('Create folders?',f'Confirm D: is your archive drive. Create or check {len(DIRS)} folders per drive in C:\\Library and D:\\Library? No files will be sorted.'):
             self.work(lambda:setup(ROOTS))
-    def preview(self):
+    def preview(self,automatic=False):
         if not self.paths: return messagebox.showinfo('Sources','Add a folder to scan.')
         self.mode.set('All'); self.query.set('')
         self.dupe_empty('Compare the current preview to find identical files.')
         self.listpaths()
-        full=self.full.get()
+        full=False if automatic else self.full.get()
+        paths=list(self.paths)
+        cancel=None
+        if automatic:
+            self.stop_scan.clear()
+            cancel=self.stop_scan
+            self.auto_button.configure(text='Cancel scan',command=cancel.set)
         def task():
             with weekly.Index(logdir(),full) as index:
                 pairs=[(volumes.resolve(uid,rel,index.mounts),index.mounts[uid]/'Library')
-                       for uid,rel in self.paths if uid in index.mounts]
-                offline=len(self.paths)-len(pairs)
-                rows,notes=scan(pairs,self.progress,index,selection.Scope.load(logdir()))
-                for uid,rel in self.paths:
+                       for uid,rel in paths if uid in index.mounts]
+                offline=len(paths)-len(pairs)
+                rows,notes=scan(pairs,self.progress,index,selection.Scope.load(logdir()),cancel=cancel)
+                for uid,rel in paths:
                     if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
             storage.capacities(logdir(),index.mounts,int(time.time()),notes)
+            if automatic:
+                config=pipelines.sources(paths,index.mounts,pipelines.load(logdir()))
+                pipelines.prepare(rows,config,logdir(),index.mounts,sys.modules[__name__],notes,self.progress,cancel)
+            with newlog('organize' if automatic else 'preview') as out:
+                record(out,preset=index.preset,automatic=automatic,filed=index.filed,offline=offline)
+                for n in notes: record(out,excluded=n)
+                for r in rows:
+                    record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason,
+                           pipeline=r.pipeline,checked=r.checked,status=r.status)
+            duplicates.checkpoint(cancel)
             self.rows=rows
             self.previewed=True
-            with newlog('preview') as out:
-                record(out,preset=index.preset)
-                for n in notes: record(out,excluded=n)
-                for r in rows: record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason)
+            if automatic:
+                return pipelines.summary(rows,index.filed,offline,notes)
             return f'{index.preset} · {index.new} new, {index.changed} changed, {index.cached} cached, {index.filed} already filed, {offline} offline sources. {len(notes)} notes in Reports.'
-        self.work(task)
+        self.work(task,'organized' if automatic else 'done')
     def show(self,*_):
         if self.busy: return
         self.detailtext.set('Click the first column to check a file. Select its name to see the full path.')
@@ -619,6 +668,8 @@ class App(desktop.Workspace):
         for i,r in enumerate(self.rows):
             if mode=='Checked' and not r.checked: continue
             if mode=='Results' and not r.result: continue
+            if mode=='Attention' and r.status not in ('Review','Conflict','Unchecked'): continue
+            if mode=='Duplicate' and r.status!='Duplicate': continue
             if mode in ('Ready','Review') and r.status!=mode: continue
             if query and query not in (str(r.src)+' '+r.folder+' '+r.reason).casefold(): continue
             self.tree.insert('','end',iid=str(i),values=self.values(r),tags=self.tags(r))
@@ -645,6 +696,9 @@ class App(desktop.Workspace):
         sel=self.tree.selection()
         if self.busy or not sel: return
         r=self.rows[int(sel[0])]
+        if r.hold:
+            self.detailtext.set(str(r.src)+'\n'+r.reason)
+            return
         self.detailtext.set(str(r.src)+'\n'+(str(r.dst) if r.folder else r.reason))
     def toggle(self,e):
         if self.busy: return
@@ -663,7 +717,7 @@ class App(desktop.Workspace):
             if r.status=='Ready': r.checked=value
         self.show()
     def assign(self):
-        chosen=[self.rows[int(i)] for i in self.tree.selection() if not self.rows[int(i)].result]
+        chosen=[self.rows[int(i)] for i in self.tree.selection() if not self.rows[int(i)].result and not self.rows[int(i)].hold]
         if not chosen: return messagebox.showinfo('Select rows','Select one or more file names. Use Ctrl or Shift to select a group.')
         box=tk.Toplevel(self.w); box.title('Choose destination'); box.transient(self.w)
         ttk.Label(box,text=f'{len(chosen)} selected. Each stays on its original drive.').pack(padx=16,pady=12)
@@ -673,15 +727,25 @@ class App(desktop.Workspace):
             for r in chosen: r.folder=cb.get(); r.reason='Manual selection'; r.checked=True
             box.destroy(); self.mode.set('Checked')
         ttk.Button(box,text='Assign and check',command=accept).pack(pady=14); box.grab_set()
-    def run(self,move):
+    def run(self,move,summary=None):
         batch=[r for r in self.rows if r.checked and r.status=='Ready']
         if not batch: return messagebox.showinfo('No checked files','Check at least one suggested or manually assigned document first.')
         if move and any(r.src.suffix.lower()[1:] in creative.MEDIA for r in batch):
             if not messagebox.askyesno('Standalone media only','Moving linked assets can break projects. Have you verified every selected media file is independent?',default='no'): return
-        self.query.set(''); self.mode.set('Checked')
+        self.query.set(''); self.mode.set('All' if summary else 'Checked')
         action='MOVE' if move else 'COPY'
         note='Original paths will disappear. Links may break. Confirm you have a backup. Undo uses a saved receipt.' if move else 'Originals stay in place. Copies use additional space. No automatic cleanup.'
-        if not messagebox.askyesno(action+' checked files?',f'{action} all {len(batch)} checked files on their current drives?\n\n{note}\n\nExisting names are skipped. Close open files first.',default='no'): return
+        intro=''
+        if summary:
+            size=duplicates.size_text(sum(r.sig[2] for r in batch))
+            destinations=sorted({str(r.dst.parent) for r in batch})
+            locations='\n'.join(destinations[:4])
+            if len(destinations)>4:
+                locations+=f'\n…and {len(destinations)-4} more destinations'
+            intro=(f'{summary}\n\n{locations}\n\nCopy and verify {size} on the source drives?'
+                   '\nChoose No to inspect or change the plan.\n\n')
+        question=intro or f'{action} all {len(batch)} checked files on their current drives?\n\n'
+        if not messagebox.askyesno(action+' checked files?',question+note+'\n\nExisting names are skipped. Close open files first.',default='no'): return
         self.mode.set('All')
         def task():
             ok=0

@@ -1,8 +1,36 @@
 # Library Sorter
 
-A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Preview suggestions, correct uncertain matches, then copy or move only the files you check. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
+A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
+
+## 03.00 · Automatic organization pipelines
+
+**Organize → Organize my files** scans your saved sources and prepares a checked batch. It shows a summary with destination folders and the size to copy. Choose **Yes** to copy and verify, or **No** to keep the plan open for inspection. The automatic action leaves originals in place. Moving files remains a separate, explicitly confirmed action. There is no background schedule.
+
+Choose one or more source rows and click **Set pipeline**. Choices are stored by drive identity and relative source path, including after removing and re-adding a source. When sources overlap, the deepest configured source wins.
+
+| Pipeline | What gets checked |
+| --- | --- |
+| Weekly (default) | Eligible documents and standalone media with a destination from your active preset or the built-in classifier. |
+| Event | Photos, videos and audio grouped under the selected event folder name. Existing subfolders and original filenames are preserved. Explicit filing rules take priority. |
+| Review | Nothing. Use Assign selected to choose a destination manually. |
+
+For example, add **LA COMIC CON** itself as a source and set it to **Event**. A clip at `LA COMIC CON/R50/clip.mp4` goes to `Library/05_Media/10_Original Imports/Camera/LA COMIC CON/Video/R50/clip.mp4` on that drive. This release uses folder context and file types. It does not read capture timestamps, rename clips or group phone imports by month.
+
+### What stays out of the batch
+
+- Protected project trees, companion pairs and excluded folders stay outside the plan. This includes protected DCIM and Footage directories. Use the project workflow for linked assets. Review scan notes under **Open reports**.
+- **Attention** filters the list to ambiguous or sensitive items, destination conflicts and failed checks. **Duplicate** shows duplicate holds. Resolve conflicts at the source and rerun. Existing destination files are never overwritten.
+- Duplicate comparison covers eligible ready candidates and reachable destinations in transfer receipts. Equal-size candidates are compared by SHA-256. Recorded copies take priority, otherwise one candidate per group is preferred by path. Other originals stay put. This is not a whole-drive search. Disconnected archive content cannot be verified.
+- Previously filed copies with unchanged recorded signatures are skipped, even after changing pipelines. **Preview sort** is the manual workflow. It leaves files unchecked and ignores pipeline assignments. Use **Include filed copies in preview** to revisit old copies.
+
+### Windows acceptance test
+
+1. Extract the archive and run **Test.cmd**. Check the report, including the live window test.
+2. Make a disposable local folder named **LA COMIC CON** outside the app. Put a short clip in **R50** and a byte-identical copy with a different name in **Phone**. Add one different photo and an unknown text file. Use standalone files without project markers.
+3. In **Start.cmd**, remove other sources from the list for this test. Add the event folder, select it and choose **Set pipeline → Event**. Use the built-in preset. Click **Organize my files**. Expect two checked files, one duplicate and one review item on a clean library. Choose **No** and confirm no copies were created.
+4. Inspect the paths, then **Copy & verify**. Confirm originals and copies, run again and check that no second copy is proposed. Use **Recovery** to inspect and undo the test receipt. Unchanged copies are retained in recovery storage. Confirm the original paths and rerun the plan.
 
 ## 02.10 · Guided desktop and audit
 
@@ -218,7 +246,7 @@ These are examples to enter yourself. Conditions combine with AND. Extension lis
 
 **Suggest folder** chooses an existing Library layout entry on the file's original volume. A folder need not exist on disk yet. **Review** leaves the destination blank for manual assignment. **Exclude** omits the file from both sorting previews and names the rule in the preview report. It does not hide files from independent duplicate scans, the dashboard, archive indexing or whole-folder transfers.
 
-Custom rules run after the built-in suggestion cache. They cannot enable unsupported extensions, bypass scan exclusions, extract protected project assets or automatically check files. Empty files and sensitive matches cannot be routed by a custom suggestion. Already filed copies stay hidden in weekly preview unless you select **Include filed copies**.
+Custom rules run after the built-in suggestion cache. They cannot enable unsupported extensions, bypass scan exclusions, extract protected project assets or automatically check files in the manual preview. Organize my files can preselect safe rule matches. Empty files and sensitive matches cannot be routed by a custom suggestion. Already filed copies stay hidden in weekly preview unless you select **Include filed copies in preview**.
 
 ## 01.09 · Offline archive search
 
@@ -333,7 +361,7 @@ Select folders once with **Add folder** and **Remove**. The list persists, inclu
 | A copy was undone, changed, deleted or is unavailable | Show the source again if accessible |
 | A selected volume is absent or ambiguous | Keep the selection and skip it. Never substitute a disk at its old letter. |
 
-Use **Include filed copies** to include filed copies and bypass classification reuse. Neither preview hashes file contents. Edits that preserve every checked metadata field can go unnoticed. Transfers and undo still check SHA-256. When an older copy predates the index, review it once. A same-name identical destination is recorded on the next copy attempt without rewriting it or making it eligible for undo.
+Use **Include filed copies in preview** to include filed copies and bypass classification reuse. Neither preview hashes file contents. Edits that preserve every checked metadata field can go unnoticed. Transfers and undo still check SHA-256. When an older copy predates the index, review it once. A same-name identical destination is recorded on the next copy attempt without rewriting it or making it eligible for undo.
 
 ## Volume identification
 

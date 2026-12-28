@@ -71,7 +71,7 @@ def verify(file, signature):
         raise ValueError('File or volume changed during comparison')
 
 
-def compare(files, signature, digest, notes, progress=lambda msg:None, cancel=None):
+def compare(files, signature, digest, notes, progress=lambda msg:None, cancel=None, *, failed=None):
     sizes=defaultdict(list)
     seen=set()
     for f in files:
@@ -98,6 +98,7 @@ def compare(files, signature, digest, notes, progress=lambda msg:None, cancel=No
                 verify(f,signature)
                 matches[sha].append(f)
             except (OSError,ValueError) as ex:
+                if failed is not None: failed.add(f.path)
                 notes.append(f'{f.path} | {ex}')
         for sha,items in matches.items():
             if len(items)>1: groups.append(Group(sha,tuple(items)))
@@ -108,7 +109,9 @@ def compare(files, signature, digest, notes, progress=lambda msg:None, cancel=No
         for f in group.files:
             checkpoint(cancel)
             try: verify(f,signature)
-            except (OSError,ValueError) as ex: notes.append(f'{f.path} | {ex}')
+            except (OSError,ValueError) as ex:
+                if failed is not None: failed.add(f.path)
+                notes.append(f'{f.path} | {ex}')
             else: current.append(f)
         if len(current)>1: confirmed.append(Group(group.sha256,tuple(current)))
     return sorted(confirmed,key=lambda g:(-g.excess,g.sha256))

@@ -7,10 +7,18 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-02.10 DESKTOP
+03.00 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+ORGANIZE MY FILES
+Use disposable files first. Remove unwanted sources from the list. Select a
+source and click Set pipeline. Weekly uses normal filing suggestions. Event
+groups photos, video and audio under the source folder name. Review keeps
+files unchecked. Choose Organize my files. Yes copies and verifies the batch.
+No leaves it open for review. See README.md for the LA COMIC CON test.
+Preview sort is manual and does not use the automatic pipelines.
 
 TEST BEFORE FILING
 Double-click Test.cmd to run the automated checks with disposable files.
