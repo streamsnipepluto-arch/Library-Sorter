@@ -79,6 +79,47 @@ class Desktop(unittest.TestCase):
         app.media_view.set(False)
         self.assertEqual(app.values(one)[3],str(one.dst.parent))
 
+    def test_discovery_wizard_select_one_and_save(self):
+        import discovery, destinations, volumes, weekly
+        app=self.app
+        src=self.directory/'Downloads'
+        src.mkdir()
+        root=self.directory/'Personal'
+        for name in ('Photos','Pictures'):
+            (root/name).mkdir(parents=True)
+        choice=volumes.key(src)
+        app.paths=[choice]
+        weekly.save(self.directory,app.paths)
+        buttons={}
+        window=Fake()
+        tree=Fake()
+        tree.exists.return_value=False
+        refresh=MagicMock()
+        def button(*args,**kwargs):
+            buttons[kwargs['text']]=kwargs['command']
+            return Fake(*args,**kwargs)
+        def immediate(target,daemon):
+            return MagicMock(start=target)
+        with patch.object(tk,'Toplevel',return_value=window),patch.object(ttk,'Treeview',return_value=tree), \
+                patch.object(ttk,'Button',button),patch.object(discovery.threading,'Thread',immediate), \
+                patch.object(discovery.filedialog,'askdirectory',return_value=str(root)):
+            discovery.wizard(self.w,app,choice,refresh)
+            buttons['Choose search folder…']()
+            window.after.call_args.args[1]()
+            self.assertEqual(tree.insert.call_count,2)
+            self.assertFalse(destinations.read(self.directory))
+            toggle=next(c.args[1] for c in tree.bind.call_args_list if c.args[0]=='<space>')
+            tree.exists.return_value=True
+            for index in ('0','1'):
+                tree.focus.return_value=index
+                toggle(None)
+            self.assertFalse(destinations.read(self.directory))
+            buttons['Save selected (0)']()
+            saved,=destinations.read(self.directory)
+            self.assertEqual(saved.path(src),root/'Pictures')
+            refresh.assert_called_once()
+            self.w.grab_set.assert_called_once()
+
     def test_destination_editor(self):
         import destinations, volumes
         app=self.app

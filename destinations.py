@@ -68,7 +68,7 @@ def check_folder(path,fs):
     return str(fs.folder_id(path)[1])
 
 
-def save(directory,choice,kind,phrase,path,fs):
+def make_link(choice,kind,phrase,path,fs):
     uid,source=choice
     source=str(Path(source))
     key=words(phrase) if kind==PHRASE else ''
@@ -80,12 +80,22 @@ def save(directory,choice,kind,phrase,path,fs):
         raise ValueError('The destination cannot contain or equal its source.')
     identity=check_folder(path,fs)
     target=str(path.relative_to(path.anchor))
+    return Link(uid,source,kind,key,target,identity)
+
+
+def put(db,link,replace=False):
+    for item in db.execute('SELECT rel FROM sources WHERE uid=?',(link.uid,)):
+        if Path(item[0]).is_relative_to(Path(link.target)):
+            raise ValueError('The destination contains a configured source. Choose a separate folder.')
+    verb='INSERT OR REPLACE' if replace else 'INSERT'
+    db.execute(verb+' INTO destinations VALUES(?,?,?,?,?,?)',
+               (link.uid,link.source,link.kind,link.phrase,link.target,link.identity))
+
+
+def save(directory,choice,kind,phrase,path,fs):
+    link=make_link(choice,kind,phrase,path,fs)
     with closing(receipts.connect(directory)) as db,db:
-        for item in db.execute('SELECT rel FROM sources WHERE uid=?',(uid,)):
-            if Path(item[0]).is_relative_to(Path(target)):
-                raise ValueError('The destination contains a configured source. Choose a separate folder.')
-        db.execute('INSERT OR REPLACE INTO destinations VALUES(?,?,?,?,?,?)',
-                   (uid,source,kind,key,target,identity))
+        put(db,link,replace=True)
 
 
 def remove(directory,link):
@@ -267,6 +277,11 @@ def editor(app):
     ttk.Button(controls,text='Choose folder…',command=add,state='normal' if mount else 'disabled').pack(side='left')
     ttk.Label(body,text='Choosing a folder saves or replaces that match and clears the preview. Removing a match leaves files in place.',
               wraplength=680).pack(anchor='w',pady=10)
+    def discover():
+        import discovery
+        discovery.wizard(box,app,choice,refresh)
+    ttk.Button(body,text='Discover folders…',style='Accent.TButton',command=discover,
+               state='normal' if mount else 'disabled').pack(side='left',padx=(0,8))
     ttk.Button(body,text='Remove selected match',command=forget).pack(side='left')
     ttk.Button(body,text='Done',command=box.destroy).pack(side='right')
     refresh()

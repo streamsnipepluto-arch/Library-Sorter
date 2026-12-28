@@ -4,6 +4,32 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
+## 03.08 · Discover existing folders
+
+Use the setup wizard to find destinations for **one source at a time**. Start by setting its pipeline. The source is where new files arrive. The search folder is where you already keep organized work.
+
+1. Select an incoming source such as Downloads in **Organize**. Choose **My folders → Discover folders → Choose search folder**.
+2. Select an existing parent folder on the same drive. For example, choose your personal library to look for folders such as Photography, Berserk Studios and CS 140.
+3. Review the reason and full path for each suggestion. All start unchecked. Click a row or press Space to toggle it. Choosing another location for the same match replaces that selection. **Cancel** discards the draft.
+4. Click **Save selected** to add the checked matches together. Existing matches are omitted and never replaced by discovery. Saving clears the current preview and excludes saved destination trees from subsequent organization scans. It never moves, copies or renames files.
+5. Choose **Done → Organize my files**. Choose **No** to inspect **My folders**, **Attention** and the complete **Checked** list. A separate approval runs the weekly plan. To remove a mapping, select it in My folders and choose **Remove selected match**.
+
+| Source pipeline | Example found | Suggested match |
+| --- | --- | --- |
+| Weekly or Cleanup | 01_Photography | Photos |
+| Weekly or Cleanup | CS_140 | Filename phrase matching CS140 or CS 140 |
+| Weekly or Cleanup | Berserk Studios | Filename phrase matching those words |
+| Weekly or Cleanup | Favorites containing four JPEGs and one text file | Photos, based on extensions |
+| Cleanup | 12_Archives | Archives |
+| Event or Event inbox | Camera Imports | Event imports, retaining the shoot and date layout |
+| Phone | iPhone Imports | Phone imports, retaining the month layout |
+
+**How suggestions work.** The wizard uses local directory names, file extensions and filesystem attributes. It does not read media or document contents. Recognized folder names, supported course codes and a small set of business and development phrases take priority. In an otherwise unrecognized named folder, at least three files and 80% of the counted files must point to one type. Review sources have no automatic routing. Use **Choose folder** in My folders for other names.
+
+**Limits.** Search a folder below the drive root. The search visits up to 1,000 folders, five levels below the selected folder and 30,000 entries. Choose a smaller branch if it reaches a limit. Protected paths, detected projects and linked directories are excluded. A destination cannot contain or equal a configured source. The wizard checks folder identities and settings again before saving. If a folder was replaced or another session saved the same match, the batch is rejected. Scan again.
+
+**Desktop check.** Create empty Photos and Pictures folders inside a disposable search folder. Select a different disposable Weekly source with a sample JPEG. Choose Photos and then Pictures. Verify only Pictures is checked. Cancel and confirm no mapping appeared. Repeat, save, then review the proposed JPEG destination before approving a copy.
+
 ## 03.07 · My folders
 
 Use the folders you already have. Library Sorter does not guess your business, school or project paths. Each match belongs to one source on one volume. Start with **Copy** and a few disposable files.

@@ -7,10 +7,17 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.07 DESKTOP
+03.08 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+FIND EXISTING FOLDERS
+Choose one incoming source and set its pipeline. Open My folders >
+Discover folders > Choose search folder. Select the parent of your
+organized folders on that drive. Check only the suggestions you want.
+Save selected adds those matches without transferring files. Existing
+matches are preserved. Choose Done, then Organize my files to review.
 
 MY FOLDERS
 Select one source in Organize and click My folders. Pick a file type or
