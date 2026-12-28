@@ -7,16 +7,23 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.01 DESKTOP
+03.02 DESKTOP
 Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
 Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
+
+EVENT IMPORTS
+For one shoot, select its folder and choose Set pipeline > Event.
+For several shoots, choose Event inbox on the parent folder. Each named
+child folder becomes an event. Click Organize my files and choose No to
+inspect the plan. Dates follow the camera's local calendar. Check files
+without a reliable date individually to file them in Undated.
 
 MEDIA DETAILS
 Choose Preview sort and turn on Media details above the results.
 Search by camera or date. Select Date review to find estimates, missing
 offsets and other uncertain dates. Click a file to see the date source.
-These details leave routing and filenames unchanged.
+Event routing uses original capture dates. Filenames stay unchanged.
 
 ORGANIZE MY FILES
 Use disposable files first. Remove unwanted sources from the list. Select a

@@ -1,6 +1,7 @@
 """Weekly organization policy. Prepare a batch without modifying source files."""
 from collections import defaultdict
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 import re
 
@@ -11,8 +12,9 @@ import volumes
 
 WEEKLY='Weekly'
 EVENT='Event'
+INBOX='Event inbox'
 REVIEW='Review'
-MODES=(WEEKLY,EVENT,REVIEW)
+MODES=(WEEKLY,EVENT,INBOX,REVIEW)
 EVENT_ROOT='05_Media/10_Original Imports/Camera'
 TYPES={'05_Media/01_Photography':'Photos','05_Media/02_Videography':'Video',
        '05_Media/05_Audio':'Audio'}
@@ -35,12 +37,45 @@ def save(directory,choices,mode):
                        [(uid,str(Path(rel)),mode) for uid,rel in choices])
 
 
-def event_folder(src,top):
+GENERIC=frozenset(('day card cam camera sd roll take folder new import imports '
+                   'raw photo photos pictures video videos audio clips media downloads unsorted '
+                   'originals dcim iphone phone canon eos dji osmo action pocket gopro r '
+                   'apple nikon sony lumix storage memory pro max mini edit exports').split())
+
+
+def event_root(src,top,mode):
+    if mode==EVENT:
+        return top
+    # Only the immediate child can name an event. Never promote a camera or
+    # card nested below it when the event name is unclear.
+    folders=src.parent.relative_to(top).parts
+    if not folders:
+        return None
+    name=folders[0]
+    tokens=re.findall(r'[^\W\d_]+',name.casefold())
+    if not tokens or all(word in GENERIC for word in tokens):
+        return None
+    return top/name
+
+
+def shooting_day(media):
+    if not media or media.status not in ('Capture','Local time'):
+        return 'Undated'
+    try:
+        # Preserve the calendar day recorded by the camera, including around midnight.
+        if not re.match(r'^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}',media.date):
+            return 'Undated'
+        return datetime.fromisoformat(media.date).date().isoformat()
+    except (ValueError,TypeError):
+        return 'Undated'
+
+
+def event_folder(src,top,capture=None):
     """Generate only paths derivable from an actual source under the event."""
     media=creative.MEDIA.get(src.suffix.lower()[1:])
     if media not in TYPES or not top.name or not src.is_relative_to(top):
         return ''
-    parts=(top.name,TYPES[media],*src.parent.relative_to(top).parts)
+    parts=(top.name,shooting_day(capture),TYPES[media],*src.parent.relative_to(top).parts)
     for part in parts:
         if (not part or part.startswith('.') or part.endswith((' ','.'))
                 or re.search(r'[<>:"/\\|?*\x00-\x1f]',part)
@@ -52,7 +87,7 @@ def event_folder(src,top):
 
 def valid_event(row):
     return (row.event is not None and bool(row.folder)
-            and row.folder==event_folder(row.src,row.event))
+            and row.folder==event_folder(row.src,row.event,row.media))
 
 
 def sources(paths,mounts,settings):
@@ -78,10 +113,21 @@ def route(row,configured,fs):
     elif fs.classify(str(row.src.with_suffix('')))[1].startswith('Sensitive document'):
         row.folder=''
         row.reason='Sensitive filename or folder · review manually'
-    elif not row.rule_match and mode==EVENT:
-        row.event=top
-        row.folder=event_folder(row.src,top)
-        row.reason='Event · '+top.name if row.folder else 'Event · review non-camera file or unsafe path'
+    elif not row.rule_match and mode in (EVENT,INBOX):
+        event=event_root(row.src,top,mode)
+        if event is None:
+            row.folder=''
+            row.reason='No clear event name · choose Event on the individual shoot folder'
+            return
+        row.folder=event_folder(row.src,event,row.media)
+        if not row.folder:
+            row.reason='Event · review non-camera file or unsafe path'
+            return
+        row.event=event
+        day=shooting_day(row.media)
+        row.reason=f'{event.name} · {day}'
+        if day=='Undated':
+            row.reason+=' · check manually to file without a date'
     elif row.folder not in fs.DIRS:
         row.folder=''
         row.reason='Unknown destination · review manually'
@@ -136,7 +182,11 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
         if path in ready:
             hold(ready[path],'Unchecked','Could not verify content. Refresh before filing.')
     for group in groups:
-        members=sorted(group.files,key=lambda f:(not f.recorded,str(f.path).casefold(),str(f.path)))
+        def priority(file):
+            row=ready.get(file.path)
+            uncertain=row and row.event is not None and shooting_day(row.media)=='Undated'
+            return not file.recorded,bool(uncertain),str(file.path).casefold(),str(file.path)
+        members=sorted(group.files,key=priority)
         for file in members[1:]:
             if file.path in ready:
                 hold(ready[file.path],'Duplicate','Same SHA-256 as '+str(members[0].path))
@@ -162,11 +212,28 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
             for row in batch:
                 hold(row,'Conflict','Different files would share this destination')
         else:
-            batch[0].checked=True
+            row=batch[0]
+            row.checked=not needs_date(row)
+
+
+def needs_date(row):
+    return row.event is not None and shooting_day(row.media)=='Undated'
+
+
+def event_summary(rows):
+    events={r.event for r in rows if r.event}
+    if not events:
+        return ''
+    days={(r.event,shooting_day(r.media)) for r in rows if r.event and not needs_date(r)}
+    missing=sum(needs_date(r) and r.status=='Ready' for r in rows)
+    event_label='event' if len(events)==1 else 'events'
+    day_label='shooting day' if len(days)==1 else 'shooting days'
+    return f'{len(events)} {event_label} · {len(days)} {day_label} · {missing} undated for review'
 
 
 def summary(rows,filed,offline,notes):
     ready=sum(r.checked for r in rows)
     same=sum(r.hold=='Duplicate' for r in rows)
+    events=event_summary(rows)
     return (f'{ready:,} checked · {len(rows)-ready-same:,} need attention · {same:,} duplicates skipped · '
-            f'{filed:,} filed · {offline} offline sources · {len(notes)} scan notes in Reports')
+            f'{filed:,} filed · {offline} offline sources · {len(notes)} scan notes in Reports'+('\n'+events if events else ''))

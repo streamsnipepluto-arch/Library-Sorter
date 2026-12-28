@@ -4,6 +4,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 182 folders on each drive.
 
+## 03.02 · Event recognition and shooting days
+
+For **one shoot**, add the named folder and select **Set pipeline → Event**. For **recurring imports**, add a parent folder such as Camera Imports and choose **Set pipeline → Event inbox** once. Place each named shoot directly inside it. Click **Organize my files**. Choose **No** to inspect destinations before approving any copies. The **Events** filter shows event rows, a count of shooting days across events and any undated files awaiting review.
+
+| Inside Camera Imports | Destination under Library/05_Media/10_Original Imports/Camera |
+| --- | --- |
+| LA COMIC CON/R50/Card 1/IMG_01.JPG | LA COMIC CON/2026-10-02/Photos/R50/Card 1/IMG_01.JPG |
+| LA COMIC CON/Phone/IMG_02.MOV | LA COMIC CON/2026-10-03/Video/Phone/IMG_02.MOV |
+| Studio session/DJI/clip.mp4 with only a movie header | Studio session/Undated/Video/DJI/clip.mp4, unchecked |
+| R50/loose.jpg or loose.jpg | Review manually |
+
+These dates illustrate what happens when the first two files contain original timestamps on consecutive days. Each recognized event keeps its nested folders. The recorded local calendar day is used even when the corresponding UTC date differs. An original timestamp without an offset still supplies a day. Verify camera clocks before importing. Late arrivals use the same date paths. Existing filed copies stay where they are.
+
+**Undated** covers absent, conflicting, invalid, unsupported, inaccessible and estimate-only timestamps. These files stay unchecked during automatic filing and bulk selection. Select **Attention** and check an eligible file individually to accept its Undated destination. Project exclusions, same-name conflict checks and existing duplicate safeguards still apply.
+
+The inbox uses the first folder below the source as the event name. It rejects loose files, numeric names and common camera or generic labels such as R50, DJI Pocket 3 and Day 1. This is a naming convention. Use **Event** directly for an unusual name. Use distinct names for unrelated events on the same drive to avoid grouping them together. Explicit rules and more specific source assignments retain precedence. The Weekly pipeline keeps its existing behavior.
+
 ## 03.01 · Media metadata
 
 Open **Organize → Preview sort** and turn on **Media details** above the results. Search for a camera name or a date such as `2026-12-01`. Select a row to see its path, proposed destination, date source and quality. Turn off **Media details** to return to the destination columns. Switching views and filtering preserves checks. With **Organize my files**, choose **No** at confirmation to inspect the plan first.
@@ -20,7 +37,7 @@ The **Date review** filter includes every media row without an unambiguous captu
 
 The [local reader](media_metadata.py) checks JPEG, PNG, WebP, classic TIFF and compatible raw files including DNG and CR2. Canon CR3 support covers recognized CMT1 and CMT2 blocks. HEIC, HEIF and AVIF support covers single-extent EXIF items stored at file offsets. MOV, MP4, M4V and M4A support includes selected QuickTime metadata keys and movie headers. WAV support covers Broadcast Wave origination fields. Proprietary layouts and compressed metadata can yield partial results. Maker and model are displayed when embedded. No additional installation is required.
 
-The reader prioritizes original dates over container timestamps and keeps the recorded offset. It does not infer camera identity from filenames, substitute filesystem dates, rename originals or change the 03.00 filing decisions. Unknown dates do not prevent ordinary filing. Project and companion exclusions still apply. Each metadata read has a 2 MiB and 8,192 read-request budget. Verification and duplicate checks can still read full files. Results are cached in local history by volume, relative path, signature and reader version. Local preview reports include the extracted fields. GPS and serial numbers are outside the selected fields.
+The reader prioritizes original dates over container timestamps and keeps the recorded offset. It does not infer camera identity from filenames, substitute filesystem dates, rename originals or change Weekly routing. Unknown dates do not prevent ordinary filing. Project and companion exclusions still apply. Each metadata read has a 2 MiB and 8,192 read-request budget. Verification and duplicate checks can still read full files. Results are cached in local history by volume, relative path, signature and reader version. Local preview reports include the extracted fields. GPS and serial numbers are outside the selected fields.
 
 **Camera check** — Put copies of one standalone phone photo, one camera photo and one camera clip in a disposable folder. Use distinct stems and keep paired originals together elsewhere. Compare the displayed date, offset and device with the original camera or editor. If a file is missing from the preview entirely, check the source selection, previous filing history and project exclusions in Reports.
 
@@ -34,9 +51,10 @@ Choose one or more source rows and click **Set pipeline**. Choices are stored by
 | --- | --- |
 | Weekly (default) | Eligible documents and standalone media with a destination from your active preset or the built-in classifier. |
 | Event | Photos, videos and audio grouped under the selected event folder name. Existing subfolders and original filenames are preserved. Explicit filing rules take priority. |
+| Event inbox | Each named immediate child is a separate shoot. Event files are grouped by local capture day. |
 | Review | Nothing. Use Assign selected to choose a destination manually. |
 
-For example, add **LA COMIC CON** itself as a source and set it to **Event**. A clip at `LA COMIC CON/R50/clip.mp4` goes to `Library/05_Media/10_Original Imports/Camera/LA COMIC CON/Video/R50/clip.mp4` on that drive. Event routing uses folder context and file types. Embedded timestamps are available for review in 03.01. Automatic renaming and monthly grouping are separate future steps.
+For example, add **LA COMIC CON** itself as a source and set it to **Event**. A clip at `LA COMIC CON/R50/clip.mp4` recorded on 2026-10-02 goes to `Library/05_Media/10_Original Imports/Camera/LA COMIC CON/2026-10-02/Video/R50/clip.mp4` on that drive. Automatic renaming and monthly grouping are separate future steps.
 
 ### What stays out of the batch
 
@@ -49,7 +67,7 @@ For example, add **LA COMIC CON** itself as a source and set it to **Event**. A 
 
 1. Extract the archive and run **Test.cmd**. Check the report, including the live window test.
 2. Make a disposable local folder named **LA COMIC CON** outside the app. Put a short clip in **R50** and a byte-identical copy with a different name in **Phone**. Add one different photo and an unknown text file. Use standalone files without project markers.
-3. In **Start.cmd**, remove other sources from the list for this test. Add the event folder, select it and choose **Set pipeline → Event**. Use the built-in preset. Click **Organize my files**. Expect two checked files, one duplicate and one review item on a clean library. Choose **No** and confirm no copies were created.
+3. In **Start.cmd**, remove other sources from the list for this test. Add the event folder, select it and choose **Set pipeline → Event**. Use the built-in preset. Click **Organize my files**. With original capture dates on the clip and photo, expect two checked files, one duplicate and one review item on a clean library. Estimate-only media stays unchecked. Choose **No** and confirm no copies were created.
 4. Inspect the paths, then **Copy & verify**. Confirm originals and copies, run again and check that no second copy is proposed. Use **Recovery** to inspect and undo the test receipt. Unchanged copies are retained in recovery storage. Confirm the original paths and rerun the plan.
 
 ## 02.10 · Guided desktop and audit

@@ -547,7 +547,8 @@ class App(desktop.Workspace):
             self.status.set(f'{mode} saved. Organize my files will use these choices.')
         for mode,description in [
             (pipelines.WEEKLY,'Use your rules and the usual document and media folders.'),
-            (pipelines.EVENT,'Use the selected folder name as the event. Keep camera subfolders under Photos, Video or Audio.'),
+            (pipelines.EVENT,'One shoot. Use the selected folder name and group by capture day. Undated files stay unchecked.'),
+            (pipelines.INBOX,'Multiple shoots. Each named folder directly inside this source becomes an event. Keep nested camera folders.'),
             (pipelines.REVIEW,'Leave these files unchecked for manual assignment.')]:
             ttk.Button(box,text=mode,command=lambda m=mode:choose(m)).pack(anchor='w',padx=18)
             ttk.Label(box,text=description,wraplength=440).pack(anchor='w',padx=18,pady=(3,13))
@@ -557,11 +558,14 @@ class App(desktop.Workspace):
         if not self.paths: return messagebox.showinfo('Sources','Add a folder first.')
         selection.FolderPicker(self.w,self.paths,logdir(),selectable_children,self.listpaths)
     def pick_batch(self):
-        batch=selection.Batch(self.rows)
+        batch=selection.Batch([r for r in self.rows if not pipelines.needs_date(r)])
+        if any(pipelines.needs_date(r) and r.status=='Ready' for r in self.rows):
+            messagebox.showinfo('Undated event files','Folder checks leave undated files unchanged. Check them individually in the main list.')
+            if not batch.files: return
         if not batch.files: return messagebox.showinfo('Transfer','Preview and assign destinations to files first.')
         def changed():
             self.query.set('')
-            self.mode.set('Checked' if batch.chosen else 'All')
+            self.mode.set('Checked' if any(r.checked for r in self.rows) else 'All')
         selection.TransferPicker(self.w,batch,changed)
     def storage_overview(self):
         if self.busy: return
@@ -655,7 +659,8 @@ class App(desktop.Workspace):
                 for n in notes: record(out,excluded=n)
                 for r in rows:
                     record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason,
-                           pipeline=r.pipeline,checked=r.checked,status=r.status,
+                           pipeline=r.pipeline,checked=r.checked,status=r.status,event=r.event,
+                           shooting_day=pipelines.shooting_day(r.media) if r.event else None,
                            media=vars(r.media) if r.media else None)
             duplicates.checkpoint(cancel)
             self.rows=rows
@@ -675,7 +680,9 @@ class App(desktop.Workspace):
         for i,r in enumerate(self.rows):
             if mode=='Checked' and not r.checked: continue
             if mode=='Results' and not r.result: continue
-            if mode=='Attention' and r.status not in ('Review','Conflict','Unchecked'): continue
+            if mode=='Attention' and r.status not in ('Review','Conflict','Unchecked') and not (
+                    r.status=='Ready' and pipelines.needs_date(r) and not r.checked): continue
+            if mode=='Events' and not r.event: continue
             if mode=='Date review' and (not r.media or r.media.status=='Capture'): continue
             if mode=='Duplicate' and r.status!='Duplicate': continue
             if mode in ('Ready','Review') and r.status!=mode: continue
@@ -685,6 +692,8 @@ class App(desktop.Workspace):
     def values(self,r):
         destination=str(r.dst.parent) if r.folder else 'Leave in place'
         detail=r.reason
+        if r.event and not self.media_view.get():
+            destination=str(Path(r.folder).relative_to(pipelines.EVENT_ROOT))
         if self.media_view.get():
             destination=(r.media.date or '—') if r.media else '—'
             detail=' · '.join(filter(None,(r.media.camera,r.media.status))) if r.media else '—'
@@ -704,7 +713,9 @@ class App(desktop.Workspace):
         checked=[r for r in self.rows if r.checked]
         self.organize_state(any(r.status=='Ready' for r in checked))
         sizes='     '.join(f'{drive.drive}  {sum(r.sig[2] for r in checked if r.root==drive)/1048576:,.1f} MiB' for drive in sorted({r.root for r in checked}))
-        if self.media_view.get():
+        if self.mode.get()=='Events':
+            sizes=pipelines.event_summary(self.rows)
+        elif self.media_view.get():
             media=[r.media for r in self.rows if r.media]
             dated=sum(m.status in ('Capture','Local time') for m in media)
             review=sum(m.status!='Capture' for m in media)
@@ -715,6 +726,8 @@ class App(desktop.Workspace):
         if self.busy or not sel: return
         r=self.rows[int(sel[0])]
         detail=str(r.src)+'\n'+(str(r.dst) if r.folder and not r.hold else r.reason)
+        if r.event and pipelines.needs_date(r) and not r.hold:
+            detail+='\nCheck individually to file in Undated.'
         if r.media:
             detail+='\n'+r.media.label
         self.detailtext.set(detail)
@@ -732,7 +745,7 @@ class App(desktop.Workspace):
     def mark(self,value):
         for i in (self.tree.get_children() if value else range(len(self.rows))):
             r=self.rows[int(i)]
-            if r.status=='Ready': r.checked=value
+            if r.status=='Ready' and not (value and pipelines.needs_date(r)): r.checked=value
         self.show()
     def assign(self):
         chosen=[self.rows[int(i)] for i in self.tree.selection() if not self.rows[int(i)].result and not self.rows[int(i)].hold]
@@ -742,7 +755,11 @@ class App(desktop.Workspace):
         cb=ttk.Combobox(box,state='readonly',values=DIRS,width=78); cb.pack(padx=16)
         def accept():
             if cb.get() not in DIRS: return
-            for r in chosen: r.folder=cb.get(); r.reason='Manual selection'; r.checked=True
+            for r in chosen:
+                r.folder=cb.get()
+                r.event=None
+                r.reason='Manual selection'
+                r.checked=True
             box.destroy(); self.mode.set('Checked')
         ttk.Button(box,text='Assign and check',command=accept).pack(pady=14); box.grab_set()
     def run(self,move,summary=None):

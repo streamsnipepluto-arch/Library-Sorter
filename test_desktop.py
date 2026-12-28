@@ -85,7 +85,8 @@ class Desktop(unittest.TestCase):
         src=self.directory/'LA COMIC CON'
         src.mkdir()
         clip=src/'clip.mov'
-        clip.write_bytes(b'footage')
+        from test_media_metadata import box,apple
+        clip.write_bytes(box(b'moov',apple(dict(creationdate='2026-10-02T23:56:00-0700'))))
         app.paths=[volumes.key(src)]
         pipelines.save(self.directory,app.paths,pipelines.EVENT)
         root=self.directory/'Library'
@@ -104,6 +105,10 @@ class Desktop(unittest.TestCase):
             row,=app.rows
             self.assertTrue(row.checked)
             self.assertEqual(row.pipeline,'Event')
+            self.assertIn('2026-10-02',row.folder)
+            app.mode.set('Events')
+            app.show()
+            self.assertIn('1 shooting day',app.count.get())
             self.assertIsNotNone(row.media)
             confirm.return_value=True
             app.preview(True)
@@ -114,6 +119,27 @@ class Desktop(unittest.TestCase):
             app.poll()
             self.assertFalse(app.rows)
             self.assertEqual(confirm.call_count,2)
+
+    def test_bulk_checks_skip_undated_event_rows(self):
+        import pipelines as pp
+        app=self.app
+        event=Path('LA COMIC CON')
+        clip=event/'unknown.mov'
+        undated=sorter.Row(clip,Path('Library'),(1,2,10,0),pp.event_folder(clip,event),'Unknown',event=event)
+        known=sorter.Row(Path('a.pdf'),Path('Library'),(1,3,10,0),'00_Inbox','Regular')
+        app.rows=[undated,known]
+        app.tree.get_children.return_value=('0','1')
+        app.mark(True)
+        self.assertFalse(undated.checked)
+        self.assertTrue(known.checked)
+        with patch.object(sorter.messagebox,'showinfo'),patch.object(sorter.selection,'TransferPicker') as picker:
+            app.pick_batch()
+            self.assertNotIn(clip,picker.call_args.args[1].files)
+        app.tree.selection.return_value=('0',)
+        app.toggle(MagicMock(keysym='space'))
+        self.assertTrue(undated.checked)
+        app.mark(False)
+        self.assertFalse(undated.checked)
 
     def test_guided_start_preview_and_approval(self):
         app=self.app
