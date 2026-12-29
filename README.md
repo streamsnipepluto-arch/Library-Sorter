@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.20 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.21 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.20 · Qt desktop
+## 04.00–04.21 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -35,6 +35,22 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.18 · Camera and SD card import | Detect mounted cards, align camera clocks and verify incremental copies to one or two volumes. |
 | 04.19 · Intelligent media catalog | Browse cached media offline, assign events and tags, and search across drives. |
 | 04.20 · Visual similarity and smart stacking | Compare possible bursts, resized images and alternate exports using cached photo thumbnails. |
+| 04.21 · Automated quality assessment | Inspect edge detail, directional softness and exposure estimates in each stack. |
+
+### Reviewing quality suggestions
+
+Open **Archives → Media catalog → Visual stacks**. The app analyzes grouped photo thumbnails locally, even while the source drive is offline. Your existing reference stays on the left. If a different frame has a clear technical advantage, **Show suggestion** displays it on the right and turns off the difference overlay. When the reference wins, it is already visible. The explanation compares the suggested photo with the next highest scoring eligible frame.
+
+| Reading | Interpretation |
+| --- | --- |
+| Sharpness, 0–100 | Relative edge definition on a grayscale preview up to 96 pixels long. Compare within a stack. Texture, noise, resizing and sharpening affect this estimate. |
+| Brightness, 0–255 | Mean preview brightness. Dark means below 45 and bright means above 210. A silhouette or high-key shot may be intentional. |
+| Near-white and near-black | Percentage of sampled pixels at 250 or higher and 5 or lower. Check the original histogram for clipping, including individual color channels. |
+| Possible motion blur | One axis has much softer edges than the other. Scene geometry can also cause this warning. |
+
+The ranking starts with edge definition and discounts extreme brightness, near-white or near-black pixels and directional softness. Rejected shots never qualify. The app withholds suggestions for insufficient evidence, severely soft or heavily clipped candidates and scores less than six points apart. Ratings and Picks still determine the reference independently of this ranking.
+
+Suggestions are temporary. They never set flags, adjust stars, select transfers or start cleanup. Inspect full-resolution originals before deciding which frames to keep. These estimates cannot establish exact focus, motion, sensor clipping or artistic merit.
 
 ### Comparing similar photos
 
@@ -210,7 +226,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.20
+### Reviewing a weekly plan in 04.21
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -237,7 +253,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.20
+### Finding tools in 04.21
 
 | Workspace | How to use it |
 |---|---|
