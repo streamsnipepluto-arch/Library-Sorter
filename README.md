@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.38 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.39 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.38 · Qt desktop
+## 04.00–04.39 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -53,6 +53,21 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.36 · Intelligent media cache manager | Review proxy storage across drives, protect active projects and reclaim verified generated files after explicit approval. |
 | 04.37 · Production archival & consolidation | Package a revision and its originals, verify it offline and restore a new working copy. |
 | 04.38 · Production integrity & missing media recovery | Check recording hashes, search indexed copies and save verified links in a new revision. |
+| 04.39 · Production backup intelligence & redundancy | Track verified archive locations, check disk coverage and copy a complete package to another drive. |
+
+### Keeping independent production backups
+
+Open **Archives → Media catalog → Projects**, select a revision, then choose **Backups**. You can do this even when the camera originals are offline.
+
+1. **Register the first package.** Archive revision now records a successful copy automatically. For an existing archive, choose **Add archive** and select the folder containing production.json. Library Sorter verifies every file, checks the revision against the saved timeline and compares any known recording fingerprints.
+2. **Make another copy.** Select the package and choose **Back up to**. Pick a folder on a separate local disk, review the size and destination, then approve. The complete archive, including project extras, is copied to a fresh folder and checked against its original manifest. Allow 1 GiB of free space beyond the package size. Failed or cancelled jobs can leave .incomplete- folders. Inspect those separately.
+3. **Verify all** rereads every connected registered package. Select a location to see the package digest, disk count, last successful check in UTC and any errors. Verification can take hours for large shoots. Test a restore and open the editor project before retiring source drives.
+
+**Reading the count.** Aim for two verified archive disks for each package, with a copy stored offsite. Original recordings do not count. Two folders or partitions on one disk count once. Two archives with different manifests have separate counts, even if they came from the same timeline. The location list shows historical dates until you run Verify all. An offline drive, changed manifest, damaged copy or unknown disk contributes no current credit. A disconnected copy still has a saved record.
+
+**Hardware limits.** Windows reports current disk numbers through Get-Partition and Get-Disk. Library Sorter tracks paths by persistent volume identity and checks disk numbers again during verification. Unavailable or ambiguous disk queries and unsupported storage types such as RAID and virtual disks receive no credit. Copying to a separate volume with unknown hardware is allowed with a warning. Check the hardware yourself for shared enclosures, virtualized storage and shared failure risks. The app cannot establish offsite protection.
+
+**Moving an archive.** Add the new location, verify it, then choose **Forget location** for the old record. Forgetting only removes the local registration. A registered location on the same known disk blocks another copy of that package there. The registry lives in the local production database. Backups are user-initiated snapshots. New edits require a new archive.
 
 ### Checking a production and recovering missing recordings
 
@@ -441,7 +456,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.38
+### Reviewing a weekly plan in 04.39
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -468,7 +483,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.38
+### Finding tools in 04.39
 
 | Workspace | How to use it |
 |---|---|
