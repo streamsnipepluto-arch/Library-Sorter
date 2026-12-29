@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.16 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.17 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.16 · Qt desktop
+## 04.00–04.17 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -31,6 +31,34 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.14 · Visual media browser | Choose **Media browser** from a preview. Browse filtered photos and video frames in capture order without changing any checks. |
 | 04.15 · Visual culling and ratings | Pin a reference, rate shots and review rejected files before deciding whether to quarantine them. |
 | 04.16 · Intelligent shoot organization | Create a verified, copy-only editing folder from an import session or the filtered media browser. |
+| 04.17 · Custom production pipeline templates | Select a production layout or save a custom naming and folder pattern. |
+
+### Choosing a production template
+
+In **Import sessions** or **Media browser**, open **Organize shoot**. Keep **Standard** for the 04.16 layout or choose a template. Review the folder list below the picker and scroll to see longer layouts. **Preview shoot** lists the actual paths before anything is copied.
+
+| Template | Project name for a shoot called Demo | Workspace highlights |
+| --- | --- | --- |
+| Standard | Demo | Capture day, media type, edit and exports |
+| YouTube | YT - Demo | Sources by type, thumbnail graphics and YouTube exports |
+| Shorts | Short - Demo | Clips by day, vertical edit, captions and 9x16 exports |
+| Photography | Photo - Demo | Originals, catalog, retouch, web and print delivery |
+| Convention | Event - Demo | Event days, interviews, gallery and recap |
+| Product | Product - Demo | Captures by type, retouch, turntable, store and social |
+| VFX | VFX - Demo | Plates, tracking, Blender scenes, compositing, renders and delivery |
+
+**Save as…** starts a custom copy of any layout. For example, choose VFX and enter the following settings for a recurring production.
+
+| Field | Example |
+| --- | --- |
+| Template name | Berserk short film |
+| Project name | `BS - {shoot}` |
+| Media folders | `01_Plates/{day}/{type}` |
+| Additional folders, one per line | `02_Post/Blender`, `02_Post/Composite`, `03_Review` |
+
+Use `{shoot}` once in the project name. Start the media path with a fixed folder and include `{day}` and `{type}` once each. Use forward slashes for nested paths. Choose up to 32 additional folders outside the media root, with at most eight levels per path. A project named LA COMIC CON could then contain `BS - LA COMIC CON/01_Plates/2026-10-01/Video/MVI_0001.MP4`.
+
+**Edit** and **Remove** apply only to custom templates saved locally in `Reports/production-templates.sqlite3`. Existing projects and already reviewed plans keep their layouts. Templates preserve media filenames. They create folders only and leave editing, transcoding and publishing to your production tools.
 
 ### Organizing a shoot for editing
 
@@ -40,7 +68,7 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 4. Choose **Preview shoot**. Read the size, full source paths, relative destinations and exclusions. This selection is separate from weekly checks and can include unchecked files. It never runs weekly moves. Cancel leaves the original preview intact.
 5. Choose **Copy and verify shoot** to create the folders and verify copies against the originals. The app checks available space with a 1 GiB reserve. Completion clears the staged preview. Build a fresh plan before any weekly work.
 
-| Example path inside LA COMIC CON | Purpose |
+| Standard template path inside LA COMIC CON | Purpose |
 | --- | --- |
 | `01_Media/2026-10-01/Video/MVI_0001.MP4` | Camera-local capture day and original filename |
 | `01_Media/2026-10-01/Photos/IMG_0002.CR3` | Selected still |
@@ -146,7 +174,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.16
+### Reviewing a weekly plan in 04.17
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -173,7 +201,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.16
+### Finding tools in 04.17
 
 | Workspace | How to use it |
 |---|---|
