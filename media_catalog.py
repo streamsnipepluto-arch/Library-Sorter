@@ -118,7 +118,7 @@ def annotate(directory,items,field,value):
                 db.execute('UPDATE visual SET '+field+'=? WHERE uid=? AND pathkey=? AND signature=?',(value,*key))
 
 
-def search(directory,query='',kind='',state='',minimum=0,flag='',event='',page=0,*,consume=None):
+def search(directory,query='',kind='',state='',minimum=0,flag='',event='',page=0,*,consume=None,sheet=False):
     mounts = volumes.online()
     with closing(receipts.connect(directory)) as db:
         schema(db)
@@ -157,6 +157,10 @@ def search(directory,query='',kind='',state='',minimum=0,flag='',event='',page=0
             for row in cursor:
                 thumb = db.execute('SELECT jpeg FROM thumbnails WHERE uid=? AND pathkey=? AND signature=?',identity(row)).fetchone()
                 yield dict(row,mount=mounts.get(row['uid']),jpeg=thumb[0] if thumb else None)
+        if sheet:
+            # Freeze membership and order while ratings change. Load previews one page at a time.
+            order = " ORDER BY nullif(v.capture,'') IS NULL,v.capture,c.uid,c.pathkey"
+            return consume(dict(r,mount=mounts.get(r['uid'])) for r in db.execute(fields+joins+order,args))
         if consume is not None:
             order = """ ORDER BY CASE r.flag WHEN 'Pick' THEN 0 WHEN 'Reject' THEN 2 ELSE 1 END,
                        coalesce(r.stars,0) DESC,v.capture DESC,c.uid,c.pathkey"""

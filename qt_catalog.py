@@ -113,6 +113,10 @@ def show(w):
     stars = combo(filters,['Any stars']+[f'{i} ★ +' for i in range(1,6)])
     flags = combo(filters,['All flags','Pick','Reject'])
     w.button(filters,'Search',lambda:refresh())
+    def sheet():
+        import qt_contact
+        qt_contact.run(w,criteria(),lambda:refresh(page))
+    w.button(filters,'Contact sheet',sheet,'primary')
     grid = QListWidget()
     grid.setViewMode(QListView.IconMode)
     grid.setMovement(QListView.Static)

@@ -115,10 +115,17 @@ def run(w,filters,*,bursts=False,portraits=False):
           lambda result:review(w,result,bursts=bursts),True)
 
 
-def review(w,result,*,bursts=False):
+def review(w,result,*,bursts=False,chosen_pair=False):
     stacks = result.stacks
     counts = f'{result.scanned-result.unavailable:,} photos compared · {result.unavailable:,} without usable previews'
     title = 'Burst review' if bursts else 'Visual stacks'
+    if chosen_pair:
+        title = 'Compare photos'
+        counts = 'Contact sheet'
+        a,group = stacks[0]
+        pair = [a,group[0][0]]
+        for item,data in zip(pair,catalog.previews(w.directory,pair)):
+            item['quality'] = assess(data)
     if bursts:
         if stacks and 'portrait' in stacks[0][0]: title = 'Eye focus'
         reviews = [visual_stacks.shortlist(stack) for stack in stacks]
@@ -159,6 +166,8 @@ def review(w,result,*,bursts=False):
         return spin,enable
     stack,_ = selector('Burst' if bursts else 'Stack',len(stacks))
     member,enable = selector('Compare',len(stacks[0][1]))
+    if chosen_pair:
+        for i in range(controls.count()): controls.itemAt(i).widget().hide()
     controls.addStretch()
     diff = QCheckBox('Highlight differences ×4')
     controls.addWidget(diff)
@@ -169,6 +178,9 @@ def review(w,result,*,bursts=False):
         diff.setChecked(False)
         member.setValue(winner)
     jump_button = w.button(advice,'Show suggestion',jump)
+    if chosen_pair:
+        suggestion.hide()
+        jump_button.hide()
     if bursts:
         jump_button.hide()
         def undecided():
@@ -179,10 +191,10 @@ def review(w,result,*,bursts=False):
     middle = row(body)
     body.setStretchFactor(middle,1)
     panels = []
-    for title in ('Reference','Similar photo'):
+    for side in ('Reference','Similar photo'):
         panel = QVBoxLayout()
         middle.addLayout(panel,1)
-        heading = label(panel,title,'eyebrow')
+        heading = label(panel,side,'eyebrow')
         canvas = QLabel()
         canvas.setAlignment(Qt.AlignCenter)
         canvas.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
@@ -207,7 +219,7 @@ def review(w,result,*,bursts=False):
             dialog.stop()
             dialog.deleteLater()
     actions = row(body)
-    w.button(actions,'Back to catalog',box.accept)
+    w.button(actions,'Back to sheet' if chosen_pair else 'Back to catalog',box.accept)
     actions.addStretch()
     inspect_button = w.button(actions,'Inspect originals at 100%',inspect,'primary')
     def draw():
@@ -240,6 +252,11 @@ def review(w,result,*,bursts=False):
                 details += f" · + {Path(peer['rel']).name} {peer['flag']} {peer['stars']} ★"
             caption.setText(path+'\n'+details)
             caption.setToolTip(path)
+        if chosen_pair:
+            panels[0][0].setText('First selection')
+            if not diff.isChecked(): panels[1][0].setText('Second selection')
+            evidence.setText('Manually selected photos · Differences may reflect changes in framing.')
+            return
         if bursts:
             if winner==0: panels[0][0].setText('Suggested keeper')
             if not diff.isChecked(): panels[1][0].setText('Alternative')
@@ -254,6 +271,9 @@ def review(w,result,*,bursts=False):
     def change():
         nonlocal winner
         reference,group = stacks[stack.value()-1]
+        if chosen_pair:
+            draw()
+            return
         if bursts:
             _,reason,clear = reviews[stack.value()-1]
             winner = 0 if clear else None

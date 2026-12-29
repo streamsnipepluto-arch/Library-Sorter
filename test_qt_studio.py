@@ -599,6 +599,85 @@ class StudioTests(unittest.TestCase):
         self.assertFalse(any('Delete' in s or 'Quarantine' in s for s in seen))
         self.assertEqual(len(list(folder.iterdir())),2)
 
+    def test_contact_sheet_pages_marks_and_handoff(self):
+        import qt_contact as sheet,qt_catalog,qt_stacks
+        from PySide6.QtCore import Qt
+        folder = self.root/'Shoot'
+        folder.mkdir()
+        for i in range(50):
+            (folder/f'{i:02}.jpg').write_bytes(b'fixture')
+        qt_catalog.build(self.folder,folder,False,False,str,None)
+        items = sheet.catalog.search(self.folder,kind='Photos',consume=list,sheet=True)
+        self.assertEqual(len(items),50)
+        self.assertNotIn('jpeg',items[0])
+        box = sheet.Sheet(self.w,items)
+        self.addCleanup(box.close)
+        box.show()
+        self.button('Pick · P',box).click()
+        self.button('5',box).click()
+        self.button('Add all picks',box).click()
+        box.nxt.click()
+        self.assertEqual(box.grid.count(),2)
+        box.toggle.click()
+        self.assertEqual(len(box.selected),2)
+        self.button('Reject · X',box).click()
+        self.assertFalse(box.compare.isEnabled())
+        self.assertFalse(box.toggle.isEnabled())
+        box.undo.click()
+        self.assertTrue(box.compare.isEnabled())
+        seen = []
+        def compare(dialog):
+            seen.append(dialog.windowTitle())
+            self.assertTrue(self.button('Inspect originals at 100%',dialog).isEnabled())
+            dialog.accept()
+        with patch.object(q.QDialog,'exec',compare):
+            box.compare.click()
+        self.assertIn('Compare photos',seen[0])
+        self.assertFalse(self.errors)
+        refs = sheet.references(box.selected.values(),lambda _:True)
+        self.assertEqual([Path(url.toLocalFile()).name for url in refs.urls()],['00.jpg','48.jpg'])
+        self.assertIsNone(sheet.references(box.selected.values(),lambda n:n<1))
+        def remove(dialog):
+            dialog.findChild(sheet.QListWidget).item(1).setCheckState(Qt.Unchecked)
+            dialog.accept()
+            return q.QDialog.Accepted
+        with patch.object(q.QDialog,'exec',remove):
+            box.list_button.click()
+        self.assertEqual(len(box.selected),1)
+        box.prev.click()
+        self.assertIn('Pick',box.grid.item(0).text())
+        stored = sheet.catalog.search(self.folder,kind='Photos',flag='Pick')[2]
+        self.assertEqual((len(stored),stored[0]['stars']),(1,5))
+        path = folder/'00.jpg'
+        self.assertEqual(path.read_bytes(),b'fixture')
+        path.write_bytes(b'replaced file')
+        with self.assertRaises(ValueError): sheet.references(box.selected.values(),lambda _:True)
+        with self.assertRaises(ValueError): sheet.mark(self.folder,items[0],stars=1)
+        self.assertFalse(self.errors)
+
+    def test_contact_sheet_catalog_offline_and_filter(self):
+        import qt_contact as sheet,qt_catalog
+        folder = self.root/'Shoot'
+        folder.mkdir()
+        for name in ('frame.jpg','other.jpg','frame.mp4'):
+            (folder/name).write_bytes(b'fixture')
+        qt_catalog.build(self.folder,folder,False,False,str,None)
+        seen = []
+        def inspect(box):
+            seen.append(box.grid.count())
+            box.toggle.click()
+            self.assertFalse(box.copy.isEnabled())
+            self.assertFalse(box.markers[0].isEnabled())
+            box.accept()
+        with patch.object(q.volumes,'online',return_value={}),patch.object(q.QDialog,'exec',inspect):
+            sheet.run(self.w,('frame','','Offline',0,'',''),lambda:seen.append('refresh'))
+            self.wait()
+        self.assertEqual(seen,[1,'refresh'])
+        with self.assertRaises(ValueError):
+            sheet.references([dict(flag='Reject')],lambda _:True)
+        with self.assertRaises(ValueError):
+            sheet.run(self.w,('','Video','',0,'',''),lambda:None)
+
     def test_media_catalog_gallery_and_offline(self):
         import qt_catalog
         import qt_media
