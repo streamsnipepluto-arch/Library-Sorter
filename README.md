@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.36 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.37 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.36 · Qt desktop
+## 04.00–04.37 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -51,6 +51,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.34 · Professional NLE timeline export | Export a synchronized group as editable stacked tracks in legacy XML or FCPXML with favorite markers. |
 | 04.35 · Intelligent proxy generation | Generate verified ProRes Proxy MOVs for the browser or active production group, compare against originals and reuse existing copies. |
 | 04.36 · Intelligent media cache manager | Review proxy storage across drives, protect active projects and reclaim verified generated files after explicit approval. |
+| 04.37 · Production archival & consolidation | Package a revision and its originals, verify it offline and restore a new working copy. |
+
+### Archiving a production
+
+1. Save a revision in Production timeline. Open **Archives → Media catalog → Projects** and select it. If **Archive revision** is disabled, reconnect unchanged originals and refresh.
+2. Choose **Archive revision**. All timeline recordings across all groups are included once per path. Add the editor project, sidecars and asset folders you want to preserve. Include the entire shared tree for relative links. Review warnings for missing or external assets. Cancel and add any omissions before copying.
+3. Pick an existing destination folder outside the sources, preferably near the root of a separate local drive. Allow room for the files plus 1 GiB. Check the inventory and choose **Copy and verify**. A new Production folder contains production.json and Media, with separate numbered trees preserving volume-relative paths. Keep these together. The manifest contains private path and project information.
+4. From **Projects → Verify archive**, select the Production folder to reread all files against their SHA-256 hashes. This works without the source drives or project database. Verify checks integrity against the enclosed manifest. Only open packages you trust.
+5. Choose **Restore archive** and select a separate destination. Restore checks the copies and registers a new revision linked to the restored recordings. Reopen it and check sync, favorites and playback. Open your editor project separately and check dependencies before retiring any drive. Keep an independent backup.
+
+**Scope.** Each package covers one saved revision. Proxy links are omitted. Any caches inside explicitly added folders are copied, so choose those folders carefully. Protected, offline or linked entries can block the selection. Dependency hints cover selected formats only. Library Sorter never fetches external references, rewrites editor paths or installs fonts and plug-ins. Pack or relink those in the editor.
+
+**Interruptions.** Originals and earlier revisions stay in place. A stopped copy can leave a .incomplete- folder in the destination. Review it separately and start a fresh copy. A failed registration after copying reports the restored folder. No copy step deletes or overwrites an existing production.
 
 ### Managing proxy storage
 
@@ -417,7 +430,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.36
+### Reviewing a weekly plan in 04.37
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -444,7 +457,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.36
+### Finding tools in 04.37
 
 | Workspace | How to use it |
 |---|---|
