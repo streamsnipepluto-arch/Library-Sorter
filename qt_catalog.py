@@ -73,6 +73,13 @@ def show(w):
     def clear():
         if w.confirm('Clear all cached thumbnails?','Remove local catalog previews across all drives? Tags, ratings and originals stay intact.'):
             w.job('Clearing thumbnails',lambda p,c:catalog.clear(directory),lambda _:refresh(page))
+    def criteria():
+        def choice(c): return c.currentText() if c.currentIndex()>0 else ''
+        return query.text(),choice(kind),choice(state),stars.currentIndex(),choice(flags),choice(events)
+    def stacks():
+        import qt_stacks
+        qt_stacks.run(w,criteria())
+    w.button(tools,'Visual stacks',stacks)
     w.button(tools,'Clear thumbnails',clear)
     w.button(tools,'Index media folder…',cache,'primary')
     filters = row(w.body)
@@ -143,8 +150,7 @@ def show(w):
     nxt = w.button(actions,'Next',lambda:refresh(page+1))
     grid.itemSelectionChanged.connect(describe)
     def refresh(number=0,summary=''):
-        def choice(c): return c.currentText() if c.currentIndex()>0 else ''
-        args = query.text(),choice(kind),choice(state),stars.currentIndex(),choice(flags),choice(events),number
+        args = (*criteria(),number)
         def draw(result):
             nonlocal page,items
             grid.clear()

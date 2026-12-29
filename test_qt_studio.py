@@ -284,6 +284,37 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_visual_stacks_read_only_review(self):
+        import qt_catalog
+        import qt_stacks
+        import qt_media
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        from PIL import Image,ImageDraw
+        folder = self.root/'Gallery'
+        folder.mkdir()
+        original = Image.new('RGB',(640,480),'navy')
+        ImageDraw.Draw(original).rectangle((32,32,200,200),fill='green')
+        original.save(folder/'one.jpg')
+        variant = original.resize((320,240))
+        ImageDraw.Draw(variant).ellipse((180,110,195,125),fill='white')
+        variant.save(folder/'two.jpg',quality=85)
+        qt_catalog.build(self.folder,folder,False,True,str,None)
+        self.w.page(4,catalog=True)
+        self.wait()
+        seen = []
+        def inspect(box):
+            switch = box.findChild(qt_stacks.QCheckBox)
+            switch.click()
+            seen.extend(b.text() for b in box.findChildren(q.QPushButton))
+            self.assertTrue(switch.isChecked())
+            box.accept()
+        with patch.object(q.QDialog,'exec',inspect):
+            self.button('Visual stacks').click()
+            self.wait()
+        self.assertIn('Back to catalog',seen)
+        self.assertFalse(any('Delete' in s or 'Quarantine' in s for s in seen))
+        self.assertEqual(len(list(folder.iterdir())),2)
+
     def test_media_catalog_gallery_and_offline(self):
         import qt_catalog
         import qt_media

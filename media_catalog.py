@@ -118,7 +118,7 @@ def annotate(directory,items,field,value):
                 db.execute('UPDATE visual SET '+field+'=? WHERE uid=? AND pathkey=? AND signature=?',(value,*key))
 
 
-def search(directory,query='',kind='',state='',minimum=0,flag='',event='',page=0):
+def search(directory,query='',kind='',state='',minimum=0,flag='',event='',page=0,*,consume=None):
     mounts = volumes.online()
     with closing(receipts.connect(directory)) as db:
         schema(db)
@@ -151,15 +151,30 @@ def search(directory,query='',kind='',state='',minimum=0,flag='',event='',page=0
             joins += """ AND instr(c.terms||' '||fold(coalesce(v.camera,'')||' '||coalesce(v.capture,'')
                        ||' '||coalesce(v.event,'')||' '||coalesce(v.tags,'')||' '||coalesce(n.label,'')||' '||c.uid),?)>0"""
             args.append(term)
+        fields = """SELECT c.uid,c.pathkey,c.rel,c.signature,c.bytes,f.kind,v.camera,v.capture,
+                v.evidence,v.tags,v.event,n.label,coalesce(r.stars,0) stars,coalesce(r.flag,'') flag"""
+        def records(cursor):
+            for row in cursor:
+                thumb = db.execute('SELECT jpeg FROM thumbnails WHERE uid=? AND pathkey=? AND signature=?',identity(row)).fetchone()
+                yield dict(row,mount=mounts.get(row['uid']),jpeg=thumb[0] if thumb else None)
+        if consume is not None:
+            order = """ ORDER BY CASE r.flag WHEN 'Pick' THEN 0 WHEN 'Reject' THEN 2 ELSE 1 END,
+                       coalesce(r.stars,0) DESC,v.capture DESC,c.uid,c.pathkey"""
+            return consume(records(db.execute(fields+joins+order,args)))
         total = db.execute('SELECT count(*)'+joins,args).fetchone()[0]
         page = max(0,min(page,(total-1)//PAGE))
-        rows = db.execute("""SELECT c.uid,c.pathkey,c.rel,c.signature,c.bytes,f.kind,v.camera,v.capture,
-                v.evidence,v.tags,v.event,n.label,coalesce(r.stars,0) stars,coalesce(r.flag,'') flag"""+
-                joins+' ORDER BY v.capture DESC,c.uid,c.pathkey LIMIT ? OFFSET ?',(*args,PAGE,page*PAGE)).fetchall()
-        items = []
-        for row in rows:
-            thumb = db.execute('SELECT jpeg FROM thumbnails WHERE uid=? AND pathkey=? AND signature=?',identity(row)).fetchone()
-            items.append(dict(row,mount=mounts.get(row['uid']),jpeg=thumb[0] if thumb else None))
+        items = list(records(db.execute(fields+joins+' ORDER BY v.capture DESC,c.uid,c.pathkey LIMIT ? OFFSET ?',
+                                        (*args,PAGE,page*PAGE))))
         events = [r[0] for r in db.execute("""SELECT DISTINCT event FROM visual JOIN catalog USING(uid,pathkey,signature)
                    WHERE missing=0 AND event!='' ORDER BY event COLLATE NOCASE""")]
     return total,page,items,events
+
+def previews(directory,items):
+    """Only read thumbnails matching the reviewed versions, even after a reindex."""
+    with closing(receipts.connect(directory)) as db:
+        result = []
+        for item in items:
+            row = db.execute("""SELECT jpeg FROM thumbnails JOIN catalog USING(uid,pathkey,signature)
+                                WHERE uid=? AND pathkey=? AND signature=? AND missing=0""",identity(item)).fetchone()
+            result.append(row[0] if row else None)
+        return result
