@@ -539,6 +539,23 @@ class Desktop(unittest.TestCase):
             buttons['Review cleanup…']()
             clean.assert_called_once_with(plan.groups,7,10<<20)
 
+    def test_in_app_check_without_history(self):
+        import purge_audit
+        app=self.app
+        app.navigate('Cleanup')
+        panel=app.cleanup_panel
+        result=purge_audit.Result('Passed','14 checks passed','report')
+        with patch.object(app,'work') as work,patch.object(purge_audit,'run',return_value=result) as run:
+            panel.run_audit()
+            task,event=work.call_args.args
+            self.assertEqual(event,'purge-audit')
+            app.events.put((event,task()))
+            app.poll()
+            run.assert_called_once_with(self.directory)
+            panel.audit_label.configure.assert_called_with(text='Windows purge check   /   14 checks passed')
+            panel.open_audit.configure.assert_called_with(state='normal')
+            self.assertFalse(app.busy)
+
     def test_activity_review_confirm_and_selection(self):
         import cleanup_activity as ca
         entry=ca.Item(22,'original.pdf','bin/file',24,'In bin','','','kept.pdf','Selected by you',True,True)

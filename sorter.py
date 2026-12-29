@@ -783,7 +783,10 @@ class App(desktop.Workspace):
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            if k=='purge-preview': self.status.set('Review eligible and blocked files. Nothing deleted yet.')
+            if k=='purge-audit':
+                self.cleanup_panel.show_audit(msg)
+                self.status.set(msg.message)
+            elif k=='purge-preview': self.status.set('Review eligible and blocked files. Nothing deleted yet.')
             elif k=='cleanup-report': self.status.set(msg[0])
             elif k=='manual-bin': self.status.set(msg[1])
             elif k=='cleanup-plan': self.status.set(f'{len(msg.groups):,} eligible duplicate groups · {len(msg.folders):,} folder groups for review.')
@@ -796,7 +799,7 @@ class App(desktop.Workspace):
             if k=='progress':
                 self.operations.progress('main',msg)
                 continue
-            outcome='Failed' if k=='error' or (k=='manual-bin' and not msg[0]) else 'Cancelled' if k=='cancelled' else 'Finished'
+            outcome='Failed' if (k=='purge-audit' and msg.status!='Passed') or k=='error' or (k=='manual-bin' and not msg[0]) else 'Cancelled' if k=='cancelled' else 'Finished'
             if self.transfer_window and 'Stopped at a safe boundary' in str(msg):
                 outcome='Stopped'
             self.operations.finish('main',outcome,self.status.get())

@@ -6,11 +6,12 @@ import sys
 import tempfile
 import time
 import unittest
+import uuid
 
 ROOT=Path(__file__).resolve().parent
 MODULES="""archive_index constellation dependency_map desktop drive_map drive_transfer
 duplicates filing_rules hologram live_transfer recommendations recovery selection
-sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup""".split()
+sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup purge_audit""".split()
 
 
 class TimedResult(unittest.TextTestResult):
@@ -28,14 +29,18 @@ class TimedResult(unittest.TextTestResult):
 
 
 def main():
-    native = sys.argv[1:]==['--windows-purge']
+    native = sys.argv[1:2]==['--windows-purge']
     if native and os.name!='nt':
         print('INCOMPLETE · Windows purge audit requires native Windows. No purge attempted.')
         return 2
     sys.path.insert(0,str(ROOT))
     from berserk_brand import TITLE
+    import purge_audit
     reports=Path(os.environ.get('LOCALAPPDATA',tempfile.gettempdir()))/'LibrarySorter'/'Reports'
     reports.mkdir(exist_ok=True,parents=True)
+    if native:
+        token = sys.argv[2] if len(sys.argv)>2 else uuid.uuid4().hex
+        purge_audit.write(reports,token)
     print('Running Library Sorter checks. A test window may appear briefly.',flush=True)
     # Windows TEMP normally lives under AppData, which production scanning excludes.
     with tempfile.TemporaryDirectory(prefix='SorterTest-',dir=Path.home() if os.name=='nt' else None) as folder, tempfile.NamedTemporaryFile(
@@ -59,13 +64,16 @@ def main():
         print('\nDesktop and storage follow-up',file=report)
         print('Confirm the weekly buttons, counts and destination paths fit your screen at normal scaling.',file=report)
         print('Use only disposable files to check real external transfers and Recovery.',file=report)
-        label='FAILED' if not result.wasSuccessful() or not result.testsRun else 'INCOMPLETE' if result.skipped else 'PASSED'
+        incomplete = native and result.testsRun!=purge_audit.EXPECTED
+        label='FAILED' if not result.wasSuccessful() or not result.testsRun else 'INCOMPLETE' if result.skipped or incomplete else 'PASSED'
         summary=(f'{label}   {result.testsRun} tests   {len(result.failures)} failures   '
                  f'{len(result.errors)} errors   {len(result.skipped)} skipped')
         print(summary,file=report)
         print(summary)
         for test,why in result.skipped:
             print('Skipped',test.id(),why)
+    if native:
+        purge_audit.write(reports,token,Path(report.name),result)
     if native or '--ci' in sys.argv:
         print(Path(report.name).read_text(encoding='utf8').encode('ascii','replace').decode())
     elif sys.platform=='win32':

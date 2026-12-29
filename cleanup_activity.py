@@ -186,6 +186,13 @@ class Dashboard:
         import desktop as ui
         self.app,self.report = app,report
         ui.clear(host)
+        audit = ui.row(host,2)
+        app.action(audit,'Run purge check',self.run_audit,side='right')
+        self.open_audit = app.action(audit,'View report',self.view_audit,side='right')
+        self.audit_label = ui.label(audit,'',12,ui.TEXT)
+        self.audit_label.pack(side='left')
+        import purge_audit
+        self.show_audit(purge_audit.latest(app.fs.logdir()))
         if not report.batches:
             ui.label(host,'No cleanup receipts yet',18,ui.TEXT,bold=True).pack(anchor='w',pady=12)
             ui.label(host,'Scanning alone leaves files in place. Completed bin operations will appear here.').pack(anchor='w')
@@ -296,6 +303,25 @@ class Dashboard:
         else:
             self.details.insert('end',f'{len(keys)} selected on this page.' if keys else 'No matching entries.')
         self.details.configure(state='disabled')
+
+    def show_audit(self,result):
+        self.audit_label.configure(text='Windows purge check   /   '+result.message)
+        self.open_audit.configure(state='normal' if result.report else 'disabled')
+
+    def view_audit(self):
+        import purge_audit
+        result = purge_audit.latest(self.app.fs.logdir())
+        self.show_audit(result)
+        purge_audit.display(self.app,result)
+
+    def run_audit(self):
+        import purge_audit
+        if self.app.busy or self.app.operations.blocked():
+            return
+        directory = self.app.fs.logdir()
+        self.audit_label.configure(text='Testing disposable files in a temporary profile…')
+        self.open_audit.configure(state='disabled')
+        self.app.work(lambda:purge_audit.run(directory),'purge-audit',name='Windows purge check')
 
     def preview_purge(self):
         import quarantine

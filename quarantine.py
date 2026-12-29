@@ -233,6 +233,10 @@ def review(app,plan):
     total = duplicates.size_text(sum(c.signature[2] for c in plan.ready))
     ttk.Label(box,text=f'{len(plan.ready)} eligible · {total} logical · {len(plan.blocked)} blocked    /    {plan.batch}').pack(anchor='w',padx=14,pady=10)
     ttk.Label(box,text='Permanent deletion bypasses the Recycle Bin. No undo. Actual free space may differ.').pack(anchor='w',padx=14)
+    import purge_audit
+    result = purge_audit.latest(app.fs.logdir())
+    advice = 'Review every path.' if result.status=='Passed' else 'Keep files in the bin until the check passes.'
+    ttk.Label(box,text=f'{result.message}. {advice}',wraplength=730).pack(anchor='w',padx=14,pady=5)
     bar = ttk.Frame(box)
     bar.pack(side='bottom',fill='x',padx=14,pady=12)
     ttk.Button(bar,text='Cancel',command=box.destroy).pack(side='right')
