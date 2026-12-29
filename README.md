@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.21 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.22 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.21 · Qt desktop
+## 04.00–04.22 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -36,6 +36,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.19 · Intelligent media catalog | Browse cached media offline, assign events and tags, and search across drives. |
 | 04.20 · Visual similarity and smart stacking | Compare possible bursts, resized images and alternate exports using cached photo thumbnails. |
 | 04.21 · Automated quality assessment | Inspect edge detail, directional softness and exposure estimates in each stack. |
+| 04.22 · Full-resolution quality analysis | Inspect linked original pixels, local edge definition, RGB histograms and highlight clipping. |
+
+### Inspecting original photos at 100%
+
+1. Connect both source drives. Open **Archives → Media catalog → Visual stacks** and select a pair. Choose **Inspect originals at 100%**. If the button is disabled after reconnecting a drive, reopen Visual stacks. Cached comparisons remain available offline.
+2. Click the subject in either small overview. Both views move to the same relative position in their respective images. The white rectangle shows the crop. Arrow keys pan and **Center** resets both views. Framing differences can place the subject at different positions.
+3. Compare the same detail, such as an eye or a lettering edge. Each crop shows up to 360 × 240 original pixels at native resolution. The cyan box marks the focus sample, up to 128 × 128 pixels. The score estimates edge definition before highlighting. Low texture or noise can produce an uncertain result. This inspection leaves thumbnail recommendations, picks and stars unchanged.
+4. Turn on **Highlight clipping**. Magenta marks pixels in the crop with any decoded channel at 255. The crop percentage counts a pixel once even when multiple channels reach the limit. The full-frame RGB histograms use logarithmic pixel counts from 0 on the left to 255 on the right. The three percentages below each graph count channels separately.
+
+**Limits.** The decoder uses the oriented still image in 8-bit RGB. Saturated colors can trigger the overlay. These readings cannot establish sensor clipping, recoverable RAW detail or artistic quality. Use a RAW editor for camera negatives and high-bit-depth work. Supported still formats include JPEG, PNG, TIFF, WebP and HEIC where the optional codecs permit. Video, unsupported formats, photos above 64 megapixels each, changed files and slow or inaccessible drives can prevent inspection.
+
+The separate local decoder holds both full frames in memory until you close the inspector. It checks the saved volume and file signatures when loading and on each crop request. A failed check clears the comparison. Reindex the containing folder after a file changes. **Back to stack** releases the decoder and returns to the existing review.
 
 ### Reviewing quality suggestions
 
@@ -226,7 +238,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.21
+### Reviewing a weekly plan in 04.22
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -253,7 +265,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.21
+### Finding tools in 04.22
 
 | Workspace | How to use it |
 |---|---|
