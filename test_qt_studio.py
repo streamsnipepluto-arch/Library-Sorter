@@ -284,6 +284,41 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_quality_suggestion_offline(self):
+        import qt_catalog
+        import qt_stacks
+        import qt_media
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        from PIL import Image,ImageDraw,ImageFilter
+        folder = self.root/'Shots'
+        folder.mkdir()
+        photo = Image.new('RGB',(384,288),'#343849')
+        pen = ImageDraw.Draw(photo)
+        for x in range(0,384,40):
+            for y in range(0,288,40):
+                pen.rectangle((x,y,x+18,y+18),fill='#dfad7f')
+        for i,radius in enumerate((4,3,0)):
+            photo.filter(ImageFilter.GaussianBlur(radius)).save(folder/f'{i}.jpg',quality=95)
+        qt_catalog.build(self.folder,folder,False,True,str,None)
+        self.assertIsNone(qt_stacks.assess(b'broken'))
+        path = folder/'0.jpg'
+        pick = q.fs.Row(path,folder,q.fs.stamp(path),'','',volume=q.volumes.key(path)[0])
+        qt_catalog.media_ratings.save(self.folder,pick,stars=5,flag='Pick')
+        inspected = []
+        def inspect(box):
+            button = self.button('Show suggestion',box)
+            self.assertTrue(button.isEnabled())
+            button.click()
+            self.assertEqual(box.findChildren(qt_stacks.QSpinBox)[1].value(),2)
+            inspected.extend(node.text() for node in box.findChildren(qt_stacks.QLabel))
+            box.accept()
+        with patch.object(q.volumes,'online',return_value={}),patch.object(q.QDialog,'exec',inspect):
+            qt_stacks.run(self.w,('','Photos','Offline',0,'',''))
+            self.wait()
+        self.assertTrue(any('Sharpness' in text for text in inspected))
+        self.assertTrue(any('sharper edges' in text for text in inspected))
+        self.assertEqual(qt_catalog.media_ratings.load(self.folder,[pick]),{0:(5,'Pick')})
+
     def test_visual_stacks_read_only_review(self):
         import qt_catalog
         import qt_stacks

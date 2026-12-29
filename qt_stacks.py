@@ -5,6 +5,8 @@ from PySide6.QtWidgets import QCheckBox,QLabel,QSizePolicy,QSpinBox,QVBoxLayout
 
 import media_catalog as catalog
 import visual_stacks
+import duplicates
+import photo_quality
 from qt_tools import label,row,size_text
 
 
@@ -32,13 +34,42 @@ def difference(a,b):
     return QImage(data,w,h,w*3,QImage.Format_RGB888).copy()
 
 
+def assess(jpeg):
+    pic = image(jpeg)
+    if min(pic.width(),pic.height())<24: return None
+    small = pic.scaled(96,96,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+    gray = small.convertToFormat(QImage.Format_Grayscale8)
+    data = bytes(gray.constBits())
+    width,stride = gray.width(),gray.bytesPerLine()
+    if width!=stride:
+        data = b''.join(data[i:i+width] for i in range(0,len(data),stride))
+    return photo_quality.measure(data,width,gray.height())
+
+
+def assess_stacks(directory,result,progress,cancel):
+    # Only compare grouped photos. Keep decoded images out of the retained results.
+    items = []
+    for reference,group in result.stacks:
+        items.append(reference)
+        items.extend(item for item,_,_ in group)
+    for start in range(0,len(items),64):
+        duplicates.checkpoint(cancel)
+        batch = items[start:start+64]
+        progress(f'Assessing previews · {start+1:,} of {len(items):,}')
+        for item,jpeg in zip(batch,catalog.previews(directory,batch)):
+            duplicates.checkpoint(cancel)
+            item['quality'] = assess(jpeg)
+    return result
+
+
 def run(w,filters):
     query,kind,*rest = filters
     if kind and kind!='Photos':
         raise ValueError('Choose Photos or All media to compare cached photos.')
     def work(progress,cancel):
-        return catalog.search(w.directory,query,'Photos',*rest,
+        result = catalog.search(w.directory,query,'Photos',*rest,
             consume=lambda items:visual_stacks.build(items,sample,progress,cancel))
+        return assess_stacks(w.directory,result,progress,cancel)
     w.job('Finding visual stacks',work,lambda result:review(w,result),True)
 
 
@@ -49,6 +80,7 @@ def review(w,result):
         w.report('No visual stacks',counts+'\n\nTry fewer filters or choose Index media folder and enable thumbnails.')
         return
     box,body = w.dialog('Berserk Studios   /   Visual stacks')
+    box.resize(min(1000,w.width()-30),min(740,w.height()-50))
     top = row(body)
     label(top,'Visual stacks','title')
     top.addStretch()
@@ -73,6 +105,14 @@ def review(w,result):
     controls.addStretch()
     diff = QCheckBox('Highlight differences ×4')
     controls.addWidget(diff)
+    advice = row(body)
+    suggestion = label(advice,'','guide')
+    advice.setStretchFactor(suggestion,1)
+    def jump():
+        diff.setChecked(False)
+        member.setValue(winner)
+    jump_button = w.button(advice,'Show suggestion',jump)
+    winner = None
     middle = row(body)
     body.setStretchFactor(middle,1)
     panels = []
@@ -85,13 +125,15 @@ def review(w,result):
         canvas.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
         canvas.setStyleSheet('background:#060606;border:1px solid #343434')
         panel.addWidget(canvas,1)
+        metrics = label(panel,'')
+        metrics.setToolTip('Edge definition and brightness from the cached photo. Near-white and near-black pixels suggest possible clipping. Directional softness can also come from scene geometry.')
         caption = label(panel,'')
         caption.setTextInteractionFlags(Qt.TextSelectableByMouse)
         caption.setMaximumHeight(110)
-        panels.append((heading,canvas,caption))
+        panels.append((heading,canvas,caption,metrics))
     evidence = label(body,'','guide')
-    label(body,'Cached previews only. Similar artwork may represent different variants. '
-               'Review originals before making decisions. This view changes no files, ratings or selections.')
+    label(body,'Thumbnail estimates only. Check originals for focus, motion blur, clipping and subtle variants. '
+               'Ratings, files and selections stay unchanged.')
     w.button(body,'Back to catalog',box.accept)
     def draw():
         reference,group = stacks[stack.value()-1]
@@ -100,7 +142,13 @@ def review(w,result):
         if diff.isChecked() and all(not pic.isNull() for pic in pics):
             pics[1] = difference(*pics)
         panels[1][0].setText('Amplified differences · black means unchanged' if diff.isChecked() else 'Similar photo')
-        for (_,canvas,caption),item,pic in zip(panels,(reference,other),pics):
+        for i,((heading,canvas,caption,metrics),item,pic) in enumerate(zip(panels,(reference,other),pics)):
+            if i==0: heading.setText('Reference')
+            if winner==(member.value() if i else 0) and not (i and diff.isChecked()):
+                heading.setText(heading.text()+'   ·   Suggested')
+            quality = item.get('quality')
+            metrics.setText(quality.summary() if quality else 'Quality estimate unavailable')
+            if i and diff.isChecked(): metrics.setText('Source photo · '+metrics.text())
             if pic.isNull(): canvas.setText('Preview unavailable')
             else:
                 canvas.setPixmap(QPixmap.fromImage(pic).scaled(340,230,Qt.KeepAspectRatio,Qt.SmoothTransformation))
@@ -112,7 +160,15 @@ def review(w,result):
         reason = 'Possible burst · same camera and folder within 2 seconds' if burst else 'Similar color and layout'
         evidence.setText(f'{reason}   /   Mean color difference {error:.1f} of 255 · Lower is closer')
     def change():
-        group = stacks[stack.value()-1][1]
+        nonlocal winner
+        reference,group = stacks[stack.value()-1]
+        winner,reason = photo_quality.recommend([reference]+[item for item,_,_ in group])
+        if winner is None:
+            suggestion.setText('No suggestion · '+reason)
+        else:
+            target = 'Reference' if winner==0 else f'Compare #{winner}'
+            suggestion.setText(f'Suggested · {target} · {reason}')
+        jump_button.setEnabled(bool(winner))
         member.blockSignals(True)
         member.setMaximum(len(group))
         member.setSuffix(f' of {len(group):,}')
@@ -123,5 +179,5 @@ def review(w,result):
     stack.valueChanged.connect(lambda:w.safe(change))
     member.valueChanged.connect(lambda:w.safe(draw))
     diff.toggled.connect(lambda:w.safe(draw))
-    draw()
+    change()
     box.exec()
