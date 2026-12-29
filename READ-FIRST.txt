@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.33 QT DESKTOP
+04.34 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -42,6 +42,11 @@ Save project creates a local revision with all groups and track favorites.
 Use Media catalog > Projects to reopen it. Reconnect unchanged originals
 and choose Refresh if any drive is missing. Save again to keep changes.
 The project contains references to recordings. Back up originals separately.
+Export timeline writes the current group as stacked clips. Choose XML for
+Premiere Pro or Resolve and FCPXML for Final Cut Pro. Check the frame rate
+and save to a new file in a dedicated project folder. The XML includes
+full paths. Keep media available, relink as needed and verify sync and
+audio after import. Save project separately to preserve your revision.
 Choose a second camera in B or Add WAV for an external recorder,
 then Sync B to A. Automatic matching requires NumPy. Verify the match by ear.
 Copy timing before changing clips. A positive B offset places B earlier
@@ -118,7 +123,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.33 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.34 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

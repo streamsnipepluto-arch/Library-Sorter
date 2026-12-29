@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.33 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.34 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.33 · Qt desktop
+## 04.00–04.34 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -48,6 +48,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.31 · Multi-camera audio synchronization | Match a second camera or external WAV to the reference video, audition the overlap and copy the timing for an editor. |
 | 04.32 · Multi-camera production timeline | Group up to eight recordings by shared audio and preview camera angles and WAV tracks on a common timeline. |
 | 04.33 · Persistent production projects | Save named revisions with track labels, sync groups, timing, waveforms, favorites and the current viewing position. |
+| 04.34 · Professional NLE timeline export | Export a synchronized group as editable stacked tracks in legacy XML or FCPXML with favorite markers. |
+
+### Sending a production group to an editor
+
+1. Open **Production timeline** from **Browse footage** or reopen a saved revision from **Media catalog → Projects**. Select one group, check the camera placements and choose **Export timeline**. Export uses the current placements, including unsaved adjustments. Save a project revision separately to preserve your Library Sorter work.
+2. Give the sequence a name. Choose **Premiere Pro / DaVinci Resolve · XML** for Final Cut Pro 7 XML (xmeml version 5), or **Final Cut Pro · FCPXML** for FCPXML 1.10. Select the intended timeline frame rate. The suggested setting is the closest available rate to the first camera. Check it against the project settings, especially for phone recordings.
+3. Choose a **new** file in a dedicated project folder. Exports never overwrite existing files. Keep project files separate from loose media awaiting weekly organization. The XML contains absolute file URLs, which can reveal private folder names. It references the original recordings and does not copy, transcode or package them.
+4. Import the XML as a timeline in a test project in your editor. Relink media when paths differ, especially on a Mac importing a Windows export. Verify a shared sound near the start and end, the first and last frames, orientation, microphone routing and favorite markers. Mute unwanted tracks before listening to the mix.
+
+The earliest recording starts at zero. Placements and durations round to the nearest sequence frame. The first camera determines the canvas size, with a 1920 × 1080 fallback for audio-only groups. Legacy XML writes one video layer per camera and separate source channels on linked audio tracks. Favorites become sequence markers. FCPXML connects the original clips to a common gap, puts external audio below the storyline and attaches markers to each clip. Upper layers can hide lower angles. This is a stacked sequence for choosing cuts manually, with no automatic switching or native multicam object.
+
+**Limits.** One audio stream per file is supported. Legacy XML requires whole-number or supported 1000/1001 source frame rates. Variable-rate media, nonzero camera timecode, unusual audio layouts, metadata rotation and mixed frame rates need particular scrutiny. The export uses elapsed time from the beginning of each source and does not compensate for drift or recreate camera timecode. The interchange files have been checked against Apple’s [legacy XML DTD](https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/FinalCutPro_XML/DTD/DTD.html) and [FCPXML DTD](https://developer.apple.com/documentation/professional-video-applications/document-type-definition). Import into the three editors still needs hands-on verification.
 
 ### Saving and reopening a production project
 
@@ -377,7 +389,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.33
+### Reviewing a weekly plan in 04.34
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -404,7 +416,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.33
+### Finding tools in 04.34
 
 | Workspace | How to use it |
 |---|---|
