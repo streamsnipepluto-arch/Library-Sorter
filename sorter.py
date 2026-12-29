@@ -552,6 +552,80 @@ def defaults():
     paths=[home/x for x in ['Desktop','Documents','Downloads']]+[D.parent/x for x in ['Coursework','Acme Studios','Freelance']]+[r/'00_Inbox' for r in ROOTS]
     return [p for p in paths if p.is_dir() and p.drive.upper() in ('C:','D:')]
 
+def build_preview(paths,progress,cancel=None,automatic=True,full=False):
+    settings=weekly.snapshot(logdir()) if automatic else None
+    with weekly.Index(logdir(),full) as index:
+        pairs=[(volumes.resolve(uid,rel,index.mounts),index.mounts[uid]/'Library')
+               for uid,rel in paths if uid in index.mounts]
+        offline=len(paths)-len(pairs)
+        config=pipelines.sources(paths,index.mounts,pipelines.load(logdir())) if automatic else None
+        rows,notes=scan(pairs,progress,index,selection.Scope.load(logdir()),cancel=cancel,config=config)
+        media_metadata.enrich(rows,index.db,sys.modules[__name__],progress,cancel)
+        for uid,rel in paths:
+            if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
+    storage.capacities(logdir(),index.mounts,int(time.time()),notes)
+    if automatic:
+        pipelines.prepare(rows,config,logdir(),index.mounts,sys.modules[__name__],notes,progress,cancel)
+        weekly.bind(rows,config,weekly.moves(logdir()))
+        if settings!=weekly.snapshot(logdir()):
+            raise ValueError('Settings changed during the scan. Run Organize my files again.')
+    with newlog('organize' if automatic else 'preview') as out:
+        record(out,preset=index.preset,automatic=automatic,filed=index.filed,offline=offline)
+        for n in notes: record(out,excluded=n)
+        for r in rows:
+            record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason,
+                   pipeline=r.pipeline,operation=r.operation,origin=r.origin,checked=r.checked,status=r.status,event=r.event,
+                   shooting_day=pipelines.shooting_day(r.media) if r.event else None,
+                   media=vars(r.media) if r.media else None)
+    duplicates.checkpoint(cancel)
+    if automatic:
+        return rows,settings,pipelines.summary(rows,index.filed,offline,notes)
+    return rows,settings,f'{index.preset} · {index.new} new, {index.changed} changed, {index.cached} cached, {index.filed} already filed, {offline} offline sources. {len(notes)} notes in Reports.'
+
+
+def execute_batch(batch,moving,settings,action,progress):
+    planned=action=="WEEKLY"
+    def task():
+        with transfer_recovery.exclusive(logdir()):
+            if settings is not None:
+                if settings!=weekly.snapshot(logdir()):
+                    raise ValueError('Filing settings changed. Run Organize my files again.')
+                progress('Checking sources and destinations before starting…')
+                weekly.preflight(batch,sys.modules[__name__],logdir())
+            return execute()
+    def execute():
+        ok=0
+        if planned:
+            saved=weekly.moves(logdir())
+            for r in batch:
+                key=r.volume,r.origin.relative_to(r.origin.anchor)
+                if (r.src in moving)!=(key in saved and not r.partner):
+                    raise ValueError('Weekly actions changed. Run Organize my files again.')
+        peers={r.src:r for r in batch if r.partner}
+        with receipts.Receipt(logdir(),action) as journal, newlog(action) as out:
+            for i,r in enumerate(batch):
+                operation='MOVE' if r.src in moving else 'COPY'
+                progress(f'{operation}    {i+1} / {len(batch)}    {r.src.name}')
+                record(out,action=operation,source=r.src,target=r.dst,status='planned')
+                try:
+                    if r.partner:
+                        peer=peers[r.partner]
+                        if peer.result and peer.result!='Verified copy':
+                            raise ValueError('Companion copy failed. Review the receipt.')
+                        if not peer.result:
+                            for item in (r,peer):
+                                pipelines.check_target(item,sys.modules[__name__],None)
+                                if item.hold:
+                                    raise ValueError('Live Photo destination changed. Scan again.')
+                    r.result=transfer(r,r.src in moving,journal)
+                    ok+=r.result in ('Moved','Verified copy')
+                except Exception as ex: r.result='Error'; r.reason=str(ex)
+                r.checked=False
+                record(out,action=operation,source=r.src,target=r.dst,result=r.result,detail=r.reason)
+        return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
+    return task()
+
+
 class App(desktop.Workspace):
     def __init__(self,w):
         self.rows=[]
@@ -868,37 +942,9 @@ class App(desktop.Workspace):
             cancel=self.stop_scan
             self.auto_button.configure(text='Cancel scan',command=cancel.set)
         def task():
-            settings=weekly.snapshot(logdir()) if automatic else None
-            with weekly.Index(logdir(),full) as index:
-                pairs=[(volumes.resolve(uid,rel,index.mounts),index.mounts[uid]/'Library')
-                       for uid,rel in paths if uid in index.mounts]
-                offline=len(paths)-len(pairs)
-                config=pipelines.sources(paths,index.mounts,pipelines.load(logdir())) if automatic else None
-                rows,notes=scan(pairs,self.progress,index,selection.Scope.load(logdir()),cancel=cancel,config=config)
-                media_metadata.enrich(rows,index.db,sys.modules[__name__],self.progress,cancel)
-                for uid,rel in paths:
-                    if uid not in index.mounts: notes.append(f'Offline volume {uid} | {rel}')
-            storage.capacities(logdir(),index.mounts,int(time.time()),notes)
-            if automatic:
-                pipelines.prepare(rows,config,logdir(),index.mounts,sys.modules[__name__],notes,self.progress,cancel)
-                weekly.bind(rows,config,weekly.moves(logdir()))
-                if settings!=weekly.snapshot(logdir()):
-                    raise ValueError('Settings changed during the scan. Run Organize my files again.')
-            with newlog('organize' if automatic else 'preview') as out:
-                record(out,preset=index.preset,automatic=automatic,filed=index.filed,offline=offline)
-                for n in notes: record(out,excluded=n)
-                for r in rows:
-                    record(out,source=r.src,suggestion=r.dst if r.folder else None,reason=r.reason,
-                           pipeline=r.pipeline,operation=r.operation,origin=r.origin,checked=r.checked,status=r.status,event=r.event,
-                           shooting_day=pipelines.shooting_day(r.media) if r.event else None,
-                           media=vars(r.media) if r.media else None)
-            duplicates.checkpoint(cancel)
-            self.rows=rows
-            self.plan_settings=settings
+            self.rows,self.plan_settings,note=build_preview(paths,self.progress,cancel,automatic,full)
             self.previewed=True
-            if automatic:
-                return pipelines.summary(rows,index.filed,offline,notes)
-            return f'{index.preset} · {index.new} new, {index.changed} changed, {index.cached} cached, {index.filed} already filed, {offline} offline sources. {len(notes)} notes in Reports.'
+            return note
         self.work(task,'organized' if automatic else 'done',name='Weekly plan' if automatic else 'Preview sort',cancel=cancel.set if cancel else None)
     def show(self,*_):
         if self.busy: return
@@ -1058,43 +1104,7 @@ class App(desktop.Workspace):
         self.mode.set('All')
         settings=self.plan_settings
         def task():
-            with transfer_recovery.exclusive(logdir()):
-                if settings is not None:
-                    if settings!=weekly.snapshot(logdir()):
-                        raise ValueError('Filing settings changed. Run Organize my files again.')
-                    self.progress('Checking sources and destinations before starting…')
-                    weekly.preflight(batch,sys.modules[__name__],logdir())
-                return execute()
-        def execute():
-            ok=0
-            if planned:
-                saved=weekly.moves(logdir())
-                for r in batch:
-                    key=r.volume,r.origin.relative_to(r.origin.anchor)
-                    if (r.src in moving)!=(key in saved and not r.partner):
-                        raise ValueError('Weekly actions changed. Run Organize my files again.')
-            peers={r.src:r for r in batch if r.partner}
-            with receipts.Receipt(logdir(),action) as journal, newlog(action) as out:
-                for i,r in enumerate(batch):
-                    operation='MOVE' if r.src in moving else 'COPY'
-                    self.progress(f'{operation}    {i+1} / {len(batch)}    {r.src.name}')
-                    record(out,action=operation,source=r.src,target=r.dst,status='planned')
-                    try:
-                        if r.partner:
-                            peer=peers[r.partner]
-                            if peer.result and peer.result!='Verified copy':
-                                raise ValueError('Companion copy failed. Review the receipt.')
-                            if not peer.result:
-                                for item in (r,peer):
-                                    pipelines.check_target(item,sys.modules[__name__],None)
-                                    if item.hold:
-                                        raise ValueError('Live Photo destination changed. Scan again.')
-                        r.result=transfer(r,r.src in moving,journal)
-                        ok+=r.result in ('Moved','Verified copy')
-                    except Exception as ex: r.result='Error'; r.reason=str(ex)
-                    r.checked=False
-                    record(out,action=operation,source=r.src,target=r.dst,result=r.result,detail=r.reason)
-            return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
+            return execute_batch(batch,moving,settings,action,self.progress)
         self.work(task,name=action.title()+" files")
     def drive_folder(self,paths=(),uid=None,**options):
         if self.operations.blocked(): return

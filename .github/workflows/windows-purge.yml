@@ -2,7 +2,7 @@ name: Windows purge audit
 on:
   workflow_dispatch:
   push:
-    branches: [main, audit/windows-purge-0323]
+    branches: [main, audit/windows-purge-0404]
     paths:
       - '*.py'
       - '.github/workflows/windows-purge.yml'
@@ -27,3 +27,34 @@ jobs:
       - name: Full desktop regression suite
         if: matrix.python == '3.14'
         run: python -I -B audit.py --ci
+  desktop:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --only-binary=:all: PySide6-Essentials==6.10.3
+      - run: python -B -m unittest -v test_qt_studio
+      - name: Build and exercise per-user installer
+        shell: pwsh
+        run: |
+          git switch --detach
+          git branch -f main HEAD
+          git bundle create Library-Sorter.bundle refs/heads/main
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" setup.iss
+          if ($LASTEXITCODE) { throw 'Installer build failed' }
+          $exe = (Resolve-Path output\*-Setup.exe).Path
+          $app = Join-Path $env:RUNNER_TEMP 'StudioInstall'
+          $setup = Start-Process $exe -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$app`"" -Wait -PassThru
+          if ($setup.ExitCode -ne 0 -or !(Test-Path "$app\Start.cmd")) { throw 'Installer test failed' }
+          if ((git -C $app rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Installed wrong version' }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Library-Sorter-Windows
+          path: output/*-Setup.exe
+          if-no-files-found: error
