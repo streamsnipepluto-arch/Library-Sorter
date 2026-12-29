@@ -878,6 +878,94 @@ class StudioTests(unittest.TestCase):
             job.assert_not_called()
         self.assertTrue(all(r.checked for r in rows))
 
+    def test_video_analysis_scene_review(self):
+        import qt_media,qt_catalog,qt_video,video_analysis
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import av
+        from PIL import Image,ImageDraw
+        folder = self.root/'Shoot'
+        folder.mkdir()
+        path = folder/'take.mp4'
+        with av.open(str(path),'w') as out:
+            stream = out.add_stream('mpeg4',rate=12)
+            stream.width,stream.height = 160,120
+            stream.pix_fmt = 'yuv420p'
+            for i in range(72):
+                pic = Image.new('RGB',(160,120),'#101010' if i<24 else '#dddddd' if i<48 else '#204080')
+                if i==9: pic.paste('white',(0,0,160,120))
+                if i>=48:
+                    x = (i-48)*5
+                    ImageDraw.Draw(pic).rectangle((x,10,x+35,100),fill='orange')
+                for packet in stream.encode(av.VideoFrame.from_image(pic)): out.mux(packet)
+            for packet in stream.encode(): out.mux(packet)
+        before = path.read_bytes()
+        qt_catalog.build(self.folder,folder,False,False,str,None)
+        item = qt_catalog.catalog.search(self.folder,kind='Video')[2][0]
+        result = qt_video.clip(item,str,None)
+        self.assertEqual(result.get('count'),3,result.get('error'))
+        import threading,duplicates
+        stop = threading.Event()
+        with self.assertRaises(duplicates.Cancelled):
+            qt_video.clip(item,lambda _:stop.set(),stop)
+        scenes = result['scenes']
+        self.assertEqual([s['start'] for s in scenes],[0,2,4])
+        self.assertEqual(result['samples'],23)
+        self.assertLess(scenes[0]['level'],45)
+        self.assertGreater(scenes[1]['level'],210)
+        self.assertGreater(scenes[2]['motion'],scenes[0]['motion'])
+        self.assertTrue(all(s['jpeg'] and s['start']<=s['at']<s['end'] for s in scenes))
+        seen = []
+        def inspect(box):
+            from PySide6.QtWidgets import QTableWidget
+            box.show()
+            self.app.processEvents()
+            view = box.findChild(QTableWidget)
+            seen.append(view.rowCount())
+            view.selectRow(2)
+            self.assertIn('High',view.item(2,2).text())
+            tree = box.findChild(qt_video.QTreeWidget)
+            tree.setCurrentItem(tree.topLevelItem(1))
+            self.assertFalse(self.button('Editor handoff',box).isEnabled())
+            box.accept()
+        with patch.object(q.QDialog,'exec',inspect):
+            qt_video.run(self.w,[item,dict(item,mount=None)])
+            self.wait()
+        self.assertEqual(seen,[3])
+        self.assertEqual(before,path.read_bytes())
+        path.write_bytes(b'changed')
+        with self.assertRaises(ValueError): qt_video.clip(item,str,None)
+
+    def test_video_grouping_and_bounds(self):
+        import qt_media,video_analysis as va
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        from PIL import Image
+        def record(name,minute,level=40,device='R50'):
+            item = dict(rel=name,uid='drive',capture=f'2026-11-01 10:{minute:02}:00',
+                        evidence='Capture',camera=device)
+            return dict(item=item,aspect=1.5,grid=[level]*192,contrast=22)
+        a,b,c = record('a.mov',0),record('b.mov',8),record('c.mov',16)
+        self.assertEqual([len(g) for g in va.groups([c,b,a])],[2,1])
+        self.assertFalse(va.relation(a,record('b.mov',2,device='DJI')))
+        self.assertFalse(va.relation(a,record('other/b.mov',1)))
+        self.assertIn('Similar',va.relation(a,record('d.mov',1,device='')))
+        self.assertFalse(va.relation(a,record('d.mov',1,level=100,device='')))
+        def frames():
+            for i,color in enumerate(['red','red','blue','blue','green','green']):
+                yield va.Sample(Image.new('RGB',(100,80),color),i*.25)
+        with patch.object(va,'MAX_SCENES',2),patch.object(va,'PREVIEW_BYTES',0):
+            result = va.summarize(frames(),1.5)
+        self.assertEqual(result['count'],3)
+        self.assertEqual(len(result['scenes']),2)
+        self.assertNotIn('jpeg',result['scenes'][0])
+        with self.assertRaises(ValueError): va.summarize(iter([]),0)
+        # A large pan can shift the whole picture without changing its color distribution.
+        pan = Image.new('RGB',(160,90),'black')
+        pan.paste('white',(0,0,80,90))
+        samples = (va.Sample(pan.rotate(angle),i*.25) for i,angle in enumerate((0,0,180,180)))
+        scene = va.summarize(samples,1)
+        self.assertEqual(scene['count'],1)
+        self.assertGreater(scene['scenes'][0]['motion'],14)
+
     def test_image_and_video_filmstrip(self):
         import qt_media
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')

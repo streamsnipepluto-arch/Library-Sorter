@@ -117,6 +117,12 @@ def show(w):
         import qt_contact
         qt_contact.run(w,criteria(),lambda:refresh(page))
     w.button(filters,'Contact sheet',sheet,'primary')
+    def videos():
+        import qt_video
+        qt_video.run(w,selected())
+    analyze = w.button(filters,'Analyze video',videos)
+    analyze.setToolTip('Choose one or more video tiles on this page.')
+
     grid = QListWidget()
     grid.setViewMode(QListView.IconMode)
     grid.setMovement(QListView.Static)
@@ -136,6 +142,7 @@ def show(w):
     def describe():
         chosen = selected()
         single = len(chosen)==1
+        analyze.setEnabled(bool(chosen) and all(r['kind']=='Video' for r in chosen))
         handoff.setEnabled(bool(chosen))
         for b in (tag,event): b.setEnabled(bool(chosen))
         for b in (rate,reveal): b.setEnabled(single and bool(chosen[0]['mount']))

@@ -64,7 +64,15 @@ def decode(request,*,original=False,adjustments=None):
         if (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)!=sig or st.st_nlink!=1:
             return {'error':'File changed. Refresh the preview.'}
         ext = path.suffix.lower()
-        if ext in raw_engine.EXTENSIONS:
+        if request.get('analyze'):
+            if ext not in VIDEO: return {'error':'Unsupported video container.'}
+            import video_analysis
+            def notify(at,duration):
+                if request.get('interactive'):
+                    print(json.dumps(dict(progress=at,duration=duration)),flush=True)
+                    if sys.stdin.buffer.readline().strip()!=b'continue': raise ValueError('Analysis stopped.')
+            analysis = video_analysis.analyze(stream,VIDEO[ext],notify)
+        elif ext in raw_engine.EXTENSIONS:
             if st.st_size>512*1024**2: return {'error':'RAW file exceeds 512 MiB.'}
             try:
                 image = raw_engine.develop(stream,small=not original,**(adjustments or {}))
@@ -86,6 +94,7 @@ def decode(request,*,original=False,adjustments=None):
         else:
             return {'error':'No decoder for this format. Metadata only.'}
     if not current(): return {'error':'File changed during preview. Refresh the preview.'}
+    if request.get('analyze'): return analysis
     if request.get('portrait'):
         import portrait
         return portrait.analyze(image)
