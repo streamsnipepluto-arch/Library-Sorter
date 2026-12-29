@@ -104,6 +104,114 @@ class StudioTests(unittest.TestCase):
             execute.assert_called_once()
             self.assertIn('Finished',q.schedule.load(self.folder).last)
 
+    def test_hidden_schedule_notification_and_restore(self):
+        from datetime import datetime
+        with patch.object(q.qt_tray.Tray,'available',return_value=True), \
+                patch.object(q.qt_tray.QSystemTrayIcon,'supportsMessages',return_value=True):
+            self.w.launch(True)
+            tray=self.w.tray
+            self.assertFalse(self.w.isVisible())
+            self.assertTrue(tray.hidden)
+            plan=q.schedule.Plan(day=7).advance(datetime(2020,1,1))
+            q.schedule.save(self.folder,plan)
+            with patch.object(q.schedule,'execute',return_value=[]) as execute, \
+                    patch.object(q.volumes,'online',return_value={'a':self.root}), \
+                    patch.object(tray.icon,'showMessage') as message:
+                self.w.check_schedule()
+                self.wait()
+                execute.assert_called_once()
+                message.assert_called_once_with('Library Sorter','Scheduled scan · Finished')
+                tray.messages.setChecked(False)
+                tray.notify('Scan','Cancelled')
+                message.assert_called_once()
+            self.assertFalse(self.w.isVisible())
+            tray.request.parent.mkdir(parents=True,exist_ok=True)
+            tray.request.touch()
+            tray.poll()
+            self.assertTrue(self.w.isVisible())
+            self.assertFalse(tray.request.exists())
+            tray.close_option.setChecked(True)
+            self.w.close()
+            self.assertTrue(tray.hidden)
+            self.assertTrue(self.w.scheduler.isActive())
+            tray.quit()
+            self.assertFalse(self.w.scheduler.isActive())
+            self.assertFalse(tray.icon.isVisible())
+
+    def test_unavailable_tray_never_hides_window(self):
+        with patch.object(q.qt_tray.Tray,'available',return_value=False):
+            self.w.launch(True)
+            self.assertTrue(self.w.isVisible())
+            self.assertFalse(self.w.tray.hide())
+            self.w.tray.close_option.setChecked(True)
+            self.w.close()
+            self.assertFalse(self.w.scheduler.isActive())
+
+    def test_tray_quit_paused_scan_saves_checkpoint(self):
+        import threading
+        entered=threading.Event()
+        def hold(directory,progress,cancel,*args,**kwargs):
+            entered.set()
+            cancel.stop.wait(5)
+            raise q.Cancelled()
+        with patch.object(q.qt_tray.Tray,'available',return_value=True), \
+                patch.object(q.volumes,'online',return_value={'test':self.root}), \
+                patch.object(q.index,'scan',side_effect=hold),patch.object(self.w,'confirm',return_value=True):
+            self.w.launch()
+            tray=self.w.tray
+            tray.close_option.setChecked(True)
+            self.w.scan_job('index')
+            self.assertTrue(entered.wait(3))
+            self.w.close()
+            self.assertTrue(tray.hidden)
+            tray.refresh()
+            tray.pause.trigger()
+            self.assertFalse(self.w.worker.stop.go.is_set())
+            tray.quit()
+            self.wait()
+            self.assertFalse(self.w.isVisible())
+            self.assertFalse(tray.icon.isVisible())
+            self.assertFalse(self.w.scheduler.isActive())
+            self.assertEqual(q.scan_jobs.read(self.folder)['kind'],'index')
+
+    def test_startup_entry_owns_only_this_installation(self):
+        from unittest.mock import MagicMock
+        import sys
+        registry=MagicMock()
+        with patch.dict(sys.modules,winreg=registry),patch.object(launcher,'startup_value',return_value=None) as current, \
+                patch.object(Path,'is_file',return_value=True),patch.object(sys,'base_prefix',str(self.root/'Python Home')):
+            command=launcher.startup_command()
+            self.assertIn('pythonw.exe"',command)
+            self.assertTrue(command.endswith('--tray'))
+            launcher.set_startup(True)
+            registry.SetValueEx.assert_called_once_with(registry.CreateKey().__enter__(),launcher.RUN_NAME,0,registry.REG_SZ,command)
+            current.return_value='unrelated'
+            with self.assertRaises(ValueError): launcher.set_startup(False)
+            registry.DeleteValue.assert_not_called()
+            current.return_value=command
+            launcher.set_startup(False)
+            registry.DeleteValue.assert_called_once()
+
+    @unittest.skipUnless(os.name=='nt','Native Windows launcher lock')
+    def test_tray_signin_skips_updates_and_reopen_signals_existing_instance(self):
+        import sys
+        python=self.root/'.venv'/('studio-'+launcher.QT)/'Scripts'/'pythonw.exe'
+        python.parent.mkdir(parents=True)
+        python.touch()
+        launcher.set_updates(True)
+        def child(command):
+            self.assertEqual(command[0],str(python))
+            self.assertEqual(command[-1],'--tray')
+            with patch.object(sys,'argv',['launcher.py','--desktop']):
+                self.assertEqual(launcher.main(),0)
+            self.assertTrue((launcher.marker().parent/'show-window').exists())
+            return 0
+        with patch.object(launcher,'ROOT',self.root),patch.object(sys,'argv',['launcher.py','--tray']), \
+                patch.object(launcher,'update') as update,patch.object(subprocess,'call',side_effect=child) as launch:
+            self.assertEqual(launcher.main(),0)
+            update.assert_not_called()
+            launch.assert_called_once()
+
     def test_pages_and_orbit(self):
         for n in range(10):
             self.w.page(n)

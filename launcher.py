@@ -43,26 +43,75 @@ def update(folder):
     return 'Updated to '+revision[:9]
 
 
+RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
+RUN_NAME = 'BerserkStudios.LibrarySorter'
+
+
+def startup_command():
+    python = Path(sys.base_prefix)/'pythonw.exe'
+    return subprocess.list2cmdline([str(python),'-I','-B',str(ROOT/'launcher.py'),'--tray'])
+
+
+def startup_value():
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,RUN_KEY) as key:
+            return winreg.QueryValueEx(key,RUN_NAME)[0]
+    except FileNotFoundError:
+        return None
+
+
+def set_startup(enabled):
+    import winreg
+    current = startup_value()
+    command = startup_command()
+    if current is not None and current!=command:
+        raise ValueError('Another installation owns this sign-in entry. Disable it there first.')
+    if enabled:
+        if not (Path(sys.base_prefix)/'pythonw.exe').is_file() or len(command)>259:
+            raise ValueError('Sign-in needs pythonw.exe and a shorter installation path.')
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER,RUN_KEY) as key:
+            winreg.SetValueEx(key,RUN_NAME,0,winreg.REG_SZ,command)
+    elif current:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,RUN_KEY,0,winreg.KEY_SET_VALUE) as key:
+            winreg.DeleteValue(key,RUN_NAME)
+
+
 def main():
     if sys.version_info<(3,10):
         raise SystemExit('Python 3.10 or newer with Tk is required.')
     if '--classic' in sys.argv:
         return subprocess.call([sys.executable,'-I','-B',str(ROOT/'sorter.py')])
+    env = ROOT/'.venv'/('studio-'+QT)
+    python = env/'Scripts'/'python.exe'
+    tray = '--tray' in sys.argv
+    if tray:
+        # Sign-in never installs packages, runs Git or falls back to Classic.
+        python = python.with_name('pythonw.exe')
+        if not python.is_file(): return 1
+    elif '--desktop' not in sys.argv and '--launch' not in sys.argv and python.is_file() and os.name=='nt':
+        # Let Start.cmd exit without leaving a console attached to the tray.
+        subprocess.Popen([sys.executable,'-I','-B',str(ROOT/'launcher.py'),'--desktop'],
+                         creationflags=subprocess.CREATE_NO_WINDOW)
+        return 0
     if '--launch' not in sys.argv:
         marker().parent.mkdir(parents=True,exist_ok=True)
         import msvcrt
         with (marker().parent/'desktop.lock').open('a+b') as lock:
             lock.seek(0)
             try: msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
-            except OSError: raise SystemExit('Library Sorter is already running.')
+            except OSError:
+                if not tray: (marker().parent/'show-window').touch()
+                return 0
+            (marker().parent/'show-window').unlink(missing_ok=True)
+            if tray:
+                return subprocess.call([str(python),'-I','-B',str(ROOT/'qt_desktop.py'),'--tray'])
             if marker().exists():
                 try: print(update(ROOT),flush=True)
                 except (OSError,subprocess.SubprocessError) as error:
                     print('Update unavailable. Check Git and GitHub sign-in.',error,flush=True)
             # Reload the launcher after a successful Git update.
             return subprocess.call([sys.executable,'-I','-B',str(ROOT/'launcher.py'),'--launch'])
-    env = ROOT/'.venv'/('studio-'+QT)
-    python = env/'Scripts'/'python.exe'
     check = [str(python),'-I','-c',f'import tkinter,PySide6; assert PySide6.__version__=="{QT}"']
     if not python.exists() or subprocess.call(check)!=0:
         from tkinter import messagebox
@@ -78,4 +127,11 @@ def main():
 
 
 if __name__=='__main__':
+    if '--desktop' in sys.argv:
+        try: result = main()
+        except (OSError,subprocess.SubprocessError): result = 1
+        if result:
+            from tkinter import messagebox
+            messagebox.showerror('Library Sorter','Qt could not start or closed unexpectedly. Run launcher.py --desktop from a terminal for details.')
+        sys.exit(result)
     sys.exit(main())

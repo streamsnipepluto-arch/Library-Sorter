@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
     QAbstractItemView,QSplitter,QDialog,QPlainTextEdit)
 
 from operations import ScanControl
+import qt_tray
 import scan_jobs, scan_schedule as schedule
 import manual_bin
 import sorter as fs
@@ -115,6 +116,7 @@ class Studio(Tools,QMainWindow):
         self.setMinimumSize(1000,650)
         self.resize(1320,820)
         self.directory = fs.logdir()
+        self.tray = None
         self.worker = None
         self.background = False
         self.exit_after_scan = False
@@ -151,7 +153,12 @@ class Studio(Tools,QMainWindow):
         container.addLayout(body,1)
         body.setContentsMargins(22,20,24,16)
         body.setSpacing(14)
-        self.title = label(body,'','title')
+        header = row(body)
+        self.title = label(header,'','title')
+        header.addStretch()
+        self.tray_button = QPushButton('System tray')
+        header.addWidget(self.tray_button)
+        self.tray_button.hide()
         self.host = QVBoxLayout()
         body.addLayout(self.host,1)
         self.loader = QProgressBar()
@@ -176,6 +183,13 @@ class Studio(Tools,QMainWindow):
         self.scheduler.timeout.connect(self.check_schedule)
         self.scheduler.start(30000)
         self.schedule_caption()
+
+    def launch(self,hidden=False):
+        self.tray = qt_tray.Tray(self)
+        self.tray_button.setMenu(self.tray.menu)
+        self.tray_button.show()
+        if not hidden or not self.tray.hide():
+            self.show()
 
     def schedule_caption(self):
         try:
@@ -224,7 +238,7 @@ class Studio(Tools,QMainWindow):
         minimum.setCurrentIndex(schedule.MINIMUMS.index(plan.minimum))
         minimum.setEnabled(plan.compare)
         compare.toggled.connect(minimum.setEnabled)
-        label(layout,'Leave Command center, Storage or Duplicates open. Active jobs, dialogs and saved scans take priority.')
+        label(layout,'Leave Command center, Storage or Duplicates open, including in the tray. Active jobs, dialogs and saved scans take priority.')
         label(layout,('Next due · '+plan.due if plan.enabled else 'Currently off')+
               ('\nLast run · '+plan.last if plan.last else ''),'eyebrow')
         buttons = row(layout)
@@ -242,9 +256,12 @@ class Studio(Tools,QMainWindow):
         self.schedule_caption()
         self.status.setText('Next scan due · '+new.due if new.enabled else 'Scan scheduling off')
 
+    def schedule_page(self):
+        return self.current_page in (0,2,3) and self.title.text()==self.pages[self.current_page]
+
     def check_schedule(self):
-        if (self.worker or not self.isVisible() or self.current_page not in (0,2,3)
-                or self.title.text()!=self.pages[self.current_page]
+        if (self.worker or not (self.isVisible() or (self.tray and self.tray.hidden))
+                or not self.schedule_page()
                 or QApplication.activeModalWidget() or QApplication.activePopupWidget()): return
         try:
             plan = schedule.load(self.directory)
@@ -315,6 +332,10 @@ class Studio(Tools,QMainWindow):
             return
         def finished(result):
             if kind=='index' and result:
+                if self.tray and self.tray.hidden:
+                    self.activity.extend(result)
+                    self.status.setText('Drives skipped · See Operations')
+                    return
                 self.report('Drives skipped · previous snapshots retained','\n'.join(result))
         name = 'Indexing drives' if kind=='index' else 'Comparing indexed files'
         self.job(name,lambda p,c:scan_jobs.run(self.directory,fs,p,c,kind,args,resume),
@@ -383,6 +404,9 @@ class Studio(Tools,QMainWindow):
             except (ValueError,OSError) as exc: self.activity.append('Schedule status unavailable · '+str(exc))
             self.schedule_caption()
         if self.background:
+            if self.tray:
+                if not w.error and isinstance(w.result,list) and w.result: outcome = 'Drives skipped'
+                self.tray.notify(self.task_name,outcome)
             self.background = False
             self.safe(lambda:self.page(self.current_page))
             saved = scan_jobs.read(self.directory) is not None
@@ -391,10 +415,13 @@ class Studio(Tools,QMainWindow):
             if self.exit_after_scan:
                 self.exit_after_scan = False
                 if not w.error or (saved and isinstance(w.error,Cancelled)):
-                    self.close()
+                    if self.tray: self.tray.quit()
+                    else: self.close()
                     return
             if w.error:
-                if not isinstance(w.error,Cancelled): self.warn(str(w.error))
+                if not isinstance(w.error,Cancelled):
+                    if self.tray and self.tray.hidden: self.activity.append(str(w.error))
+                    else: self.warn(str(w.error))
             else: self.safe(lambda:done(w.result))
             return
         if w.error:
@@ -405,6 +432,10 @@ class Studio(Tools,QMainWindow):
         self.safe(lambda:done(w.result))
 
     def closeEvent(self,event):
+        if (self.tray and not self.tray.quitting and not self.exit_after_scan
+                and self.tray.close_option.isChecked() and self.tray.hide()):
+            event.ignore()
+            return
         if self.worker:
             event.ignore()
             if self.background:
@@ -414,12 +445,16 @@ class Studio(Tools,QMainWindow):
                     if self.worker is worker:
                         self.exit_after_scan = True
                         self.request_stop()
-                    elif not self.worker: event.accept()
+                    elif not self.worker: self.shutdown(event)
                 return
             self.warn('Finish the current operation or stop the scan before closing.')
         else:
-            self.scheduler.stop()
-            event.accept()
+            self.shutdown(event)
+
+    def shutdown(self,event):
+        self.scheduler.stop()
+        if self.tray: self.tray.shutdown()
+        event.accept()
 
     def page(self,n):
         if self.worker and not self.background: return
@@ -1197,7 +1232,7 @@ def main():
     app = QApplication(sys.argv)
     app.setStyleSheet(STYLE)
     window = Studio()
-    window.show()
+    window.launch('--tray' in sys.argv)
     return app.exec()
 
 
