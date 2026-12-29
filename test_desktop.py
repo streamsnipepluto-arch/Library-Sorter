@@ -539,6 +539,33 @@ class Desktop(unittest.TestCase):
             buttons['Review cleanup…']()
             clean.assert_called_once_with(plan.groups,7,10<<20)
 
+    def test_reclamation_center_routes_review(self):
+        import reclamation as rc
+        app=self.app
+        app.navigate('Reclaim')
+        center=app.reclaim
+        with patch.object(app,'work') as work:
+            center.refresh()
+            task,event=work.call_args.args
+            self.assertEqual(event,'reclaim')
+            app.events.put((event,task()))
+            app.poll()
+        self.assertEqual(center.rows,[])
+        report=rc.Report([rc.Row('Investigate','Quarantine',str(i),i,'info','Review batch','receipt') for i in range(101)])
+        center.table.selection.return_value=('0',)
+        center.ready(report)
+        self.assertEqual(center.current.size,100)
+        center.table.selection.return_value=('100',)
+        center.page(100)
+        self.assertEqual(center.current.size,0)
+        with patch.object(app,'load_cleanup') as load:
+            center.open()
+            load.assert_called_once_with('receipt')
+        with patch.object(app,'storage_overview') as scan,patch.object(app,'toggle_inventory') as toggle:
+            center.storage()
+            toggle.assert_called_once()
+            scan.assert_not_called()
+
     def test_in_app_check_without_history(self):
         import purge_audit
         app=self.app

@@ -15,7 +15,7 @@ def when(stamp):
 
 
 class View:
-    def __init__(self,app):
+    def __init__(self,app,group=None):
         self.app=app
         self.directory=app.fs.logdir()
         self.cancel=threading.Event()
@@ -38,7 +38,7 @@ class View:
         bar=band()
         self.drive=ttk.Combobox(bar,state='disabled',width=22)
         self.group=ttk.Combobox(bar,state='disabled',width=28,values=deep.GROUPS)
-        self.group.current(0)
+        self.group.current(deep.GROUPS.index(group) if group else 0)
         for combo in (self.drive,self.group):
             combo.pack(side='left',padx=(0,6))
             combo.bind('<<ComboboxSelected>>',self.choose)

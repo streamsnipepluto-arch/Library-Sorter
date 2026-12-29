@@ -331,3 +331,24 @@ class DuplicateCleanup(unittest.TestCase):
         self.assertEqual(receipts.history(self.logs)[0]['uncertain'],1)
         self.assertEqual(receipts.undo_bin(self.logs,plan.batch,sorter.restore_entry),(1,0))
         self.assertEqual(self.other.read_bytes(),b'same')
+
+    def test_reclamation_estimate_and_current_bin(self):
+        import reclamation as rc
+        data=b'a'*(5<<20)
+        for path in ('Downloads/one.zip','Documents/two.zip','Desktop/three.zip'):
+            self.make(path,data)
+        self.scan()
+        def read():
+            return rc.analyze(self.logs,sorter,lambda _:None,threading.Event())
+        report=read()
+        self.assertEqual(report.potential,10<<20,report.notes)
+        row,=report.ranked('Review')
+        self.assertEqual(row.size,report.potential)
+        self.assertFalse((self.home/manual_bin.BIN).exists())
+        batch=self.run_plan(dc.Plan((row.payload,),(),0,0))
+        report=read()
+        self.assertEqual(report.potential,0)
+        self.assertEqual(report.held,10<<20)
+        self.assertEqual(report.ranked(query=batch)[0].payload,batch)
+        receipts.undo_bin(self.logs,batch,sorter.restore_entry)
+        self.assertEqual(read().held,0)

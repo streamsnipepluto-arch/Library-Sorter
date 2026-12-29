@@ -783,7 +783,10 @@ class App(desktop.Workspace):
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            if k=='purge-audit':
+            if k=='reclaim':
+                self.reclaim.ready(msg)
+                self.status.set('Storage review complete. No files moved or deleted.')
+            elif k=='purge-audit':
                 self.cleanup_panel.show_audit(msg)
                 self.status.set(msg.message)
             elif k=='purge-preview': self.status.set('Review eligible and blocked files. Nothing deleted yet.')

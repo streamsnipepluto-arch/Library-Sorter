@@ -34,8 +34,10 @@ PAGES={
     'Recovery':'Resume interrupted jobs and undo recorded operations.',
     'Rules':'Set priorities, test suggestions and manage local presets.',
     'Cleanup':'Review quarantine and restore files. Totals cover the selected batch unless marked Whole PC.',
+    'Reclaim':'Rank saved storage opportunities by risk and size. Open a review before changing anything.',
 }
 ICONS={
+    'Reclaim':[(3,17,17,17),(4,13,9,8,12,11,18,4),(12,4,18,4,18,10)],
     'Cleanup':[(2,5,18,5,18,18,2,18,2,5),(5,2,15,2),(6,11,9,14,14,9)],
     'Organize':[(1,5,8,5,10,8,19,8,19,18,1,18,1,5),(4,12,15,12)],
     'Storage':[(2,17,18,17),(4,13,4,8),(10,13,10,3),(16,13,16,6)],
@@ -137,7 +139,7 @@ class Workspace:
         for i,name in enumerate(PAGES):
             if i in (0,4):
                 label(rail,'WORKSPACE' if not i else 'MANAGEMENT',11,SUB,RAIL,True).pack(anchor='w',padx=19,pady=(16,8))
-            c=tk.Canvas(rail,height=40,bg=RAIL,highlightthickness=0,cursor='hand2',takefocus=True)
+            c=tk.Canvas(rail,height=36,bg=RAIL,highlightthickness=0,cursor='hand2',takefocus=True)
             c.pack(fill='x',padx=7,pady=2)
             self.tabs[name]=c
             for event in ('<Button-1>','<Return>','<space>'):
@@ -176,7 +178,7 @@ class Workspace:
         b.pack(side=side,padx=(0,margin))
         return b
 
-    def navigate(self,page):
+    def navigate(self,page,*,batch=None,inventory=False):
         if self.busy or self.w.grab_current() is not None: return
         if self.browser and self.browser.busy:
             self.status.set('Finish or cancel the archive operation before switching pages.')
@@ -198,9 +200,18 @@ class Workspace:
             if self.editor is None: self.open_editor()
             else: self.editor.paths=list(self.paths)
         if page in ('Transfers','Recovery'): self.activity(page)
-        if page=='Cleanup': self.load_cleanup()
+        if page=='Cleanup':
+            if batch is None: self.load_cleanup()
+            else: self.load_cleanup(batch)
+        if page=='Reclaim':
+            import reclamation
+            if not hasattr(self,'reclaim'):
+                self.reclaim=reclamation.Center(self,self.pages[page])
+            elif self.reclaim.report.notes:
+                self.status.set('Showing previous results. Analyze saved scans again after changes.')
         if page=='Storage':
-            if self.whole_pc: self.inventory.reload()
+            if inventory and not self.whole_pc: self.toggle_inventory()
+            elif self.whole_pc: self.inventory.reload()
             elif not self.storage_body.winfo_children(): self.storage_overview()
 
     def check_recovery(self):
