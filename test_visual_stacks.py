@@ -72,3 +72,53 @@ class Stacks(unittest.TestCase):
                 self.assertEqual(media_catalog.previews(root,[ref]),[bytes([99])*192])
                 self.assertEqual(media_ratings.load(root,[row]),{0:(3,'Pick')})
                 self.assertEqual(path.read_bytes(),b'test')
+
+
+class BurstTests(unittest.TestCase):
+    def shot(self,name,sec,level=110,**extra):
+        row = photo(name,level,camera='R50',capture=f'2026-11-01 10:00:{sec:02}',evidence='Capture')
+        row.update(extra)
+        return row
+
+    def group(self,*items):
+        return vs.bursts(items,lambda data:(data,1),str)
+
+    def test_continuous_sequence_and_duration_limit(self):
+        frames = [self.shot(str(i),i) for i in range(0,15,2)]
+        result = self.group(*reversed(frames))
+        self.assertEqual([len(group)+1 for _,group in result.stacks],[6,2])
+        self.assertEqual(result.stacks[0][0]['rel'],'card/0')
+        self.assertNotIn('jpeg',result.stacks[0][0])
+        self.assertIn('jpeg',frames[0])
+
+    def test_boundaries(self):
+        first = self.shot('a',0)
+        for other in [self.shot('b',3),self.shot('b',1,135),self.shot('b',1,event='Other'),
+                      self.shot('b',1,uid='other'),self.shot('b',1,camera='DJI'),
+                      self.shot('folder/b',1),self.shot('b',1,capture='2026-11-01 10:00:01Z')]:
+            self.assertFalse(self.group(first,other).stacks)
+        result = self.group(first,self.shot('b',1,evidence='Estimate'),self.shot('c',1,camera=''),
+                            self.shot('d',1,jpeg=None))
+        self.assertEqual(result.unavailable,3)
+        self.assertFalse(result.stacks)
+
+    def test_companion_reject_and_tie(self):
+        from photo_quality import Quality
+        def frame(name,sec,score,flag=''):
+            return self.shot(name,sec,quality=Quality(score,100,0,0,False),flag=flag)
+        a,b = frame('a.CR3',0,95,'Reject'),frame('A.jpg',0,91)
+        self.assertFalse(self.group(a,b).stacks)
+        c,d = frame('c.jpg',1,70),frame('d.jpg',2,40)
+        rows,reason,clear = vs.shortlist(self.group(a,b,c,d).stacks[0])
+        self.assertTrue(clear)
+        self.assertIn('sharper',reason)
+        self.assertEqual([r['rel'] for r in rows],['card/c.jpg','card/d.jpg','card/A.jpg'])
+        self.assertEqual(rows[-1]['companion']['flag'],'Reject')
+        self.assertFalse(vs.shortlist(self.group(a,b,c).stacks[0])[2])
+        self.assertFalse(vs.shortlist(self.group(c,frame('e.jpg',2,73)).stacks[0])[2])
+
+    def test_cancel(self):
+        stop = threading.Event()
+        stop.set()
+        with self.assertRaises(duplicates.Cancelled):
+            vs.bursts([self.shot('a',0)],None,str,stop)

@@ -102,3 +102,78 @@ def build(items,decode,progress,cancel=None):
     stacks = [(leaders[i].item,group) for i,group in enumerate(groups) if group]
     stacks.sort(key=lambda pair:-len(pair[1]))
     return Result(stacks,scanned,unavailable)
+
+
+def bursts(items,decode,progress,cancel=None):
+    """Group a filtered catalog by capture sequence without retaining thumbnail blobs."""
+    from raw_engine import EXTENSIONS
+    streams = defaultdict(dict)
+    scanned = unavailable = 0
+    for item in items:
+        duplicates.checkpoint(cancel)
+        scanned += 1
+        if scanned==1 or scanned%100==0: progress(f'Reading burst previews · {scanned:,}')
+        item = item.copy()
+        jpeg = item.pop('jpeg',None)
+        stamp = clock(item)
+        if stamp is None or not item.get('camera'):
+            unavailable += 1
+            continue
+        sample = decode(jpeg) if jpeg else None
+        if not sample:
+            unavailable += 1
+            continue
+        pixels,aspect = sample
+        if len(pixels)!=192 or aspect<=0: raise ValueError('Invalid photo sample.')
+        frame = Frame(item,pixels,aspect,stamp)
+        path = Path(item['rel'])
+        stream = streams[burst_key(frame),item.get('event')]
+        key = stamp.replace(microsecond=0),path.stem.casefold()
+        stream.setdefault(key,[]).append(frame)
+
+    stacks = []
+    for stream in streams.values():
+        frames = []
+        for peers in stream.values():
+            duplicates.checkpoint(cancel)
+            if len(peers)==2:
+                raw,jpg = sorted(peers,key=lambda f:Path(f.item['rel']).suffix.lower() not in EXTENSIONS)
+                if (Path(raw.item['rel']).suffix.lower() in EXTENSIONS and
+                        Path(jpg.item['rel']).suffix.lower() in ('.jpg','.jpeg','.jpe')):
+                    jpg.item['companion'] = raw.item
+                    frames.append(jpg)
+                    continue
+            frames.extend(peers)
+        sequence = []
+        for frame in sorted(frames,key=lambda f:(f.clock,f.item['rel'])):
+            duplicates.checkpoint(cancel)
+            if sequence:
+                first = sequence[0]
+                gap = (frame.clock-sequence[-1].clock).total_seconds()
+                span = (frame.clock-first.clock).total_seconds()
+                ratio = frame.aspect/first.aspect
+                error = sum(abs(a-b) for a,b in zip(first.pixels,frame.pixels))/192
+                if gap>2 or span>10 or not 1/1.04<=ratio<=1.04 or error>BURST:
+                    sequence = []
+            if not sequence:
+                group = []
+            else:
+                group.append((frame.item,error,True))
+                if len(sequence)==1: stacks.append((sequence[0].item,group))
+            sequence.append(frame)
+    stacks.sort(key=lambda pair:(pair[0]['capture'],pair[0]['uid'],pair[0]['rel']))
+    return Result(stacks,scanned,unavailable)
+
+
+def shortlist(stack):
+    """Pin a confident keeper, or retain chronological order for manual review."""
+    from photo_quality import recommend
+    reference,group = stack
+    items = [reference]+[row[0] for row in group]
+    candidates = [item for item in items if item.get('flag')!='Reject'
+                  and item.get('companion',{}).get('flag')!='Reject']
+    winner,reason = recommend(candidates)
+    if winner is None: return items,reason,False
+    ranked = sorted(candidates,key=lambda item:item['quality'].score,reverse=True)
+    return ranked+[item for item in items if item.get('flag')=='Reject'
+                   or item.get('companion',{}).get('flag')=='Reject'],reason,True

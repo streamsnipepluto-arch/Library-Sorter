@@ -83,6 +83,10 @@ def show(w):
         import qt_stacks
         qt_stacks.run(w,criteria())
     w.button(tools,'Visual stacks',stacks)
+    def cull():
+        import qt_stacks
+        qt_stacks.run(w,criteria(),bursts=True)
+    w.button(tools,'Review bursts',cull)
     w.button(tools,'Clear thumbnails',clear)
     w.button(tools,'Index media folder…',cache,'primary')
     filters = row(w.body)

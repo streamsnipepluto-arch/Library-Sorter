@@ -1,4 +1,5 @@
 """Side-by-side, read-only review using the catalog's cached JPEGs."""
+from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage,QPixmap
 from PySide6.QtWidgets import QCheckBox,QLabel,QSizePolicy,QSpinBox,QVBoxLayout
@@ -62,27 +63,41 @@ def assess_stacks(directory,result,progress,cancel):
     return result
 
 
-def run(w,filters):
+def run(w,filters,*,bursts=False):
+    build = visual_stacks.bursts if bursts else visual_stacks.build
     query,kind,*rest = filters
     if kind and kind!='Photos':
         raise ValueError('Choose Photos or All media to compare cached photos.')
     def work(progress,cancel):
         result = catalog.search(w.directory,query,'Photos',*rest,
-            consume=lambda items:visual_stacks.build(items,sample,progress,cancel))
+            consume=lambda items:build(items,sample,progress,cancel))
         return assess_stacks(w.directory,result,progress,cancel)
-    w.job('Finding visual stacks',work,lambda result:review(w,result),True)
+    w.job('Finding photo bursts' if bursts else 'Finding visual stacks',work,
+          lambda result:review(w,result,bursts=bursts),True)
 
 
-def review(w,result):
+def review(w,result,*,bursts=False):
     stacks = result.stacks
     counts = f'{result.scanned-result.unavailable:,} photos compared · {result.unavailable:,} without usable previews'
+    title = 'Burst review' if bursts else 'Visual stacks'
+    if bursts:
+        reviews = [visual_stacks.shortlist(stack) for stack in stacks]
+        stacks = [(items[0],[(item,None,True) for item in items[1:]]) for items,_,_ in reviews]
+        manual = [i for i,(_,_,clear) in enumerate(reviews,1) if not clear]
+        counts = (f'{len(stacks):,} bursts · {len(stacks)-len(manual):,} suggestions · '
+                  f'{len(manual):,} undecided · {result.unavailable:,} of {result.scanned:,} files missing data')
+        if not stacks:
+            w.report('No bursts found',counts+'\n\nIndex with thumbnails enabled. Look for visually similar shots '
+                     'from the same camera, folder and event taken up to two seconds apart. '
+                     'Each needs a preview, camera name and embedded capture time. RAW + JPEG counts once.')
+            return
     if not stacks:
         w.report('No visual stacks',counts+'\n\nTry fewer filters or choose Index media folder and enable thumbnails.')
         return
-    box,body = w.dialog('Berserk Studios   /   Visual stacks')
+    box,body = w.dialog('Berserk Studios   /   '+title)
     box.resize(min(1000,w.width()-30),min(740,w.height()-50))
     top = row(body)
-    label(top,'Visual stacks','title')
+    label(top,title,'title')
     top.addStretch()
     label(top,counts)
     controls = row(body)
@@ -100,7 +115,7 @@ def review(w,result):
         spin.valueChanged.connect(enable)
         enable()
         return spin,enable
-    stack,_ = selector('Stack',len(stacks))
+    stack,_ = selector('Burst' if bursts else 'Stack',len(stacks))
     member,enable = selector('Compare',len(stacks[0][1]))
     controls.addStretch()
     diff = QCheckBox('Highlight differences ×4')
@@ -112,6 +127,12 @@ def review(w,result):
         diff.setChecked(False)
         member.setValue(winner)
     jump_button = w.button(advice,'Show suggestion',jump)
+    if bursts:
+        jump_button.hide()
+        def undecided():
+            stack.setValue(next((n for n in manual if n>stack.value()),manual[0]))
+        next_manual = w.button(advice,'Next undecided',undecided)
+        next_manual.setEnabled(bool(manual))
     winner = None
     middle = row(body)
     body.setStretchFactor(middle,1)
@@ -151,7 +172,7 @@ def review(w,result):
         other,error,burst = group[member.value()-1]
         online = bool(reference['mount'] and other['mount'])
         inspect_button.setEnabled(online)
-        inspect_button.setToolTip('' if online else 'Reconnect both drives and run Visual stacks again.')
+        inspect_button.setToolTip('' if online else 'Reconnect both drives and reopen the review.')
         pics = [image(data) for data in catalog.previews(w.directory,(reference,other))]
         if diff.isChecked() and all(not pic.isNull() for pic in pics):
             pics[1] = difference(*pics)
@@ -169,17 +190,32 @@ def review(w,result):
             path = str(item['mount']/item['rel']) if item['mount'] else 'Offline · '+item['rel']
             details = ' · '.join(filter(None,(item['label'] or item['uid'][-8:],size_text(item['bytes']),
                 item['camera'],item['capture'],item['flag'],f"{item['stars']} ★")))
+            if item.get('companion'):
+                peer = item['companion']
+                details += f" · + {Path(peer['rel']).name} {peer['flag']} {peer['stars']} ★"
             caption.setText(path+'\n'+details)
             caption.setToolTip(path)
+        if bursts:
+            if winner==0: panels[0][0].setText('Suggested keeper')
+            if not diff.isChecked(): panels[1][0].setText('Alternative')
+            evidence.setText(f'{len(group)+1} shots · Up to 2 s between shots · RAW + JPEG counts once · '
+                             'Rejected shots stay visible and cannot win.')
+            return
         reason = 'Possible burst · same camera and folder within 2 seconds' if burst else 'Similar color and layout'
         evidence.setText(f'{reason}   /   Mean color difference {error:.1f} of 255 · Lower is closer')
     def change():
         nonlocal winner
         reference,group = stacks[stack.value()-1]
-        winner,reason = photo_quality.recommend([reference]+[item for item,_,_ in group])
-        if winner is None:
-            suggestion.setText('No suggestion · '+reason)
+        if bursts:
+            _,reason,clear = reviews[stack.value()-1]
+            winner = 0 if clear else None
+            suggestion.setText(('Suggested keeper on left · '+reason+' · Best alternative first' if clear
+                                else 'Undecided · '+reason+' Compare in capture order.'))
         else:
+            winner,reason = photo_quality.recommend([reference]+[item for item,_,_ in group])
+        if not bursts and winner is None:
+            suggestion.setText('No suggestion · '+reason)
+        elif not bursts:
             target = 'Reference' if winner==0 else f'Compare #{winner}'
             suggestion.setText(f'Suggested · {target} · {reason}')
         jump_button.setEnabled(bool(winner))

@@ -429,6 +429,40 @@ class StudioTests(unittest.TestCase):
             box.close()
         self.assertEqual(box.proc.state(),inspect.QProcess.NotRunning)
 
+    def test_burst_review_offline(self):
+        import qt_catalog,qt_stacks,qt_media,media_metadata
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        from PIL import Image,ImageDraw,ImageFilter
+        folder = self.root/'Bursts'
+        folder.mkdir()
+        photo = Image.new('RGB',(384,288),'#343849')
+        pen = ImageDraw.Draw(photo)
+        for x in range(0,384,40):
+            for y in range(0,288,40):
+                pen.rectangle((x,y,x+18,y+18),fill='#dfad7f')
+        for second,radius in [(0,4),(1,0),(8,0),(9,0)]:
+            photo.filter(ImageFilter.GaussianBlur(radius)).save(folder/f'{second}.jpg',quality=95)
+        def metadata(path,size):
+            return media_metadata.Capture(f'2026-11-01 10:00:0{path.stem}',model='R50',status='Capture')
+        before = {p:p.read_bytes() for p in folder.iterdir()}
+        with patch.object(media_metadata,'extract',metadata):
+            qt_catalog.build(self.folder,folder,False,True,str,None)
+        seen = []
+        def inspect(box):
+            def labels(): return ' '.join(node.text() for node in box.findChildren(qt_stacks.QLabel))
+            self.assertFalse(self.button('Inspect originals at 100%',box).isEnabled())
+            seen.append(labels())
+            self.button('Next undecided',box).click()
+            seen.append(labels())
+            box.accept()
+        with patch.object(q.volumes,'online',return_value={}),patch.object(q.QDialog,'exec',inspect):
+            qt_stacks.run(self.w,('','Photos','Offline',0,'',''),bursts=True)
+            self.wait()
+        self.assertIn('Suggested keeper',seen[0])
+        self.assertIn('sharper edges',seen[0])
+        self.assertIn('Too close',seen[1])
+        self.assertEqual(before,{p:p.read_bytes() for p in folder.iterdir()})
+
     def test_quality_suggestion_offline(self):
         import qt_catalog
         import qt_stacks
