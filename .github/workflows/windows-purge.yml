@@ -1,0 +1,26 @@
+name: Windows purge audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, audit/windows-purge-0321]
+    paths:
+      - '*.py'
+      - '.github/workflows/windows-purge.yml'
+permissions:
+  contents: read
+jobs:
+  purge:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -I -B audit.py --windows-purge

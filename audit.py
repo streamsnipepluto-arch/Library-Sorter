@@ -28,6 +28,10 @@ class TimedResult(unittest.TextTestResult):
 
 
 def main():
+    native = sys.argv[1:]==['--windows-purge']
+    if native and os.name!='nt':
+        print('INCOMPLETE · Windows purge audit requires native Windows. No purge attempted.')
+        return 2
     sys.path.insert(0,str(ROOT))
     from berserk_brand import TITLE
     reports=Path(os.environ.get('LOCALAPPDATA',tempfile.gettempdir()))/'LibrarySorter'/'Reports'
@@ -42,7 +46,12 @@ def main():
         print('Drive transfers use temporary fixtures and simulated volume identities. Physical drives and visual quality require manual checks.',file=report)
         tempfile.tempdir=folder
         os.environ['LOCALAPPDATA']=folder
-        suite=unittest.defaultTestLoader.loadTestsFromNames(['test_'+name for name in MODULES])
+        names = [] if native else ['test_'+name for name in MODULES]
+        names.append('test_quarantine.PurgeAudit')
+        if os.name=='nt':
+            names.append('test_quarantine.WindowsPurge')
+        print('Windows purge tests:', 'native, disposable files' if os.name=='nt' else 'NOT RUN',file=report)
+        suite=unittest.defaultTestLoader.loadTestsFromNames(names)
         result=unittest.TextTestRunner(stream=report,verbosity=2,resultclass=TimedResult).run(suite)
         print('\nSlowest checks on this machine (including fixture setup)',file=report)
         for seconds,name in sorted(result.times,reverse=True)[:5]:
@@ -57,7 +66,9 @@ def main():
         print(summary)
         for test,why in result.skipped:
             print('Skipped',test.id(),why)
-    if sys.platform=='win32':
+    if native:
+        print(Path(report.name).read_text(encoding='utf8').encode('ascii','replace').decode())
+    elif sys.platform=='win32':
         try:
             os.startfile(report.name)
         except OSError:
