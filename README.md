@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.29 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.30 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.29 · Qt desktop
+## 04.00–04.30 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -44,16 +44,28 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.27 · Creative application integration | Check selected originals and nearby dependencies before dragging files to an editor or copying their paths. Save editor layouts for future shoots. |
 | 04.28 · Intelligent video analysis | Browse estimated scenes, compare motion and exposure, find related footage and copy scene timings. |
 | 04.29 · Cinematic footage browser | Skim video, compare two takes on one clock and save favorite segments without changing the source. |
+| 04.30 · Audio intelligence and waveform analysis | Listen to either take, compare audio levels and jump to quiet sections and potential clipping. |
+
+### Checking audio in a shoot
+
+1. In **Archives → Media catalog**, select videos and choose **Browse footage**. Pick A and optionally B. Click **Analyze audio** to read the first embedded audio track of each active clip locally. Keep the originals connected. **Stop audio scan** cancels the scan. Changing clips or reloading resets the analysis.
+2. Read the upper waveform for A and the lower one for B. Click either waveform to seek both clips. Use the warning menu to jump to a flagged interval. Dark gray marks quiet sections. Muted red marks possible clipping. The white line shows the shared playhead.
+3. Compare RMS (average signal level) and peak in dBFS, where 0 is full scale. A positive B − A difference means B has a higher RMS level over its analyzed span. Differences in silence, channel count and duration affect this value. Listen before deciding which take to use.
+4. Change **Mute** to **Listen A** or **Listen B** and press **Space** or **Play range**. Switching audio pauses playback. The first use offers to install miniaudio 1.73 from PyPI into the private app environment. Analysis uses the existing media tools and works without audio output. Listening uses a 48 kHz stereo mix and advances video with the output callback. Device latency and video decode time can affect sync.
+
+The timeline starts at each clip’s first video frame. A sets the end. If B runs longer, only the portion overlapping A is analyzed. Timestamp gaps and missing tails are filled with silence. No separate recorder files or automatic clap alignment are supported. Results stay in memory and leave media and favorites intact.
+
+The analyzer measures all channels together before stereo mixing, using signed 16-bit samples. Quiet means consecutive 50 ms windows at or below −50 dBFS RMS for at least half a second. A sample magnitude of 32,735 or higher flags its window for review. Adjacent warnings merge. A peak near full scale alone cannot prove distortion. Levels have a −100 dBFS floor. The display compresses peak heights to make quiet sounds visible and keeps about 1,600 peak values per take. Only the first 500 intervals of each warning type per take are drawn and listed. The summary includes all intervals.
 
 ### Comparing takes and saving favorite segments
 
 1. Open **Archives → Media catalog**. Filter to **Video**, select clips on the current page and choose **Browse footage**. This quick view loads eight evenly spaced thumbnails per active clip. To use scene thumbnails instead, run **Analyze video**, choose a scene and press **Browse footage** there. Each scene tile shows a representative frame and jumps to the estimated start. The analysis preview and scene limits still apply.
-2. Select a primary clip in **A**. Choose a second clip in **B** for simultaneous playback or choose **Single view**. Both panes follow elapsed time from their own first video frame. The A clip controls the timeline and favorites. A shorter B clip holds its final frame. The browser displays each decoded frame time separately. This does not align external timecode or synchronize audio.
+2. Select a primary clip in **A**. Choose a second clip in **B** for simultaneous playback or choose **Single view**. Both panes follow elapsed time from their own first video frame. The A clip controls the timeline and favorites. A shorter B clip holds its final frame. The browser displays each decoded frame time separately. External timecode and camera offsets are not matched automatically.
 3. Press **Space** to play or pause. When paused, hover over the timeline to skim, then move away to restore the playhead. Click or drag to seek. The vertical marks show scene or sample positions. Saved ranges appear below the timeline.
 4. Set **I** at the start of a favorite and **O** at its end. Use **Play range** to check it, then **Save favorite**. Choose a saved range to recall it. **Remove favorite** removes only the selected mark. Saving the same interval twice keeps one entry. **Copy ranges** puts the relative path and tab-separated In and Out times for A on the clipboard. Times are elapsed minutes, seconds and milliseconds.
 5. Favorites live locally in `Reports/footage-favorites.sqlite3` under the drive identity, relative path and file signature. Keep originals connected. After reconnecting, choose **Reload**. Changed or renamed files require reindexing and do not inherit the former file's marks. No files are trimmed, copied, rated or added to a transfer by this viewer.
 
-Playback is a silent, reduced-resolution preview targeting about 24 updates per second. Slow decoding can skip preview frames. Long keyframe intervals can delay seeks. Confirm exact edit boundaries in the editor. If duration is missing, try opening from **Analyze video**. Use the same optional PyAV and Pillow preview tools as the media browser.
+The reduced-resolution preview starts muted and targets about 24 updates per second. Slow decoding can skip preview frames. Long keyframe intervals can delay seeks. Confirm exact edit boundaries in the editor. If duration is missing, try opening from **Analyze video**. Use the same optional PyAV and Pillow preview tools as the media browser.
 
 ### Reviewing footage before editing
 
@@ -334,7 +346,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.29
+### Reviewing a weekly plan in 04.30
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -361,7 +373,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.29
+### Finding tools in 04.30
 
 | Workspace | How to use it |
 |---|---|
