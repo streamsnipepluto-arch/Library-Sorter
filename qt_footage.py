@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QDialog,QVBoxLayout,QWidget,QLabel,QSizePolicy,QL
 
 import footage
 import qt_media
+from qt_audio_review import Audio
 from qt_tools import row,label
 from qt_video import stamp
 
@@ -45,9 +46,10 @@ class Timeline(QWidget):
         if v.start<v.end: p.fillRect(x(v.start),13,x(v.end)-x(v.start),16,QColor('#646464'))
         for t in v.cuts: p.fillRect(x(t),11,1,20,QColor('#101010'))
         for ms in (v.start,v.end): p.fillRect(x(ms),9,2,23,Qt.white)
-        p.fillRect(x(v.pos),4,2,34,Qt.white)
+        v.audio.paint(p,self.width(),x)
+        p.fillRect(x(v.pos),4,2,self.height()-6,Qt.white)
         p.fillRect(x(v.pos)-3,3,8,5,Qt.white)
-        if self.hover is not None: p.fillRect(x(self.hover),7,1,28,QColor('#bbbbbb'))
+        if self.hover is not None: p.fillRect(x(self.hover),7,1,self.height()-9,QColor('#bbbbbb'))
 
     def pointer(self,event):
         return round(self.v.duration*min(1,max(0,event.position().x()/max(1,self.width()-1))))
@@ -113,6 +115,8 @@ class Browser(QDialog):
         self.status = label(body,'','guide')
         self.timeline = Timeline(self)
         body.addWidget(self.timeline)
+        self.audio = Audio(self)
+        body.addWidget(self.audio)
         controls = row(body)
         self.play = w.button(controls,'Play',self.toggle,'primary')
         self.position = label(controls,'')
@@ -179,6 +183,7 @@ class Browser(QDialog):
 
     def stop(self):
         self.clock.stop()
+        self.audio.reset()
         self.timeout.stop()
         p,self.proc = self.proc,None
         self.busy = self.pending = None
@@ -228,12 +233,14 @@ class Browser(QDialog):
             data = json.loads(bytes(p.readLine()))
             if 'error' in data: return self.fail(data['error'])
             if not self.duration:
+                self.durations = data['durations']
                 self.duration = round((self.clip.get('duration') or data['durations'][0])*1000)
                 if self.duration<=0: return self.fail('Duration unavailable. Try Analyze video first.')
                 self.pos = min(self.duration,self.pos)
                 if not self.keep: self.start,self.end = 0,self.duration
                 if self.end>self.duration or self.start>self.duration: self.start,self.end = 0,self.duration
                 self.populate()
+                self.audio.button.setEnabled(True)
                 self.update_ranges()
             if tile is not None:
                 tile.setIcon(QIcon(picture(data['pictures'][0]['jpeg'])))
@@ -243,7 +250,7 @@ class Browser(QDialog):
                     pix = picture(frame['jpeg'])
                     pane.setPixmap(pix.scaled(pane.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
                     times.append(name+'   '+stamp(frame['at']))
-                self.status.setText('Silent preview   /   '+'     ·     '.join(times))
+                self.status.setText(self.audio.source.currentText()+'   /   '+'     ·     '.join(times))
         except Exception as exc:
             return self.fail(str(exc))
         self.pump()
@@ -276,6 +283,7 @@ class Browser(QDialog):
 
     def seek(self,ms):
         self.clock.stop()
+        self.audio.stop()
         self.timeline.hover = None
         self.pos = min(self.duration,max(0,ms))
         self.request(self.pos)
@@ -288,10 +296,12 @@ class Browser(QDialog):
         self.seek(start)
         self.until = end
         self.epoch = monotonic()-start/1000
+        self.audio.play(start,end)
         self.clock.start(42)
         self.refresh()
 
     def tick(self):
+        if self.audio.player: return
         ms = round((monotonic()-self.epoch)*1000)
         if ms>=self.until: self.seek(self.until)
         else:

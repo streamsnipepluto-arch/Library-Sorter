@@ -878,6 +878,46 @@ class StudioTests(unittest.TestCase):
             job.assert_not_called()
         self.assertTrue(all(r.checked for r in rows))
 
+    def test_audio_waveform_browser(self):
+        import qt_media,qt_catalog,qt_footage as ft
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        from test_audio_review import make_clip
+        folder = self.root/'Clips'
+        folder.mkdir()
+        for i in range(2):
+            make_clip(folder/f'Take{i}.mov',32767 if i==0 else 12000)
+        qt_catalog.build(self.folder,folder,False,False,str,None)
+        items = qt_catalog.catalog.search(self.folder,kind='Video')[2]
+        box = ft.Browser(self.w,[dict(item=item) for item in sorted(items,key=lambda i:i['rel'])])
+        def wait():
+            end = time.monotonic()+30
+            while box.busy or box.clock.isActive() or box.audio.scan:
+                self.app.processEvents()
+                time.sleep(.01)
+                self.assertLess(time.monotonic(),end)
+        try:
+            box.show()
+            box.b.setCurrentIndex(2)
+            wait()
+            self.assertEqual(box.audio.source.currentIndex(),0)
+            box.audio.button.click()
+            wait()
+            a,b = box.audio.results.values()
+            self.assertEqual(a['quiet'],[[0,1000]])
+            self.assertEqual(a['hot'],[[2000,3000]])
+            self.assertEqual(b['hot_count'],0)
+            self.assertGreater(a['rms'],b['rms'])
+            box.audio.jump(1)
+            wait()
+            self.assertEqual(box.pos,2000)
+            box.audio.button.click()
+            box.b.setCurrentIndex(0)
+            wait()
+            self.assertFalse(box.audio.results)
+            self.assertIsNone(box.audio.scan)
+        finally:
+            box.close()
+
     def test_cinematic_footage_browser(self):
         import qt_media,qt_catalog,qt_footage as ft,qt_video
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
