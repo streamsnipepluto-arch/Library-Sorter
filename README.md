@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.24 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.25 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.24 · Qt desktop
+## 04.00–04.25 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -39,6 +39,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.22 · Full-resolution quality analysis | Inspect linked original pixels, local edge definition, RGB histograms and highlight clipping. |
 | 04.23 · RAW photography | Compare a RAW rendering with a companion JPEG or a fixed default rendering. Adjust exposure, white balance and highlight reconstruction in memory. |
 | 04.24 · Intelligent photo culling | Review capture bursts, compare a suggested keeper with alternatives and jump to close calls. |
+| 04.25 · Face detection and eye focus | Compare portrait bursts, flag possible blinks and inspect corresponding eyes at 100%. |
+
+### Checking portraits for eye focus
+
+1. Connect the drive and index a shoot with thumbnails in **Archives → Media catalog**. Filter to a small event first. Turn on **Eye focus** and choose **Review bursts**. Leave it off for conventional offline review.
+2. On first use, approve the optional OpenCV headless 4.13.0.92, NumPy and missing preview tools from PyPI. Use Start.cmd for the private environment. For RAW-only shots, install the separate decoder via **RAW studio** first.
+3. The app groups cached thumbnails as described below and reads connected burst files one at a time. It uses oriented previews up to 1600 pixels on the longest side, with half-size development for RAW. This takes longer than ordinary review. **Stop scan** cancels the review. No images are sent away. Face and eye measurements stay in memory during review. There is no identity matching.
+4. **Eye detail L / R** follows the sides of the picture. The lower of the two relative edge scores determines each shot's rank. Compare within a burst only. A suggestion needs a lead of at least six points, a minimum eye score of 15, comparable framing and sufficient overall detail and exposure. Rejected shots remain excluded from recommendations.
+5. Use **Next undecided** to check close calls, missing originals, multiple faces and uncertain eyes. **Possible blink** means the eye detector found no eye centers and both expected eye regions contain a narrow dark band. Shadows and glasses can mimic this pattern. The detector can miss blinks, even when it locates both eyes.
+6. Choose **Inspect originals at 100%**. If both shots have two measured eyes, the inspector starts at the left eye of each photo. Use **Right eye** or **Left eye** to compare each side. Clicking an overview or choosing **Center** restores linked navigation.
+
+Best for one front-facing subject. Small faces, masks, profiles, reflections, noise, sharpening and changing subjects can mislead the detector. Inspect the actual expression and focus before selecting a keeper. This mode never flags, rates, moves or removes a file.
 
 ### Choosing a keeper from a burst
 
@@ -263,7 +275,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.24
+### Reviewing a weekly plan in 04.25
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -290,7 +302,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.24
+### Finding tools in 04.25
 
 | Workspace | How to use it |
 |---|---|
