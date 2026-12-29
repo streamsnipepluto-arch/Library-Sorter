@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.32 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.33 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.32 · Qt desktop
+## 04.00–04.33 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -47,6 +47,16 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.30 · Audio intelligence and waveform analysis | Listen to either take, compare audio levels and jump to quiet sections and potential clipping. |
 | 04.31 · Multi-camera audio synchronization | Match a second camera or external WAV to the reference video, audition the overlap and copy the timing for an editor. |
 | 04.32 · Multi-camera production timeline | Group up to eight recordings by shared audio and preview camera angles and WAV tracks on a common timeline. |
+| 04.33 · Persistent production projects | Save named revisions with track labels, sync groups, timing, waveforms, favorites and the current viewing position. |
+
+### Saving and reopening a production project
+
+1. In **Production timeline**, select a lane and use **Name track** to label a camera or recorder. This only changes the display label. A new timeline reads the existing footage browser favorites for each recording. **Track favorites** jumps to the start of a marked range using that track’s placement.
+2. Choose **Save project**, enter a name and save. Each save creates a separate numbered revision containing all groups in the timeline, including unmatched recordings. The saved position, group and selected track determine where review resumes. The viewer warns before closing with changed placements, groups or labels. Save explicitly to keep a new playhead position or selection.
+3. Return to **Archives → Media catalog → Projects**. Search by project name and select a revision to inspect the tracks, relative starts, paths and favorite counts. Choose **Open revision** to resume paused and muted. Save again after adjusting timing to keep both versions. You can reopen an older revision without changing the latest one.
+4. If a recording is unavailable, reconnect its drive and choose **Refresh**. Project details remain readable offline. Playback needs all original recordings. The app checks volume identity, relative path, recorded file metadata and duration. A changed, replaced or renamed original can block reopening. There is no automatic relinking.
+
+The local database is `Reports/production-projects.sqlite3`. It stores project data and references to the original recordings. It contains no backup of the footage or audio. Favorite ranges are snapshots independent of later edits to the browser’s favorites. These projects cover the two to eight recordings in the production timeline. Standalone A/B settings and editor sequences are outside the saved project.
 
 ### Reviewing a multi-camera shoot
 
@@ -56,7 +66,7 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 4. Verify the timing at two recognizable events. The waveforms show the first two minutes at most, normalized independently for each recording. To correct a start, select a non-reference track and adjust its millisecond value (±1 hour). A negative value starts earlier than the group reference. **Set start at playhead** uses the current instant within that range. To align unmatched sources manually, **Reset all** puts every track back together at zero.
 5. **Copy group timing** copies tab-separated paths, volume IDs, durations and two start values in milliseconds. Relative starts use the first listed track as zero. Timeline starts use the earliest recording as zero. For example, a second camera starting 500 ms before the first has a relative start of −500 ms and a timeline start of 0 ms. Place the first camera at 500 ms in the editor.
 
-Copy timing for each group before closing, resetting or running another successful grouping pass. These placements live only in the open timeline. No recordings, import timestamps, favorites or transfer plans change. The preview uses constant offsets. Check long takes for clock drift and review indirect matches carefully before editing.
+Use **Save project** before resetting or regrouping to preserve the current placements. **Copy group timing** sends only the selected group to the clipboard. No recordings, import timestamps, favorites or transfer plans change. The preview uses constant offsets. Check long takes for clock drift and review indirect matches carefully before editing.
 
 ### Matching a second camera or microphone
 
@@ -367,7 +377,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.32
+### Reviewing a weekly plan in 04.33
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -394,7 +404,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.32
+### Finding tools in 04.33
 
 | Workspace | How to use it |
 |---|---|
