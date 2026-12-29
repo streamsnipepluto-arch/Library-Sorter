@@ -17,6 +17,7 @@ class Batch(QDialog):
     def __init__(self,parent,items):
         super().__init__(parent)
         self.items = items
+        self.reports = parent.w.directory
         self.links = {}
         self.proc = None
         self.folder = None
@@ -95,7 +96,7 @@ class Batch(QDialog):
         self.watch.start(90000)
         p.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'edit_proxies.py')])
         p.write(json.dumps(dict(items=self.items,limit=self.profile.currentData(),
-                                parent=folder,cancel=str(self.cancel_path))).encode()+b'\n')
+                                parent=folder,reports=str(self.reports),cancel=str(self.cancel_path))).encode()+b'\n')
         p.closeWriteChannel()
 
     def timeout(self):

@@ -147,7 +147,8 @@ def encode(reader,stack,path,limit,report):
     return dict(width=dims[0],height=dims[1],frames=count,samples=samples,duration_ms=duration)
 
 
-def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False):
+def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False,*,directory=None):
+    import media_cache
     from footage_worker import Reader
     if limit not in (0,960,1280,1920): raise ValueError('Unknown proxy size.')
     fs.ensure(parent)
@@ -162,6 +163,9 @@ def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False):
         fs.ensure(root,create=True)
         dest = root/key(item,limit)
         filename = r.path.stem[:70]+'_Proxy.mov'
+        held = root/(media_cache.HOLD+dest.name)
+        if directory: media_cache.register(directory,root)
+        if held.exists(): raise ValueError('Proxy on hold. Restore it in Media cache.')
         if dest.exists():
             link = location(dest/filename)
             if resolve(item,link): return 'Reused',link
@@ -187,9 +191,18 @@ def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False):
             receipt = dict(version=1,source=item,proxy=link,limit=limit,**details)
             with (stage/'receipt.json').open('x',encoding='utf8') as f:
                 json.dump(receipt,f,indent=2)
+            if directory:
+                digest = sha256()
+                with (stage/filename).open('rb') as stream:
+                    for block in iter(lambda:stream.read(1048576),b''):
+                        report('Verifying',1)
+                        digest.update(block)
+                if fs.stamp(stage/filename)!=tuple(json.loads(link['signature'])):
+                    raise ValueError('Proxy changed during verification.')
             if cancel(): raise Cancelled()
-            if dest.exists(): raise FileExistsError('Proxy already exists.')
+            if dest.exists() or held.exists(): raise FileExistsError('Proxy already exists.')
             stage.rename(dest)
+            if directory: media_cache.record(directory,root,receipt,digest.hexdigest())
             return 'Created',link
         finally:
             if stage.exists(): shutil.rmtree(stage,ignore_errors=True)
@@ -202,7 +215,7 @@ def main():
     for i,item in enumerate(request['items']):
         try:
             status,link = generate(item,Path(request['parent']),request['limit'],
-                lambda phase,value:emit(index=i,phase=phase,value=value),cancel)
+                lambda phase,value:emit(index=i,phase=phase,value=value),cancel,directory=Path(request['reports']))
             emit(index=i,status=status,link=link)
         except Cancelled:
             emit(done='Cancelled')

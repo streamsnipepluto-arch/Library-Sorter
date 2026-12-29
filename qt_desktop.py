@@ -1216,8 +1216,13 @@ class Studio(Tools,QMainWindow):
         self.button(layout,'Close',box.accept)
         box.exec()
 
+    def media_cache(self):
+        import qt_cache
+        qt_cache.show(self)
+
     def cleanup(self):
         bar = row(self.body)
+        self.button(bar,'Media cache',self.media_cache)
         self.button(bar,'Run purge check',lambda:self.job('Testing disposable files',lambda p,c:purge_audit.run(self.directory),
                     lambda result:self.report(result.message,result.report or result.message)))
         self.button(bar,'Audit report',lambda:self.report('Windows purge check',purge_audit.latest(self.directory).report or 'Run the check first.'))

@@ -78,6 +78,7 @@ def show(w):
         import qt_projects
         qt_projects.show(w)
     w.button(tools,'Projects…',projects)
+    w.button(tools,'Media cache',w.media_cache)
     tools.addStretch()
     def cache():
         folder = QFileDialog.getExistingDirectory(w,'Index media and read camera details')

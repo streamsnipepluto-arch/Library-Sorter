@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog,QListWidget,QPlainTextEdit,QVBoxLayout,QLineEdit
 import qt_media
+import media_cache
 from qt_tools import row,label
 import production_projects as projects
 
@@ -24,6 +25,7 @@ def show(w):
     actions = row(layout)
     def inspect():
         open_btn.setEnabled(False)
+        protect.setEnabled(False)
         entry = listing.currentItem()
         if entry is None:
             detail.setPlainText('No matching revisions. Use Save project in the production timeline.')
@@ -35,7 +37,10 @@ def show(w):
         except Exception as error:
             detail.setPlainText(str(error))
             return
-        lines = ['Reconnect unchanged originals and choose Refresh.' if missing else 'Ready to resume',*missing]
+        free = media_cache.released(w.directory,revision,data)
+        protect.setText('Protect proxies' if free else 'Release proxies…')
+        protect.setEnabled(any(data.get('proxies',[])))
+        lines = ['Proxy protection released' if free else 'Proxy links protected','Reconnect unchanged originals and choose Refresh.' if missing else 'Ready to resume',*missing]
         for k,group in enumerate(data['groups'],1):
             lines.append(f'\nGroup {k}')
             for i,start in group:
@@ -69,7 +74,18 @@ def show(w):
         listing.blockSignals(False)
         inspect()
 
+    def toggle():
+        revision,name = listing.currentItem().data(Qt.UserRole)
+        data = projects.load(w.directory,revision)
+        free = media_cache.released(w.directory,revision,data)
+        if not free and not w.confirm('Release proxy protection?',
+                f'{name} #{revision} will no longer prevent proxy cleanup. Other revisions keep their protection. '
+                'Check external editor projects first. No files will move.'): return
+        media_cache.set_released(w.directory,revision,not free)
+        inspect()
+
     w.button(actions,'Refresh',refresh)
+    protect = w.button(actions,'Release proxies…',toggle)
     actions.addStretch()
     w.button(actions,'Close',box.reject)
     open_btn = w.button(actions,'Open revision',resume,'primary')

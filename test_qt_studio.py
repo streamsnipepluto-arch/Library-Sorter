@@ -878,6 +878,26 @@ class StudioTests(unittest.TestCase):
             job.assert_not_called()
         self.assertTrue(all(r.checked for r in rows))
 
+    def test_media_cache_selection(self):
+        import qt_cache,media_cache
+        from PySide6.QtWidgets import QDialog,QTableWidget,QPushButton
+        def inspect(box):
+            view = box.findChild(QTableWidget)
+            buttons = {btn.text():btn for btn in box.findChildren(QPushButton)}
+            view.selectRow(0)
+            self.assertTrue(buttons['Hold…'].isEnabled())
+            self.assertFalse(buttons['Purge…'].isEnabled())
+            view.selectRow(1)
+            self.assertFalse(buttons['Hold…'].isEnabled())
+            self.assertFalse(buttons['Purge…'].isEnabled())
+            view.selectRow(2)
+            self.assertTrue(buttons['Restore…'].isEnabled())
+            self.assertTrue(buttons['Purge…'].isEnabled())
+        with patch.object(QDialog,'exec',inspect):
+            qt_cache.review(self.w,[media_cache.Entry(self.root/'A.mov','one','Unlinked',400),
+                media_cache.Entry(self.root/'B.mov','two','Protected',500),
+                media_cache.Entry(self.root/'C.mov','two','Held',500,receipt='r',digest='d',held=True)])
+
     def test_offline_projects(self):
         import qt_projects,production_projects as projects
         from PySide6.QtWidgets import QDialog,QPlainTextEdit,QPushButton,QLineEdit

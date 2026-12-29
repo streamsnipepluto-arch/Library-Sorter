@@ -7,6 +7,7 @@ import sqlite3
 import archive_index
 import multicam
 import sorter as fs
+import transfer_recovery
 
 DB = 'production-projects.sqlite3'
 
@@ -80,7 +81,7 @@ def save(directory,name,data):
     validate(data)
     missing = unavailable(data)
     if missing: raise ValueError('Cannot save. Reconnect unchanged originals.\n'+'\n'.join(missing))
-    with closing(sqlite3.connect(Path(directory)/DB,timeout=3)) as db,db:
+    with transfer_recovery.exclusive(directory),closing(sqlite3.connect(Path(directory)/DB,timeout=3)) as db,db:
         db.execute("""CREATE TABLE IF NOT EXISTS revisions(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
             payload TEXT NOT NULL)""")
