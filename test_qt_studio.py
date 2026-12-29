@@ -947,6 +947,23 @@ class StudioTests(unittest.TestCase):
             box.shift.setValue(-300)
             wait()
             self.assertEqual(box.origin,-300)
+            import qt_proxies
+            batch = qt_proxies.Batch(box,items[:1])
+            batch.show()
+            batch.profile.setCurrentIndex(1)
+            with patch('qt_proxies.QFileDialog.getExistingDirectory',return_value=str(self.root)):
+                batch.run()
+            deadline = time.monotonic()+45
+            while batch.proc:
+                self.app.processEvents()
+                self.assertLess(time.monotonic(),deadline)
+                time.sleep(.01)
+            batch.close()
+            self.assertIn(0,batch.links,batch.list.item(0).text())
+            with patch('qt_proxies.show',return_value=batch.links):
+                box.proxy_btn.click()
+            wait()
+            self.assertIn('Proxy',box.badges[0].text())
             with patch('qt_multicam.QInputDialog.getText',return_value=('Pocket 3',True)):
                 box.rename_btn.click()
             box.seek(1250)
@@ -962,6 +979,12 @@ class StudioTests(unittest.TestCase):
             wait()
             self.assertEqual(box.labels[1],'Pocket 3')
             self.assertEqual(box.pos,1250)
+            box.use_proxy.click()
+            wait()
+            self.assertNotIn('Proxy',box.badges[0].text())
+            box.use_proxy.click()
+            wait()
+            self.assertIn("Proxy",box.badges[0].text())
             self.assertEqual(box.track.currentIndex(),1)
             self.assertEqual(box.shift.value(),-300)
             self.assertEqual(len(box.groups),2)

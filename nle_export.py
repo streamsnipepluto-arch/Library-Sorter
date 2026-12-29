@@ -5,6 +5,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 import archive_index
+import edit_proxies
 import sorter as fs
 
 RATES = {'23.976':F(24000,1001),'24':F(24),'25':F(25),'29.97':F(30000,1001),
@@ -21,6 +22,7 @@ class Clip:
     rate: F
     info: dict
     marks: list
+    proxy: Path | None = None
 
 
 def frames(ms,rate):
@@ -48,7 +50,8 @@ def plan(state,descriptions,rate):
         for a,b in state['favorites'][i]:
             first = min(length-1,frames(a,rate))
             marks.append((first,min(length,max(first+1,frames(b,rate)))))
-        clips.append(Clip(path,state['labels'][i],frames(start-origin,rate),length,source,native,info,marks))
+        proxy = edit_proxies.resolve(item,state['proxies'][i]) if 'proxies' in state else None
+        clips.append(Clip(path,state['labels'][i],frames(start-origin,rate),length,source,native,info,marks,proxy))
     return clips
 
 
@@ -88,6 +91,8 @@ def modern(clips,title,rate,width,height,total):
         asset = node(resources,'asset',id=f'r{j}',name=c.path.name,start='0s',
                      duration=seconds(c.source_frames,c.rate),**attrs)
         node(asset,'media-rep',kind='original-media',src=c.path.as_uri())
+        if c.proxy:
+            node(asset,'media-rep',kind='proxy-media',src=c.proxy.as_uri())
         connected = node(gap,'asset-clip',ref=f'r{j}',name=c.label,lane=j if video else -j,
                          offset=seconds(c.start,rate),start='0s',duration=seconds(c.length,rate))
         for k,(a,b) in enumerate(c.marks,1):

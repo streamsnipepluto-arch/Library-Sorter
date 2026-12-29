@@ -7,7 +7,7 @@ from time import monotonic
 from PySide6.QtCore import Qt,QProcess,QTimer,QSize
 from PySide6.QtGui import QPainter,QColor,QPixmap,QIcon,QShortcut
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QWidget,QLabel,QSizePolicy,QListWidget,
-                               QListWidgetItem,QListView,QApplication,QPushButton,QComboBox)
+                               QListWidgetItem,QListView,QApplication,QPushButton,QComboBox,QCheckBox)
 
 import footage
 import qt_media
@@ -99,6 +99,13 @@ class Browser(QDialog):
         for title,picker in [('A',self.a),('B',self.b)]:
             label(head,title)
             head.addWidget(picker,1)
+        self.proxies = {}
+        self.use_proxy = QCheckBox('Use proxies')
+        self.use_proxy.setChecked(True)
+        self.use_proxy.hide()
+        self.use_proxy.clicked.connect(lambda:self.seek(self.pos))
+        head.addWidget(self.use_proxy)
+        w.button(head,'Proxies…',self.generate_proxies)
         w.button(head,'Production timeline',self.production)
         w.button(head,'Reload',lambda:self.open_clip(self.pos,True))
         w.button(head,'Close',self.accept)
@@ -152,6 +159,18 @@ class Browser(QDialog):
         self.b.currentIndexChanged.connect(lambda:self.open_clip(self.pos,True))
         self.finished.connect(self.stop)
         self.open_clip(round(1000*at))
+
+    def generate_proxies(self):
+        import qt_proxies
+        if self.clock.isActive(): self.seek(self.pos)
+        items = [{k:c['item'][k] for k in ('uid','rel','signature')} for c in self.clips
+                 if Path(c['item']['rel']).suffix.lower()!='.wav']
+        for i,link in qt_proxies.show(self,items).items():
+            self.proxies[items[i]['signature']] = link
+        if self.proxies:
+            self.use_proxy.show()
+            self.use_proxy.setChecked(True)
+        self.request(self.pos)
 
     def production(self):
         import qt_multicam
@@ -222,9 +241,11 @@ class Browser(QDialog):
             ms = tile.data(Qt.UserRole)
         else: return
         req = dict(ms=ms,tile=tile is not None,offset=self.audio.offset,aligned=self.audio.aligned)
+        clips = [self.clip]
+        if self.b.currentIndex(): clips.append(self.clips[self.b.currentIndex()-1])
+        if self.use_proxy.isChecked():
+            req['proxies'] = [self.proxies.get(c['item']['signature']) for c in clips]
         if not self.duration:
-            clips = [self.clip]
-            if self.b.currentIndex(): clips.append(self.clips[self.b.currentIndex()-1])
             req['items'] = [{k:c['item'][k] for k in ('uid','rel','signature')} for c in clips]
         self.busy = (ms,tile)
         self.proc.write(json.dumps(req).encode()+b'\n')
@@ -260,7 +281,7 @@ class Browser(QDialog):
                         continue
                     pix = picture(frame['jpeg'])
                     pane.setPixmap(pix.scaled(pane.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
-                    times.append(name+'   '+stamp(frame['at']))
+                    times.append(name+(' · Proxy   ' if frame.get('proxy') else '   ')+stamp(frame['at']))
                 self.status.setText(self.audio.source.currentText()+'   /   '+'     ·     '.join(times))
         except Exception as exc:
             return self.fail(str(exc))

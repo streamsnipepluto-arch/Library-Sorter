@@ -22,6 +22,11 @@ def validate(data):
         integer(n,2,multicam.LIMIT)
         for field in ('durations','labels','waves','favorites','items'):
             check(isinstance(data[field],list) and len(data[field])==n)
+        if 'proxies' in data:
+            check(isinstance(data['proxies'],list) and len(data['proxies'])==n)
+            for link in data['proxies']:
+                if link is not None:
+                    check(isinstance(link,dict) and all(isinstance(link[k],str) for k in ('uid','rel','signature')))
         for i,item in enumerate(data['items']):
             for key in ('uid','rel','signature'):
                 check(isinstance(item[key],str) and item[key])

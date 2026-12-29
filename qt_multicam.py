@@ -6,7 +6,7 @@ from time import monotonic
 from PySide6.QtCore import Qt,QProcess,QTimer
 from PySide6.QtGui import QColor,QPainter,QShortcut
 from PySide6.QtWidgets import (QApplication,QComboBox,QDialog,QGridLayout,QLabel,
-    QPushButton,QInputDialog,QSizePolicy,QSpinBox,QVBoxLayout,QWidget)
+    QPushButton,QInputDialog,QCheckBox,QSizePolicy,QSpinBox,QVBoxLayout,QWidget)
 
 import audio_review
 import footage
@@ -70,6 +70,8 @@ class Production(QDialog):
             self.labels = list(snapshot['labels'])
             self.favorites = snapshot['favorites']
         self.items = items
+        self.proxies = list(snapshot.get('proxies',[None]*len(items))) if snapshot else [
+            getattr(browser,'proxies',{}).get(item['signature']) for item in items]
         self.names = [f"{i+1:02}  {title}" for i,title in enumerate(self.labels)]
         self.setWindowTitle('Berserk Studios   /   Production timeline')
         self.resize(1180,760)
@@ -94,6 +96,7 @@ class Production(QDialog):
             btn = self.w.button(line,title,fn)
             btn.setAutoDefault(False)
             return btn
+        self.proxy_btn = button(top,'Proxies…',self.generate_proxies)
         self.save_btn = button(top,'Save project…',self.save_project)
         self.auto = button(top,'Group by audio',self.match)
         self.reset = button(top,'Reset all',self.restore)
@@ -119,6 +122,11 @@ class Production(QDialog):
         self.play = button(playbar,'Play',self.toggle)
         self.time = label(playbar,'')
         playbar.addStretch()
+        self.use_proxy = QCheckBox('Use proxies')
+        self.use_proxy.setChecked(True)
+        self.use_proxy.setVisible(any(self.proxies))
+        self.use_proxy.clicked.connect(lambda:self.seek(self.pos))
+        playbar.addWidget(self.use_proxy)
         self.marks = QComboBox()
         self.marks.setMinimumContentsLength(15)
         self.marks.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -153,7 +161,7 @@ class Production(QDialog):
         self.launch('decoder','footage_worker',dict(items=items,positions=[None]*len(items)))
 
     def enable(self,ready):
-        for w in (self.export_btn,self.save_btn,self.rename_btn,self.marks,self.auto,self.reset,self.play,self.track,self.group,self.listen,self.lanes):
+        for w in (self.use_proxy,self.proxy_btn,self.export_btn,self.save_btn,self.rename_btn,self.marks,self.auto,self.reset,self.play,self.track,self.group,self.listen,self.lanes):
             w.setEnabled(ready)
         self.adjust.setEnabled(ready and self.track.currentIndex()>0)
         self.shift.setEnabled(self.adjust.isEnabled())
@@ -247,7 +255,7 @@ class Production(QDialog):
                             elif 'jpeg' not in frame: pane.setText(self.names[i]+' · WAV · '+timecode(round(frame['at']*1000)))
                             else:
                                 name = badge.fontMetrics().elidedText(self.names[i],Qt.ElideMiddle,max(40,pane.width()-120))
-                                badge.setText(name+'   '+timecode(round(frame['at']*1000)))
+                                badge.setText(name+(' · Proxy   ' if frame.get('proxy') else '   ')+timecode(round(frame['at']*1000)))
                                 badge.adjustSize()
                                 pix = picture(frame['jpeg'])
                                 pane.setPixmap(pix.scaled(pane.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
@@ -328,18 +336,18 @@ class Production(QDialog):
         self.display(self.pos)
 
     def layout_key(self):
-        return json.dumps([self.labels,self.groups])
+        return json.dumps([self.labels,self.groups,self.proxies])
 
     def done(self,result):
         if self.decoder and self.baseline is not None and self.baseline!=self.layout_key():
             self.pause()
             if not self.w.confirm('Discard timeline changes?',
-                    'Track labels or placements have changed. Close without saving? Choose No to return and save a revision.'):
+                    'Track labels, placements or proxy links have changed. Close without saving? Choose No to return and save a revision.'):
                 return
         super().done(result)
 
     def state(self):
-        return dict(version=1,items=self.items,labels=self.labels,favorites=self.favorites,
+        return dict(version=1,items=self.items,proxies=self.proxies,labels=self.labels,favorites=self.favorites,
                     durations=self.durations,groups=self.groups,waves=self.waves,
                     group=self.group.currentIndex(),track=self.track.currentIndex(),pos=self.pos)
 
@@ -399,6 +407,21 @@ class Production(QDialog):
         self.auto.setText('Group by audio')
         self.enable(True)
 
+    def generate_proxies(self):
+        import qt_proxies
+        self.pause()
+        indices = [i for i,_ in self.rows if 'width' in self.descriptions[i]]
+        if not indices:
+            self.status.setText('This group has no camera tracks.')
+            return
+        links = qt_proxies.show(self,[self.items[i] for i in indices])
+        for j,link in links.items(): self.proxies[indices[j]] = link
+        if links and self.decoder:
+            self.use_proxy.show()
+            self.use_proxy.setChecked(True)
+            self.status.setText('Proxy previews enabled. Save project to keep these links. Originals remain required.')
+            self.seek(self.pos)
+
     def export_timeline(self):
         import qt_nle_export
         qt_nle_export.show(self)
@@ -457,7 +480,7 @@ class Production(QDialog):
         if self.busy or self.pending is None or not self.decoder: return
         self.busy = True
         self.sent_group = self.generation
-        self.decoder.write(json.dumps(dict(positions=self.pending)).encode()+b'\n')
+        self.decoder.write(json.dumps(dict(positions=self.pending,proxies=self.proxies if self.use_proxy.isChecked() else [])).encode()+b'\n')
         self.pending = None
         self.timers['decoder'].start(30000)
 

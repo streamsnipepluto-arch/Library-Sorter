@@ -96,21 +96,44 @@ class Reader:
 
 def serve():
     readers = []
-    with ExitStack() as stack:
+    import edit_proxies
+    with ExitStack() as stack, ExitStack() as proxies:
+        attached = None
+        previews = {}
+        def render(i,seconds,limit):
+            original = readers[i]
+            original.verify()
+            if i in previews:
+                try:
+                    frame = previews[i].render(seconds,limit)
+                    frame['proxy'] = True
+                    return frame
+                except Exception:
+                    previews.pop(i)
+            return original.render(seconds,limit)
         for line in sys.stdin.buffer:
             try:
                 req = json.loads(line)
                 if 'items' in req:
                     stack.close()
+                    attached = None
                     readers = [Reader(item,stack) for item in req['items']]
+                if req.get('proxies',[])!=attached:
+                    attached = req.get('proxies',[])
+                    proxies.close()
+                    previews.clear()
+                    for i,(r,link) in enumerate(zip(readers,attached)):
+                        if not r.mic and edit_proxies.resolve(r.item,link):
+                            try: previews[i] = Reader(link,proxies)
+                            except Exception: pass
                 if 'positions' in req:
                     pictures = []
-                    for r,ms in zip(readers,req['positions']):
+                    for i,(r,ms) in enumerate(zip(readers,req['positions'])):
                         r.verify()
                         if ms is None or ms<0 or ms>=round(1000*r.duration):
                             pictures.append(None)
                         elif r.mic: pictures.append(dict(at=ms/1000))
-                        else: pictures.append(r.render(ms/1000,400))
+                        else: pictures.append(render(i,ms/1000,400))
                     result = dict(pictures=pictures,durations=[round(r.duration*1000) for r in readers])
                     if 'items' in req: result['descriptions'] = [r.description() for r in readers]
                     print(json.dumps(result),flush=True)
@@ -122,7 +145,7 @@ def serve():
                     if i and (seconds<0 or (req.get('aligned') and r.duration and seconds>=r.duration)):
                         return dict(message='Outside B recording')
                     if r.mic: return dict(message='External WAV',at=seconds)
-                    return r.render(seconds,limit)
+                    return render(i,seconds,limit)
                 result = dict(pictures=[preview(i,r) for i,r in enumerate(readers)],
                               durations=[r.duration for r in readers])
                 for r in readers: r.verify()
