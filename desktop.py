@@ -33,8 +33,10 @@ PAGES={
     'Transfers':'Copy a project or transfer an entire folder across drives.',
     'Recovery':'Resume interrupted jobs and undo recorded operations.',
     'Rules':'Set priorities, test suggestions and manage local presets.',
+    'Cleanup':'Review quarantine and restore files. Totals cover the selected batch unless marked Whole PC.',
 }
 ICONS={
+    'Cleanup':[(2,5,18,5,18,18,2,18,2,5),(5,2,15,2),(6,11,9,14,14,9)],
     'Organize':[(1,5,8,5,10,8,19,8,19,18,1,18,1,5),(4,12,15,12)],
     'Storage':[(2,17,18,17),(4,13,4,8),(10,13,10,3),(16,13,16,6)],
     'Duplicates':[(7,7,18,7,18,18,7,18,7,7),(4,13,2,13,2,2,13,2,13,4)],
@@ -196,6 +198,7 @@ class Workspace:
             if self.editor is None: self.open_editor()
             else: self.editor.paths=list(self.paths)
         if page in ('Transfers','Recovery'): self.activity(page)
+        if page=='Cleanup': self.load_cleanup()
         if page=='Storage':
             if self.whole_pc: self.inventory.reload()
             elif not self.storage_body.winfo_children(): self.storage_overview()
@@ -483,6 +486,7 @@ class Workspace:
             f=row(host)
             label(f,f'Interrupted transfers   /   {len(jobs)}',16,TEXT,bold=True).pack(side='left')
             self.action(f,'Refresh drives',lambda:self.activity(page),side='right',margin=0)
+            self.action(f,'Cleanup activity',lambda:self.navigate('Cleanup'),side='right')
             if jobs:
                 picker=ttk.Combobox(host,state='readonly',values=[
                     f"{job['phase']}    ·    {Path(job['source']).name}    ·    {job['batch']}" for job in jobs])

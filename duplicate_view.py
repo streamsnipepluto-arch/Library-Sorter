@@ -181,14 +181,14 @@ class View:
         self.status.configure(text=f"{when} · {data['mode']} · minimum {size_text(data['minimum'])} · "
             f"{data['indexed_files']:,} indexed files online · {c.get('candidates',0):,} candidates · "
             f"{c.get('hashed',0):,} hashed · {c.get('cached',0):,} reused · {data['offline']} offline drives")
-        note=(f"File excess {size_text(data['extra'])} including protected and cached matches · "
+        note=(f"Saved excess {size_text(data['extra'])} including protected and cached matches · "
             f"Snapshot unflagged excess before cleanup checks {size_text(data['verified'])}. " if data['mode']!='Selected folder' and data['mode']!='Directory'
             else 'Folder sizes overlap. ')
         if data['mode']=='Selected folder' and not data['groups']:
             note=('No other indexed folder has the same size and file count. ' if not c.get('candidates') else
                   'No complete match among readable candidates. ')
         self.details.configure(text=note+f"{sum(data['skipped'].values()):,} skipped candidates · {data['index_notes']:,} index notes. "
-             'See Export for skip reasons. No space is guaranteed.')
+             'See Cleanup for bin changes since the scan.')
         self.kind.current(0 if data['groups'].get('Directory') or data['mode'] in ('Directory','Selected folder') else 1)
         self.page(0)
 

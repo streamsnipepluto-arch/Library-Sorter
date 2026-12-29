@@ -110,6 +110,11 @@ class DuplicateCleanup(unittest.TestCase):
             key=journal.plan('bin',target,p,sig,sorter.digest(p).hex())
             p.rename(target)
             journal.finish(key,sig)
+        import cleanup_activity as ca
+        report=ca.load(self.logs,sorter)
+        self.assertIsNone(report.before)
+        self.assertIsNone(report.after)
+        self.assertEqual(report.review[0].reason,'Not recorded')
         self.assertEqual(receipts.protected_bins(self.logs)[journal.batch],1)
         self.assertEqual(receipts.undo(self.logs,journal.batch,sorter.restore_entry),(1,0))
         self.assertEqual(p.read_bytes(),b'same')
@@ -138,6 +143,19 @@ class DuplicateCleanup(unittest.TestCase):
         self.assertTrue(protected('1.jpg','1 (1).jpg','unrelated.png'))
         self.assertFalse(protected('shot.jpg','shot (1).jpg','shot - Copy.jpg'))
         self.assertFalse(protected('work.pdf','notes.pdf'))
+
+    def test_dashboard_reconciles_saved_scan_without_changing_it(self):
+        import cleanup_activity as ca
+        plan=self.scan()
+        snapshot=ud.summary(self.logs)
+        batch=self.run_plan(plan)
+        report=ca.load(self.logs,sorter)
+        self.assertEqual(report.held[0].keeper,str(self.keep))
+        self.assertIn('Automatic',report.held[0].reason)
+        self.assertIn('estimated 0 B',report.comparison)
+        receipts.undo_bin(self.logs,batch,sorter.restore_entry)
+        self.assertIn('estimated 4 B',ca.load(self.logs,sorter).comparison)
+        self.assertEqual(ud.summary(self.logs),snapshot)
 
     def test_bulk_undo_and_stale_review(self):
         third=self.make('Desktop/third.pdf')

@@ -678,6 +678,28 @@ class App(desktop.Workspace):
             self.query.set('')
             self.mode.set('Checked' if any(r.checked for r in self.rows) else 'All')
         selection.TransferPicker(self.w,batch,changed)
+    def load_cleanup(self,batch=None,*,restore=False,key=None):
+        import cleanup_activity as activity
+        if self.busy or (restore and self.operations.blocked()): return
+        directory=logdir()
+        if not restore and not receipts.history(directory):
+            self.cleanup_panel=activity.Dashboard(self,self.pages['Cleanup'],activity.Report([], '', [], None,None,''))
+            return
+        if restore:
+            self.rows=[]
+            self.previewed=False
+            self.plan_settings=None
+            self.dupe_empty('Refresh your sources after restoring files.')
+            desktop.clear(self.storage_body)
+            self.show()
+        def task():
+            note='Cleanup activity refreshed.'
+            if restore:
+                done,skip=receipts.undo_bin(directory,batch,self.fs.restore_entry,key)
+                note=f'{done:,} restored · {skip:,} skipped. Refresh the index for a new snapshot.'
+            return note,activity.load(directory,self.fs,batch)
+        self.work(task,'cleanup-report',name='Restore from bin' if restore else 'Check cleanup activity')
+
     def clean_duplicates(self,groups=None,review_days=30,minimum=None):
         import duplicate_cleanup as dc
         if self.busy or self.operations.blocked(): return
@@ -761,7 +783,8 @@ class App(desktop.Workspace):
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            if k=='manual-bin': self.status.set(msg[1])
+            if k=='cleanup-report': self.status.set(msg[0])
+            elif k=='manual-bin': self.status.set(msg[1])
             elif k=='cleanup-plan': self.status.set(f'{len(msg.groups):,} eligible duplicate groups · {len(msg.folders):,} folder groups for review.')
             elif k=='dependencies': self.status.set('Dependency scan finished. Review links before copying.')
             elif k=='inventory':
@@ -790,9 +813,14 @@ class App(desktop.Workspace):
                 import duplicate_cleanup
                 duplicate_cleanup.review(self,msg)
             elif self.page=='Duplicates' and k in ('cancelled','error'): self.dupe_empty('Scan stopped. Choose Find duplicates to try again.')
+            if k=='cleanup-report':
+                import cleanup_activity
+                self.cleanup_panel=cleanup_activity.Dashboard(self,self.pages['Cleanup'],msg[1])
+                if self.inventory is not None and self.whole_pc: self.inventory.refresh()
             if k=='manual-bin':
                 if self.inventory is not None: self.inventory.refresh()
                 if not msg[0]: messagebox.showerror('Cleanup stopped',msg[1])
+                else: self.navigate('Cleanup')
             if k=='inventory': self.inventory.reload()
             if k=='dashboard':
                 desktop.clear(self.storage_body)

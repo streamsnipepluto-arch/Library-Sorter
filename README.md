@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.18 adds application and dependency protection to the [Berserk Studios desktop](BRANDING.md).
+Version 03.19 adds the Cleanup Activity Dashboard to the [Berserk Studios desktop](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -35,6 +35,17 @@ if ($LASTEXITCODE -eq 0) {
     if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
 }
 ```
+
+## 03.19 · Cleanup Activity Dashboard
+
+Open **Cleanup** in the sidebar (Ctrl+8) or choose **Recovery → Cleanup activity**. It also opens after a successful manual or duplicate cleanup. Select a batch, search by path or protection reason and use **Review** to find possible dependencies and conflicts. **Refresh** rechecks current bin metadata. Nothing is moved by opening this page.
+
+- **Originally moved** counts successful receipt entries, including later restores. **In bin** and **Bin size** count bin files currently matching the recorded identity, size and modification time. An occupied original path can appear both in the bin and under Review. Offline, missing and changed files need inspection. Full content verification runs at restore time.
+- **Space freed** is zero because the bin keeps the bytes on the same volume. New batches also record drive free space before and after cleanup. Other activity can change those readings. Older receipts cannot supply missing measurements or keeper choices.
+- **Whole PC file excess** shows the original snapshot alongside an estimate across all batches. It discounts recorded bin moves only when volume, relative path and digest match a saved file group and the original path is absent on an online volume. The reduction is capped at each group's saved excess. The estimate updates after restoration. It cannot account for all outside changes. Run a fresh index and comparison for a new baseline.
+- Select a row to see the original and bin paths, receipt detail and, for new duplicate batches, the retained copy and selection reason. **Restore selected** targets just that entry. **Undo batch** covers every eligible bin entry in the chosen batch, even on hidden pages. Both ask for confirmation and use the private local journal. Existing paths are never overwritten. No purge runs.
+
+To test with disposable data, quarantine two test files. Restore one and confirm the other remains in the bin. Create a different file at the second original path and refresh. Confirm the conflict is visible and the replacement is preserved. Move the replacement aside and retry undo.
 
 ## 03.18 · Application & dependency protection
 

@@ -23,6 +23,12 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
+03.19 CLEANUP ACTIVITY
+Open Cleanup (Ctrl+8) to inspect previous batches or review a new cleanup.
+Restore selected handles one entry. Undo batch includes all pages and filters.
+The same-drive bin frees zero bytes. Whole PC adjustments are estimates.
+Older batches may lack keeper paths and drive measurements.
+
 03.18 APPLICATION & DEPENDENCY PROTECTION
 Check Recovery for [Review] batches. View receipt before using Undo selected.
 Undo applies to the entire eligible batch. Updating never restores files by itself.

@@ -539,6 +539,32 @@ class Desktop(unittest.TestCase):
             buttons['Review cleanup…']()
             clean.assert_called_once_with(plan.groups,7,10<<20)
 
+    def test_activity_review_confirm_and_selection(self):
+        import cleanup_activity as ca
+        entry=ca.Item(22,'original.pdf','bin/file',24,'In bin','','','kept.pdf','Selected by you',True,True)
+        report=ca.Report(['batch'],'batch',[entry],10,10,'Snapshot')
+        panel=ca.Dashboard(self.app,self.app.pages['Cleanup'],report)
+        panel.tree.selection.return_value=('22',)
+        panel.select()
+        with patch.object(self.app,'load_cleanup') as run,patch.object(sorter.messagebox,'askyesno',return_value=False) as ask:
+            panel.restore(False)
+            run.assert_not_called()
+            self.assertEqual(ask.call_args.kwargs['default'],'no')
+            ask.return_value=True
+            panel.restore(False)
+            run.assert_called_once_with('batch',restore=True,key=22)
+            panel.restore(True)
+            run.assert_called_with('batch',restore=True,key=None)
+
+    def test_successful_bin_opens_dashboard(self):
+        app=self.app
+        app.busy=True
+        app.events.put(('manual-bin',(True,'Moved to bin')))
+        with patch.object(app,'load_cleanup') as load:
+            app.poll()
+            self.assertEqual(app.page,'Cleanup')
+            load.assert_called_once()
+
     def test_studio_identity(self):
         import berserk_brand as brand
         self.assertEqual(brand.LOGO.read_bytes()[:8],bytes.fromhex('89504e470d0a1a0a'))
@@ -888,8 +914,8 @@ class Desktop(unittest.TestCase):
         self.assertEqual(set(desktop.ICONS),set(desktop.PAGES))
         c=MagicMock()
         for page in desktop.PAGES: desktop.draw_tab(c,page,True)
-        self.assertEqual(c.create_text.call_count,7)
-        self.assertGreaterEqual(c.create_line.call_count,7)
+        self.assertEqual(c.create_text.call_count,len(desktop.PAGES))
+        self.assertGreaterEqual(c.create_line.call_count,len(desktop.PAGES))
         self.assertTrue(self.app.stats.create_rectangle.called)
 
 

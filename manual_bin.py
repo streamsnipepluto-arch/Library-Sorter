@@ -65,7 +65,7 @@ def verify(item,fs):
         raise ValueError(f'{item.path} changed since review. Scan again.')
 
 
-def move(directory,choices,fs,progress,*,guard=None,review_days=30):
+def move(directory,choices,fs,progress,*,guard=None,review_days=30,keepers=None):
     if not choices: raise ValueError('Empty selection')
     folder=choices[0].path.parent
     holding=Path.home()/BIN
@@ -88,7 +88,9 @@ def move(directory,choices,fs,progress,*,guard=None,review_days=30):
             from datetime import date,timedelta
             if review_days not in (7,30,90): raise ValueError('Invalid review interval.')
             kind+='-duplicates-review-'+(date.today()+timedelta(days=review_days)).isoformat()
+        import cleanup_activity
         with receipts.Receipt(directory,kind) as journal:
+            cleanup_activity.begin(journal,holding,keepers)
             for i,(item,sha) in enumerate(zip(choices,hashes),1):
                 progress(f'Moving file {i} of {len(choices)} to bin · {item.path.name}')
                 target=holding/uuid.uuid4().hex
@@ -105,6 +107,7 @@ def move(directory,choices,fs,progress,*,guard=None,review_days=30):
                 if fs.stamp(target)!=item.signature or fs.digest(target).hex()!=sha or fs.stamp(target)!=item.signature:
                     raise ValueError('Bin verification failed. Inspect the receipt in Recovery.')
                 journal.finish(key,item.signature,detail='In Library Sorter bin')
+            cleanup_activity.finish(journal,holding)
             return journal.batch
 
 

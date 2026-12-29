@@ -23,6 +23,7 @@ class Group:
     digest: str
     copies: tuple  # keeper first
     size: int
+    chosen: bool = False
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,7 @@ def prepare(directory, fs, progress, cancel, minimum=DEFAULT_MINIMUM):
 
 
 def execute(directory, groups, fs, progress, review_days=30, minimum=DEFAULT_MINIMUM):
-    keepers, seen = {}, set()
+    keepers, seen, retained = {}, set(), {}
     for group in groups:
         if len(group.copies)<2:
             raise ValueError('Missing keeper')
@@ -177,6 +178,8 @@ def execute(directory, groups, fs, progress, review_days=30, minimum=DEFAULT_MIN
             seen.add(item.path)
         for item in group.copies[1:]:
             keepers[item] = (group.copies[0],group.digest)
+            retained[item] = (group.copies[0].path,'Selected by you' if group.chosen else
+                              'Automatic choice by folder, copy suffix and path')
 
     verified = {}
     def guard(item, sha):
@@ -192,7 +195,7 @@ def execute(directory, groups, fs, progress, review_days=30, minimum=DEFAULT_MIN
             verified[keep] = ud.signature(keep.path.lstat())
         elif ud.signature(keep.path.lstat())!=verified[keep]:
             raise ValueError('Retained file changed after verification.')
-    return manual_bin.move(directory,tuple(keepers),fs,progress,guard=guard,review_days=review_days)
+    return manual_bin.move(directory,tuple(keepers),fs,progress,guard=guard,review_days=review_days,keepers=retained)
 
 
 def review(app, plan):
@@ -341,7 +344,7 @@ def review(app, plan):
             app.drive_folder([path],uid,force_copy=True)
         else:
             copies = groups[i].copies
-            groups[i] = replace(groups[i],copies=(copies[j],)+copies[:j]+copies[j+1:])
+            groups[i] = replace(groups[i],chosen=True,copies=(copies[j],)+copies[:j]+copies[j+1:])
             page(offset,i)
 
     def approve():

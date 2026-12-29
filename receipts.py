@@ -84,11 +84,25 @@ def undo(directory, batch, restore):
         return _undo(directory,batch,restore)
 
 
-def _undo(directory,batch,restore):
+def undo_bin(directory,batch,restore,entry_id=None):
+    """Limit dashboard undo to one bin batch or one exact entry within it."""
+    import transfer_recovery
+    with transfer_recovery.exclusive(directory):
+        return _undo(directory,batch,restore,bin_only=True,entry_id=entry_id)
+
+
+def _undo(directory,batch,restore,*,bin_only=False,entry_id=None):
     db = connect(directory)
     restored = skipped = 0
     try:
-        rows = list(db.execute("SELECT * FROM entries WHERE batch=? AND (state='done' OR (kind='bin' AND state IN ('planned','undoing'))) ORDER BY (kind='mkdir'),id DESC",(batch,)))
+        if bin_only:
+            rows=list(db.execute("""SELECT * FROM entries WHERE batch=? AND kind='bin'
+                AND state IN ('done','planned','undoing') AND (? IS NULL OR id=?) ORDER BY id DESC""",
+                (batch,entry_id,entry_id)))
+            if not rows:
+                raise ValueError('No matching bin entries remain. Refresh Cleanup.')
+        else:
+            rows = list(db.execute("SELECT * FROM entries WHERE batch=? AND (state='done' OR (kind='bin' AND state IN ('planned','undoing'))) ORDER BY (kind='mkdir'),id DESC",(batch,)))
         mounts = volumes.online()
         for row in rows:
             with db:

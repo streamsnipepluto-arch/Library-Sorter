@@ -43,6 +43,57 @@ class ManualBin(unittest.TestCase):
     def move(self,choices):
         return binning.move(self.home,choices,sorter,lambda _:None)
 
+    def test_activity_individual_then_whole_batch(self):
+        import cleanup_activity as ca
+        batch=self.move(self.choose(self.source,self.other))
+        report=ca.load(self.home,sorter)
+        self.assertEqual(report.batch,batch)
+        self.assertEqual(len(report.held),2)
+        self.assertEqual(sum(i.size for i in report.held),6)
+        self.assertIsInstance(report.before,int)
+        self.assertIsInstance(report.after,int)
+        self.assertEqual(report.items[0].reason,'Manual selection')
+        key=report.items[0].key
+        with self.assertRaises(ValueError):
+            receipts.undo_bin(self.home,'wrong',sorter.restore_entry,key)
+        self.assertEqual(receipts.undo_bin(self.home,batch,sorter.restore_entry,key),(1,0))
+        self.assertTrue(self.source.exists())
+        self.assertFalse(self.other.exists())
+        with self.assertRaises(ValueError):
+            receipts.undo_bin(self.home,batch,sorter.restore_entry,key)
+        view=ca.load(self.home,sorter,batch)
+        self.assertEqual([i.status for i in view.items],['Restored','In bin'])
+        self.assertEqual(receipts.undo_bin(self.home,batch,sorter.restore_entry),(1,0))
+        self.assertFalse(ca.load(self.home,sorter,batch).held)
+
+    def test_activity_does_not_restore_non_bin_entries(self):
+        with receipts.Receipt(self.home,'copy') as journal:
+            key=journal.plan('copy',self.source,self.other,sorter.stamp(self.source))
+            journal.finish(key,sorter.stamp(self.source))
+        with self.assertRaises(ValueError):
+            receipts.undo_bin(self.home,journal.batch,sorter.restore_entry,key)
+        self.assertEqual(self.source.read_bytes(),b'one')
+
+    def test_activity_conflict_missing_changed_and_offline(self):
+        import cleanup_activity as ca
+        batch=self.move(self.choose(self.source,self.other))
+        self.source.write_bytes(b'occupied')
+        report=ca.load(self.home,sorter)
+        self.assertEqual(report.items[0].status,'Conflict')
+        self.assertEqual(len(report.held),2)
+        self.assertEqual(receipts.undo_bin(self.home,batch,sorter.restore_entry,report.items[0].key),(0,1))
+        self.assertEqual(self.source.read_bytes(),b'occupied')
+        with patch.object(volumes,'online',return_value={}):
+            offline=ca.load(self.home,sorter)
+            self.assertFalse(offline.held)
+            self.assertEqual(len(offline.review),2)
+        Path(report.items[0].target).unlink()
+        Path(report.items[1].target).write_bytes(b'changed')
+        view=ca.load(self.home,sorter)
+        self.assertFalse(view.held)
+        self.assertEqual([i.status for i in view.items],['Missing','Unavailable'])
+        self.assertEqual(receipts.undo_bin(self.home,batch,sorter.restore_entry),(0,2))
+
     def test_selection_receipt_and_restore(self):
         row=self.row(self.source)
         batch=self.move(self.choose(self.source))
