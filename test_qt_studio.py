@@ -284,6 +284,30 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_camera_import_requires_confirmation(self):
+        import qt_camera
+        import camera_import
+        src = self.root/'Camera'
+        src.mkdir()
+        (src/'shot.jpg').write_bytes(b'photo')
+        dest = self.root/'Edits'
+        dest.mkdir()
+        def preview():
+            dialog = self.app.activeModalWidget()
+            self.button('Add camera folder…',dialog).click()
+            title = next(e for e in dialog.findChildren(qt_camera.QLineEdit) if e.placeholderText().startswith('Shoot name'))
+            title.setText('Demo')
+            self.button('Primary folder…',dialog).click()
+            self.button('Preview import',dialog).click()
+            if dialog.isVisible(): dialog.reject()
+        with patch.object(qt_camera.QFileDialog,'getExistingDirectory',side_effect=[str(src),str(dest)]),patch.object(self.w,'review_text',return_value=False) as review:
+            q.QTimer.singleShot(0,preview)
+            qt_camera.configure(self.w,[])
+            self.wait()
+            self.assertIn('Camera_Undated_shot.jpg',review.call_args.args[1])
+            self.assertFalse((dest/'Demo').exists())
+            self.assertTrue((src/'shot.jpg').exists())
+
     def test_template_controls(self):
         import qt_tools
         import production_templates as layouts

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
 
 from operations import ScanControl
 import import_sessions
+import qt_camera
 import live_sources
 import qt_tray
 import scan_jobs, scan_schedule as schedule
@@ -695,6 +696,7 @@ class Studio(Tools,QMainWindow):
         bar = row(self.body)
         label(bar,f'01   /   SOURCE FOLDERS      {count} online   ·   {len(self.sources)-count} offline','eyebrow').setWordWrap(False)
         bar.addStretch()
+        self.button(bar,'Camera import…',lambda:qt_camera.open_center(self))
         self.button(bar,'Add folder',self.add,'' if self.sources else 'primary')
         if self.staged: self.button(bar,'Continue preview',self.preview,'primary')
         if self.sources:
