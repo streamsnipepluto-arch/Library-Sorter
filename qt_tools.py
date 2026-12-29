@@ -143,6 +143,7 @@ class Tools:
         return box.exec()==QDialog.Accepted
 
     def changed(self):
+        self.restart_live()
         self.staged = None
         self.page(1)
 

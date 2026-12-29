@@ -355,11 +355,11 @@ def selectable_children(p):
     return sorted(children,key=lambda f:f.name.casefold())
 
 
-def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None,rules=None,coverage=None,config=None):
+def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel=None,rules=None,coverage=None,config=None,*,observe=None,excluded=()):
     def mode_at(uid,path):
         if config:
             return next((config[uid,p] for p in (path,*path.parents) if (uid,p) in config),None)
-    outputs={(l.uid,Path(l.target)) for l in destinations.links(index.db)} if index else set()
+    outputs={(l.uid,Path(l.target)) for l in destinations.links(index.db)} if index else set(excluded)
     rows=[]; notes=[]; seen=set()
     if rules is None: rules=getattr(index,"custom",())
     for top,root in pairs:
@@ -420,6 +420,9 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
                             elif not scope or scope.state(uid,f.relative_to(f.anchor))!='off': stack.append(f)
                         elif include_files and (f.suffix[1:].lower() in DOCS or f.suffix[1:].lower() in creative.MEDIA or (loose and f.suffix[1:].lower() in cleanup.EXTRA)):
                             sig=stamp(f)
+                            if observe is not None:
+                                observe[f]=sig
+                                continue
                             match=index.lookup(f,sig,suggestion,existing_signature) if index else suggestion(f,sig)
                             names=()
                             if match is not None and rules:

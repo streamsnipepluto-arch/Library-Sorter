@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
     QAbstractItemView,QSplitter,QDialog,QPlainTextEdit)
 
 from operations import ScanControl
+import live_sources
 import qt_tray
 import scan_jobs, scan_schedule as schedule
 import manual_bin
@@ -156,6 +157,7 @@ class Studio(Tools,QMainWindow):
         header = row(body)
         self.title = label(header,'','title')
         header.addStretch()
+        self.live_button = self.button(header,'Live changes',self.live_dialog)
         self.tray_button = QPushButton('System tray')
         header.addWidget(self.tray_button)
         self.tray_button.hide()
@@ -183,6 +185,79 @@ class Studio(Tools,QMainWindow):
         self.scheduler.timeout.connect(self.check_schedule)
         self.scheduler.start(30000)
         self.schedule_caption()
+
+        self.monitor = None
+        self.live_timer = QTimer(self)
+        self.live_timer.timeout.connect(self.live_update)
+        self.live_timer.start(2000)
+        self.restart_live()
+
+    def restart_live(self):
+        if self.monitor: self.monitor.stop.set()
+        self.monitor = None
+        self.reported = {}
+        if (self.directory/'live-enabled').is_file():
+            self.monitor = live_sources.Monitor(self.directory,self.sources,fs)
+            self.monitor.thread.start()
+        self.live_update()
+
+    def live_update(self):
+        if not self.monitor:
+            self.live_button.setText('Live changes · Off')
+            self.live_button.setToolTip('Monitor weekly source folders')
+            return
+        status,changes = self.monitor.latest
+        self.live_button.setText(f'Live changes · {len(changes):,}')
+        self.live_button.setToolTip(status)
+        if changes is self.reported: return
+        new = sum(self.reported.get(k)!=v for k,v in changes.items())
+        self.reported = changes
+        if new and self.tray: self.tray.notify('Live changes',f'{len(changes):,} files to review')
+
+    def live_dialog(self):
+        box,layout = self.dialog('Live changes')
+        label(layout,'Live changes','title')
+        label(layout,'Watch weekly sources for new or modified files, including in the tray. '
+              'A file needs two matching observations at least 10 seconds apart. Wait for copies to finish before approval. '
+              'The list resets on restart or changes to source settings.','guide')
+        status = label(layout,'')
+        view = table(layout,['File','Folder','Size'],'No settled changes this session.')
+        view.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch)
+        bar = row(layout)
+        def toggle():
+            marker = self.directory/'live-enabled'
+            if self.monitor: marker.unlink(missing_ok=True)
+            else: marker.touch()
+            self.restart_live()
+            update()
+        def dismiss():
+            if self.monitor:
+                self.monitor.dismiss(shown)
+                self.live_update()
+                update()
+        switch = self.button(bar,'',toggle)
+        clear = self.button(bar,'Dismiss changes',dismiss)
+        bar.addStretch()
+        self.button(bar,'Close',box.reject)
+        review = self.button(bar,'Review changes',box.accept,'primary')
+        shown = None
+        def update():
+            nonlocal shown
+            message,changes = self.monitor.latest if self.monitor else ('Monitoring off · Add sources in Organize.',{})
+            switch.setText('Stop monitoring' if self.monitor else 'Start monitoring')
+            status.setText(message+f'   /   {len(changes):,} changes'+(' · First 200 shown' if len(changes)>200 else ''))
+            review.setEnabled(bool(changes) and not self.worker)
+            clear.setEnabled(bool(changes))
+            if changes!=shown:
+                shown = changes
+                from itertools import islice
+                fill(view,[(path.name,str(path.parent),size_text(sig[2])) for (_,path),sig in islice(changes.items(),200)])
+        timer = QTimer(box)
+        timer.timeout.connect(update)
+        timer.start(1000)
+        update()
+        if box.exec()==QDialog.Accepted and shown and not self.worker:
+            self.week(changes=shown)
 
     def launch(self,hidden=False):
         self.tray = qt_tray.Tray(self)
@@ -353,6 +428,7 @@ class Studio(Tools,QMainWindow):
         if self.worker: return
         self.background = background
         self.sidebar.setEnabled(background)
+        self.live_button.setEnabled(False)
         self.schedule_button.setEnabled(False)
         if background: self.scan_view()
         else: self.content.setEnabled(False)
@@ -388,6 +464,7 @@ class Studio(Tools,QMainWindow):
         self.tick.stop()
         w,self.worker = self.worker,None
         self.sidebar.setEnabled(True)
+        self.live_button.setEnabled(True)
         self.schedule_button.setEnabled(True)
         self.content.setEnabled(True)
         self.loader.hide()
@@ -452,6 +529,8 @@ class Studio(Tools,QMainWindow):
             self.shutdown(event)
 
     def shutdown(self,event):
+        self.live_timer.stop()
+        if self.monitor: self.monitor.stop.set()
         self.scheduler.stop()
         if self.tray: self.tray.shutdown()
         event.accept()
@@ -613,6 +692,7 @@ class Studio(Tools,QMainWindow):
 
     def save(self):
         weekly.save(self.directory,self.sources)
+        self.restart_live()
         self.staged = None
         self.page(1)
 
@@ -640,10 +720,11 @@ class Studio(Tools,QMainWindow):
             'Move removes originals after verification. Keep an independent backup.',values,0,False)
         if ok:
             (pipelines.save if pipeline else weekly.set_action)(self.directory,[key],choice)
+            self.restart_live()
             self.staged = None
             self.page(1)
 
-    def week(self,automatic=True,full=False):
+    def week(self,automatic=True,full=False,changes=None):
         if not self.sources:
             self.page(1)
             self.status.setText('Add a source folder first.')
@@ -652,7 +733,11 @@ class Studio(Tools,QMainWindow):
         def ready(result):
             self.staged = result
             self.preview()
-        self.job('Preparing preview',lambda p,c:fs.build_preview(list(self.sources),p,c,automatic,full),ready,True)
+        sources = list(self.sources)
+        def prepare(p,c):
+            result = fs.build_preview(sources,p,c,automatic,full)
+            return live_sources.review(result,changes) if changes is not None else result
+        self.job('Preparing preview',prepare,ready,True)
 
     def preview(self):
         for i,tab in enumerate(self.tabs): tab.setChecked(i==1)

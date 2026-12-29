@@ -212,6 +212,37 @@ class StudioTests(unittest.TestCase):
             update.assert_not_called()
             launch.assert_called_once()
 
+    def test_live_changes_opt_in_and_review(self):
+        source=self.root/'Inbox'
+        source.mkdir()
+        path=source/'film.mov'
+        path.write_bytes(b'camera')
+        uid,rel=q.volumes.key(source)
+        self.w.sources=[(uid,rel)]
+        self.assertIsNone(self.w.monitor)
+        def enable(box):
+            self.button('Start monitoring',box).click()
+            return q.QDialog.Rejected
+        with patch.object(q.QDialog,'exec',enable),patch.object(q.live_sources.threading.Thread,'start'):
+            self.w.live_dialog()
+        self.assertTrue((self.folder/'live-enabled').exists())
+        changes={(uid,path):q.fs.stamp(path)}
+        self.w.monitor.latest=('Ready',changes)
+        self.w.live_update()
+        self.assertIn('1',self.w.live_button.text())
+        with patch.object(q.QDialog,'exec',return_value=q.QDialog.Accepted),patch.object(self.w,'week') as week:
+            self.w.live_dialog()
+            week.assert_called_once_with(changes=changes)
+        def dismiss(box):
+            self.button('Dismiss changes',box).click()
+            self.assertFalse(self.w.monitor.latest[1])
+            self.button('Stop monitoring',box).click()
+            return q.QDialog.Rejected
+        with patch.object(q.QDialog,'exec',dismiss): self.w.live_dialog()
+        self.assertFalse((self.folder/'live-enabled').exists())
+        self.assertIsNone(self.w.monitor)
+        self.assertEqual(path.read_bytes(),b'camera')
+
     def test_pages_and_orbit(self):
         for n in range(10):
             self.w.page(n)
