@@ -76,7 +76,7 @@ class StudioTests(unittest.TestCase):
             self.assertTrue(scan.called)
         self.assertEqual(self.w.title.text(),'Weekly preview')
         self.assertTrue(self.w.staged[0])
-        with patch.object(self.w,'confirm',return_value=False),patch.object(q.fs,'execute_batch') as run:
+        with patch.object(self.w,'review_text',return_value=False),patch.object(q.fs,'execute_batch') as run:
             self.w.approve()
             run.assert_not_called()
         self.assertTrue(pdf.is_file())
@@ -109,7 +109,7 @@ class StudioTests(unittest.TestCase):
         from types import SimpleNamespace
         self.w.page(8)
         self.wait()
-        report = SimpleNamespace(batch='test',items=[object()])
+        report = SimpleNamespace(batch='test',items=[SimpleNamespace(key=1,source='file',keeper='keep',reason='test',eligible=True, size=1)])
         self.w.bin_report = report
         view = self.w.content.findChild(q.QTableWidget)
         q.fill(view,[('item','In bin','3 B','')])
@@ -191,7 +191,7 @@ class StudioTests(unittest.TestCase):
         from types import SimpleNamespace
         self.w.page(8)
         self.wait()
-        items = [object(),object()]
+        items = [SimpleNamespace(key=i,source='file',keeper='keep',reason='test',eligible=True,size=1) for i in (1,2)]
         self.w.bin_report = SimpleNamespace(batch='batch',items=items)
         view = self.w.content.findChild(q.QTableWidget)
         q.fill(view,[(name,'Held','1 B','') for name in ('a','b')])
@@ -299,6 +299,70 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(self.w.title.text(),'Transfers')
         action = self.w.content.findChild(q.QComboBox)
         self.assertEqual((action.currentText(),action.count()),('Copy',1))
+
+    def test_empty_and_selected_source_actions(self):
+        self.w.page(1)
+        self.assertFalse(self.button('Remove source').isEnabled())
+        self.assertFalse(self.button('Manual preview').isEnabled())
+        self.w.sources = [q.volumes.key(self.root)]
+        self.w.save()
+        self.w.source_table.selectRow(0)
+        self.assertTrue(self.button('Set pipeline').isEnabled())
+        with patch.object(self.w,'confirm',return_value=False):
+            self.button('Remove source').click()
+        self.assertEqual(len(self.w.sources),1)
+
+    def test_preview_retains_filter_and_reviews_hidden_moves(self):
+        rows = [q.fs.Row(self.root/name,self.root/'Library',(1,i,10,2),'Docs','Test',
+                         checked=True,operation=action,origin=self.root)
+                for i,(name,action) in enumerate([('visible.pdf','Copy'),('hidden.pdf','Move')])]
+        self.w.staged = rows,(),'Original summary'
+        self.w.preview()
+        search = self.w.content.findChild(q.QLineEdit)
+        search.setText('visible')
+        self.button('Clear visible').click()
+        self.assertEqual(search.text(),'visible')
+        self.assertEqual([r.checked for r in rows],[False,True])
+        self.assertTrue(any('hidden by filters' in x.text() for x in self.w.content.findChildren(q.QLabel)))
+        with patch.object(self.w,'review_text',return_value=False) as review, patch.object(q.fs,'execute_batch') as run:
+            self.w.approve()
+            text = review.call_args.args[1]
+            self.assertIn('MOVE   '+str(rows[1].src),text)
+            self.assertIn(str(rows[1].dst),text)
+            self.assertNotIn('visible.pdf',text)
+            run.assert_not_called()
+        search.clear()
+        state = self.w.content.findChild(q.QComboBox)
+        state.setCurrentText('Checked')
+        self.button('Clear visible').click()
+        self.assertFalse(self.button('Review checked files  →').isEnabled())
+        self.assertTrue(self.w.content.findChild(q.QTableWidget).filtered)
+
+    def test_rescan_decline_preserves_preview(self):
+        self.w.sources = [q.volumes.key(self.root)]
+        self.w.staged = [],None,'Saved'
+        self.w.page(0)
+        with patch.object(self.w,'confirm',return_value=False),patch.object(self.w,'job') as start:
+            self.w.week()
+            start.assert_not_called()
+        self.button('Continue preview  →').click()
+        self.assertEqual(self.w.title.text(),'Manual preview')
+
+    def test_cleanup_selection_resets_on_filter(self):
+        from types import SimpleNamespace
+        self.w.page(8)
+        self.wait()
+        item = SimpleNamespace(key=1,source='test.pdf',keeper='keeper.pdf',reason='Test',eligible=True,
+                               present=True,size=5,status='In bin',detail='',caution='')
+        self.w.bin_report = SimpleNamespace(items=[item],review=[],batch='test')
+        view = self.w.content.findChild(q.QTableWidget)
+        q.fill(view,[('test.pdf','In bin','5 B','')])
+        view.selectRow(0)
+        self.assertTrue(self.button('Preview purge…').isEnabled())
+        self.w.content.findChild(q.QLineEdit).setText('another')
+        self.assertFalse(self.button('Preview purge…').isEnabled())
+        self.assertFalse(self.button('Restore selected').isEnabled())
+        self.assertTrue(view.isRowHidden(0))
 
     def test_updates_need_consent(self):
         with patch.object(self.w,'confirm',return_value=False): self.w.toggle_updates()

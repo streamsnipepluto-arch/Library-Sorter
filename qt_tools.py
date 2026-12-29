@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QPen
+from PySide6.QtGui import QDesktopServices, QPen, QPainter, QColor, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox,
     QDialog, QFileDialog, QFrame, QGraphicsScene, QGraphicsView, QHBoxLayout,
     QHeaderView, QInputDialog, QLabel, QLineEdit, QPlainTextEdit, QSlider,
@@ -49,8 +49,28 @@ def combo(layout,values):
     return box
 
 
-def table(layout,titles):
-    view = QTableWidget(0,len(titles))
+class Results(QTableWidget):
+    """Draw a hint in an empty viewport without creating selectable dummy rows."""
+    hint = ''
+    filtered = False
+
+    def paintEvent(self,event):
+        super().paintEvent(event)
+        if self.rowCount() and not self.filtered: return
+        message = 'No matches. Try clearing your filters.' if self.filtered else self.hint
+        if not message: return
+        painter = QPainter(self.viewport())
+        painter.setPen(QColor('#bcbcc2'))
+        painter.drawText(self.viewport().rect().adjusted(12,0,-12,0),
+                         Qt.AlignCenter|Qt.TextWordWrap,message)
+        painter.end()
+
+
+def table(layout,titles,hint=''):
+    view = Results(0,len(titles))
+    view.hint = hint
+    view.setAlternatingRowColors(True)
+    view.horizontalHeader().setDefaultAlignment(Qt.AlignLeft|Qt.AlignVCenter)
     view.setHorizontalHeaderLabels(titles)
     view.setEditTriggers(QAbstractItemView.NoEditTriggers)
     view.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -78,6 +98,15 @@ def selected(view,rows):
     i = view.currentRow()
     if not 0<=i<len(rows) or view.isRowHidden(i) or not view.selectionModel().isRowSelected(i): raise ValueError('Select a row first.')
     return rows[i]
+
+
+def search_shortcut(edit):
+    edit.setClearButtonEnabled(True)
+    edit.setAccessibleName(edit.placeholderText())
+    edit.setToolTip('Ctrl+F to search')
+    shortcut = QShortcut('Ctrl+F',edit)
+    shortcut.activated.connect(edit.setFocus)
+    shortcut.activated.connect(edit.selectAll)
 
 
 def field(layout,hint,value=''):
@@ -199,24 +228,39 @@ class Tools:
         self.button(bar,'Discover',discover)
         if box.exec()==QDialog.Accepted: self.changed()
 
-    def preview_tools(self,layout,view,rows):
+    def preview_tools(self,layout,view,rows,update):
         view.setSelectionMode(QAbstractItemView.ExtendedSelection)
         bar = row(layout)
-        query = field(bar,'Search paths')
-        state = combo(bar,['All','Checked']+sorted({r.status for r in rows}))
+        query = field(bar,'Search file or destination')
+        search_shortcut(query)
+        state = combo(bar,['All','Checked','Unchecked']+sorted({r.status for r in rows}))
+        paths = [(str(r.src)+' '+(str(r.dst) if r.folder else '')).casefold() for r in rows]
         def refresh():
-            term = query.text().casefold()
+            term = query.text().strip().casefold()
             status = state.currentText()
-            for i,r in enumerate(rows):
-                visible = status=='All' or status==r.status or (status=='Checked' and r.checked)
-                view.setRowHidden(i,not visible or term not in str(r.src).casefold())
+            visible = 0
+            view.setUpdatesEnabled(False)
+            try:
+                for i,r in enumerate(rows):
+                    match = status=='All' or status==r.status or (status=='Checked' and r.checked) or (status=='Unchecked' and not r.checked)
+                    show = match and term in paths[i]
+                    view.setRowHidden(i,not show)
+                    visible += int(show)
+                view.filtered = bool(rows) and not visible
+                if view.currentRow()>=0 and view.isRowHidden(view.currentRow()): view.clearSelection()
+            finally: view.setUpdatesEnabled(True)
+            update()
         query.textChanged.connect(refresh)
         state.currentIndexChanged.connect(refresh)
         def check(value):
-            for i,r in enumerate(rows):
-                if not view.isRowHidden(i) and r.status=='Ready' and not (value and pipelines.individual(r)):
-                    r.checked = value
-            self.preview()
+            view.blockSignals(True)
+            try:
+                for i,r in enumerate(rows):
+                    if not view.isRowHidden(i) and r.status=='Ready' and not (value and pipelines.individual(r)):
+                        r.checked = value
+                        view.item(i,0).setCheckState(Qt.Checked if value else Qt.Unchecked)
+            finally: view.blockSignals(False)
+            refresh()
         def assign():
             items = chosen(view,rows)
             if any(r.result or r.hold or r.partner for r in items):
@@ -248,7 +292,9 @@ class Tools:
         self.button(bar,'Clear visible',lambda:check(False))
         self.button(bar,'By folder',folders)
         self.button(bar,'Assign',assign)
-        self.button(bar,'Timeline',lambda:self.timeline(rows))
+        if self.staged[1] is not None:
+            self.button(bar,'Timeline',lambda:self.timeline(rows))
+        return refresh
 
     def timeline(self,rows):
         groups = {}
@@ -356,7 +402,7 @@ class Tools:
         self.button(bar,'Remove preset',remove)
         self.button(bar,'Simulate',simulate)
         self.button(bar,'Save and activate',save,'primary')
-        view = table(self.body,['Name','Match','Action','Destination','Enabled'])
+        view = table(self.body,['Name','Match','Action','Destination','Enabled'],'Create a preset and add a rule to customize filing suggestions.')
         bar = row(self.body)
         self.button(bar,'Add rule',lambda:edit(True))
         self.button(bar,'Edit',lambda:edit(False))
