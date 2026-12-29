@@ -100,7 +100,8 @@ class Review(QDialog):
         self.guide.setText(profile.guide)
         self.pattern.setText('Folder template · '+profile.layout.folder('Shoot name')+' / '+profile.layout.media)
         self.pattern.setToolTip('\n'.join(profile.layout.extras))
-        self.count.setText(f'{len(self.sources)} files · {size_text(sum(s.sig[2] for s in self.sources))}')
+        self.count.setText(f"{len(self.sources)} file{'s' if len(self.sources)!=1 else ''} · "
+                           f"{size_text(sum(s.sig[2] for s in self.sources))}")
         fill(self.view,[(s.uid[-8:]+' · '+s.rel,size_text(s.sig[2])) for s in self.sources])
         self.details.setPlainText('Reusable folder layout\n'+'\n'.join(profile.layout.extras))
         self.status.setText('Check files first. Library Sorter leaves originals in place. Only drop into a trusted editor.')

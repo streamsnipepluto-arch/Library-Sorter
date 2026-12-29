@@ -1,5 +1,7 @@
 """Read-only editor handoff plans. No executable paths, scripts or file transfers."""
 from collections import defaultdict
+from contextlib import closing
+import sqlite3
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -65,6 +67,15 @@ class Plan:
     notes: tuple
 
 
+def rejected(directory,rows):
+    # Drag starts on the UI thread. Query only the selected keys, even in a large catalog.
+    store = directory/media_ratings.DB
+    if not store.exists(): return False
+    with closing(sqlite3.connect(store.as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
+        return any(db.execute("SELECT 1 FROM ratings WHERE uid=? AND path=? AND sig=? AND flag='Reject'",
+                              media_ratings.key(row)).fetchone() for row in rows)
+
+
 def inspect(directory,profile,sources):
     if not sources: raise ValueError('Add files first.')
     spec = PROFILES[profile]
@@ -99,7 +110,7 @@ def inspect(directory,profile,sources):
                     notes.append(f'{path.name} · {link.state} · {link.reference}')
     paths = tuple(row.src for row in rows)
     if len(set(paths))!=len(paths): raise ValueError('Remove repeated files.')
-    if any(flag=='Reject' for _,flag in media_ratings.load(directory,rows).values()):
+    if rejected(directory,rows):
         raise ValueError('A selected file is marked Reject. Review the selection.')
     selected = set(paths)
     for folder,stems in folders.items():
