@@ -802,6 +802,7 @@ class Studio(Tools,QMainWindow):
         bar.addStretch()
         if session:
             self.button(bar,'All files',self.preview)
+        media_button = self.button(bar,'Media browser',lambda:open_media())
         self.button(bar,'Import sessions',lambda:self.recognize(rows))
         self.button(bar,'Scan summary',lambda:self.report('Original scan results',note))
         if session: label(layout,f'{session.suggested}    /    {session.clock}    /    Session filter only','eyebrow')
@@ -851,7 +852,7 @@ class Studio(Tools,QMainWindow):
                     if r.status=='Ready': view.item(i,0).setCheckState(Qt.Checked if r.checked else Qt.Unchecked)
             finally: view.blockSignals(False)
             show()
-        checked_changed,refresh = self.preview_tools(layout,view,rows,page,draw,update,session)
+        checked_changed,refresh,open_media = self.preview_tools(layout,view,rows,page,draw,update,session,media_button)
         notice = label(layout,'','guide')
         bar = row(layout)
         actions = [self.button(bar,'Copy and verify',lambda:self.manual(False),'primary' if settings is None else ''),

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
     QHeaderView, QInputDialog, QLabel, QLineEdit, QPlainTextEdit, QSlider,
     QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
+import qt_media
 import import_sessions
 import sorter as fs
 import drive_map, constellation, qt_space, universal_duplicates, transfer_plan
@@ -294,7 +295,7 @@ class Tools:
         elif answer==QDialog.Accepted:
             self.preview(selected(view,page))
 
-    def preview_tools(self,layout,view,rows,page,draw,update,session=None):
+    def preview_tools(self,layout,view,rows,page,draw,update,session,media_button):
         pool = session.items if session else rows
         view.setSelectionMode(QAbstractItemView.ExtendedSelection)
         bar = row(layout)
@@ -335,7 +336,7 @@ class Tools:
                 enable(True)
         timer.timeout.connect(scan)
         def enable(active):
-            for widget in (view,mark,clear,assign_button): widget.setEnabled(active)
+            for widget in (view,mark,clear,assign_button,media_button): widget.setEnabled(active)
         def refresh():
             nonlocal matches,scanned
             timer.stop()
@@ -406,7 +407,10 @@ class Tools:
             button.setToolTip(name)
             button.setAccessibleName(name)
             button.setVisible(len(pool)>limit)
-        return checked,refresh
+        def open_media():
+            i = view.currentRow()
+            qt_media.browse(self,matches,page[i] if 0<=i<len(page) else None)
+        return checked,refresh,open_media
 
     def timeline(self,rows):
         groups = {}

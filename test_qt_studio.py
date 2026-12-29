@@ -284,6 +284,76 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_media_browser_filter_order_and_consent(self):
+        from test_import_sessions import sample
+        import qt_media
+        rows=[sample('z.jpg','2026-12-28 12:00:00'),sample('a.jpg','2026-12-28 14:00:00'),
+              sample('undated.jpg','',status='Missing'),sample('other.pdf','')]
+        self.assertEqual(qt_media.prepare(rows[::-1],False,str,None),rows[:3])
+        self.w.staged=rows,(),'test'
+        self.w.preview()
+        self.w.content.findChild(q.QLineEdit).setText('z.jpg')
+        with patch.object(qt_media,'browse') as browse:
+            self.button('Media browser').click()
+            self.assertEqual(browse.call_args.args[1],[rows[0]])
+        with patch.object(qt_media,'installed',return_value=False),patch.object(self.w,'confirm',return_value=False),patch.object(self.w,'job') as job:
+            self.button('Media browser').click()
+            job.assert_not_called()
+        self.assertTrue(all(r.checked for r in rows))
+
+    def test_image_and_video_filmstrip(self):
+        import qt_media
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import av
+        import media_decoder
+        from PIL import Image
+        rows=[]
+        for ext in ('jpg','heic','mp4'):
+            path=self.root/('camera clip.'+ext)
+            if ext=='mp4':
+                with av.open(str(path),'w') as out:
+                    stream=out.add_stream('mpeg4',rate=10)
+                    stream.width,stream.height=160,120
+                    stream.pix_fmt='yuv420p'
+                    for i in range(30):
+                        frame=av.VideoFrame.from_image(Image.new('RGB',(160,120),'red' if i<15 else 'blue'))
+                        for packet in stream.encode(frame): out.mux(packet)
+                    for packet in stream.encode(): out.mux(packet)
+            else: Image.new('RGB',(160,120),'orange').save(path)
+            rows.append(q.fs.Row(path,self.root,q.fs.stamp(path),'Photos','test',checked=True,
+                                 volume=q.volumes.key(path)[0]))
+        originals=[r.src.read_bytes() for r in rows]
+        box=qt_media.Browser(self.w,rows)
+        def wait_frames():
+            deadline=time.monotonic()+25
+            while box.busy or box.pending or box.large or box.debounce.isActive():
+                self.app.processEvents()
+                time.sleep(.01)
+                self.assertLess(time.monotonic(),deadline)
+        try:
+            box.show()
+            wait_frames()
+            self.assertIsNotNone(box.pix,box.canvas.text())
+            self.assertTrue(all(not t.icon().isNull() for t in box.tiles[:3]))
+            box.select(2)
+            wait_frames()
+            self.assertTrue(box.slider.isVisible(),box.canvas.text())
+            self.assertGreater(box.pix.toImage().pixelColor(1,1).red(),200)
+            box.slider.setValue(800)
+            wait_frames()
+            self.assertGreater(box.pix.toImage().pixelColor(1,1).blue(),200)
+            self.assertEqual(originals,[r.src.read_bytes() for r in rows])
+            self.assertTrue(all(r.checked for r in rows))
+            rows[0].src.write_bytes(b'changed')
+            box.select(0)
+            wait_frames()
+            self.assertIsNone(box.pix)
+            self.assertIn('changed',box.canvas.text())
+        finally:
+            box.stop()
+            box.close()
+        self.assertEqual(box.proc.state(),qt_media.QProcess.NotRunning)
+
     def test_pages_and_orbit(self):
         for n in range(10):
             self.w.page(n)
