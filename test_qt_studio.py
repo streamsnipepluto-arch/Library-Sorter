@@ -284,6 +284,43 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_media_catalog_gallery_and_offline(self):
+        import qt_catalog
+        import qt_media
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        from PIL import Image
+        folder = self.root/'Shoot'
+        folder.mkdir()
+        photo = folder/'frame.jpg'
+        Image.new('RGB',(270,180),'orange').save(photo)
+        self.w.page(4)
+        self.button('Media catalog').click()
+        self.wait()
+        grid = self.w.content.findChild(qt_catalog.QListWidget)
+        with patch.object(qt_catalog.QFileDialog,'getExistingDirectory',return_value=str(folder)),patch.object(self.w,'confirm',return_value=True):
+            self.button('Index media folder…').click()
+            self.wait()
+        self.assertEqual(grid.count(),1)
+        self.assertTrue(qt_catalog.catalog.search(self.folder)[2][0]['jpeg'])
+        grid.setCurrentRow(0)
+        with patch.object(qt_catalog.QInputDialog,'getInt',return_value=(4,True)):
+            self.button('Rate').click()
+            self.wait()
+        self.assertIn('4 ★',grid.item(0).text())
+        with patch.object(q.volumes,'online',return_value={}):
+            self.button('Search').click()
+            self.wait()
+            self.assertIn('Offline',grid.item(0).text())
+            grid.setCurrentRow(0)
+            self.assertFalse(self.button('Show folder').isEnabled())
+            self.assertFalse(self.button('Rate').isEnabled())
+            with patch.object(qt_catalog.QInputDialog,'getText',return_value=('Event',True)):
+                self.button('Set event').click()
+                self.wait()
+            self.assertEqual(qt_catalog.catalog.search(self.folder)[3],['Event'])
+        self.button('← Archives').click()
+        self.assertEqual(self.w.title.text(),'Archives')
+
     def test_camera_import_requires_confirmation(self):
         import qt_camera
         import camera_import

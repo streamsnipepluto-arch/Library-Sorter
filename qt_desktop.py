@@ -580,7 +580,7 @@ class Studio(Tools,QMainWindow):
         if self.tray: self.tray.shutdown()
         event.accept()
 
-    def page(self,n):
+    def page(self,n,*,catalog=False):
         if self.worker and not self.background: return
         self.current_page = n
         if self.content:
@@ -594,6 +594,10 @@ class Studio(Tools,QMainWindow):
         self.body.setSpacing(12)
         self.title.setText(self.pages[n])
         for j,btn in enumerate(self.tabs): btn.setChecked(n==j)
+        if catalog:
+            import qt_catalog
+            qt_catalog.show(self)
+            return
         (self.home,self.organize,self.storage,self.duplicates,self.archives,self.transfers,
          self.recovery,self.rules,self.cleanup,self.reclaim)[n]()
         if self.background: self.scan_view()
@@ -1099,6 +1103,7 @@ class Studio(Tools,QMainWindow):
             if name: self.job('Indexing archive',lambda p,c:archive_index.index_folder(self.directory,Path(name),fs,p,c),lambda _:find(),True)
         self.button(bar,'Search',find,'primary')
         self.button(bar,'Index folder',add)
+        self.button(bar,'Media catalog',lambda:self.page(4,catalog=True))
         self.archive_page = 0
         prev = self.button(bar,'Previous',lambda:find(self.archive_page-1))
         nxt = self.button(bar,'Next',lambda:find(self.archive_page+1))
