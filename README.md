@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.31 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.32 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.31 · Qt desktop
+## 04.00–04.32 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -46,6 +46,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.29 · Cinematic footage browser | Skim video, compare two takes on one clock and save favorite segments without changing the source. |
 | 04.30 · Audio intelligence and waveform analysis | Listen to either take, compare audio levels and jump to quiet sections and potential clipping. |
 | 04.31 · Multi-camera audio synchronization | Match a second camera or external WAV to the reference video, audition the overlap and copy the timing for an editor. |
+| 04.32 · Multi-camera production timeline | Group up to eight recordings by shared audio and preview camera angles and WAV tracks on a common timeline. |
+
+### Reviewing a multi-camera shoot
+
+1. In **Archives → Media catalog**, filter to **Video**, select clips on one page and open **Browse footage**. Pick the primary camera in **A**. Use **Add WAV** once per external recorder file. Open **Production timeline** with two to eight distinct recordings in total. All videos in this browser and all added WAVs participate. A comes first, followed by the selected B and remaining recordings. The timeline opens with all starts at zero. It does not inherit the A/B offset.
+2. Choose **Group by audio** for a local scan. If prompted, install NumPy in the private environment. The worker compares each pair using the audio matcher below. It joins the strongest matches first and can connect two recordings through a third. The first listed recording in each group becomes its reference. Use the group menu to switch between independent timelines. A single track indicates no accepted connection. Missing or unreadable audio can leave a track on its own. Cancelling keeps the previous layout.
+3. Click a lane to select and seek. Press **Space** to play or pause. The clock spans the earliest start through the latest end. Each camera shows its own frame time. A WAV pane shows its local time. Blank periods outside a recording are labeled. Pick one source under **Mute** to monitor it, then press Play again. Optional miniaudio provides playback. Slow decoding can skip frames.
+4. Verify the timing at two recognizable events. The waveforms show the first two minutes at most, normalized independently for each recording. To correct a start, select a non-reference track and adjust its millisecond value (±1 hour). A negative value starts earlier than the group reference. **Set start at playhead** uses the current instant within that range. To align unmatched sources manually, **Reset all** puts every track back together at zero.
+5. **Copy group timing** copies tab-separated paths, volume IDs, durations and two start values in milliseconds. Relative starts use the first listed track as zero. Timeline starts use the earliest recording as zero. For example, a second camera starting 500 ms before the first has a relative start of −500 ms and a timeline start of 0 ms. Place the first camera at 500 ms in the editor.
+
+Copy timing for each group before closing, resetting or running another successful grouping pass. These placements live only in the open timeline. No recordings, import timestamps, favorites or transfer plans change. The preview uses constant offsets. Check long takes for clock drift and review indirect matches carefully before editing.
 
 ### Matching a second camera or microphone
 
@@ -356,7 +367,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.31
+### Reviewing a weekly plan in 04.32
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -383,7 +394,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.31
+### Finding tools in 04.32
 
 | Workspace | How to use it |
 |---|---|
