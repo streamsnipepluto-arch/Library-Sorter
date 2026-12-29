@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 
 import cleanup_activity
 import dependency_guard
@@ -67,6 +68,8 @@ def check(db, batch, key, fs):
         raise ValueError('Unexpected location.')
     fs.ensure(binfile.parent)
     sig = fs.stamp(binfile)
+    if getattr(binfile.lstat(),'st_file_attributes',0) & stat.FILE_ATTRIBUTE_READONLY:
+        raise ValueError('Read-only bin file. Restore or inspect manually.')
     if not sig[1] or sig!=tuple(json.loads(row['signature'])):
         raise ValueError('Bin file changed.')
     fs.ensure(src.parent)
@@ -130,10 +133,12 @@ def locked(path,signature,digest,delete=False):
         api.CloseHandle(w.HANDLE(h))
         raise
     with os.fdopen(fd,'rb') as stream:
-        st = os.fstat(fd)
-        if st.st_nlink!=1 or (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)!=signature:
-            raise ValueError('File identity changed.')
-        if delete:
+        def verify_handle():
+            st = os.fstat(fd)
+            if st.st_nlink!=1 or (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)!=signature:
+                raise ValueError('File identity changed.')
+            if not delete:
+                return
             # FileStreamInfo must contain only the default unnamed data stream.
             info = ct.create_string_buffer(4096)
             if not api.GetFileInformationByHandleEx(w.HANDLE(h),7,info,len(info)):
@@ -141,14 +146,22 @@ def locked(path,signature,digest,delete=False):
             if (int.from_bytes(info.raw[:4],'little') or int.from_bytes(info.raw[4:8],'little')!=14
                     or info.raw[24:38]!='::$DATA'.encode('utf-16-le')):
                 raise ValueError('Extra data streams or unsupported filesystem.')
+        verify_handle()
         sha = hashlib.sha256()
         for block in iter(lambda:stream.read(1048576),b''):
             sha.update(block)
         if sha.hexdigest()!=digest:
             raise ValueError('Content changed after preview.')
+        used = False
         def dispose():
-            flag = w.BOOL(1)
-            if not delete or not api.SetFileInformationByHandle(w.HANDLE(h),4,ct.byref(flag),ct.sizeof(flag)):
+            nonlocal used
+            if not delete or stream.closed or used:
+                raise ValueError('Invalid or expired deletion handle.')
+            used = True
+            # Streams can be added separately from the unnamed data stream.
+            verify_handle()
+            flag = ct.c_ubyte(1)  # FILE_DISPOSITION_INFO.DeleteFile is BOOLEAN.
+            if not api.SetFileInformationByHandle(w.HANDLE(h),4,ct.byref(flag),ct.sizeof(flag)):
                 raise ct.WinError(ct.get_last_error())
         yield dispose
 

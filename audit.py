@@ -66,7 +66,7 @@ def main():
         print(summary)
         for test,why in result.skipped:
             print('Skipped',test.id(),why)
-    if native:
+    if native or '--ci' in sys.argv:
         print(Path(report.name).read_text(encoding='utf8').encode('ascii','replace').decode())
     elif sys.platform=='win32':
         try:

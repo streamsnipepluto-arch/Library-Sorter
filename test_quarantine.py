@@ -163,3 +163,32 @@ class WindowsPurge(Fixture):
                     with path.open('r+b'):
                         pass
         self.assertTrue(c.target.exists())
+
+    def test_closed_handle_cannot_delete(self):
+        c = self.plan.ready[0]
+        with q.locked(c.target,c.signature,c.digest,True) as dispose:
+            pass
+        with self.assertRaises(ValueError):
+            dispose()
+        self.assertTrue(c.target.exists())
+
+    def test_late_alternate_stream(self):
+        c = self.plan.ready[0]
+        extra = Path(str(self.target)+':late')
+        with q.locked(c.target,c.signature,c.digest,True) as dispose:
+            try:
+                extra.write_bytes(b'unique')
+            except PermissionError:
+                # Some filesystems deny creation while the default stream is locked.
+                return
+            with self.assertRaises((ValueError,OSError)):
+                dispose()
+        self.assertTrue(self.target.exists())
+        self.assertEqual(extra.read_bytes(),b'unique')
+
+    def test_retained_copy_has_no_delete_authority(self):
+        c = self.plan.ready[0]
+        with q.locked(c.keeper,c.retained,c.digest) as dispose:
+            with self.assertRaises(ValueError):
+                dispose()
+        self.assertTrue(self.keep.exists())
