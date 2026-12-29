@@ -76,7 +76,7 @@ def show(w):
     events.setMaximumWidth(230)
     def projects():
         import qt_projects
-        qt_projects.show(w)
+        qt_projects.launch(w)
     w.button(tools,'Projects…',projects)
     w.button(tools,'Media cache',w.media_cache)
     tools.addStretch()

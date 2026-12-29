@@ -175,6 +175,8 @@ def scan(directory,revision,progress=lambda msg:None,cancel=None,package=None):
                 if digest==t.digest: t.matches.append(candidate)
     checkpoint(cancel)
     remember(directory,records)
+    from production_dashboard import record
+    record(directory,revision,"media",[t.status for t in tracks])
     return data,tracks
 
 

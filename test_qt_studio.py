@@ -898,6 +898,34 @@ class StudioTests(unittest.TestCase):
                 media_cache.Entry(self.root/'B.mov','two','Protected',500),
                 media_cache.Entry(self.root/'C.mov','two','Held',500,receipt='r',digest='d',held=True)])
 
+    def test_production_dashboard(self):
+        from PySide6.QtWidgets import QDialog,QTableWidget,QLineEdit,QComboBox,QTabBar,QPlainTextEdit,QPushButton
+        from test_production_projects import Projects
+        import production_projects as projects
+        fixture = Projects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        projects.save(self.folder,'Session one',fixture.data)
+        projects.save(self.folder,'Session two',fixture.data)
+        seen = []
+        def inspect(dialog):
+            table = dialog.findChild(QTableWidget)
+            self.assertEqual(table.rowCount(),2)
+            search = dialog.findChild(QLineEdit)
+            search.setText('one')
+            self.assertEqual(table.rowCount(),1)
+            self.assertEqual(table.item(0,0).text(),'Session one')
+            dialog.findChild(QTabBar).setCurrentIndex(2)
+            self.assertIn('No tracked archive',dialog.findChild(QPlainTextEdit).toPlainText())
+            dialog.findChild(QComboBox).setCurrentText('Media issues')
+            self.assertEqual(table.rowCount(),0)
+            self.assertFalse(next(b for b in dialog.findChildren(QPushButton) if b.text()=='Open revision').isEnabled())
+            seen.append(True)
+        with patch.object(QDialog,'exec',inspect):
+            self.w.production_button.click()
+            self.wait()
+        self.assertTrue(seen)
+
     def test_offline_projects(self):
         import qt_projects,production_projects as projects
         from PySide6.QtWidgets import QDialog,QPlainTextEdit,QPushButton,QLineEdit

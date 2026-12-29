@@ -173,6 +173,9 @@ def audit(directory,revision,progress,cancel,full=False):
                 if latest.digest!=s.copy.digest:
                     s.state = 'Registration changed · check again'
                 s.copy = latest
+        checkpoint(cancel)
+        from production_dashboard import record
+        record(directory,revision,"backups",[(s.copy.uid,s.copy.rel,s.copy.digest,s.state,s.disk) for s in result])
     return result
 
 

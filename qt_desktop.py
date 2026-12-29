@@ -159,6 +159,8 @@ class Studio(Tools,QMainWindow):
         header = row(body)
         self.title = label(header,'','title')
         header.addStretch()
+        import qt_projects
+        self.production_button = self.button(header,'Production dashboard',lambda:qt_projects.launch(self))
         self.live_button = self.button(header,'Smart Inbox',self.live_dialog)
         self.tray_button = QPushButton('System tray')
         header.addWidget(self.tray_button)
@@ -473,6 +475,7 @@ class Studio(Tools,QMainWindow):
         if self.worker: return
         self.background = background
         self.sidebar.setEnabled(background)
+        self.production_button.setEnabled(False)
         self.live_button.setEnabled(False)
         self.schedule_button.setEnabled(False)
         if background: self.scan_view()
@@ -509,6 +512,7 @@ class Studio(Tools,QMainWindow):
         self.tick.stop()
         w,self.worker = self.worker,None
         self.sidebar.setEnabled(True)
+        self.production_button.setEnabled(True)
         self.live_button.setEnabled(True)
         self.schedule_button.setEnabled(True)
         self.content.setEnabled(True)
@@ -641,6 +645,7 @@ class Studio(Tools,QMainWindow):
             self.page(2)
         graph.chosen.connect(lambda i:self.safe(lambda:explore(i)))
         side = panel(middle,2)
+        side.parentWidget().setStyleSheet('QPushButton {padding:5px 10px;}')
         label(side,'WEEKLY ROUTINE','eyebrow')
         label(side,'Organize my files','metric')
         label(side,'Prepare a verified plan from saved folders. Review every move before it starts.')
