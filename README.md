@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.13 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.14 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.13 · Qt desktop
+## 04.00–04.14 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -28,6 +28,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.11 · Live filesystem monitoring | Choose **Smart Inbox → Start monitoring** for new and modified files in your weekly sources. Review changes before approving any copy or move. |
 | 04.12 · Persistent Smart Inbox | Keep pending imports across restarts, group them by source or event, and review one filtered batch across pages. |
 | 04.13 · Intelligent import recognition | Open **Import sessions** from a preview to inspect devices and shooting times, copy an event name or filter to a session. |
+| 04.14 · Visual media browser | Choose **Media browser** from a preview. Browse filtered photos and video frames in capture order without changing any checks. |
+
+### Inspecting a shoot before filing
+
+1. Open **Smart Inbox → Review changes**, a weekly plan or a manual preview. Narrow the list with search, status or **Import sessions → Show session**. Select a photo or clip and choose **Media browser**. The filmstrip includes matching media from every page.
+2. On first use, approve the optional PyPI download into the app environment. The browser uses PyAV 16.1.0, Pillow 12.2.0 and pillow-heif 1.3.0. Open through **Start.cmd** for this setup. Decline to keep using the normal file list. Media stays local.
+3. Click a thumbnail or use the left and right arrow keys. The white border marks the selected file. Each strip contains up to seven items. Recorded local capture times determine order, without time zone or camera clock correction. Live Photo companions use the still's time for ordering. Uncertain dates appear last.
+4. Drag the slider on a clip with a known duration for a silent frame preview. The time shown reflects the decoded frame and can differ from the requested position. Check the camera, capture details, planned action and check status on the right. Hover over the filename for its source path and the action for the destination or review reason.
+5. Close the browser to return to the same preview. Viewing never changes checks, names or destinations. Review all checked paths before approval, including files hidden by filters.
+
+**Preview limits.** A separate local process reads one request at a time and stops when the dialog closes. Thumbnails stay in memory. Common JPEG, HEIC, PNG, WebP, TIFF, MOV and MP4 files are supported where codecs permit. Camera RAW, unsupported codecs, damaged files, images above 64 megapixels and slow reads may show metadata only. The browser checks the saved volume and file signature before decoding. Refresh the plan if a file changes or a drive disconnects. Use an editor for full playback, color grading or critical focus checks.
+
+**Quick check.** Open a disposable folder with a JPEG, an HEIC and a short video. Scrub to the end, filter to one shoot and reopen. Confirm the checked count and original files are unchanged.
 
 ### Recognizing shoots and phone imports
 
@@ -95,7 +108,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.13
+### Reviewing a weekly plan in 04.14
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -122,7 +135,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.13
+### Finding tools in 04.14
 
 | Workspace | How to use it |
 |---|---|
