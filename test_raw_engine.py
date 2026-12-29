@@ -46,6 +46,7 @@ def dng():
 
 import json
 import tempfile
+import sys
 import unittest
 import importlib.util
 from pathlib import Path
@@ -57,7 +58,7 @@ import volumes
 @unittest.skipUnless(importlib.util.find_spec('rawpy'),'Requires optional rawpy')
 class RawTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(dir=Path.home() if sys.platform=='win32' else None)
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name)/'IMG_001.DNG'
         self.path.write_bytes(dng())
