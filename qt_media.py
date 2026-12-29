@@ -1,4 +1,4 @@
-"""Read-only Qt filmstrip. Keep only the current strip and one large preview."""
+"""Qt filmstrip with local ratings and a pinned comparison frame."""
 from datetime import datetime
 import json
 from importlib import metadata
@@ -9,13 +9,14 @@ import sys
 from PySide6.QtCore import Qt,QProcess,QTimer,QByteArray
 from PySide6.QtGui import QPixmap,QShortcut
 from PySide6.QtWidgets import (QDialog,QLabel,QPushButton,QVBoxLayout,QHBoxLayout,
-    QSlider,QSizePolicy,QFrame)
+    QSlider,QSizePolicy,QFrame,QComboBox,QAbstractItemView)
 
 import berserk_brand as brand
 import creative
 import duplicates
 import import_sessions
 import pipelines
+import media_ratings as ratings
 
 PACKAGES = {'av':'16.1.0','Pillow':'12.2.0','pillow-heif':'1.3.0'}
 ROOT = Path(__file__).resolve().parent
@@ -54,21 +55,37 @@ def prepare(rows,install,progress,cancel):
 
 
 def browse(window,rows,selected):
-    def open_browser(items):
+    def prepare_browser(p,c):
+        items = prepare(rows,install,p,c)
+        return items,ratings.load(window.directory,items)
+    def open_browser(result):
+        items,marks = result
         if not items:
             window.status.setText('No photos or video in this preview filter.')
             return
         index = next((i for i,r in enumerate(items) if r is selected),0)
-        box = Browser(window,items,index)
+        box = Browser(window,items,index,marks)
         try: box.exec()
         finally:
             box.stop()
             box.deleteLater()
+        if box.quarantine_rows:
+            batch = box.quarantine_rows
+            window.job('Checking rejected files',lambda p,c:ratings.prepare(window.directory,batch),
+                       lambda choices:confirm_move(window,batch,choices))
     install = not installed()
     if install and not window.confirm('Install media preview tools?',
             'Download PyAV, Pillow and pillow-heif from PyPI into the private app environment? '
             'Preview decoding runs locally. Cancel to keep using the file list.'): return
-    window.job('Preparing filmstrip',lambda p,c:prepare(rows,install,p,c),open_browser)
+    window.job('Preparing filmstrip',prepare_browser,open_browser)
+
+
+def confirm_move(window,batch,choices):
+    message = (f'Move {len(batch)} rejected file(s) to the local bin? This can break links and frees no space. '
+               'Restore in Cleanup. Refresh your preview after moving.\n\n')
+    if window.review_text('Review rejected files',message+'\n'.join(str(c.path) for c in choices),'Move to bin'):
+        window.staged = None
+        window.job('Moving to bin',lambda p,c:ratings.move(window.directory,batch,choices,p),window.bin_done)
 
 
 def text(layout,value,kind='sub'):
@@ -96,9 +113,13 @@ def button(layout,name,fn):
 
 
 class Browser(QDialog):
-    def __init__(self,parent,rows,index=0):
+    def __init__(self,parent,rows,index=0,marks=None):
         super().__init__(parent)
         self.rows = rows
+        self.directory = parent.directory
+        self.marks = ratings.load(self.directory,rows) if marks is None else marks
+        self.quarantine_rows = None
+        self.reference = None
         self.index = -1
         self.block = -1
         self.busy = None
@@ -116,9 +137,20 @@ class Browser(QDialog):
         text(top,'Media browser','title')
         top.addStretch()
         self.count = text(top,'')
+        self.compare_button = button(top,'Compare  C',self.compare)
+        self.compare_button.setEnabled(len(rows)>1)
+        QShortcut('C',self,activated=lambda:self.compare())
+        button(top,'Review ratings',self.review)
         button(top,'Close',self.accept)
+        self.pinned = text(body,'')
+        self.pinned.hide()
         middle = line(body)
         body.setStretchFactor(middle,1)
+        self.left = text(middle,'')
+        self.left.setAlignment(Qt.AlignCenter)
+        self.left.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
+        middle.setStretchFactor(self.left,1)
+        self.left.hide()
         self.canvas = text(middle,'')
         self.canvas.setAlignment(Qt.AlignCenter)
         self.canvas.setStyleSheet('background:#050505;border:1px solid #262626;border-radius:8px')
@@ -152,6 +184,23 @@ class Browser(QDialog):
         self.debounce = QTimer(self)
         self.debounce.setSingleShot(True)
         self.debounce.timeout.connect(self.request)
+        controls = line(body)
+        self.stars = []
+        for n in range(6):
+            fn = lambda v=n:self.mark(stars=v)
+            QShortcut(str(n),self,activated=fn)
+            b = button(controls,'☆' if n else 'Clear  0',fn)
+            if n:
+                b.setAccessibleName(f'{n} stars')
+                b.setToolTip(f'{n} stars  ({n})')
+                b.setStyleSheet('font-size:19px;padding:2px 6px')
+                self.stars.append(b)
+        controls.addStretch()
+        self.flag = text(controls,'')
+        for key,value in [('P','Pick'),('X','Reject'),('U','')]:
+            fn = lambda v=value:self.mark(flag=v)
+            QShortcut(key,self,activated=fn)
+            button(controls,(value or 'Unflag')+'  '+key,fn)
         strip = line(body)
         self.back = button(strip,'‹',lambda:self.select(self.index-1))
         self.tiles = []
@@ -173,7 +222,7 @@ class Browser(QDialog):
             tile.setCheckable(True)
             self.tiles.append(tile)
         self.forward = button(strip,'›',lambda:self.select(self.index+1))
-        text(body,'←  →   Browse by recorded local time   ·   Undated last   ·   Silent frame previews   ·   Read only','eyebrow')
+        text(body,'← → Browse   ·   1–5 Rate   ·   0 Clear stars   ·   Flags leave transfer checks unchanged, even for rejects.','eyebrow')
         for key,delta in [('Left',-1),('Right',1)]:
             QShortcut(key,self,activated=lambda d=delta:self.select(self.index+d))
         self.timeout = QTimer(self)
@@ -185,6 +234,96 @@ class Browser(QDialog):
         self.proc.finished.connect(self.exited)
         self.proc.errorOccurred.connect(self.failed)
         self.select(index)
+
+    def mark(self,**change):
+        i = self.index
+        def write():
+            self.marks[i] = ratings.save(self.directory,self.rows[i],**change)
+            self.refresh_marks()
+        self.parent().safe(write)
+
+    def refresh_marks(self):
+        stars,flag = self.marks.get(self.index,ratings.EMPTY)
+        for n,b in enumerate(self.stars,1):
+            b.setText('★' if stars>=n else '☆')
+        self.flag.setText(flag or 'Unflagged')
+        for j,label in enumerate(self.labels):
+            n,f = self.marks.get(self.block+j,ratings.EMPTY)
+            label.setText('  '.join(filter(None,(f,f'{n} ★' if n else ''))) or label.property('stamp') or '')
+
+    def compare(self):
+        if self.reference:
+            self.reference = None
+            self.left.clear()
+            self.left.hide()
+            self.pinned.hide()
+            self.compare_button.setText('Compare  C')
+        elif self.pix and len(self.rows)>1:
+            self.reference = self.pix
+            path = self.rows[self.index].src
+            self.pinned.setText('Left · '+path.name[:32]+'    /    Rate the right preview')
+            self.pinned.setToolTip(str(path))
+            self.pinned.show()
+            self.left.show()
+            self.compare_button.setText('End comparison  C')
+            self.select(self.index+1 if self.index+1<len(self.rows) else self.index-1)
+        QTimer.singleShot(0,self.fit)
+
+    def review(self):
+        from qt_tools import table,fill,chosen
+        box = QDialog(self)
+        box.setWindowTitle('Berserk Studios   /   Review ratings')
+        box.resize(min(920,self.width()),min(600,self.height()))
+        layout = QVBoxLayout(box)
+        bar = line(layout)
+        flags = QComboBox()
+        flags.addItems(['Rejects','Picks','Unflagged','All media'])
+        minimum = QComboBox()
+        minimum.addItems(['Any rating']+[f'{n} ★ and up' for n in range(1,6)])
+        bar.addWidget(flags)
+        bar.addWidget(minimum)
+        bar.addStretch()
+        count = text(bar,'')
+        prev = button(bar,'Previous',lambda:refresh(page-1))
+        nxt = button(bar,'Next',lambda:refresh(page+1))
+        view = table(layout,['Preview path','Stars','Flag'],'No matching media in this preview.')
+        view.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        text(layout,'Select rejects in one folder to review a move to the local bin. Flags do not change transfer checks.')
+        footer = line(layout)
+        show = button(footer,'Show in browser',lambda:self.select(indices[view.currentRow()]))
+        show.clicked.connect(box.accept)
+        footer.addStretch()
+        def request():
+            self.quarantine_rows = tuple(self.rows[i] for i in chosen(view,indices))
+            box.accept()
+        move = button(footer,'Review quarantine…',request)
+        button(footer,'Back',box.reject)
+        page,indices = 0,[]
+        def enable():
+            selected = view.selectionModel().selectedRows()
+            show.setEnabled(len(selected)==1)
+            move.setEnabled(bool(selected) and flags.currentIndex()==0)
+        def refresh(number=0):
+            nonlocal page,indices
+            page = number
+            wanted = ('Reject','Pick','',None)[flags.currentIndex()]
+            limit = minimum.currentIndex()
+            matches = []
+            for i in range(len(self.rows)):
+                n,f = self.marks.get(i,ratings.EMPTY)
+                if n>=limit and (wanted is None or f==wanted): matches.append(i)
+            indices = matches[page*200:page*200+200]
+            fill(view,[(self.rows[i].src,*self.marks.get(i,ratings.EMPTY)) for i in indices])
+            prev.setEnabled(page>0)
+            nxt.setEnabled((page+1)*200<len(matches))
+            count.setText(f'{len(matches):,} matches · Page {page+1}')
+            enable()
+        view.itemSelectionChanged.connect(enable)
+        for combo in (flags,minimum): combo.currentIndexChanged.connect(lambda _:refresh())
+        refresh()
+        box.exec()
+        box.deleteLater()
+        if self.quarantine_rows: self.accept()
 
     def select(self,index):
         if not 0<=index<len(self.rows): return
@@ -201,7 +340,7 @@ class Browser(QDialog):
                 b.setEnabled(i<len(self.rows))
                 b.setIcon(QPixmap())
                 b.setText('')
-                self.labels[j].setText('')
+                self.labels[j].setProperty('stamp','')
                 b.setToolTip('')
                 if i<len(self.rows):
                     path = self.rows[i].src
@@ -210,9 +349,10 @@ class Browser(QDialog):
                     r = self.rows[i]
                     capture = r.still or r.media
                     stamp = capture.date[11:19] if pipelines.shooting_day(capture)!='Undated' else 'Undated'
-                    self.labels[j].setText(path.suffix[1:].upper()+' · '+stamp)
+                    self.labels[j].setProperty('stamp',path.suffix[1:].upper()+' · '+stamp)
                     self.pending.append(i)
         for j,b in enumerate(self.tiles): b.setChecked(j==index-block)
+        self.refresh_marks()
         r = self.rows[index]
         name = r.src.name
         self.name.setText(name if len(name)<54 else name[:24]+'…'+name[-25:])
@@ -297,6 +437,8 @@ class Browser(QDialog):
         tile.setIconSize(QSize(max(60,tile.width()-10),80))
 
     def fit(self):
+        if self.reference:
+            self.left.setPixmap(self.reference.scaled(self.left.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
         if self.pix:
             self.canvas.setPixmap(self.pix.scaled(self.canvas.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
 

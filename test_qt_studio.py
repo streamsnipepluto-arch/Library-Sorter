@@ -284,6 +284,38 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_reject_review_requires_confirmation(self):
+        import qt_media
+        from PySide6.QtWidgets import QTableWidget
+        from types import SimpleNamespace
+        path = self.root/'test.jpg'
+        path.write_bytes(b'test')
+        r = q.fs.Row(path,self.root,q.fs.stamp(path),'Photos','test',checked=True,volume=q.volumes.key(path)[0])
+        with patch.object(qt_media.Browser,'pump',lambda self:None):
+            box = qt_media.Browser(self.w,[r])
+        box.mark(flag='Reject')
+        seen = []
+        def select():
+            dialog = self.app.activeModalWidget()
+            try:
+                view = dialog.findChild(QTableWidget)
+                move = self.button('Review quarantine…',dialog)
+                seen.append((view.rowCount(),move.isEnabled()))
+                view.selectRow(0)
+                move.click()
+            finally: dialog.close()
+        qt_media.QTimer.singleShot(0,select)
+        box.review()
+        self.assertEqual(seen,[(1,False)])
+        self.assertEqual(box.quarantine_rows,(r,))
+        with patch.object(self.w,'review_text',return_value=False) as confirm,patch.object(self.w,'job') as job:
+            qt_media.confirm_move(self.w,(r,),[SimpleNamespace(path=path)])
+            self.assertIn(str(path),confirm.call_args.args[1])
+            job.assert_not_called()
+        self.assertTrue(r.checked and path.exists())
+        box.stop()
+        box.close()
+
     def test_media_browser_filter_order_and_consent(self):
         from test_import_sessions import sample
         import qt_media
@@ -335,6 +367,16 @@ class StudioTests(unittest.TestCase):
             wait_frames()
             self.assertIsNotNone(box.pix,box.canvas.text())
             self.assertTrue(all(not t.icon().isNull() for t in box.tiles[:3]))
+            box.stars[3].click()
+            self.button('Pick  P',box).click()
+            box.compare()
+            wait_frames()
+            self.assertEqual(box.index,1)
+            self.assertTrue(box.left.isVisible())
+            self.button('Reject  X',box).click()
+            self.assertEqual(qt_media.ratings.load(self.w.directory,rows),{0:(4,'Pick'),1:(0,'Reject')})
+            box.compare()
+            self.assertFalse(box.left.isVisible())
             box.select(2)
             wait_frames()
             self.assertTrue(box.slider.isVisible(),box.canvas.text())

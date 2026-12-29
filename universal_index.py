@@ -183,7 +183,7 @@ def walk(db,uid,root,directory,progress,cancel,project,incremental=True):
                 info=entry.stat(follow_symlinks=False)
                 issue=blocked(info,device)
                 if path==directory and (entry.name in (STAGE,'pending-scan.json','scan-schedule.json',CACHE,
-                        CACHE+'-journal',CACHE+'-wal',CACHE+'-shm') or entry.name.startswith('smart-inbox.sqlite3')):
+                        CACHE+'-journal',CACHE+'-wal',CACHE+'-shm') or entry.name.startswith(('smart-inbox.sqlite3','media-ratings.sqlite3'))):
                     issue='Local index database · excluded'
             except OSError as ex:
                 issue=str(ex)
