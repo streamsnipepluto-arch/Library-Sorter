@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.18 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.19 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.18 · Qt desktop
+## 04.00–04.19 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -33,6 +33,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.16 · Intelligent shoot organization | Create a verified, copy-only editing folder from an import session or the filtered media browser. |
 | 04.17 · Custom production pipeline templates | Select a production layout or save a custom naming and folder pattern. |
 | 04.18 · Camera and SD card import | Detect mounted cards, align camera clocks and verify incremental copies to one or two volumes. |
+| 04.19 · Intelligent media catalog | Browse cached media offline, assign events and tags, and search across drives. |
+
+### Browsing the media catalog
+
+Open **Archives → Media catalog**. The gallery uses the archive index, including completed import receipts. It lists up to 48 photos, videos and audio files per page. It does not automatically read every drive. Files marked missing are excluded.
+
+1. Choose **Index media folder** for each shoot you want to browse. Select **Yes** to cache local photo and video thumbnails, or **No** to read metadata only. The first thumbnail run can offer to install the same optional preview tools as Media browser. Audio and unsupported formats display a file type tile.
+2. Select a tile to see its saved location, size and available camera and capture information. **Online** describes the drive. **Rate** and **Show folder** check the actual file before proceeding. Ratings and pick/reject filters use the same records as Media browser.
+3. Ctrl-click or Shift-click multiple tiles on the current page. **Set event** assigns one collection name such as LA COMIC CON. **Set tags** replaces the selected files’ tags with a comma-separated list such as `cosplay, interviews`. Blank input clears that field. You can edit these local annotations offline.
+4. Search for `R50 2026-10 cosplay` to match all three terms across camera, capture date, tags, saved paths and other indexed text. Combine search with event, media type, drive availability, minimum stars or flag. Press **Search** again after reconnecting a drive.
+5. Reindex the folder after files change. Saved previews and annotations belong to a particular volume, relative path and file signature. Renames or replacements can leave them behind.
+
+**Local privacy and storage.** Cached previews remain visible when the drive is disconnected. The JPEG payload limit is 512 MiB across the catalog. When full, new files can still receive metadata. **Clear thumbnails** removes all gallery previews while retaining originals, metadata, ratings, events and tags. SQLite can keep allocated space for reuse. Reindex with thumbnails enabled to rebuild the cache.
 
 ### Importing cameras and SD cards
 
@@ -185,7 +198,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.18
+### Reviewing a weekly plan in 04.19
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -212,7 +225,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.18
+### Finding tools in 04.19
 
 | Workspace | How to use it |
 |---|---|

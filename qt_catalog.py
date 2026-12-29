@@ -90,7 +90,7 @@ def show(w):
     grid.setIconSize(QSize(164,105))
     grid.setGridSize(QSize(190,168))
     grid.setSelectionMode(QAbstractItemView.ExtendedSelection)
-    grid.setStyleSheet('QListWidget::item:selected {background:#353535;color:white;border:1px solid white;}')
+    grid.setStyleSheet('QListWidget::item:selected {background:#353535;color:white;}')
     w.body.addWidget(grid,1)
     detail = label(w.body,'Select a file to see its saved location, capture details and tags.')
     detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
