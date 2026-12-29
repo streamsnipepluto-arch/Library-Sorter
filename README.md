@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.21 adds a Windows purge safety audit to the [Berserk Studios desktop](BRANDING.md).
+Version 03.22 brings the Windows purge check into Cleanup on the [Berserk Studios desktop](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -35,6 +35,21 @@ if ($LASTEXITCODE -eq 0) {
     if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
 }
 ```
+
+## 03.22 · In-app purge safety check
+
+Open **Cleanup** (Ctrl+8) and click **Run purge check**. No scan or receipt is required. Library Sorter runs the 14 Windows checks in a separate process with disposable files. The main workspace waits for the result. Use **View report** to read the test log inside the app. If the run times out after three minutes, try the command launcher below.
+
+The latest focused check from the app or **Purge-Audit.cmd** is saved locally in the Reports folder. The dashboard shows its timestamp. The full **Test.cmd** suite uses its own temporary profile and leaves this result alone. Older releases did not record the summary, so run a new check after upgrading.
+
+| What you see | What to do |
+|---|---|
+| 14 Windows checks passed | Review every proposed purge and keeper path. A pass only covers the fixtures. |
+| No result, interrupted run, skipped tests, or missing or changed report | Run the check again. |
+| App or Python changed | Retest using the current installation. |
+| Failures or errors | Keep files in the bin and inspect the report. |
+
+The preview repeats this advice. The check is advisory and never starts cleanup, changes a selection or grants permission to delete. Permanent deletion still requires a separate preview, typed confirmation and fresh checks on the actual files.
 
 ## 03.21 · Windows purge safety audit
 

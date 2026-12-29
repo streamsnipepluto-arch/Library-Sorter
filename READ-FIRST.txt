@@ -23,6 +23,12 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
+03.22 IN-APP PURGE SAFETY CHECK
+Open Cleanup (Ctrl+8) and click Run purge check, even with an empty bin.
+Choose View report for the 14 Windows checks. They use disposable files.
+If the app or Python changes, run the check again. Keep files in the bin if
+the check fails or is incomplete. A pass never approves a real deletion.
+
 03.21 WINDOWS PURGE AUDIT
 Close the app and run Purge-Audit.cmd as a normal user before your first purge.
 This tests permanent deletion only in a temporary profile with disposable files.
