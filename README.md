@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.06 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.07 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.06 · Qt desktop
+## 04.00–04.07 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -21,18 +21,36 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.04 · Installation | Use Git as below or the Windows installer. Automatic updates start off. Enable them from the command center to fetch and run new code from GitHub main on the next normal startup. |
 | 04.05 · Native Qt tools | Select a source in **Organize** to edit subfolders or mappings. Specialist tools are now in their own workspaces. **Classic.cmd** remains available as a fallback. |
 | 04.06 · Interface polish | Start with **Add your first folder**, **Build weekly plan** or **Continue preview** on the command center. The available action depends on your saved sources and current session. |
+| 04.07 · Performance | The preview displays up to 200 rows at a time. Storage reports unchanged entries, and duplicate scans show grouping, rechecking and saving progress. |
 
-### Reviewing a weekly plan in 04.06
+### Reviewing a weekly plan in 04.07
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
-3. Press **Ctrl+F** to search source or destination paths. Filter to Checked or Unchecked. **Check visible** skips files that require individual approval. **Clear visible** leaves hidden checks intact. Clear the search and choose **All** to see everything.
-4. Read the move, copy and hidden counts. **Review checked files** lists every checked source and destination across filters. Cancel to revise the plan. The manual Copy and Move buttons override the weekly actions for every checked file.
+3. Press **Ctrl+F** to search source or destination paths. Filter to Checked or Unchecked. Search covers the whole plan. Use **‹** and **›** to page through matches. **Check visible** and **Clear visible** affect only the displayed page. Bulk checking skips files that require individual approval. Clear the search and choose **All** to browse the full plan.
+4. Read the move, copy and hidden counts across all pages. **Review checked files** lists every checked source and destination across filters. Cancel to revise the plan. The manual Copy and Move buttons override the weekly actions for every checked file.
 5. Return to the command center and choose **Continue preview** to resume within this session. Rebuilding asks before replacing your edits. Quitting ends the session.
 
 **Cleanup** shows the original path and recorded keeper for a selected entry. Filtering clears the selection. Restore selected applies to one eligible entry. Restore batch includes hidden files in that batch. Preview purge accepts 1–100 selected entries and runs the existing checks. A selection alone never authorizes deletion.
 
-### Finding tools in 04.06
+### Performance and measurement
+
+Whole PC still checks file metadata on every pass. A file can change without its parent directory timestamp changing. First scans skip old-row lookups for new volumes. Repeat scans reconcile saved metadata in batches of up to 512 names and reuse unchanged rows. The app reports inaccessible drives separately and retains their previous snapshots. Cancellation before commit leaves the previous index intact. The directory listing and project detection still require memory proportional to the number of entries in a folder.
+
+The Qt preview keeps the complete plan in memory while creating table cells only for the current page. Searches over more than 1,000 rows wait briefly for typing to settle and process 1,000 rows per event-loop turn. The final approval still lists all checked actions. Generating that list can take time for a large selection.
+
+| Local exercise | 04.06 median | 04.07 median |
+|---|---:|---:|
+| Unchanged metadata scan | 578 ms | 463 ms |
+| Index process peak resident memory | 62.5 MiB | 49.7 MiB |
+| Open an already prepared 20,000-row Qt preview | 1,312 ms | 33 ms |
+| Preview process peak resident memory | 193.3 MiB | 101.3 MiB |
+
+These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh processes per version and exercise ran in alternating order. The index fixture contained 24,000 empty JPEG files in one directory and 40 each in another 400 directories. Only the disposable root was mounted for the test. Each process built a new index then repeated the scan three times, reusing 40,401 entries each time. Times use the median of 12 repeat scans. The preview fixture used 20,000 checked video rows, timing preview construction through one Qt event pass after row preparation. Memory is the median process high-water mark across four runs. Timing varied with host load. These measurements exclude actual media hashing, physical external drives and production Windows storage.
+
+To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
+
+### Finding tools in 04.07
 
 | Workspace | How to use it |
 |---|---|
