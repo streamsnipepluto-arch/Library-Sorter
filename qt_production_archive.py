@@ -2,6 +2,7 @@
 from pathlib import Path
 from PySide6.QtWidgets import QDialog,QFileDialog,QListWidget,QVBoxLayout
 import production_archive as archive
+import production_backups as backups
 from qt_tools import row,label,size_text
 
 
@@ -48,7 +49,7 @@ def create(w,box,revision):
         text += f'\nNew archive inside {parent}\nCopy only. Interrupted copies stay in .incomplete- folders.\n\n'
         text += '\n'.join(str(path) for path,_ in entries.values())
         if w.review_text('Archive revision',text,'Copy and verify'):
-            w.job('Archiving production',lambda p,c:archive.create(*args,plan,p,c),
+            w.job('Archiving production',lambda p,c:backups.create(*args,plan,p,c),
                   lambda path:w.report('Archive verified',f'{path}\nKeep production.json with Media. Test restore before retiring source drives.'),True)
     box.accept()
     w.job('Reviewing production',lambda p,c:archive.plan(*args,c),preview,True)

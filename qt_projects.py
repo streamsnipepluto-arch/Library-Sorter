@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog,QListWidget,QPlainTextEdit,QVBoxLayout,QLineEdit
 import qt_media
+import qt_production_backups
 import qt_recovery_media
 import qt_production_archive as packages
 import media_cache
@@ -29,6 +30,7 @@ def show(w):
         open_btn.setEnabled(False)
         archive.setEnabled(False)
         check.setEnabled(False)
+        backups.setEnabled(False)
         protect.setEnabled(False)
         entry = listing.currentItem()
         if entry is None:
@@ -42,6 +44,7 @@ def show(w):
             detail.setPlainText(str(error))
             return
         check.setEnabled(True)
+        backups.setEnabled(True)
         free = media_cache.released(w.directory,revision,data)
         protect.setText('Protect proxies' if free else 'Release proxies…')
         protect.setEnabled(any(data.get('proxies',[])))
@@ -96,6 +99,7 @@ def show(w):
     w.button(tools,"Verify archive…",lambda:packages.open_package(w,box,False))
     w.button(tools,"Restore archive…",lambda:packages.open_package(w,box,True))
     tools.addStretch()
+    backups = w.button(actions,"Backups…",lambda:qt_production_backups.start(w,box,listing.currentItem().data(Qt.UserRole)[0]))
     w.button(actions,'Refresh',refresh)
     protect = w.button(actions,'Release proxies…',toggle)
     actions.addStretch()

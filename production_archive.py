@@ -206,13 +206,15 @@ def publish(parent,dest,meta,files,progress,cancel,recheck,kind):
     return final
 
 
-def create(directory,revision,extras,parent,preview,progress=lambda msg:None,cancel=None):
+def create(directory,revision,extras,parent,preview,progress=lambda msg:None,cancel=None,*,with_manifest=False):
     with transfer_recovery.exclusive(directory):
         def recheck():
             require(plan(directory,revision,extras,parent,cancel)==preview,'Selection changed. Preview again.')
         recheck()
         meta,files,_,dest = preview
-        return publish(parent,dest,dict(meta),files,progress,cancel,recheck,'Production')
+        output = dict(meta)
+        root = publish(parent,dest,output,files,progress,cancel,recheck,'Production')
+        return (root,output) if with_manifest else root
 
 
 def restore(directory,root,parent,expected,progress=lambda msg:None,cancel=None):
