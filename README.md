@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.12 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.13 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.12 · Qt desktop
+## 04.00–04.13 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -27,6 +27,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.10 · Windows system tray | Choose **System tray → Hide in tray**. Right-click the studio skull in the Windows notification area for controls, or open **Start.cmd** again to restore the window. |
 | 04.11 · Live filesystem monitoring | Choose **Smart Inbox → Start monitoring** for new and modified files in your weekly sources. Review changes before approving any copy or move. |
 | 04.12 · Persistent Smart Inbox | Keep pending imports across restarts, group them by source or event, and review one filtered batch across pages. |
+| 04.13 · Intelligent import recognition | Open **Import sessions** from a preview to inspect devices and shooting times, copy an event name or filter to a session. |
+
+### Recognizing shoots and phone imports
+
+1. Choose **Smart Inbox → Review changes**, **Build weekly plan** or **Manual preview**. Open **Import sessions** in the preview. The analysis uses metadata already collected for this preview. It does not open the media again.
+2. Check the suggested name, time range, size and device list. The default split occurs after a gap longer than 90 minutes between consecutive captures. Choose 30 or 180 minutes to adjust it. Separate volumes, event folders, recorded days and UTC offsets stay separate. Local clocks without offsets are grouped separately from zoned times. Unsynchronized cameras can still produce misleading groups.
+3. Use **Copy name** to copy a suggestion such as `LA COMIC CON · 2026-12-28 10-00`. Suggestions are descriptive labels. They never replace event folders, rename media, change your pipeline or override a hold. Use **Timeline** separately to stage names for eligible event files.
+4. Choose **Show session** to narrow the preview. Select a file for its embedded device information and time source. Choose **All files** to return. **Checked files outside the session still count toward approval.** Inspect the full approval list before committing.
+
+**Device evidence.** A supported embedded make or model is shown when available. The iPhone label requires a matching model tag. A DJI filename prefix is only a hint. An IMG filename alone cannot establish the device. Camera models cannot distinguish two physical bodies of the same model. Select the Phone pipeline in Organize for monthly destinations. Recognized Live Photo pairs stay together under the still image's date.
+
+**Date review.** Missing, invalid, estimated and conflicting timestamps appear in **Check dates** groups. File modification times never substitute for a capture time. The session view covers supported photo, video and audio rows in the preview. Protected or excluded assets stay subject to the regular scanner.
+
+**Quick check.** Preview two disposable clips from the same event and recorded day, with matching clock offsets and capture times one hour apart. Switch from 90 to 30 minutes. Confirm one session becomes two and that filtering leaves all transfer checks unchanged.
 
 ### Reviewing the Smart Inbox
 
@@ -81,7 +95,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.12
+### Reviewing a weekly plan in 04.13
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -108,7 +122,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.12
+### Finding tools in 04.13
 
 | Workspace | How to use it |
 |---|---|
