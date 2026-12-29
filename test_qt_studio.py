@@ -174,7 +174,7 @@ class StudioTests(unittest.TestCase):
             report.assert_called_once()
 
     def test_native_reviews(self):
-        import dependency_map,qt_tools
+        import dependency_map
         snap = q.storage.collect(self.folder,[],q.fs,lambda _:None)
         with patch.object(q.QDialog,'exec',return_value=q.QDialog.Rejected) as dialog:
             self.w.snapshot(snap)
@@ -217,6 +217,45 @@ class StudioTests(unittest.TestCase):
             self.button('Search').click()
             self.wait()
             self.assertEqual(search.call_args.kwargs['extensions'],'mov')
+
+    def test_isolated_launcher_import(self):
+        import sys
+        subprocess.run([sys.executable,'-I','-B','-c','import runpy,sys; runpy.run_path(sys.argv[1])',
+                        str(q.ROOT/'qt_desktop.py')],cwd=self.root,check=True,timeout=30)
+
+    def test_pause_and_cancel_wake_transfer(self):
+        worker = q.Worker(lambda p,c:p('copy'),transfer=True)
+        worker.transfer.pause()
+        worker.start()
+        try:
+            self.assertTrue(worker.transfer.waiting.wait(5))
+        finally:
+            worker.transfer.cancel()
+            self.assertTrue(worker.wait(5000))
+        self.assertIsInstance(worker.error,q.transfer_recovery.Stopped)
+
+    def test_camera_timeline_proposes_names_without_writes(self):
+        from test_pipelines import photo
+        source = self.root/'LA COMIC CON'
+        source.mkdir()
+        file = source/'A.JPG'
+        file.write_bytes(photo('2026:10:02 23:59:59'))
+        os.utime(file,(1600000000,1600000000))
+        self.w.sources = [q.volumes.key(source)]
+        self.w.save()
+        q.pipelines.save(self.folder,self.w.sources,q.pipelines.EVENT)
+        original = q.fs.scan
+        def scan(pairs,*args,**kwargs):
+            return original([(source,self.root/'Library')],*args,**kwargs)
+        with patch.object(q.fs,'scan',scan):
+            self.w.week()
+            self.wait()
+        with patch.object(q.QInputDialog,'getItem',return_value=(str(source),True)), patch.object(q.QDialog,'exec',return_value=q.QDialog.Accepted), patch.object(self.w,'review_text',return_value=True):
+            self.w.timeline(self.w.staged[0])
+            self.wait()
+        self.assertEqual(self.w.staged[0][0].dst.name,'LA COMIC CON_0001_Cam1.JPG')
+        self.assertTrue(file.exists())
+        self.assertFalse((self.root/'Library').exists())
 
     def test_updates_need_consent(self):
         with patch.object(self.w,'confirm',return_value=False): self.w.toggle_updates()

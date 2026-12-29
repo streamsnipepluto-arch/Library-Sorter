@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 import shutil
 import sys
-from operations import ScanControl
 import time
 from contextlib import closing
 from datetime import datetime
@@ -19,6 +18,8 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
     QMessageBox,QFileDialog,QComboBox,QLineEdit,QInputDialog,QProgressBar,
     QAbstractItemView,QSplitter,QDialog,QPlainTextEdit)
 
+from operations import ScanControl
+import manual_bin
 import sorter as fs
 import weekly, volumes, pipelines, receipts, filing_rules, archive_index
 import universal_index as index
@@ -62,11 +63,12 @@ from PySide6.QtCore import QTimer
 class Worker(QThread):
     progress = Signal(str)
 
-    def __init__(self,fn):
+    def __init__(self,fn,transfer=False):
         super().__init__()
         self.meter = live_transfer.Meter()
         self.fn = fn
         self.stop = ScanControl()
+        self.transfer = transfer_recovery.Controls(self.notify,self.meter) if transfer else None
         self.error = None
         self.stamp = 0.
 
@@ -79,7 +81,7 @@ class Worker(QThread):
         try:
             def progress(message): self.notify(message)
             progress.meter = self.meter
-            self.result = self.fn(progress,self.stop)
+            self.result = self.fn(self.transfer or progress,self.stop)
         except Exception as exc:
             self.error = exc
 
@@ -155,7 +157,7 @@ class Studio(Tools,QMainWindow):
         self.button(foot,'Operations',self.operations)
         self.pause = self.button(foot,'Pause',self.toggle_pause)
         self.pause.hide()
-        self.cancel = self.button(foot,'Stop scan',lambda:self.worker.stop.set())
+        self.cancel = self.button(foot,'Stop scan',lambda:self.worker.transfer.cancel() if self.worker.transfer else self.worker.stop.set())
         self.cancel.hide()
         self.content = None
         self.page(0)
@@ -188,12 +190,16 @@ class Studio(Tools,QMainWindow):
 
     def toggle_pause(self):
         if not self.worker: return
-        self.worker.stop.toggle()
-        paused = not self.worker.stop.go.is_set()
+        control = self.worker.transfer
+        if control:
+            if control.go.is_set(): control.pause()
+            else: control.resume()
+        else: self.worker.stop.toggle()
+        paused = not (control or self.worker.stop).go.is_set()
         self.pause.setText('Resume' if paused else 'Pause')
         self.status.setText('Pausing at next checkpoint…' if paused else 'Resuming…')
 
-    def job(self,name,fn,done,cancellable=False):
+    def job(self,name,fn,done,cancellable=False,transfer=False):
         if self.worker: return
         self.sidebar.setEnabled(False)
         self.content.setEnabled(False)
@@ -203,10 +209,11 @@ class Studio(Tools,QMainWindow):
         self.tick.start(220)
         self.task_name = name
         self.started = time.monotonic()
-        self.pause.setVisible(cancellable)
+        self.cancel.setText("Stop transfer" if transfer else "Stop scan")
+        self.pause.setVisible(cancellable or transfer)
         self.pause.setText('Pause')
-        self.cancel.setVisible(cancellable)
-        self.worker = Worker(fn)
+        self.cancel.setVisible(cancellable or transfer)
+        self.worker = Worker(fn,transfer)
         self.worker.progress.connect(self.status.setText)
         self.complete = done
         self.worker.finished.connect(self.finish)
@@ -228,15 +235,15 @@ class Studio(Tools,QMainWindow):
         self.loader.hide()
         self.cancel.hide()
         self.pause.hide()
-        outcome = ('Cancelled' if w.stop.stop.is_set() else 'Failed') if w.error else 'Finished'
+        outcome = ('Cancelled' if w.stop.stop.is_set() or (w.transfer and w.transfer.cancelled.is_set()) else 'Failed') if w.error else 'Finished'
         self.activity.append(f'{self.task_name}   {outcome}   {time.monotonic()-self.started:.1f}s')
         w.deleteLater()
+        done,self.complete = self.complete,None
         if w.error:
             self.status.setText('Stopped. Check Recovery if any transfers started.')
             if not isinstance(w.error,(Cancelled,InterruptedError)): self.warn(str(w.error))
             return
         self.status.setText('Complete')
-        done,self.complete = self.complete,None
         self.safe(lambda:done(w.result))
 
     def closeEvent(self,event):
@@ -428,7 +435,8 @@ class Studio(Tools,QMainWindow):
         def show():
             if view.currentRow()<0: return
             r = rows[view.currentRow()]
-            detail.setText(f'{r.src}\n→ {r.dst if r.folder else "No destination"}   /   {r.reason}')
+            capture = f'   /   {r.media.date}   {r.media.camera}' if r.media else ''
+            detail.setText(f'{r.src}\n→ {r.dst if r.folder else "No destination"}   /   {r.reason}{capture}')
         fill(view,[(r.src.name,r.operation,r.status,size_text(r.sig[2])) for r in rows])
         for i,r in enumerate(rows):
             if r.status=='Ready': view.item(i,0).setCheckState(Qt.Checked if r.checked else Qt.Unchecked)
@@ -494,7 +502,8 @@ class Studio(Tools,QMainWindow):
             more.setEnabled(len(result)>index.PAGE)
             address.setText(f"{Path(drive['mount'])/path}    /    Page {1+offset//index.PAGE}    /    Saved {datetime.fromtimestamp(drive['measured']):%Y-%m-%d %H:%M}")
             graph.populate([(r['name'],r['size']) for r in entries])
-            fill(view,[(r['name'],size_text(r['size']),r['kind']) for r in entries])
+            held = manual_bin.in_bin(self.directory,drive['uid'],path,entries)
+            fill(view,[(r['name'],size_text(r['size']),'In bin' if r['name'] in held else r['kind']) for r in entries])
             detail.setText('Click a sphere or double-click a folder. The center goes up one level.')
         def browse(i):
             nonlocal path,offset
@@ -641,11 +650,10 @@ class Studio(Tools,QMainWindow):
             filters = options()
             term,scope = query.text(),state.currentText()
             def search(p,c):
-                with closing(receipts.connect(self.directory)) as db: archive_index.sync(db)
                 drives,mounts,_ = archive_index.inventory(self.directory)
                 total,items = archive_index.search(self.directory,mounts,query=term,status=scope,page=n,**filters)
                 return [(str(mounts.get(r['uid'],Path(drives[r['uid']]['mount']) if r['uid'] in drives else Path('Offline'))/r['rel']),size_text(r['bytes']),
-                         r['origin'],r['uid'][-8:]) for r in items],total,items
+                         r['origin'],r['uid'][-8:],'Missing' if r['missing'] else 'Online' if r['uid'] in mounts else 'Offline') for r in items],total,items
             def show(result):
                 rows,total,saved[:] = result
                 fill(view,rows)
@@ -665,10 +673,13 @@ class Studio(Tools,QMainWindow):
         prev.setEnabled(False)
         nxt.setEnabled(False)
         note = label(self.body,'Search your local archive records, including disconnected drives.')
-        view = table(self.body,['Saved location','Size','Source','Volume'])
+        view = table(self.body,['Saved location','Size','Source','Volume','Status'])
         def path(): return archive_index.locate(selected(view,saved),fs)
         self.button(actions,'Show folder',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(path().parent))))
-        self.button(actions,'Copy path',lambda:QApplication.clipboard().setText(view.item(saved.index(selected(view,saved)),0).text()))
+        def copy_path():
+            selected(view,saved)
+            QApplication.clipboard().setText(view.item(view.currentRow(),0).text())
+        self.button(actions,'Copy path',copy_path)
         query.returnPressed.connect(lambda:self.safe(find))
 
     def transfers(self):
@@ -709,7 +720,7 @@ class Studio(Tools,QMainWindow):
                 message += '\n\n'+'\n'.join(f'{x.source} → {x.target}' for x in route.items)
                 if self.review_text('Approve transfer?',message,action.currentText()+' listed folders'):
                     self.staged = None
-                    self.job('Transferring',lambda p,c:transfer_plan.execute(route,move,self.directory,fs,p),self.completed)
+                    self.job('Transferring',lambda p,c:transfer_plan.execute(route,move,self.directory,fs,p),self.completed,transfer=True)
             self.job('Inspecting folders',lambda p,c:transfer_plan.inspect(sources,dest,fs,self.directory),ready)
         self.button(bar,'Choose destination and inspect',plan,'primary')
         bar = row(self.body)
@@ -741,7 +752,7 @@ class Studio(Tools,QMainWindow):
             if not item: raise ValueError('Choose an interrupted transfer.')
             move = item['kind']=='drive_move'
             if self.confirm('Resume transfer?',f"{item['source']} → {item['target']}\n"+('Move can remove originals.' if move else 'Keep originals.')):
-                self.job('Resuming',lambda p,c:transfer_recovery.resume(self.directory,key,fs,p,confirm_move=move),self.completed)
+                self.job('Resuming',lambda p,c:transfer_recovery.resume(self.directory,key,fs,p,confirm_move=move),self.completed,transfer=True)
         self.button(bar,'View receipt',inspect,'primary')
         self.button(bar,'Resume selected',resume)
         self.button(bar,'Undo batch',undo)
@@ -749,6 +760,7 @@ class Studio(Tools,QMainWindow):
 
     def report(self,title,text):
         box = QDialog(self)
+        box.finished.connect(box.deleteLater)
         box.resize(790,520)
         box.setWindowTitle(title)
         layout = QVBoxLayout(box)
@@ -771,11 +783,18 @@ class Studio(Tools,QMainWindow):
         batches = combo(self.body,[])
         view = table(self.body,['Original path','Status','Size','Protection'])
         view.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        search = field(bar,'Filter by path or status')
+        mode = combo(bar,['All','In bin','Review','Restored','Skipped','Purged'])
+        search = field(bar,'Search paths')
         def filter_items():
             view.clearSelection()
-            for i in range(view.rowCount()):
-                view.setRowHidden(i,search.text().casefold() not in ' '.join(view.item(i,j).text() for j in range(4)).casefold())
+            if not self.bin_report: return
+            review = {x.key for x in self.bin_report.review}
+            category = mode.currentText()
+            for i,x in enumerate(self.bin_report.items):
+                match = (category=='All' or category==x.status or (category=='In bin' and x.present)
+                         or (category=='Review' and x.key in review))
+                view.setRowHidden(i,not match or search.text().casefold() not in ' '.join((x.source,x.status,x.keeper,x.detail,x.caution)).casefold())
+        mode.currentIndexChanged.connect(filter_items)
         search.textChanged.connect(filter_items)
         self.bin_report = None
         def show(report):
@@ -787,7 +806,9 @@ class Studio(Tools,QMainWindow):
             batches.blockSignals(False)
             fill(view,[(i.source,i.status,size_text(i.size),i.caution) for i in report.items])
             filter_items()
-            note.setText(f'{len(report.held)} in bin   /   {size_text(sum(i.size for i in report.held))} held   /   {len(report.review)} need review. Quarantine frees 0 B. {report.comparison}')
+            purged = sum(x.size for x in report.items if x.status=='Purged')
+            space = ' → '.join('Unknown' if n is None else size_text(n) for n in (report.before,report.after))
+            note.setText(f'{size_text(purged)} purged (logical) · Drive free at cleanup {space} · {len(report.held)} in bin   /   {size_text(sum(i.size for i in report.held))} held   /   {len(report.review)} need review. Quarantine frees 0 B. {report.comparison}')
         def load(key=None):
             self.job('Checking receipts',lambda p,c:cleanup_activity.load(self.directory,fs,key),show)
         def restore():
@@ -824,10 +845,12 @@ class Studio(Tools,QMainWindow):
             audit = purge_audit.latest(self.directory)
             warning = '' if audit.status=='Passed' else 'Keep the file until the purge check passes.\n'
             box = QDialog(self)
+            box.finished.connect(box.deleteLater)
             box.setWindowTitle('Permanent purge')
             box.resize(680,420)
             layout = QVBoxLayout(box)
             label(layout,'Bypasses the Recycle Bin. Cannot be undone.','metric')
+            label(layout,f'{len(plan.ready)} eligible · {size_text(sum(x.signature[2] for x in plan.ready))} logical · {len(plan.blocked)} blocked · {plan.batch}')
             label(layout,audit.message+'\n'+warning)
             text = QPlainTextEdit()
             text.setReadOnly(True)
@@ -848,7 +871,7 @@ class Studio(Tools,QMainWindow):
             def finished(message):
                 self.report('Purge result',message)
                 load(plan.batch)
-            self.job('Rechecking selected duplicate',lambda p,c:quarantine.execute(self.directory,plan,phrase,fs,p),finished)
+            self.job('Rechecking selected duplicates',lambda p,c:quarantine.execute(self.directory,plan,phrase,fs,p),finished)
         footer = row(self.body)
         label(footer,'Select up to 100 duplicates past their review date. No automatic deletion.')
         self.button(footer,'Preview purge…',preview_purge)

@@ -76,7 +76,7 @@ def fill(view,records):
 
 def selected(view,rows):
     i = view.currentRow()
-    if not 0<=i<len(rows): raise ValueError('Select a row first.')
+    if not 0<=i<len(rows) or view.isRowHidden(i) or not view.selectionModel().isRowSelected(i): raise ValueError('Select a row first.')
     return rows[i]
 
 
@@ -97,6 +97,7 @@ def chosen(view,items):
 class Tools:
     def dialog(self,title):
         box = QDialog(self)
+        box.finished.connect(box.deleteLater)
         box.setWindowTitle(title)
         box.resize(min(940,self.width()-40),min(620,self.height()-50))
         return box,QVBoxLayout(box)
@@ -389,12 +390,36 @@ class Tools:
         label(layout,title+'\n'+dependency_map.summary(nodes)+'\nExpand a project to inspect references. Unsupported or dynamic links may be missing.')
         tree = QTreeWidget()
         tree.setHeaderLabels(['Project / reference','State','Target or note'])
-        layout.addWidget(tree)
+        split = row(layout)
+        graph = qt_space.explorer()
+        split.addWidget(graph,1)
+        split.addWidget(tree,2)
+        caption = label(layout,'Select a project to map its first 60 references. The tree lists every detected reference.')
         for node in nodes:
             root = QTreeWidgetItem(tree,[str(node.source),str(len(node.links)),node.note])
             for link in node.links:
                 QTreeWidgetItem(root,[link.reference,link.state,str(link.target or link.detail)])
-        tree.setColumnWidth(0,385)
+        def project(item):
+            return tree.indexOfTopLevelItem(item.parent() or item)
+        def select(item,previous):
+            if item is None: return
+            node = nodes[project(item)]
+            graph.populate([(link.reference,1) for link in node.links[:60]])
+            if item.parent():
+                graph.selected = item.parent().indexOfChild(item)
+                link = node.links[graph.selected]
+                caption.setText(f'{link.state}   {link.reference}   {link.detail}')
+            else: caption.setText(f'{node.source} · {len(node.links)} references · Showing up to 60 on the map. {node.note}')
+        def pick(i):
+            item = tree.currentItem()
+            if item is None: return
+            root = tree.topLevelItem(project(item))
+            root.setExpanded(True)
+            tree.setCurrentItem(root if i<0 else root.child(i))
+        graph.chosen.connect(pick)
+        tree.currentItemChanged.connect(select)
+        tree.setColumnWidth(0,240)
+        if nodes: tree.setCurrentItem(tree.topLevelItem(0))
         if proceed: self.button(layout,'Continue to confirmation',box.accept)
         return box.exec()==QDialog.Accepted
 
