@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.39 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.40 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.39 · Qt desktop
+## 04.00–04.40 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -54,6 +54,27 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.37 · Production archival & consolidation | Package a revision and its originals, verify it offline and restore a new working copy. |
 | 04.38 · Production integrity & missing media recovery | Check recording hashes, search indexed copies and save verified links in a new revision. |
 | 04.39 · Production backup intelligence & redundancy | Track verified archive locations, check disk coverage and copy a complete package to another drive. |
+| 04.40 · Unified production management dashboard | Search revisions, inspect media and proxy links, review backup gaps and open the relevant tools. |
+
+### Production dashboard
+
+Choose **Production dashboard** in the top bar from any main page. **Archives → Media catalog → Projects** opens the same workspace. For a first project, use Browse footage to create a production timeline and save a revision.
+
+![Qt production dashboard with sample projects](docs/production-dashboard.png)
+
+*Qt desktop with illustrative data. Each row represents a saved revision. Header counts cover the full history, including older revisions of the same shoot.*
+
+Search by name, revision number, track, date or path. Choose **Needs attention** to focus on revisions with media, proxy or backup issues. **No media check** finds revisions without a recorded check. Select a row to inspect its details.
+
+| Tab | What to check | Action |
+| --- | --- | --- |
+| Recordings | Original paths, size, timing offsets, favorites, unavailable drives and the last integrity result | Reconnect drives and refresh. Use **Check and recover** for a full read or to find replacements. A recorded content change blocks opening and archiving until resolved. |
+| Proxies | Available links out of saved links, cache paths and protection status | Inspect **Media cache** or generate new proxies from the timeline. A missing proxy alone does not block the original. |
+| Backups | Package locations, manifest changes, last successful verification and last audit result | Use **Backups → Verify all** to confirm current disk coverage. Archive a revision or add an existing package if no locations are tracked. |
+
+**Refresh** checks saved links, proxy receipts and archive manifests. It does not rehash footage or backup payloads. The media check date refers to the latest completed Check and recover run, which can include first-time baselines. Check results are recorded from 04.40 onward. Older projects may initially show Unchecked or Check disks.
+
+**Backup gaps** include missing packages, unavailable or failed locations, and packages without two connected matching locations on distinct disks confirmed by the last recorded audit. Disk identities from that audit are historical. Run Verify all again after changing drives. The dashboard does not run cleanup or copy files on its own.
 
 ### Keeping independent production backups
 
@@ -456,7 +477,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.39
+### Reviewing a weekly plan in 04.40
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -483,7 +504,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.39
+### Finding tools in 04.40
 
 | Workspace | How to use it |
 |---|---|
