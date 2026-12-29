@@ -5,6 +5,7 @@ import subprocess
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+import berserk_brand
 import live_transfer
 import archive_browser
 import duplicates
@@ -122,18 +123,13 @@ class Workspace:
         self.page=None
         self.browser=self.editor=self.transfer_window=None
         self.status=tk.StringVar(value='Ready. Choose your sources, then preview the suggested destinations.')
-        w.title('Library Sorter   /   03.15')
         w.geometry(f'{min(1370,w.winfo_screenwidth()-30)}x{min(880,w.winfo_screenheight()-66)}')
         w.minsize(1050,655)
         theme(w)
         rail=tk.Frame(w,width=179,bg=RAIL)
         rail.pack(side='left',fill='y')
         rail.pack_propagate(False)
-        brand=tk.Canvas(rail,height=80,bg=RAIL,highlightthickness=0)
-        brand.pack(fill='x')
-        for y in (49,43,37):
-            brand.create_polygon(18,y,33,y-8,48,y,33,y+8,fill=RAIL,outline=MINT,width=2)
-        brand.create_text(58,40,text='Library Sorter',font=('Segoe UI',-16,'bold'),anchor='w',fill=TEXT)
+        self.brand=berserk_brand.install(w,rail,RAIL,TEXT,MINT)
         self.tabs={}
         for i,name in enumerate(PAGES):
             if i in (0,4):
@@ -146,7 +142,7 @@ class Workspace:
             for event in ('<Enter>','<FocusIn>','<Leave>','<FocusOut>'):
                 c.bind(event,lambda _,p=name,h=event in ('<Enter>','<FocusIn>'):draw_tab(self.tabs[p],p,p==self.page,h))
             w.bind(f'<Control-Key-{i+1}>',lambda _,p=name:self.navigate(p))
-        label(rail,'LOCAL ONLY    /    03.15',11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
+        label(rail,'LOCAL ONLY    /    '+berserk_brand.VERSION,11,MINT,RAIL,True).pack(side='bottom',anchor='w',padx=17,pady=18)
         self.action(rail,'Open reports',lambda:os.startfile(fs.logdir()),side='bottom',margin=0)
         outer=tk.Frame(w,bg=BG)
         outer.pack(side='left',fill='both',expand=True,padx=20,pady=(12,8))

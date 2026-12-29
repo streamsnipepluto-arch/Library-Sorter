@@ -46,7 +46,7 @@ class Desktop(unittest.TestCase):
         stack=ExitStack()
         self.addCleanup(stack.close)
         self.directory=Path(stack.enter_context(tempfile.TemporaryDirectory()))
-        for module,names in ((tk,'Label Canvas Frame Toplevel Listbox Button Scale'),(ttk,'Frame Label Progressbar Style Button Checkbutton Entry Combobox Treeview Scrollbar')):
+        for module,names in ((tk,'Label Canvas Frame Toplevel Listbox Button Scale PhotoImage'),(ttk,'Frame Label Progressbar Style Button Checkbutton Entry Combobox Treeview Scrollbar')):
             for name in names.split(): stack.enter_context(patch.object(module,name,Fake))
         for name in ['StringVar','BooleanVar']:
             stack.enter_context(patch.object(tk,name,Variable))
@@ -425,11 +425,21 @@ class Desktop(unittest.TestCase):
         view.toggle_filters()
         view.more.configure.assert_called_with(text='More filters • active')
 
+    def test_studio_identity(self):
+        import berserk_brand as brand
+        self.assertEqual(brand.LOGO.read_bytes()[:8],bytes.fromhex('89504e470d0a1a0a'))
+        self.w.title.assert_called_with(brand.TITLE)
+        self.assertTrue(self.w.iconphoto.call_args.args[0])
+        self.app.brand.create_image.assert_called_once_with(37,39,image=self.app.brand.logo)
+
     def test_navigation_and_preserved_draft(self):
         app=self.app
         app.storage_overview=MagicMock()
+        header=app.brand
         for name in desktop.PAGES:
             app.navigate(name)
+            self.assertIs(app.brand,header)
+            header.destroy.assert_not_called()
             self.assertEqual(app.page,name)
         self.assertIs(app.browser.box,app.pages['Archives'])
         self.assertIs(app.editor.box,app.pages['Rules'])

@@ -4,6 +4,7 @@ from contextlib import closing
 from dataclasses import dataclass,field
 from heapq import heappush,heapreplace,nlargest
 import json
+from berserk_brand import TITLE
 import os
 from pathlib import Path
 import sqlite3
@@ -216,7 +217,7 @@ def children(directory,item,measured):
 def share(out,uid=None):
     keys=[uid] if uid else list(out.drives)
     ids={k:f'D{i}' for i,k in enumerate(out.drives,1)}
-    result={'report':'Library Sorter 03.14 · Deep storage','notes':out.notes,
+    result={'report':TITLE+' · Deep storage','notes':out.notes,
         'scope':'Top 100 by logical bytes per view. Nested sizes overlap. Last duplicate report covers separate scanned sources only. Hints do not prove safe removal.',
         'last_duplicate_scan_all_sources':out.duplicate,'drives':{},'views':{}}
     for k in keys:

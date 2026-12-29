@@ -6,6 +6,7 @@ from itertools import groupby,chain
 from pathlib import Path
 import hashlib
 import json
+from berserk_brand import TITLE
 import os
 import sqlite3
 import stat
@@ -336,6 +337,7 @@ def paths(directory,group,offset=0):
 
 def share(directory):
     data=summary(directory)
+    data['report']=TITLE+' · Duplicate review'
     data['scope']='Largest 100 groups per type. Logical file excess includes backups. Folder sizes overlap. Cached groups require fresh confirmation.'
     for kind in ('File','Directory'):
         data[kind]=[{k:r[k] for k in ('id','size','files','copies','extra','drives','cached','guard')}

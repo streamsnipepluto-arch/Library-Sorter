@@ -1,4 +1,4 @@
-LIBRARY  /  Windows 11 file and project sorter
+BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS

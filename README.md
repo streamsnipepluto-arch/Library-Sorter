@@ -1,4 +1,8 @@
-# Library Sorter
+<img src="berserk-studios.png" width="96" alt="Berserk Studios skull">
+
+# Berserk Studios · Library Sorter
+
+Version 03.15.1 adds the [Berserk Studios identity](BRANDING.md) across the desktop, audit and shared reports.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 

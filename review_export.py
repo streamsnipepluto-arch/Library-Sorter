@@ -4,6 +4,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import PureWindowsPath
 import json
+from berserk_brand import TITLE
 import os
 import re
 import sqlite3
@@ -84,7 +85,7 @@ def report(view,visible_only=False,include_storage=True):
             estimated_bytes=app.size or None,source='Package' if app.family else 'Desktop',
             keep=ac.identity(app) in view.kept,protected=bool(app.protected or ac.PROTECTED.search(app.name)),
             review_reason=app.reason or None))
-    data=dict(report='Library Sorter cleanup review',exported=datetime.now().isoformat(timespec='seconds'),
+    data=dict(report=TITLE+' · Cleanup review',exported=datetime.now().isoformat(timespec='seconds'),
         app_scope='Filtered rows' if visible_only else 'All scanned apps',app_count=len(details),
         scan_warnings=[n if n in WARNINGS else 'App scan incomplete' for n in view.notes],
         interpretation='Suggestions need review. Usage is unknown. Null sizes are unknown. App estimates overlap storage totals. Saved drive data may be stale. Nested sizes overlap parents. No sizes guarantee reclaimable space.',

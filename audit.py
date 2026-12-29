@@ -29,6 +29,7 @@ class TimedResult(unittest.TextTestResult):
 
 def main():
     sys.path.insert(0,str(ROOT))
+    from berserk_brand import TITLE
     reports=Path(os.environ.get('LOCALAPPDATA',tempfile.gettempdir()))/'LibrarySorter'/'Reports'
     reports.mkdir(exist_ok=True,parents=True)
     print('Running Library Sorter checks. A test window may appear briefly.',flush=True)
@@ -36,7 +37,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='SorterTest-',dir=Path.home() if os.name=='nt' else None) as folder, tempfile.NamedTemporaryFile(
             mode='w',encoding='utf-8',dir=reports,prefix='audit-',suffix='.txt',delete=False) as report:
         print('Report:',report.name,flush=True)
-        print('Library Sorter 03.15',datetime.now().isoformat(timespec='seconds'),
+        print(TITLE,datetime.now().isoformat(timespec='seconds'),
               sys.platform,sys.version.split()[0],file=report)
         print('Drive transfers use temporary fixtures and simulated volume identities. Physical drives and visual quality require manual checks.',file=report)
         tempfile.tempdir=folder
