@@ -520,6 +520,25 @@ class Desktop(unittest.TestCase):
             view.w.deiconify.assert_called_once()
             view.close()
 
+    def test_duplicate_cleanup_requires_approval(self):
+        import duplicate_cleanup as dc
+        from types import SimpleNamespace
+        copies=tuple(SimpleNamespace(path=Path(p)) for p in ('original.pdf','extra.pdf'))
+        plan=dc.Plan((dc.Group(1,'digest',copies,10),),(),0,0)
+        buttons={}
+        def button(parent,**kwargs):
+            buttons[kwargs.get('text')]=kwargs.get('command')
+            return Fake()
+        with patch.object(ttk,'Button',button),patch.object(self.app,'clean_duplicates') as clean, \
+             patch.object(sorter.messagebox,'askyesno',return_value=False) as approve:
+            dc.review(self.app,plan)
+            buttons['Review cleanup…']()
+            clean.assert_not_called()
+            self.assertEqual(approve.call_args.kwargs['default'],'no')
+            approve.return_value=True
+            buttons['Review cleanup…']()
+            clean.assert_called_once_with(plan.groups,7)
+
     def test_studio_identity(self):
         import berserk_brand as brand
         self.assertEqual(brand.LOGO.read_bytes()[:8],bytes.fromhex('89504e470d0a1a0a'))

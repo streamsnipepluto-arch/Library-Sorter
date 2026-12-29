@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.16 adds a background operations manager and a monochrome [Berserk Studios interface](BRANDING.md).
+Version 03.17 adds reversible duplicate cleanup to the [Berserk Studios desktop](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -35,6 +35,19 @@ if ($LASTEXITCODE -eq 0) {
     if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
 }
 ```
+
+## 03.17 · Automatic duplicate cleanup
+
+Open **Duplicates → Clean duplicates…**. This uses the most recent local Whole PC duplicate database, including scans from 03.15 and 03.16. Close the read-only review window first. Exported text cannot authorize changes. If you have no results, run **Storage → Whole PC → Scan all drives**, then **Duplicates → Whole PC → Start scan** with files included.
+
+1. **Review the proposed batch.** Each group keeps one copy. A filed copy is preferred over Desktop or Downloads, then a name without a copy suffix, then a shallower path. Select a group to inspect its full paths. Choose a different file and **Keep selected copy**, or **Exclude group**. Decisions apply across pages.
+2. **Check the total.** Only individual files count toward the proposed quarantine size. **Matching folders** collapses corresponding nested matches. A parent and its child do not add two cleanup amounts. Folders stay intact. Select a path and **Plan archive copy…** to open the separate copy-only transfer planner when supported. Use a separate physical device for backups. Two different drive letters can share a device.
+3. **Approve once.** Choose **Review cleanup…**. A fresh SHA-256 check compares every retained and redundant file with the saved match before moves start. The app rechecks file identities and project boundaries and verifies each quarantined file. Changes can stop the batch. Look in Recovery even if the operation failed midway.
+4. **Restore or review.** Open **Recovery**, select the matching manual-bin-duplicates receipt and choose **Undo selected…**. Occupied original paths and changed bin entries are skipped. Review reminders appear in Recovery after 7, 30 (default) or 90 days. Files stay in the same-drive bin until restored. **No immediate space is freed and no automatic purge runs.** Refresh the index and duplicate scan after changes.
+
+Automatic cleanup requires every copy in a group to be eligible on the same volume under the current user's local Desktop, Downloads, Documents, Pictures, Music or Videos. Detected projects, backups, managed groups, protected locations, recent or partial downloads, hard links and uncertain paths are excluded. Folder-only scans have no file cleanup candidates. A duplicate hash proves content equality, not that an external application no longer uses a path. Review the proposed keepers before approval.
+
+For a disposable Windows check, put copies of an old test PDF in Documents and Downloads. Allow five minutes after writing, index and scan, verify the keeper, exclude unrelated groups and approve. Confirm that Recovery restores the Downloads copy with its original name and content.
 
 ## 03.16 · Background operations manager
 

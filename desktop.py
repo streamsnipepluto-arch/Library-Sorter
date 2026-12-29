@@ -421,7 +421,8 @@ class Workspace:
         import duplicate_view
         self.action(f,'Whole PC…',lambda:self.operations.review(lambda:duplicate_view.View(self)))
         self.duplicate_button=self.action(f,'Find duplicates…',self.find_duplicates,True)
-        label(f,'Whole PC is read-only. Find duplicates reviews selected sources.').pack(side='left',padx=8)
+        self.action(f,'Clean duplicates…',self.clean_duplicates)
+        label(f,'Cleanup uses the saved Whole PC scan.').pack(side='left',padx=8)
         self.dupe_body=ttk.Frame(host)
         self.dupe_body.pack(fill='both',expand=True)
         self.dupe_empty('Choose Find duplicates to compare your selected sources.')
@@ -501,6 +502,12 @@ class Workspace:
             label(host,'No receipts yet',17,TEXT,bold=True).pack(anchor='w',pady=(18,4))
             label(host,'After a file operation, you can review its receipt here and check what can be undone.').pack(anchor='w')
             return
+        if page=='Recovery':
+            from datetime import date
+            due=sum(1 for r in history if r['ready'] and '-duplicates-review-' in r['batch'] and
+                    r['batch'].split('-duplicates-review-')[-1][:10]<=date.today().isoformat())
+            if due:
+                label(host,f'{due} duplicate cleanup batches due for review. Bin contents are retained until restored.',13,TEXT).pack(anchor='w')
         f=row(host,9)
         label(f,'Operation history',16,TEXT,bold=True).pack(side='left')
         self.action(f,'View receipt',lambda:self.receipt_action(tree,False),side='right',margin=0)

@@ -23,6 +23,14 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
+03.17 AUTOMATIC DUPLICATE CLEANUP
+Close the Whole PC review and choose Duplicates > Clean duplicates.
+Review KEEP and BIN paths across all pages. Exclude groups as needed.
+Choose Review cleanup to approve once. Files are verified before moving.
+Undo with Recovery > Undo selected. The bin uses space on the same drive.
+The review date is a reminder only. Nothing is permanently deleted.
+Matching folders offers a separate copy-only archive plan.
+
 03.16 BACKGROUND OPERATIONS
 Choose Background during a Whole PC duplicate scan or Deep analysis.
 Use Operations or Ctrl+J in the workspace to see progress and reopen it.

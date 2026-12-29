@@ -62,7 +62,7 @@ def verify(item,fs):
         raise ValueError(f'{item.path} changed since review. Scan again.')
 
 
-def move(directory,choices,fs,progress):
+def move(directory,choices,fs,progress,*,guard=None,review_days=30):
     if not choices: raise ValueError('Empty selection')
     folder=choices[0].path.parent
     holding=Path.home()/BIN
@@ -70,22 +70,29 @@ def move(directory,choices,fs,progress):
         hashes=[]
         for i,item in enumerate(choices,1):
             progress(f'Checking file {i} of {len(choices)} · {item.path.name}')
-            if item.path.parent!=folder: raise ValueError('Review one folder at a time.')
+            if guard is None and item.path.parent!=folder: raise ValueError('Review one folder at a time.')
             verify(item,fs)
             hashes.append(fs.digest(item.path).hex())
+            if guard: guard(item,hashes[-1])
             verify(item,fs)
         fs.check_project(folder)
         for item in choices: verify(item,fs)
         fs.ensure(holding,True)
         identity=fs.folder_id(holding)
         if volumes.key(holding)[0]!=choices[0].uid: raise ValueError('Bin must be on the same volume.')
-        with receipts.Receipt(directory,'manual-bin') as journal:
+        kind='manual-bin'
+        if guard:
+            from datetime import date,timedelta
+            if review_days not in (7,30,90): raise ValueError('Invalid review interval.')
+            kind+='-duplicates-review-'+(date.today()+timedelta(days=review_days)).isoformat()
+        with receipts.Receipt(directory,kind) as journal:
             for i,(item,sha) in enumerate(zip(choices,hashes),1):
                 progress(f'Moving file {i} of {len(choices)} to bin · {item.path.name}')
                 target=holding/uuid.uuid4().hex
                 key=journal.plan('bin',target,item.path,item.signature,sha)
                 try:
-                    fs.check_project(folder)
+                    fs.check_project(item.path.parent)
+                    if guard: guard(item,sha)
                     if fs.folder_id(holding)!=identity: raise ValueError('Bin folder changed.')
                     verify(item,fs)
                     fs.rename_new(item.path,target)
