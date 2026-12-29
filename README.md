@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.15 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.16 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.15 · Qt desktop
+## 04.00–04.16 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -30,6 +30,27 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.13 · Intelligent import recognition | Open **Import sessions** from a preview to inspect devices and shooting times, copy an event name or filter to a session. |
 | 04.14 · Visual media browser | Choose **Media browser** from a preview. Browse filtered photos and video frames in capture order without changing any checks. |
 | 04.15 · Visual culling and ratings | Pin a reference, rate shots and review rejected files before deciding whether to quarantine them. |
+| 04.16 · Intelligent shoot organization | Create a verified, copy-only editing folder from an import session or the filtered media browser. |
+
+### Organizing a shoot for editing
+
+1. From a preview, choose **Import sessions**, select one session and click **Organize shoot**. This includes session audio. Alternatively, rate photos and clips in **Media browser** and click **Organize shoot** there to use the entire filtered filmstrip across all pages.
+2. Enter a project name such as `LA COMIC CON` and choose an existing parent folder outside the import source. A suggested name is editable. The project folder must be new.
+3. Start with **Picks only**, add unflagged shots with a minimum of 3, 4 or 5 stars, or include all eligible non-rejected media. A pick qualifies regardless of its stars. Audio without ratings needs the last option. Rejects always stay out of the shoot, even at five stars. Holds and known pairs stay together at the source.
+4. Choose **Preview shoot**. Read the size, full source paths, relative destinations and exclusions. This selection is separate from weekly checks and can include unchecked files. It never runs weekly moves. Cancel leaves the original preview intact.
+5. Choose **Copy and verify shoot** to create the folders and verify copies against the originals. The app checks available space with a 1 GiB reserve. Completion clears the staged preview. Build a fresh plan before any weekly work.
+
+| Example path inside LA COMIC CON | Purpose |
+| --- | --- |
+| `01_Media/2026-10-01/Video/MVI_0001.MP4` | Camera-local capture day and original filename |
+| `01_Media/2026-10-01/Photos/IMG_0002.CR3` | Selected still |
+| `01_Media/Undated/Audio/interview.wav` | Recording without a reliable capture day |
+| `02_Edit` | Empty folder for the editor project |
+| `03_Exports` | Empty folder for deliverables |
+
+Only populated media folders are created. If two cameras produce the same filename for the same day and media type, split the selection into separate shoots. A project or companion warning requires review of the source folder. This workflow neither relinks an existing edit nor creates an editor-specific project file.
+
+**Recovery.** Look for the `SHOOT` receipt after a completed or interrupted copy. A failure can leave a partial project. Undo retains verified copies in recovery storage, checks that originals still match and removes only empty created folders. Inspect uncertain entries before retrying. Quarantine and weekly checks remain separate.
 
 ### Inspecting a shoot before filing
 
@@ -125,7 +146,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.15
+### Reviewing a weekly plan in 04.16
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -152,7 +173,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.15
+### Finding tools in 04.16
 
 | Workspace | How to use it |
 |---|---|
