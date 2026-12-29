@@ -783,7 +783,8 @@ class App(desktop.Workspace):
     def poll(self):
         while not self.events.empty():
             k,msg=self.events.get()
-            if k=='cleanup-report': self.status.set(msg[0])
+            if k=='purge-preview': self.status.set('Review eligible and blocked files. Nothing deleted yet.')
+            elif k=='cleanup-report': self.status.set(msg[0])
             elif k=='manual-bin': self.status.set(msg[1])
             elif k=='cleanup-plan': self.status.set(f'{len(msg.groups):,} eligible duplicate groups · {len(msg.folders):,} folder groups for review.')
             elif k=='dependencies': self.status.set('Dependency scan finished. Review links before copying.')
@@ -808,7 +809,10 @@ class App(desktop.Workspace):
             self.busy=False
             self.show()
             if self.page in ('Transfers','Recovery'): self.activity(self.page)
-            if k=='duplicates': self.duplicate_review(msg)
+            if k=='purge-preview':
+                import quarantine
+                quarantine.review(self,msg)
+            elif k=='duplicates': self.duplicate_review(msg)
             elif k=='cleanup-plan':
                 import duplicate_cleanup
                 duplicate_cleanup.review(self,msg)

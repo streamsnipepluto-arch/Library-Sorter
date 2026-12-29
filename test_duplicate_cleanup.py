@@ -242,3 +242,92 @@ class DuplicateCleanup(unittest.TestCase):
         self.assertFalse(self.scan().groups)
         with patch.object(volumes,'online',return_value={}):
             self.assertFalse(self.prepare().groups)
+
+
+    def due_batch(self):
+        import cleanup_activity, quarantine
+        from datetime import date, timedelta
+        batch=self.run_plan(self.scan())
+        report=cleanup_activity.load(self.logs,sorter,batch)
+        self.assertFalse(quarantine.preview(self.logs,batch,report.items,sorter,lambda _:None).ready)
+        class Later(date):
+            @classmethod
+            def today(cls):
+                return date.today()+timedelta(days=31)
+        ctx=patch.object(quarantine,'date',Later)
+        ctx.start()
+        self.addCleanup(ctx.stop)
+        plan=quarantine.preview(self.logs,batch,report.items[:1],sorter,lambda _:None)
+        self.assertEqual(len(plan.ready),1,plan.blocked)
+        return plan
+
+    def test_purge_selected_only(self):
+        import cleanup_activity,quarantine
+        from contextlib import contextmanager, nullcontext
+        self.make('Desktop/also.pdf')
+        plan=self.due_batch()
+        @contextmanager
+        def disposable(path,signature,digest,delete=False):
+            self.assertTrue(path.is_relative_to(self.home))
+            self.assertEqual(sorter.digest(path).hex(),digest)
+            if delete: self.assertEqual(path.parent,self.home/manual_bin.BIN)
+            yield path.unlink if delete else None
+        with self.assertRaises(ValueError):
+            quarantine.execute(self.logs,plan,'PURGE 2',sorter,lambda _:None)
+        with nullcontext() if os.name=='nt' else patch.object(quarantine,'locked',disposable):
+            result=quarantine.execute(self.logs,plan,plan.phrase,sorter,lambda _:None)
+            self.assertIn('1/1',result)
+            self.assertIn('0/1',quarantine.execute(self.logs,plan,plan.phrase,sorter,lambda _:None))
+        report=cleanup_activity.load(self.logs,sorter,plan.batch)
+        self.assertEqual([i.status for i in report.items],['Purged','In bin'])
+        self.assertIn('drive free',report.items[0].detail)
+        self.assertEqual(receipts.undo_bin(self.logs,plan.batch,sorter.restore_entry),(1,0))
+        self.assertEqual(self.keep.read_bytes(),b'same')
+        self.assertFalse(plan.ready[0].target.exists())
+
+    def test_purge_missing_keeper_and_conflicts(self):
+        import quarantine
+        plan=self.due_batch()
+        c=plan.ready[0]
+        def blocked():
+            with patch.object(quarantine,'locked',side_effect=AssertionError):
+                self.assertIn('0/1',quarantine.execute(self.logs,plan,plan.phrase,sorter,lambda _:None))
+            self.assertTrue(c.target.exists())
+        c.source.write_bytes(b'new')
+        blocked()
+        c.source.unlink()
+        with patch.object(volumes,'online',return_value={}): blocked()
+        marker=self.make('Documents/package.json')
+        blocked()
+        marker.unlink()
+        c.keeper.unlink()
+        blocked()
+
+    def test_purge_stale_digest_and_legacy(self):
+        import quarantine,cleanup_activity
+        plan=self.due_batch()
+        c=plan.ready[0]
+        report=cleanup_activity.load(self.logs,sorter,plan.batch)
+        def reason():
+            return quarantine.preview(self.logs,plan.batch,report.items,sorter,lambda _:None).blocked[0][1]
+        c.target.write_bytes(b'evil')
+        os.utime(c.target,ns=(c.signature[3],c.signature[3]))
+        self.assertIn('Contents',reason())
+        with closing(receipts.connect(self.logs)) as db,db:
+            db.execute('DELETE FROM cleanup_kept')
+        self.assertIn('keeper',reason())
+        self.assertTrue(c.target.exists())
+
+    def test_purge_interrupted_recoverable(self):
+        import quarantine
+        from contextlib import contextmanager
+        plan=self.due_batch()
+        @contextmanager
+        def interrupted(*args):
+            def stop(): raise OSError('busy')
+            yield stop
+        with patch.object(quarantine,'locked',interrupted):
+            self.assertIn('0/1',quarantine.execute(self.logs,plan,plan.phrase,sorter,lambda _:None))
+        self.assertEqual(receipts.history(self.logs)[0]['uncertain'],1)
+        self.assertEqual(receipts.undo_bin(self.logs,plan.batch,sorter.restore_entry),(1,0))
+        self.assertEqual(self.other.read_bytes(),b'same')

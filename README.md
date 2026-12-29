@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.19 adds the Cleanup Activity Dashboard to the [Berserk Studios desktop](BRANDING.md).
+Version 03.20 adds reviewed quarantine purge to the [Berserk Studios desktop](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -36,14 +36,25 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
+## 03.20 · Safe Quarantine Purge & Storage Reclamation
+
+**Permanent and optional.** Scans, updates and review dates never delete files. Purge bypasses the Windows Recycle Bin. An identical file elsewhere on the drive cannot replace an independent backup or preserve a link to the original path.
+
+1. Open **Cleanup** (Ctrl+8), select a duplicate batch and choose **In bin**. Use Ctrl or Shift to select rows on this page only (up to 100). Use **Restore selected** instead if an application needs a path back.
+2. Choose **Preview purge**. Read every PURGE and KEEP path. Entries stay protected until the batch review date (7, 30 or 90 calendar days). Manual removals, absent keeper records, changed files, occupied paths, unavailable drives and detected dependencies are blocked. Some additional checks, including alternate data streams, run only at execution.
+3. Only if you accept permanent removal, type the displayed phrase including the eligible count and click **Permanently delete**. This deletes just the listed eligible bin files. A fresh identity and SHA-256 check runs on both files with Windows handles locked against writes and renames. Unsupported filesystems or sharing conflicts can block removal. There is no fallback to recursive or path-based deletion.
+4. Filter by **Purged** for confirmed removals. **Purged size** adds logical bytes. The result shows the observed change in drive free space across all activity. Each successful receipt records the same run-level readings when available, so do not add those readings together. Compression, filesystem allocation and unrelated writes can affect the result. Refresh Whole PC and rerun duplicate comparison for a new baseline.
+
+If interrupted, completed deletions remain permanent. Inspect **Review** for unconfirmed entries. Restore is possible only if the verified bin file still exists. No automatic retry runs. Test on disposable copies before using this on important files.
+
 ## 03.19 · Cleanup Activity Dashboard
 
 Open **Cleanup** in the sidebar (Ctrl+8) or choose **Recovery → Cleanup activity**. It also opens after a successful manual or duplicate cleanup. Select a batch, search by path or protection reason and use **Review** to find possible dependencies and conflicts. **Refresh** rechecks current bin metadata. Nothing is moved by opening this page.
 
 - **Originally moved** counts successful receipt entries, including later restores. **In bin** and **Bin size** count bin files currently matching the recorded identity, size and modification time. An occupied original path can appear both in the bin and under Review. Offline, missing and changed files need inspection. Full content verification runs at restore time.
-- **Space freed** is zero because the bin keeps the bytes on the same volume. New batches also record drive free space before and after cleanup. Other activity can change those readings. Older receipts cannot supply missing measurements or keeper choices.
+- **Space freed by quarantine** is zero because the bin keeps the bytes on the same volume. New batches also record drive free space before and after cleanup. Other activity can change those readings. Older receipts cannot supply missing measurements or keeper choices.
 - **Whole PC file excess** shows the original snapshot alongside an estimate across all batches. It discounts recorded bin moves only when volume, relative path and digest match a saved file group and the original path is absent on an online volume. The reduction is capped at each group's saved excess. The estimate updates after restoration. It cannot account for all outside changes. Run a fresh index and comparison for a new baseline.
-- Select a row to see the original and bin paths, receipt detail and, for new duplicate batches, the retained copy and selection reason. **Restore selected** targets just that entry. **Undo batch** covers every eligible bin entry in the chosen batch, even on hidden pages. Both ask for confirmation and use the private local journal. Existing paths are never overwritten. No purge runs.
+- Select a row to see the original and bin paths, receipt detail and, for new duplicate batches, the retained copy and selection reason. **Restore selected** targets just that entry. **Undo batch** covers every eligible bin entry in the chosen batch, even on hidden pages. Both ask for confirmation and use the private local journal. Existing paths are never overwritten. Restoration never purges files.
 
 To test with disposable data, quarantine two test files. Restore one and confirm the other remains in the bin. Create a different file at the second original path and refresh. Confirm the conflict is visible and the replacement is preserved. Move the replacement aside and retry undo.
 
@@ -73,7 +84,7 @@ Open **Duplicates → Clean duplicates…**. This uses the most recent local Who
 1. **Review the proposed batch.** Each group keeps one copy. A filed copy is preferred over Desktop or Downloads, then a name without a copy suffix, then a shallower path. Select a group to inspect its full paths. Choose a different file and **Keep selected copy**, or **Exclude group**. Decisions apply across pages.
 2. **Check the total.** Only individual files count toward the proposed quarantine size. **Matching folders** collapses corresponding nested matches. A parent and its child do not add two cleanup amounts. Folders stay intact. Select a path and **Plan archive copy…** to open the separate copy-only transfer planner when supported. Use a separate physical device for backups. Two different drive letters can share a device.
 3. **Approve once.** Choose **Review cleanup…**. A fresh SHA-256 check compares every retained and redundant file with the saved match before moves start. The app rechecks file identities and project boundaries and verifies each quarantined file. Changes can stop the batch. Look in Recovery even if the operation failed midway.
-4. **Restore or review.** Open **Recovery**, select the matching manual-bin-duplicates receipt and choose **Undo selected…**. Occupied original paths and changed bin entries are skipped. Review reminders appear in Recovery after 7, 30 (default) or 90 days. Files stay in the same-drive bin until restored. **No immediate space is freed and no automatic purge runs.** Refresh the index and duplicate scan after changes.
+4. **Restore or review.** Open **Recovery**, select the matching manual-bin-duplicates receipt and choose **Undo selected…**. Occupied original paths and changed bin entries are skipped. Review reminders appear in Recovery after 7, 30 (default) or 90 days. Files stay in the same-drive bin until restored or explicitly purged. **No immediate space is freed and no automatic purge runs.** Refresh the index and duplicate scan after changes.
 
 Automatic cleanup requires every copy in a group to be eligible on the same volume under the current user's local Desktop, Downloads, Documents, Pictures, Music or Videos. Detected projects, backups, managed groups, protected locations, recent or partial downloads, hard links and uncertain paths are excluded. Folder-only scans have no file cleanup candidates. A duplicate hash proves content equality, not that an external application no longer uses a path. Review the proposed keepers before approval.
 

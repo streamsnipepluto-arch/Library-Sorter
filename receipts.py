@@ -72,7 +72,7 @@ def history(directory):
     db = connect(directory)
     try:
         return list(db.execute("""SELECT batch, sum(state='done') AS ready,
-            sum(state IN ('planned','undoing','uncertain')) AS uncertain,
+            sum(state IN ('planned','undoing','uncertain','purging')) AS uncertain,
             sum(state='undone') AS restored FROM entries GROUP BY batch ORDER BY max(id) DESC"""))
     finally:
         db.close()
@@ -97,12 +97,12 @@ def _undo(directory,batch,restore,*,bin_only=False,entry_id=None):
     try:
         if bin_only:
             rows=list(db.execute("""SELECT * FROM entries WHERE batch=? AND kind='bin'
-                AND state IN ('done','planned','undoing') AND (? IS NULL OR id=?) ORDER BY id DESC""",
+                AND state IN ('done','planned','undoing','purging') AND (? IS NULL OR id=?) ORDER BY id DESC""",
                 (batch,entry_id,entry_id)))
             if not rows:
                 raise ValueError('No matching bin entries remain. Refresh Cleanup.')
         else:
-            rows = list(db.execute("SELECT * FROM entries WHERE batch=? AND (state='done' OR (kind='bin' AND state IN ('planned','undoing'))) ORDER BY (kind='mkdir'),id DESC",(batch,)))
+            rows = list(db.execute("SELECT * FROM entries WHERE batch=? AND (state='done' OR (kind='bin' AND state IN ('planned','undoing','purging'))) ORDER BY (kind='mkdir'),id DESC",(batch,)))
         mounts = volumes.online()
         for row in rows:
             with db:

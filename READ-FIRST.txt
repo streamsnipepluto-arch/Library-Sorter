@@ -23,6 +23,14 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
+03.20 SAFE QUARANTINE PURGE
+Cleanup > In bin > select rows on one page > Preview purge.
+Only duplicate batches with a recorded keeper qualify after their review date.
+Check every path. Typing the displayed phrase and clicking Permanently delete
+bypasses the Recycle Bin. Purged files cannot be restored. No automatic purge.
+Purged size is logical. Drive free change includes unrelated disk activity.
+Refresh the Whole PC index and duplicate comparison after changes.
+
 03.19 CLEANUP ACTIVITY
 Open Cleanup (Ctrl+8) to inspect previous batches or review a new cleanup.
 Restore selected handles one entry. Undo batch includes all pages and filters.
@@ -41,7 +49,7 @@ Close the Whole PC review and choose Duplicates > Clean duplicates.
 Review KEEP and BIN paths across all pages. Exclude groups as needed.
 Choose Review cleanup to approve once. Files are verified before moving.
 Undo with Recovery > Undo selected. The bin uses space on the same drive.
-The review date is a reminder only. Nothing is permanently deleted.
+The review date enables optional purge. Nothing is automatically deleted.
 Matching folders offers a separate copy-only archive plan.
 
 03.16 BACKGROUND OPERATIONS

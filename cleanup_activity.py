@@ -70,7 +70,7 @@ class Report:
 
     @property
     def review(self):
-        return [i for i in self.items if i.status not in ('Restored','Skipped')
+        return [i for i in self.items if i.status not in ('Restored','Skipped','Purged')
                 and (i.caution or i.status!='In bin')]
 
 
@@ -81,8 +81,8 @@ def inspect(db, row, mounts, fs, kept):
     detail = row['detail'] or ''
     size = 0
     present = False
-    status = {'undone':'Restored','skipped':'Skipped'}.get(state,'Check receipt')
-    eligible = state in ('done','planned','undoing')
+    status = {'undone':'Restored','skipped':'Skipped','purged':'Purged'}.get(state,'Check receipt')
+    eligible = state in ('done','planned','undoing','purging')
     try:
         sig = tuple(json.loads(row['signature']))
         size = int(sig[2])
@@ -109,7 +109,7 @@ def inspect(db, row, mounts, fs, kept):
     except (OSError,ValueError,TypeError,IndexError) as ex:
         status,detail = 'Unavailable',str(ex)
     return Item(row['id'],source,target,size,status,dependency_guard.automatic_reason(Path(source)),
-                detail,keeper,why,eligible,present,state in ('done','undone'))
+                detail,keeper,why,eligible,present,state in ('done','undone','purged','purging'))
 
 
 def comparison(directory, db):
@@ -126,7 +126,7 @@ def comparison(directory, db):
             removed = {}
             mounts = volumes.online()
             rows = db.execute("""SELECT DISTINCT sha256,src_vol,src_rel FROM entries e
-                JOIN locations ON entry=e.id WHERE kind='bin' AND state='done'
+                JOIN locations ON entry=e.id WHERE kind='bin' AND state IN ('done','purged')
                 ORDER BY sha256""")
             for digest,entries in groupby(rows,lambda r:r[0]):
                 group = matches.execute("SELECT size,extra FROM groups WHERE kind='File' AND digest=?",
@@ -203,14 +203,14 @@ class Dashboard:
                  ('BIN SIZE',size_text(sum(i.size for i in held)),ui.SUB),
                  ('RESTORED',str(sum(i.status=='Restored' for i in report.items)),ui.TEXT),
                  ('REVIEW',str(len(report.review)),ui.AMBER),
-                 ('SPACE FREED','0 B',ui.SUB)]
+                 ('PURGED SIZE',size_text(sum(i.size for i in report.items if i.status=='Purged')),ui.SUB)]
         canvas = tk.Canvas(host,height=64,bg=ui.BG,highlightthickness=0)
         canvas.pack(fill='x',pady=6)
         canvas.bind('<Configure>',lambda e:ui.metrics(canvas,e.width,stats))
         free = lambda n:'unknown' if n is None else size_text(n)
         usage = ('Free space was not recorded for this batch.' if report.before is None and report.after is None
                  else f'Drive free at cleanup · {free(report.before)} → {free(report.after)} (all drive activity).')
-        ui.label(host,usage+' Same-drive quarantine retains the bytes.',12,ui.TEXT,wraplength=795).pack(anchor='w')
+        ui.label(host,usage+' Purged size is logical. Quarantine frees 0 B.',12,ui.TEXT,wraplength=795).pack(anchor='w')
         ui.label(host,report.comparison,12,wraplength=795).pack(anchor='w',pady=(2,5))
         counts = Counter(i.caution for i in report.review if i.caution)
         moved = [i for i in report.items if i.recorded]
@@ -218,7 +218,7 @@ class Dashboard:
                 or 'No active dependency flags')
         ui.label(host,line,12,ui.TEXT,wraplength=795).pack(anchor='w')
         bar = ui.row(host,2)
-        self.mode = ttk.Combobox(bar,values=['All entries','In bin','Review','Restored','Skipped'],width=13,state='readonly')
+        self.mode = ttk.Combobox(bar,values=['All entries','In bin','Review','Restored','Skipped','Purged'],width=13,state='readonly')
         self.mode.current(0)
         self.mode.pack(side='left')
         self.mode.bind('<<ComboboxSelected>>',lambda _:self.filter())
@@ -235,7 +235,8 @@ class Dashboard:
         self.batch = app.action(footer,'Undo batch…',lambda:self.restore(True))
         if not any(i.eligible for i in report.items):
             self.batch.configure(state='disabled')
-        ui.label(footer,'Restore verifies contents and skips occupied paths.',12).pack(side='left',padx=6)
+        self.purge = app.action(footer,'Preview purge…',self.preview_purge,side='right')
+        ui.label(footer,'Ctrl or Shift to select files for purge.',12).pack(side='left',padx=6)
         box = ttk.Frame(host)
         box.pack(side='bottom',fill='x',pady=4)
         self.details = tk.Text(box,height=4,wrap='word',state='disabled',relief='flat',bg=ui.PANEL,fg=ui.TEXT,
@@ -247,7 +248,7 @@ class Dashboard:
         area = ttk.Frame(host)
         area.pack(fill='both',expand=True,pady=4)
         columns = ('Status','File','Original folder','Current protection','Size')
-        self.tree = ttk.Treeview(area,columns=columns,show='headings',selectmode='browse',height=5)
+        self.tree = ttk.Treeview(area,columns=columns,show='headings',selectmode='extended',height=5)
         for name,width in zip(columns,(103,180,200,152,94)):
             anchor = 'e' if name=='Size' else 'w'
             self.tree.heading(name,text=name,anchor=anchor)
@@ -283,7 +284,8 @@ class Dashboard:
 
     def select(self,*_):
         keys = self.tree.selection()
-        self.current = i = self.visible.get(keys[0]) if keys else None
+        self.current = i = self.visible.get(keys[0]) if len(keys)==1 else None
+        self.purge.configure(state='normal' if keys else 'disabled')
         self.single.configure(state='normal' if i and i.status in ('In bin','Interrupted') else 'disabled')
         self.details.configure(state='normal')
         self.details.delete('1.0','end')
@@ -292,8 +294,18 @@ class Dashboard:
                      else f'Kept copy   {i.reason}',i.detail]
             self.details.insert('end','\n'.join(lines))
         else:
-            self.details.insert('end','No matching entries.')
+            self.details.insert('end',f'{len(keys)} selected on this page.' if keys else 'No matching entries.')
         self.details.configure(state='disabled')
+
+    def preview_purge(self):
+        import quarantine
+        if self.app.busy or self.app.operations.blocked():
+            return
+        selected = tuple(self.visible[k] for k in self.tree.selection())
+        if not selected: return
+        directory = self.app.fs.logdir()
+        self.app.work(lambda:quarantine.preview(directory,self.report.batch,selected,self.app.fs,self.app.progress),
+                      'purge-preview',name='Verify purge selection')
 
     def restore(self,whole):
         from tkinter import messagebox

@@ -520,7 +520,7 @@ class Workspace:
             due=sum(1 for r in history if r['ready'] and '-duplicates-review-' in r['batch'] and
                     r['batch'].split('-duplicates-review-')[-1][:10]<=date.today().isoformat())
             if due:
-                label(host,f'{due} duplicate cleanup batches due for review. Bin contents are retained until restored.',13,TEXT).pack(anchor='w')
+                label(host,f'{due} duplicate cleanup batches due for review. Open Cleanup to restore or review for purge.',13,TEXT).pack(anchor='w')
         f=row(host,9)
         label(f,'Operation history',16,TEXT,bold=True).pack(side='left')
         self.action(f,'View receipt',lambda:self.receipt_action(tree,False),side='right',margin=0)
