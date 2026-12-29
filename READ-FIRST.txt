@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.14 QT DESKTOP
+04.15 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -13,6 +13,10 @@ Checked files outside the session are still included in approval.
 Media browser shows photos and silent video frames from the filtered preview.
 Approve optional preview tools on first use. Use the arrow keys or filmstrip
 to browse and drag the video slider to inspect a frame. RAW may show metadata only.
+Press C to pin a frame and compare. Rate the right preview with 1–5 or clear stars with 0.
+P picks, X rejects and U unflags. Marks persist locally. Checked rejects still transfer.
+Review ratings filters the current shoot. Review quarantine requires a separate
+Move to bin confirmation. Restore from Cleanup. Refresh your plan after a move.
 Ctrl+F searches the entire preview. Use the arrows to browse 200 rows per page.
 Check visible and Clear visible apply only to the current page.
 Review checked files shows all actions across pages and filters before you approve them.
@@ -43,7 +47,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.14 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.15 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

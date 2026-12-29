@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.14 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.15 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.14 · Qt desktop
+## 04.00–04.15 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -29,6 +29,7 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.12 · Persistent Smart Inbox | Keep pending imports across restarts, group them by source or event, and review one filtered batch across pages. |
 | 04.13 · Intelligent import recognition | Open **Import sessions** from a preview to inspect devices and shooting times, copy an event name or filter to a session. |
 | 04.14 · Visual media browser | Choose **Media browser** from a preview. Browse filtered photos and video frames in capture order without changing any checks. |
+| 04.15 · Visual culling and ratings | Pin a reference, rate shots and review rejected files before deciding whether to quarantine them. |
 
 ### Inspecting a shoot before filing
 
@@ -37,6 +38,22 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 3. Click a thumbnail or use the left and right arrow keys. The white border marks the selected file. Each strip contains up to seven items. Recorded local capture times determine order, without time zone or camera clock correction. Live Photo companions use the still's time for ordering. Uncertain dates appear last.
 4. Drag the slider on a clip with a known duration for a silent frame preview. The time shown reflects the decoded frame and can differ from the requested position. Check the camera, capture details, planned action and check status on the right. Hover over the filename for its source path and the action for the destination or review reason.
 5. Close the browser to return to the same preview. Viewing never changes checks, names or destinations. Review all checked paths before approval, including files hidden by filters.
+
+### Rating and comparing shots
+
+For a shoot like LA COMIC CON, filter to that session before opening **Media browser**. Pick a reference shot and press **C** once its preview appears. The left frame stays pinned while the arrows change the right frame. The slider can pin a particular moment in a video if you scrub before comparing. Press **C** again to return to one preview.
+
+| Key | Applies to the active file on the right during comparison |
+| --- | --- |
+| 1–5 | Set stars |
+| 0 | Clear stars and keep the flag |
+| P / X / U | Pick, reject or remove the flag while keeping stars |
+
+**A checked reject can still transfer.** Ratings and flags leave your plan alone. Uncheck unwanted files before approval. Marks persist locally in `Reports/media-ratings.sqlite3` by volume, relative path and file signature. Renaming, moving or changing a file can leave its marks behind. No tags are written into originals or sidecars.
+
+**Review ratings** starts with rejects from the current browser filter. Switch to picks, unflagged or all media and optionally set a minimum star count. Select a row and choose **Show in browser** to inspect it.
+
+To set files aside, select rejects from one folder on one page and choose **Review quarantine**. Check every path before **Move to bin**. Cancel to keep all files in place. Library Sorter rechecks flags and source identities and blocks holds, known pairs, matching stems and protected project locations. Only eligible files under your local Desktop, Downloads, Documents, Pictures, Music or Videos can move. External references can still break. The bin frees no space. Restore through **Cleanup** and refresh the preview before continuing.
 
 **Preview limits.** A separate local process reads one request at a time and stops when the dialog closes. Thumbnails stay in memory. Common JPEG, HEIC, PNG, WebP, TIFF, MOV and MP4 files are supported where codecs permit. Camera RAW, unsupported codecs, damaged files, images above 64 megapixels and slow reads may show metadata only. The browser checks the saved volume and file signature before decoding. Refresh the plan if a file changes or a drive disconnects. Use an editor for full playback, color grading or critical focus checks.
 
@@ -108,7 +125,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.14
+### Reviewing a weekly plan in 04.15
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -135,7 +152,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.14
+### Finding tools in 04.15
 
 | Workspace | How to use it |
 |---|---|
