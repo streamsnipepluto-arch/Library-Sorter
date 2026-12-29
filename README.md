@@ -2,11 +2,33 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.23 adds the Intelligent Storage Reclamation Center to the [Berserk Studios desktop](BRANDING.md).
+Version 04.04 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
-A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
+A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
+
+## 04.00–04.04 · Qt desktop
+
+**Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
+
+| Milestone | Where to start |
+|---|---|
+| 04.00 · Desktop | The monochrome sidebar keeps the studio mark visible. Ctrl+0 opens home, Ctrl+1 through Ctrl+9 open the workspaces. Classic tools switches back to the previous interface for specialist features such as folder exclusions, destination mappings, advanced rule conditions, dependency graphs, time travel and multi-selection purge. |
+| 04.01 · Storage | Choose **Scan all drives** for a metadata snapshot. Select a volume and drag to orbit, scroll to zoom, click a folder to descend, or click the center to go up. Each page shows up to 60 items. Sphere radius uses square-root scaling relative to the largest item on the page. Offline records stay searchable. |
+| 04.02 · Command center | Check live capacity, staged sources, interrupted jobs and receipts. Open a drive from the map, or go to Reclaim for saved duplicate estimates. Capacity and indexed logical size measure different things. |
+| 04.03 · Weekly | Set sources, pipelines and Copy or Move in Organize. **Build weekly plan** checks saved sources in one click. Review checked paths and approve separately. Events use named folders and capture days. Phone exports use months. Live Photo pairs must stay together. Recovery uses the same verified journal as Classic. |
+| 04.04 · Installation | Use Git as below or the Windows installer. Automatic updates start off. Enable them from the command center to fetch and run new code from GitHub main on the next normal startup. |
+
+The storage renderer requests OpenGL and uses a painter fallback when a context is unavailable. To force compatibility mode in PowerShell, set `$env:LIBRARY_SORTER_SOFTWARE="1"` before launching. The OpenGL workflow uses a virtual display with Mesa software rendering. Test performance and graphics drivers on your hardware.
+
+### Windows installer and update policy
+
+Install Git for Windows and Python first. The **Library-Sorter-Windows** artifact in a successful GitHub Actions desktop build contains an unsigned per-user Inno Setup installer. It installs a Git checkout under `%LOCALAPPDATA%\Programs\Library-Sorter` and adds Start menu shortcuts. It leaves an existing checkout intact. Update an older checkout with Git first. Uninstall removes shortcuts and setup metadata, preserving the checkout, settings, receipts and recovery files. The installer includes repository history and is intended for repository users only. Do not redistribute this build publicly.
+
+Updates require the expected GitHub HTTPS origin, a clean main branch, an available Git credential and fast-forward ancestry. The launcher never resets local changes. If a fetch fails, check connectivity and Git sign-in or use the manual update instructions below. Close other copies and tests before launching. Classic.cmd bypasses automatic updates. Keep updates off if you want to inspect changes yourself.
+
+Run **Test.cmd** for engine and Classic checks, **Purge-Audit.cmd** for focused disposable tests, and `.venv\studio-6.10.3\Scripts\python.exe -B -m unittest test_qt_studio` for Qt checks. Older instructions below refer to Classic controls.
 
 ## One Windows installation
 
@@ -20,7 +42,7 @@ if ($LASTEXITCODE -eq 0) { explorer.exe "$app" }
 
 If GitHub asks, sign in with the account that can access this repository. A Git clone contains a hidden `.git` folder. A downloaded ZIP cannot update itself.
 
-- Use **Start.cmd** for normal offline launches. Pin the installation folder to Quick access.
+- Use **Start.cmd** for normal launches. Pin the installation folder to Quick access.
 - For updates, close the app and tests. Use the PowerShell commands below from a clean main branch. Run **Test.cmd** to audit the new version.
 - If an older updater or Git pull reports multiple branches, close the app and use the recovery commands below from the clean main checkout. They select one remote branch explicitly, even when FETCH_HEAD has multiple entries.
 - Use your usual Windows account. Settings, receipts and the index stay in `%LOCALAPPDATA%\LibrarySorter\Reports`. Keep that directory and the recovery bins. Once you confirm the new installation sees your history, check older ZIP folders for personal files or edits before removing them.

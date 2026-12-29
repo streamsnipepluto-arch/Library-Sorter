@@ -5,7 +5,7 @@ import os
 
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal
 from PySide6.QtGui import (QColor, QMatrix4x4, QOpenGLContext, QPainter, QPen,
-                           QRadialGradient, QSurfaceFormat, QVector3D)
+                           QRadialGradient, QSurfaceFormat)
 from PySide6.QtWidgets import QWidget
 from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLShader, QOpenGLShaderProgram
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
@@ -80,6 +80,14 @@ class Orbit:
         w,h = self.width(),self.height()
         scale = min(w,h)*.48*self.zoom/max(1.,.61+.24*((len(self.points)-1)//10))
         center = QPointF(w/2,h/2)
+        # Fixed field and range marks make rotation legible on sparse drives.
+        p.setPen(QPen(QColor('#363638'),1))
+        for k in range(160):
+            p.drawPoint(QPointF((k*83.73%101)/101*w,(k*41.6%79)/79*h))
+        for k in range(96):
+            a = k*2*pi/96
+            d = QPointF(cos(a),sin(a))
+            p.drawLine(center+d*(scale*.89),center+d*(scale*.89+(6 if k%8==0 else 2)))
         p.setPen(QPen(QColor('#343436'),1))
         for ring in range(max(2,(len(self.points)+9)//10)):
             a = scale*(.45+.24*ring)

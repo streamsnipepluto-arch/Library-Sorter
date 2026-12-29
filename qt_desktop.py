@@ -25,7 +25,7 @@ import universal_index as index
 import universal_duplicates as matches
 import berserk_brand as brand
 import transfer_plan, transfer_recovery, reclamation, cleanup_activity, purge_audit
-import duplicate_cleanup, qt_space, launcher
+import duplicate_cleanup, quarantine, qt_space, launcher
 from duplicates import size_text, Cancelled
 
 STYLE = """
@@ -254,7 +254,8 @@ class Studio(QMainWindow):
             if not isinstance(w.error,Cancelled): self.warn(str(w.error))
             return
         self.status.setText('Complete')
-        self.safe(lambda:self.complete(w.result))
+        done,self.complete = self.complete,None
+        self.safe(lambda:done(w.result))
 
     def closeEvent(self,event):
         if self.worker:
@@ -302,10 +303,12 @@ class Studio(QMainWindow):
         graph = qt_space.explorer()
         visual.addWidget(graph,1)
         data = []
+        drive_ids = []
         for uid,mount in drives.items():
             try: usage = shutil.disk_usage(mount)
             except OSError: continue
             data.append((str(mount),usage.used))
+            drive_ids.append(uid)
             line = row(visual)
             label(line,str(mount),'brand')
             gauge = QProgressBar()
@@ -315,7 +318,10 @@ class Studio(QMainWindow):
             line.addWidget(gauge,1)
             label(line,f'{size_text(usage.free)} free of {size_text(usage.total)}')
         graph.populate(data)
-        graph.chosen.connect(lambda _:self.safe(lambda:self.page(2)))
+        def explore(i):
+            self.requested_drive = drive_ids[i] if i>=0 else None
+            self.page(2)
+        graph.chosen.connect(lambda i:self.safe(lambda:explore(i)))
         side = panel(middle,2)
         label(side,'WEEKLY ROUTINE','eyebrow')
         label(side,'Organize my files','metric')
@@ -465,6 +471,12 @@ class Studio(QMainWindow):
         online = volumes.online()
         for d in drives:
             choice.addItem(str(online.get(d['uid'],d['mount']))+('  ·  Online' if d['uid'] in online else '  ·  Offline'))
+        requested = getattr(self,'requested_drive',None)
+        self.requested_drive = None
+        if requested:
+            found = next((i for i,d in enumerate(drives) if d['uid']==requested),-1)
+            choice.setCurrentIndex(found)
+            if found<0: self.status.setText('This drive needs a saved index. Choose Scan all drives.')
         path = Path('.')
         offset = 0
         entries = []
@@ -741,7 +753,47 @@ class Studio(QMainWindow):
         batches.activated.connect(lambda _:load(batches.currentText()))
         self.button(bar,'Inspect',inspect)
         self.button(bar,'Restore selected',restore,'primary')
-        label(self.body,'Permanent purge remains in Classic tools → Cleanup and requires typed confirmation.')
+        def preview_purge():
+            report = self.bin_report
+            if not report: return
+            item = selected(view,report.items)
+            self.job('Verifying keeper and bin contents',
+                     lambda p,c:quarantine.preview(self.directory,report.batch,[item],fs,p),review_purge)
+        def review_purge(plan):
+            if not plan.ready:
+                return self.report('Purge blocked','\n'.join(f'{path}  /  {why}' for path,why in plan.blocked))
+            candidate = plan.ready[0]
+            audit = purge_audit.latest(self.directory)
+            warning = '' if audit.status=='Passed' else 'Keep the file until the purge check passes.\n'
+            box = QDialog(self)
+            box.setWindowTitle('Permanent purge')
+            box.resize(680,420)
+            layout = QVBoxLayout(box)
+            label(layout,'Bypasses the Recycle Bin. Cannot be undone.','metric')
+            label(layout,audit.message+'\n'+warning)
+            text = QPlainTextEdit()
+            text.setReadOnly(True)
+            text.setPlainText(f'Original   {candidate.source}\nBin   {candidate.target}\nKEEP   {candidate.keeper}\nLogical size   {size_text(candidate.signature[2])}')
+            layout.addWidget(text)
+            field = QLineEdit()
+            field.setPlaceholderText('Type '+plan.phrase+' to confirm')
+            layout.addWidget(field)
+            buttons = row(layout)
+            cancel = self.button(buttons,'Cancel',box.reject)
+            cancel.setDefault(True)
+            delete = self.button(buttons,'Permanently delete',box.accept)
+            delete.setAutoDefault(False)
+            delete.setEnabled(False)
+            field.textChanged.connect(lambda value:delete.setEnabled(value==plan.phrase))
+            if box.exec()!=QDialog.Accepted or field.text()!=plan.phrase: return
+            phrase = field.text()
+            def finished(message):
+                self.report('Purge result',message)
+                load(plan.batch)
+            self.job('Rechecking selected duplicate',lambda p,c:quarantine.execute(self.directory,plan,phrase,fs,p),finished)
+        footer = row(self.body)
+        label(footer,'Purge only one verified duplicate after its review date. No automatic deletion.')
+        self.button(footer,'Preview purge…',preview_purge)
         if receipts.history(self.directory): load(getattr(self,'pending_batch',None))
         self.pending_batch = None
 

@@ -1,6 +1,15 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
+04.04 QT DESKTOP
+Existing installation? Update in place using the commands below.
+Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
+Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
+Command center > Build weekly plan prepares a preview. Approval is separate.
+Storage > Scan all drives builds the 3D index. Drag to orbit and scroll to zoom.
+Automatic GitHub updates are optional. Enable them on the command center.
+Use one interface at a time. Earlier feature instructions cover Classic tools.
+
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
 
@@ -19,9 +28,9 @@ Keep %LOCALAPPDATA%\LibrarySorter\Reports for your history and index.
 
 ZIP users can still extract the entire ZIP and run offline without Git.
 Double-click Start.cmd as your normal Windows user. Requires Python 3.10+
-with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
+with Tkinter (Tcl/Tk). Qt uses pip. No admin access is required. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
-and Tcl/Tk selected. This program runs locally and sends no data.
+and Tcl/Tk selected. Scans stay local. Setup and updates use the network.
 
 03.23 INTELLIGENT STORAGE RECLAMATION CENTER
 Open Reclaim (Ctrl+9) and choose Analyze saved scans. Review groups by risk

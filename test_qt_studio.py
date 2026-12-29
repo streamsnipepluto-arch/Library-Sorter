@@ -105,6 +105,24 @@ class StudioTests(unittest.TestCase):
         self.assertTrue(pdf.exists())
         self.assertFalse(batch[0].dst.exists())
 
+    def test_purge_requires_explicit_confirmation(self):
+        from types import SimpleNamespace
+        self.w.page(8)
+        self.wait()
+        report = SimpleNamespace(batch='test',items=[object()])
+        self.w.bin_report = report
+        view = self.w.content.findChild(q.QTableWidget)
+        q.fill(view,[('item','In bin','3 B','')])
+        view.selectRow(0)
+        candidate = q.quarantine.Candidate(1,self.root/'original',self.root/'bin',self.root/'keep',(0,1,3,0),(),'test')
+        plan = q.quarantine.Preview('test',(candidate,),())
+        btn = next(b for b in self.w.content.findChildren(q.QPushButton) if b.text().startswith('Preview purge'))
+        with patch.object(q.quarantine,'preview',return_value=plan), patch.object(q.quarantine,'execute') as execute, patch.object(q.QDialog,'exec',return_value=q.QDialog.Rejected) as dialog:
+            btn.click()
+            self.wait()
+            dialog.assert_called_once()
+            execute.assert_not_called()
+
     def test_updates_need_consent(self):
         with patch.object(self.w,'confirm',return_value=False): self.w.toggle_updates()
         self.assertFalse(launcher.marker().exists())
