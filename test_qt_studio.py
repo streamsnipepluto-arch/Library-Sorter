@@ -969,6 +969,21 @@ class StudioTests(unittest.TestCase):
             self.assertFalse(box.clock.isActive())
             self.assertEqual(box.listen.currentIndex(),0)
             self.assertEqual(box.marks.count(),2)
+            from xml.etree import ElementTree as ET
+            from PySide6.QtWidgets import QDialog,QComboBox
+            for choice,ext in enumerate(('.xml','.fcpxml')):
+                output = self.root/('Workshop'+ext)
+                def accept(dialog):
+                    dialog.findChildren(QComboBox)[0].setCurrentIndex(choice)
+                    return QDialog.Accepted
+                with patch.object(QDialog,'exec',accept),patch('qt_nle_export.QFileDialog.getSaveFileName',
+                        return_value=(str(output),'')):
+                    box.export_btn.click()
+                self.assertFalse(self.errors)
+                xml = ET.parse(output).getroot()
+                self.assertEqual(len(xml.findall('.//marker')),1)
+                self.assertIn('Pocket 3',output.read_text(encoding='utf8'))
+                self.assertNotIn('Quiet.wav',output.read_text(encoding='utf8'))
             box.jump(1)
             wait()
             self.assertEqual(box.pos,100)

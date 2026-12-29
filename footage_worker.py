@@ -44,6 +44,17 @@ class Reader:
         self.following = None
         self.eof = False
 
+    def description(self):
+        audio = self.container.streams.audio
+        info = dict(channels=len(audio[0].layout.channels) if audio else 0,
+                    hz=audio[0].rate if audio else 0,streams=len(audio))
+        if not self.mic:
+            t = self.track
+            rate = t.guessed_rate or t.average_rate or t.base_rate
+            info.update(width=t.width,height=t.height,rate=str(rate) if rate else '',
+                        rotation=self.frame.rotation)
+        return info
+
     def verify(self):
         st = os.fstat(self.stream.fileno())
         if ((st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)!=self.sig or st.st_nlink!=1 or
@@ -100,7 +111,9 @@ def serve():
                             pictures.append(None)
                         elif r.mic: pictures.append(dict(at=ms/1000))
                         else: pictures.append(r.render(ms/1000,400))
-                    print(json.dumps(dict(pictures=pictures,durations=[round(r.duration*1000) for r in readers])),flush=True)
+                    result = dict(pictures=pictures,durations=[round(r.duration*1000) for r in readers])
+                    if 'items' in req: result['descriptions'] = [r.description() for r in readers]
+                    print(json.dumps(result),flush=True)
                     continue
                 limit = 640 if len(readers)>1 else 960
                 if req.get('tile'): limit = 180

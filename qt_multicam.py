@@ -128,6 +128,7 @@ class Production(QDialog):
         self.listen.activated.connect(self.monitor)
         playbar.addWidget(self.listen)
         button(playbar,'Copy group timing',self.copy)
+        self.export_btn = button(playbar,'Export timeline…',self.export_timeline)
         self.lanes = Lanes(self)
         layout.addWidget(self.lanes)
         edit = row(layout)
@@ -152,7 +153,7 @@ class Production(QDialog):
         self.launch('decoder','footage_worker',dict(items=items,positions=[None]*len(items)))
 
     def enable(self,ready):
-        for w in (self.save_btn,self.rename_btn,self.marks,self.auto,self.reset,self.play,self.track,self.group,self.listen,self.lanes):
+        for w in (self.export_btn,self.save_btn,self.rename_btn,self.marks,self.auto,self.reset,self.play,self.track,self.group,self.listen,self.lanes):
             w.setEnabled(ready)
         self.adjust.setEnabled(ready and self.track.currentIndex()>0)
         self.shift.setEnabled(self.adjust.isEnabled())
@@ -220,6 +221,7 @@ class Production(QDialog):
                 self.timers[key].stop()
                 if not self.durations:
                     self.durations = data['durations']
+                    self.descriptions = data['descriptions']
                     if min(self.durations)<=0: return self.failed(key,p,'A track has no duration. Reopen without it.')
                     if self.snapshot and self.durations!=self.snapshot['durations']:
                         return self.failed(key,p,'Recording duration changed. Recheck the originals.')
@@ -396,6 +398,10 @@ class Production(QDialog):
         self.kill('matcher')
         self.auto.setText('Group by audio')
         self.enable(True)
+
+    def export_timeline(self):
+        import qt_nle_export
+        qt_nle_export.show(self)
 
     def copy(self):
         if not self.rows or not self.decoder: return
