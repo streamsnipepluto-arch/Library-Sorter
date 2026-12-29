@@ -257,6 +257,47 @@ class StudioTests(unittest.TestCase):
         self.assertTrue(file.exists())
         self.assertFalse((self.root/'Library').exists())
 
+    def test_real_duplicate_review_bin_and_restore(self):
+        import test_duplicate_cleanup
+        fixture = test_duplicate_cleanup.DuplicateCleanup()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        self.w.directory = fixture.logs
+        plan = fixture.scan()
+        self.w.page(3)
+        self.assertEqual(len(plan.groups),1)
+        def select(box):
+            box.findChild(q.QTableWidget).selectRow(0)
+            return q.QDialog.Accepted
+        with patch.object(q.QDialog,'exec',select),patch.object(self.w,'review_text',return_value=True) as review:
+            self.w.duplicate_plan(plan)
+            self.wait()
+        self.assertIn('KEEP   '+str(fixture.keep),review.call_args.args[1])
+        self.assertIn('BIN   '+str(fixture.other),review.call_args.args[1])
+        self.assertTrue(fixture.keep.exists())
+        self.assertFalse(fixture.other.exists())
+        self.assertEqual(len(self.w.bin_report.held),1)
+        with patch.object(self.w,'confirm',return_value=True):
+            self.button('Restore batch').click()
+            self.wait()
+        self.assertEqual(fixture.other.read_bytes(),fixture.keep.read_bytes())
+
+    def test_archive_match_opens_copy_only(self):
+        uid,_ = q.volumes.key(self.root)
+        folder = q.duplicate_cleanup.Folder(1,((uid,self.root),),5,'Backup')
+        def click(box):
+            if box.windowTitle()=='Folder matches':
+                box.findChild(q.QTableWidget).selectRow(0)
+                self.button('Plan archive copy',box).click()
+            else: self.button('Folder matches',box).click()
+            return q.QDialog.Rejected
+        with patch.object(q.QDialog,'exec',click):
+            self.w.duplicate_plan(q.duplicate_cleanup.Plan((),(folder,),0,0))
+        self.assertFalse(self.errors)
+        self.assertEqual(self.w.title.text(),'Transfers')
+        action = self.w.content.findChild(q.QComboBox)
+        self.assertEqual((action.currentText(),action.count()),('Copy',1))
+
     def test_updates_need_consent(self):
         with patch.object(self.w,'confirm',return_value=False): self.w.toggle_updates()
         self.assertFalse(launcher.marker().exists())

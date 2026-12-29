@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
     QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 import sorter as fs
-import drive_map, constellation, qt_space, universal_duplicates
+import drive_map, constellation, qt_space, universal_duplicates, transfer_plan
 import app_cleanup, archive_index, deep_storage, dependency_map, destinations, discovery
 import duplicate_cleanup, duplicates, filing_rules, manual_bin, pipelines, receipts
 import recommendations, review_export, selection, storage, time_machine, timeline, volumes
@@ -523,6 +523,23 @@ class Tools:
         drive = combo(bar,[f"{data.names.get(k) or data.drives[k]}   {k[-8:]}   "+('Online' if k in data.mounts else 'Offline') for k in ids])
         mode = combo(bar,['Time Machine','Recommendations','Types','Largest files','Folders','Archive candidates'])
         age = combo(bar,['12 months','6 months','24 months'])
+        period = combo(bar,['90 days','30 days','365 days'])
+        suggestions = []
+        def open_suggestion():
+            item = selected(view,suggestions)
+            if item.kind=='Duplicates':
+                box.reject()
+                self.page(3)
+                return
+            if not item.target: raise ValueError('No connected destination with sufficient recorded space.')
+            self.transfer_source = transfer_plan.endpoint(item.path,fs,ids[drive.currentIndex()])
+            self.archive_copy_only = item.kind=='Project'
+            box.reject()
+            self.page(5)
+            self.status.setText('Suggested destination drive   '+str(data.mounts[item.target]))
+        review = self.button(layout,'Review selected recommendation',open_suggestion)
+        def readings(uid):
+            return storage.period(data.history.get(uid,[]),int(period.currentText().split()[0]))
         self.button(bar,'Map',lambda:self.source_map(data,ids[drive.currentIndex()]))
         self.button(bar,'Scan notes',lambda:self.report('Scan notes','\n'.join(map(str,data.notes)) or 'No notes'))
         note = label(layout,'')
@@ -537,7 +554,7 @@ class Tools:
         scene.setSceneRect(0,0,640,105)
         def scrub(i):
             uid = ids[drive.currentIndex()]
-            series = data.history.get(uid,[])
+            series = readings(uid)
             scene.clear()
             fill(view,[])
             if not series:
@@ -557,10 +574,12 @@ class Tools:
             uid = ids[drive.currentIndex()]
             m = mode.currentIndex()
             detail.clear()
-            for item in (slider,chart): item.setVisible(m==0)
+            for item in (slider,chart,period): item.setVisible(m==0)
+            review.setVisible(m==1)
+            age.setVisible(m in (1,5))
             if not m:
                 slider.blockSignals(True)
-                slider.setRange(0,max(0,len(data.history.get(uid,[]))-1))
+                slider.setRange(0,max(0,len(readings(uid))-1))
                 slider.setValue(slider.maximum())
                 slider.blockSignals(False)
                 scrub(slider.value())
@@ -568,7 +587,9 @@ class Tools:
             months = int(age.currentText().split()[0])
             stats = storage.breakdown(data.rows,uid,data.measured,months)
             note.setText(f"{len(stats['files']):,} eligible files · {size_text(stats['total'])} · Selected sources only")
-            if m==1: values = [(r.path,size_text(r.size),r.kind+' · '+r.reason) for r in recommendations.suggest(data,uid,stats,months)]
+            if m==1:
+                suggestions[:] = recommendations.suggest(data,uid,stats,months)
+                values = [(r.path,size_text(r.size),r.kind+' · '+str(data.mounts.get(r.target,'Review only'))+' · '+r.reason) for r in suggestions]
             elif m==2: values = [(k,size_text(n),'') for k,n in stats['types']]
             elif m==4: values = [(p,size_text(n),f'{count} direct files') for p,n,count in stats['folders'][:200]]
             else: values = [(r.src,size_text(r.sig[2]),storage.category(r.src)) for r in stats['files' if m==3 else 'old'][:200]]
@@ -576,7 +597,7 @@ class Tools:
         view.horizontalHeader().setSectionResizeMode(2,QHeaderView.Stretch)
         view.itemClicked.connect(lambda item:detail.setText(item.text()))
         slider.valueChanged.connect(lambda i:self.safe(lambda:scrub(i)))
-        for widget in (drive,age,mode): widget.currentIndexChanged.connect(lambda _:self.safe(draw))
+        for widget in (drive,age,mode,period): widget.currentIndexChanged.connect(lambda _:self.safe(draw))
         draw()
         box.exec()
 
@@ -595,7 +616,7 @@ class Tools:
     def duplicate_plan(self,plan):
         groups = list(plan.groups)
         box,layout = self.dialog('Review duplicate cleanup')
-        label(layout,f'{len(groups)} eligible groups · {plan.skipped} skipped · {plan.shared_images} shared images · {plan.dependencies} dependencies. Select groups with Ctrl or Shift. Folder matches are informational.')
+        label(layout,f'{len(groups)} eligible groups · {plan.skipped} skipped · {plan.shared_images} shared images · {plan.dependencies} dependencies. Select groups with Ctrl or Shift. Folder matches can be copied for archival.')
         view = table(layout,['Keeper','Copies','Extra'])
         view.setSelectionMode(QAbstractItemView.ExtendedSelection)
         fill(view,[(g.copies[0].path,len(g.copies),size_text(g.size*(len(g.copies)-1))) for g in groups])
@@ -611,7 +632,23 @@ class Tools:
                 view.item(view.currentRow(),0).setText(name)
                 view.item(view.currentRow(),0).setToolTip(name)
         self.button(bar,'Choose keeper',keeper)
-        self.button(bar,'Folder matches',lambda:self.report('Overlapping folders','\n'.join(f'{f.paths}   {f.guard}' for f in plan.folders)))
+        def folders():
+            dlg,body = self.dialog('Folder matches')
+            label(body,'Folder sizes overlap. Managed folders cannot be sent to the archive planner. Only a copy can be planned here.')
+            paths = [(uid,path,f) for f in plan.folders for uid,path in f.paths]
+            table_view = table(body,['Saved path','Group','Size','Protection'])
+            fill(table_view,[(path,f.number,size_text(f.size),f.guard) for uid,path,f in paths])
+            def archive():
+                uid,path,group = selected(table_view,paths)
+                if 'Managed' in (group.guard or ''): raise ValueError('Managed folder. Use its owning application.')
+                self.transfer_source = transfer_plan.endpoint(path,fs,uid)
+                self.archive_copy_only = True
+                dlg.accept()
+                box.reject()
+                self.page(5)
+            self.button(body,'Plan archive copy',archive)
+            dlg.exec()
+        self.button(bar,'Folder matches',folders)
         self.button(bar,'Review selected',box.accept,'primary')
         if box.exec()!=QDialog.Accepted: return
         items = chosen(view,groups)

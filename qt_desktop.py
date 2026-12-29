@@ -45,7 +45,7 @@ QPushButton#nav:hover,QPushButton#nav:checked {background:#29292c;color:white;}
 QPushButton#primary {background:#f0f0f1;color:#101011;border:none;font-weight:600;}
 QPushButton#primary:hover {background:#ccc;}
 QPushButton:disabled,QPushButton#primary:disabled {color:#808085;background:#242426;}
-QTableWidget,QPlainTextEdit {background:#161618;border:1px solid #2b2b2e;border-radius:6px;selection-background-color:#404044;selection-color:white;}
+QTableWidget,QTreeWidget,QPlainTextEdit {background:#161618;border:1px solid #2b2b2e;border-radius:6px;selection-background-color:#404044;selection-color:white;}
 QHeaderView::section {background:#222224;color:#bdbdc1;text-align:left;border:none;padding:10px;}
 QProgressBar {border:none;background:#28282a;max-height:5px;}
 QProgressBar::chunk {background:#eee;}
@@ -157,7 +157,7 @@ class Studio(Tools,QMainWindow):
         self.button(foot,'Operations',self.operations)
         self.pause = self.button(foot,'Pause',self.toggle_pause)
         self.pause.hide()
-        self.cancel = self.button(foot,'Stop scan',lambda:self.worker.transfer.cancel() if self.worker.transfer else self.worker.stop.set())
+        self.cancel = self.button(foot,'Stop scan',self.request_stop)
         self.cancel.hide()
         self.content = None
         self.page(0)
@@ -188,6 +188,14 @@ class Studio(Tools,QMainWindow):
         if self.worker: lines.insert(0,self.task_name+'   '+self.status.text())
         self.report('Operations this session','\n'.join(lines) or 'No operations yet.')
 
+    def request_stop(self):
+        if not self.worker: return
+        self.pause.setEnabled(False)
+        self.cancel.setEnabled(False)
+        self.status.setText('Stopping at the next safe checkpoint…')
+        if self.worker.transfer: self.worker.transfer.cancel()
+        else: self.worker.stop.set()
+
     def toggle_pause(self):
         if not self.worker: return
         control = self.worker.transfer
@@ -210,6 +218,8 @@ class Studio(Tools,QMainWindow):
         self.task_name = name
         self.started = time.monotonic()
         self.cancel.setText("Stop transfer" if transfer else "Stop scan")
+        self.pause.setEnabled(True)
+        self.cancel.setEnabled(True)
         self.pause.setVisible(cancellable or transfer)
         self.pause.setText('Pause')
         self.cancel.setVisible(cancellable or transfer)
@@ -702,7 +712,10 @@ class Studio(Tools,QMainWindow):
             draw()
         self.button(bar,'Add folder',add)
         self.button(bar,'Remove',remove)
-        action = combo(bar,['Copy','Move'])
+        copy_only = getattr(self,'archive_copy_only',False)
+        self.archive_copy_only = False
+        action = combo(bar,['Copy'] if copy_only else ['Copy','Move'])
+        if copy_only: label(self.body,'Archive review · Copy only. Retain all existing paths.')
         def plan():
             if not sources: raise ValueError('Add a folder first.')
             name = QFileDialog.getExistingDirectory(self,'Choose destination parent')
