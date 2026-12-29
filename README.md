@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.27 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.28 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.27 · Qt desktop
+## 04.00–04.28 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -42,6 +42,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.25 · Face detection and eye focus | Compare portrait bursts, flag possible blinks and inspect corresponding eyes at 100%. |
 | 04.26 · Professional contact sheets | Rate a shoot, compare any two frames and copy an explicit shortlist for editing. |
 | 04.27 · Creative application integration | Check selected originals and nearby dependencies before dragging files to an editor or copying their paths. Save editor layouts for future shoots. |
+| 04.28 · Intelligent video analysis | Browse estimated scenes, compare motion and exposure, find related footage and copy scene timings. |
+
+### Reviewing footage before editing
+
+1. Connect the source drive. Open **Archives → Media catalog**, index a folder and filter to **Video**. Select one or more video tiles on the current page with Ctrl or Shift and choose **Analyze video**. No cached thumbnails are required. Approve the optional preview tools if prompted.
+2. Start with a few clips. A local worker reads each selected clip sequentially, so long or high-resolution footage can take time. **Pause** and **Stop scan** control the analysis. Unavailable files get their own messages. Reindex a changed original before retrying.
+3. Select a clip on the left. Related groups compare each member with the first clip. The folder, drive and event must match. The same camera label and capture times within ten minutes suggest a shared shoot. Similar representative frames can also link clips with incomplete metadata. Different known cameras or incompatible recorded times keep clips separate. These are suggestions only. Grouping changes no files, ratings or transfer selections.
+4. Click a scene to see its representative frame. **Scene start** and **Frame** show minutes, seconds and milliseconds from the first decoded video frame. Frame choice favors detail, moderate brightness and low movement. The initial selection favors the scene with the most samples. Use **Copy scene list** for tab-separated timing notes including the source path. The clipboard may retain paths.
+5. **Editor handoff** opens the existing review with DaVinci Resolve preselected for the whole clip. Verify cuts in the editor before trimming. No clips, timelines or audio tracks are created.
+
+| Reading | How to use it |
+| --- | --- |
+| Scene | A large change in color and layout between sampled frames. An isolated flash can be skipped. Fast edits, pans, fades and lighting changes may cause missed or extra cuts. |
+| Motion | Mean change in a small brightness grid after compensating for overall light changes. Low is below 4 and high is at least 14. Camera movement also counts. A single sample gives no motion estimate. |
+| Exposure | Mean rendered brightness on a 0–255 scale. Below 45 is dark and above 210 is bright. Near-black and near-white percentages use values up to 5 and from 250. These are review hints, especially for log and HDR recordings. |
+
+**Limits.** The analyzer uses the first video stream excluding cover art, samples up to four frames per second and ignores audio. It needs usable timestamps and a supported container and codec. Try MP4 or MOV first. Proprietary BRAW and R3D are outside this decoder. Frames above 40 megapixels are refused. The review lists up to 120 scenes per clip and keeps up to 2 MiB of encoded preview data per clip. Later rows can have timings without pictures. Closing discards the analysis.
 
 ### Sending files to an editor
 
@@ -306,7 +323,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.27
+### Reviewing a weekly plan in 04.28
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -333,7 +350,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.27
+### Finding tools in 04.28
 
 | Workspace | How to use it |
 |---|---|
