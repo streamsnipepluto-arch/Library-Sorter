@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.26 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.27 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.26 · Qt desktop
+## 04.00–04.27 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -41,6 +41,25 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.24 · Intelligent photo culling | Review capture bursts, compare a suggested keeper with alternatives and jump to close calls. |
 | 04.25 · Face detection and eye focus | Compare portrait bursts, flag possible blinks and inspect corresponding eyes at 100%. |
 | 04.26 · Professional contact sheets | Rate a shoot, compare any two frames and copy an explicit shortlist for editing. |
+| 04.27 · Creative application integration | Check selected originals and nearby dependencies before dragging files to an editor or copying their paths. Save editor layouts for future shoots. |
+
+### Sending files to an editor
+
+1. In **Archives → Media catalog**, select media tiles and choose **Editor handoff**. On a **Contact sheet**, use Space to build a shortlist across pages first. For project files such as PSD or BLEND, use **Transfers → Editor handoff → Add files**. The Transfers entry opens an empty list, independent of the transfer queue.
+2. Choose an editor profile. **Remove from list** affects only this window. **Check files** verifies local volumes, file signatures, allowed extensions and Reject flags. Read the related-file list and acknowledge any warnings before continuing.
+3. Open your editor. Hold **Drag to editor** and drop onto a compatible target in that application. Library Sorter offers a copy-only file drop. **Copy paths** puts file URLs and newline-separated absolute paths on the clipboard for compatible tools. Clipboard history may retain those paths. Either action repeats the checks. If a drive or file changes, review the selection again.
+4. Confirm the exact files, destination and import settings in the receiving application. A drop acknowledgement only means a target accepted the drop. Profiles provide workflow guidance and extension filters. They do not launch applications, constrain where you drop, guarantee codec support or control what an editor imports, copies or changes.
+
+| Profile | Example input | What to check | Reusable layout |
+| --- | --- | --- | --- |
+| Lightroom Classic | CR3, DNG, JPEG | Review the import source and choose Add where available to keep files in place. | Originals, catalog, selects, web and print delivery |
+| Photoshop | PSD, PSB, TIFF, PNG | Check linked layers and save edits under a new name. | Source, linked assets, working PSD, proofs and delivery |
+| DaVinci Resolve | MOV, MP4, BRAW, WAV | Drop clips into the Media Pool. Check audio, proxies and sequence grouping. | Media, proxies, project exports, graphics and renders |
+| Blender | BLEND, OBJ, glTF, EXR | Use trusted scenes, keep script auto-execution disabled and check textures. | Plates, scenes, textures, models, cache and renders |
+
+**Save layout** registers a named folder template for **Organize shoot** and **Camera import**. It creates no folders or native project files. Existing names are protected. Choose the template in the shoot planner to edit, remove or preview it. Templates do not relocate existing projects.
+
+**Dependency limits.** The review checks common same-stem companions such as XMP, JPEG and RAW files. For OBJ, glTF and readable Blender scenes it also checks directly detected relative references inside the source folder. Missing or unsafe local targets block the handoff. External references are reported without opening them. Large, compressed or proprietary projects, nested dependencies, dynamic paths and sidecars with different names can escape detection. Use **Transfers → Dependency map** for a broader project review. Only selected files are offered to the editor. Keep related files in place and use **Copy project** separately when relocating an entire project.
 
 ### Reviewing a shoot on a contact sheet
 
@@ -287,7 +306,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.26
+### Reviewing a weekly plan in 04.27
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -314,7 +333,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.26
+### Finding tools in 04.27
 
 | Workspace | How to use it |
 |---|---|
