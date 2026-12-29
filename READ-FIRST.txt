@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.10 QT DESKTOP
+04.11 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -20,6 +20,10 @@ is checked. Discard scan keeps your files and completed results.
 Scan schedule in the sidebar enables daily or weekly inventories and optional
 file duplicate checks. Leave Qt open on Command center, Storage or Duplicates.
 One missed run catches up when available. Scheduling starts off and never moves files.
+Live changes > Start monitoring watches your Organize sources after a baseline.
+New or changed files need matching checks at least 10 seconds apart. Confirm
+copies have finished, then choose Review changes. Nothing is filed automatically.
+The list resets at restart. Use Build weekly plan to catch missed imports.
 System tray > Hide in tray keeps schedules running on those pages.
 Close to tray and Start in tray at Windows sign-in are optional and start off.
 Right-click the skull to pause or resume scans. Start.cmd restores an open session.
@@ -31,7 +35,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.10 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.11 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

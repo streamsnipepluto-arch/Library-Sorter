@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.10 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.11 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.10 · Qt desktop
+## 04.00–04.11 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -25,6 +25,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.08 · Persistent background operations | Start **Storage → Scan all drives** or **Duplicates → Compare indexed**. Browse the previous results while the scan runs. After a stop or restart, open **Command center → Resume scan**. |
 | 04.09 · Scan scheduling | Open **Scan schedule** in the sidebar to set a daily or weekly inventory. Optional file comparisons reuse matching fingerprints. |
 | 04.10 · Windows system tray | Choose **System tray → Hide in tray**. Right-click the studio skull in the Windows notification area for controls, or open **Start.cmd** again to restore the window. |
+| 04.11 · Live filesystem monitoring | Choose **Live changes → Start monitoring** for new and modified files in your weekly sources. Review changes before approving any copy or move. |
+
+### Watching downloads and camera imports
+
+1. Add local folders under **Organize**. Choose the pipeline and subfolder exclusions first. For example, configure a camera import folder as **Event inbox** before adding a named event folder.
+2. Open **Live changes** in the top bar and choose **Start monitoring**. Wait for the initial folder check to finish. Files already present form the baseline. The setting persists, and monitoring continues while the app is in the tray.
+3. Import new footage or download a file. The counter updates after two matching metadata observations at least ten seconds apart. A new write resets the wait. A long pause during a copy can still look stable, so confirm your camera or browser has finished.
+4. Open **Live changes → Review changes**. The list shows up to 200 entries. Review considers all entries and runs the weekly planner again to check eligibility, including your routing and project safeguards. It filters the preview to matching file signatures and omits incomplete Live Photo pairs. Check the destinations and Copy or Move actions before approving anything.
+5. **Dismiss changes** clears current notices without touching your files. **Stop monitoring** disables future checks. Restarting, changing source settings or reconnecting a drive establishes a new baseline. Use **Build weekly plan** to catch files added while monitoring was unavailable.
+
+**Scope and performance.** Monitoring is off by default. A Windows change signal triggers a metadata walk of the affected source, including selected subfolders. Quiet sources get a reconciliation pass every ten minutes. If native signals are unavailable, the fallback checks about every 30 seconds. Choose focused source folders to minimize disk use. This feature does not refresh the whole-drive index, hash duplicates or start transfers. The watch list lives in memory. A notice can disappear if the file changes again, becomes protected or goes offline.
+
+**Check with disposable files.** After the baseline, add a small document inside a nested folder. Change it before the settling period ends. Verify one notice appears for the latest version. Try an excluded folder, cancel the preview and confirm originals remain in place.
 
 ### Running in the Windows tray
 
@@ -63,7 +76,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.10
+### Reviewing a weekly plan in 04.11
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -90,7 +103,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.10
+### Finding tools in 04.11
 
 | Workspace | How to use it |
 |---|---|
