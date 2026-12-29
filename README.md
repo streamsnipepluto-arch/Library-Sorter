@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.22 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.23 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.22 · Qt desktop
+## 04.00–04.23 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -37,6 +37,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.20 · Visual similarity and smart stacking | Compare possible bursts, resized images and alternate exports using cached photo thumbnails. |
 | 04.21 · Automated quality assessment | Inspect edge detail, directional softness and exposure estimates in each stack. |
 | 04.22 · Full-resolution quality analysis | Inspect linked original pixels, local edge definition, RGB histograms and highlight clipping. |
+| 04.23 · RAW photography | Compare a RAW rendering with a companion JPEG or a fixed default rendering. Adjust exposure, white balance and highlight reconstruction in memory. |
+
+### Comparing RAW and JPEG in RAW studio
+
+1. Open **Archives → Media catalog → Index media folder**. Select a folder containing your camera files. Metadata indexing works without the RAW decoder.
+2. Select **one online RAW** and choose **RAW studio**. On first use, approve the optional installation from PyPI. Start.cmd uses the private app environment. RAW studio needs 64-bit Python 3.11–3.14, rawpy 0.28.0, NumPy and the media preview tools. You can decline and continue using the catalog.
+3. For a file such as `IMG_0042.CR3`, the right pane shows the adjacent `IMG_0042.JPG`. Matching ignores case and accepts JPG, JPEG or JPE. A shared name is a hint, so check the subject. Multiple candidates stop the comparison. Without a JPEG, the right pane holds the default RAW rendering.
+4. Try **−1 EV** on the left to look for detail in bright areas. Adjust from −2 to +3 EV. **Camera** uses the recorded white balance when available and falls back to **Daylight**. **Auto** estimates white balance from the scene. The readout compares camera and daylight RGB multipliers normalized to green. **Reconstruct highlights** estimates missing color and cannot guarantee accurate detail.
+5. Clear **Fit frame** for linked 100% crops and **Highlight clipping**. The graphs measure rendered 8-bit sRGB, so a channel at 255 does not prove sensor saturation. **Reset** restores the left rendering. Closing discards adjustments. No RAW, JPEG, XMP, rating or transfer selection is edited.
+
+After installation, index the folder again with offline thumbnails enabled to cache RAW previews. Use **Clear thumbnails** to remove cached previews across drives. The browser and catalog use smaller renders. Studio requires the originals and can use substantial memory. Files above 512 MiB or sensor frames above 64 MP are refused. Formats include CR3, CR2, DNG, NEF, NRW, ARW, RAF, RW2, ORF, PEF, SRW and RAW. Support depends on the [LibRaw camera and recording mode](https://www.libraw.org/supported-cameras). Test a representative photo before relying on a new camera workflow.
 
 ### Inspecting original photos at 100%
 
@@ -168,7 +179,7 @@ For a shoot like LA COMIC CON, filter to that session before opening **Media bro
 
 To set files aside, select rejects from one folder on one page and choose **Review quarantine**. Check every path before **Move to bin**. Cancel to keep all files in place. Library Sorter rechecks flags and source identities and blocks holds, known pairs, matching stems and protected project locations. Only eligible files under your local Desktop, Downloads, Documents, Pictures, Music or Videos can move. External references can still break. The bin frees no space. Restore through **Cleanup** and refresh the preview before continuing.
 
-**Preview limits.** A separate local process reads one request at a time and stops when the dialog closes. Thumbnails stay in memory. Common JPEG, HEIC, PNG, WebP, TIFF, MOV and MP4 files are supported where codecs permit. Camera RAW, unsupported codecs, damaged files, images above 64 megapixels and slow reads may show metadata only. The browser checks the saved volume and file signature before decoding. Refresh the plan if a file changes or a drive disconnects. Use an editor for full playback, color grading or critical focus checks.
+**Preview limits.** A separate local process reads one request at a time and stops when the dialog closes. Thumbnails stay in memory. Common JPEG, HEIC, PNG, WebP, TIFF, MOV and MP4 files are supported where codecs permit. RAW without the optional decoder, unsupported codecs, damaged files, images above 64 megapixels and slow reads may show metadata only. The browser checks the saved volume and file signature before decoding. Refresh the plan if a file changes or a drive disconnects. Use an editor for full playback, color grading or critical focus checks.
 
 **Quick check.** Open a disposable folder with a JPEG, an HEIC and a short video. Scrub to the end, filter to one shoot and reopen. Confirm the checked count and original files are unchanged.
 
@@ -238,7 +249,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.22
+### Reviewing a weekly plan in 04.23
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -265,7 +276,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.22
+### Finding tools in 04.23
 
 | Workspace | How to use it |
 |---|---|
