@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.20 adds reviewed quarantine purge to the [Berserk Studios desktop](BRANDING.md).
+Version 03.21 adds a Windows purge safety audit to the [Berserk Studios desktop](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -35,6 +35,17 @@ if ($LASTEXITCODE -eq 0) {
     if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
 }
 ```
+
+## 03.21 · Windows purge safety audit
+
+Close Library Sorter and run **Purge-Audit.cmd** as your normal Windows user. The equivalent command is `python -I -B audit.py --windows-purge`. It needs no duplicate scan or real cleanup history. The focused run prints its result and writes an audit report in `%LOCALAPPDATA%\LibrarySorter\Reports`. **Test.cmd** also includes these checks on Windows.
+
+The tests create a temporary profile, private journal, synthetic PDFs and separate quarantine. They advance the review date inside the test process only. One test permanently deletes a disposable duplicate using the production Windows API. It verifies that the retained copy and an unrelated bin file survive and that undo does not recreate the purged file. The audit does not approve real batches or inspect your live bin.
+
+- Six checks cover confirmation, hard links, redirected receipts, replacement, missing keeper records and same-timestamp changes.
+- Eight native checks cover permanent deletion, read-only and busy files, write and rename conflicts, extra streams before and during verification, expired handles and keeper protection.
+- Exit 0 means all selected checks passed. Exit 1 indicates failure. Exit 2 means incomplete, including attempts to run the focused audit outside Windows. If any check fails or skips, keep your quarantine intact and review the log. Redact local paths before sharing logs.
+- GitHub Actions runs the focused audit on Windows Server 2022 with Python 3.10 and 3.14, plus the full suite on 3.14. Those results cover disposable fixtures on the runner's filesystem. They cannot validate your specific volume, sync software, backups or project dependencies.
 
 ## 03.20 · Safe Quarantine Purge & Storage Reclamation
 

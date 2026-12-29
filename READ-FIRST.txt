@@ -23,6 +23,12 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
+03.21 WINDOWS PURGE AUDIT
+Close the app and run Purge-Audit.cmd as a normal user before your first purge.
+This tests permanent deletion only in a temporary profile with disposable files.
+Expect 14 passed, 0 failures, 0 errors and 0 skipped. If incomplete or failed,
+leave your quarantine intact. The report path appears in the console.
+
 03.20 SAFE QUARANTINE PURGE
 Cleanup > In bin > select rows on one page > Preview purge.
 Only duplicate batches with a recorded keeper qualify after their review date.
