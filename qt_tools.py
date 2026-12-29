@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
 
 import qt_media
 import shoot
+import production_templates as layouts
 import import_sessions
 import sorter as fs
 import drive_map, constellation, qt_space, universal_duplicates, transfer_plan
@@ -300,6 +301,81 @@ class Tools:
         elif answer==QDialog.Accepted:
             self.preview(selected(view,page))
 
+    def template_editor(self,current,save_as):
+        box,body = self.dialog('Berserk Studios   /   Production template')
+        label(body,'Save a new template' if save_as else 'Edit template','title')
+        title = field(body,'Template name',current.name+' copy' if save_as else current.name)
+        label(body,'Project name · Include {shoot} once')
+        project = field(body,'Project name',current.project)
+        label(body,'Media folders · Start with a fixed folder and include {day} and {type} once each')
+        media = field(body,'Media path',current.media)
+        label(body,'Additional folders · One per line, using / for nested folders')
+        extras = QPlainTextEdit()
+        extras.setPlainText('\n'.join(current.extras))
+        body.addWidget(extras,1)
+        example = label(body,'','guide')
+        buttons = row(body)
+        buttons.addStretch()
+        self.button(buttons,'Cancel',box.reject)
+        def value():
+            return layouts.Template(title.text(),project.text(),media.text(),
+                                    tuple(p for p in extras.toPlainText().splitlines() if p.strip()))
+        def save():
+            layouts.change(self.directory,None if save_as else current,value())
+            box.accept()
+        submit = self.button(buttons,'Save template',save,'primary')
+        def refresh():
+            item = value()
+            try:
+                layouts.validate(item)
+            except ValueError as exc:
+                example.setText(str(exc))
+                submit.setEnabled(False)
+                return
+            example.setText('Example · '+item.folder('LA COMIC CON')+'/'+item.route('2026-10-01','Video')+'/MVI_0001.MP4')
+            submit.setEnabled(True)
+        for widget in (title,project,media,extras): widget.textChanged.connect(refresh)
+        refresh()
+        if box.exec()==QDialog.Accepted: return value()
+
+    def template_picker(self,layout,name):
+        bar = row(layout)
+        label(bar,'Template')
+        picker = combo(bar,[])
+        bar.setStretchFactor(picker,1)
+        def reload(selected):
+            options = layouts.load(self.directory)
+            picker.blockSignals(True)
+            picker.clear()
+            for item in options: picker.addItem(item.name,item)
+            picker.setCurrentIndex(options.index(selected) if selected in options else 0)
+            picker.blockSignals(False)
+            refresh()
+        def edit(save_as):
+            saved = self.template_editor(picker.currentData(),save_as)
+            if saved: reload(saved)
+        def remove():
+            current = picker.currentData()
+            if self.confirm('Remove template?',f'Remove {current.name} from the list? Existing projects stay unchanged.'):
+                layouts.change(self.directory,current,None)
+                reload(layouts.DEFAULT)
+        self.button(bar,'Save as…',lambda:edit(True))
+        modify = self.button(bar,'Edit',lambda:edit(False))
+        delete = self.button(bar,'Remove',remove)
+        detail = QPlainTextEdit()
+        detail.setReadOnly(True)
+        detail.setFixedHeight(92)
+        layout.addWidget(detail)
+        def refresh():
+            item = picker.currentData()
+            for b in (modify,delete): b.setEnabled(item not in layouts.PRESETS)
+            detail.setPlainText('\n'.join([item.folder(name.text() or 'Shoot name')+'/',
+                '    '+item.media+'  ·  Original filenames',*['    '+p for p in item.extras]]))
+        picker.currentIndexChanged.connect(refresh)
+        name.textChanged.connect(refresh)
+        reload(layouts.DEFAULT)
+        return picker
+
     def organize_shoot(self,items,suggestion=''):
         rows = tuple(items)
         if not suggestion:
@@ -320,8 +396,8 @@ class Tools:
             folder = QFileDialog.getExistingDirectory(box,'Choose a parent folder for this shoot')
             if folder: parent.setText(folder)
         self.button(bar,'Choose folder…',choose)
-        label(layout,'01_Media groups files by capture day and type. Uncertain dates go into Undated. '
-                     '02_Edit and 03_Exports start empty. Existing shoots cannot be merged.')
+        picker = self.template_picker(layout,name)
+        label(layout,'Uncertain dates go into Undated. Existing shoots cannot be merged.')
         layout.addStretch()
         actions = row(layout)
         actions.addStretch()
@@ -334,7 +410,8 @@ class Tools:
         enable()
         if box.exec()!=QDialog.Accepted: return
         args = Path(parent.text()),name.text(),mode.currentText()
-        self.job('Planning shoot',lambda p,c:shoot.prepare(self.directory,rows,*args,c),
+        template = picker.currentData()
+        self.job('Planning shoot',lambda p,c:shoot.prepare(self.directory,rows,*args,c,template=template),
                  lambda plan:self.review_shoot(rows,plan),True)
 
     def review_shoot(self,rows,plan):

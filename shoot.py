@@ -13,12 +13,13 @@ import duplicates
 import media_ratings
 import pipelines
 import receipts
+import production_templates as layouts
 import sorter as fs
 import transfer_recovery
 import volumes
 
 MODES = ('Picks only','Picks or 5 stars','Picks or 4+ stars','Picks or 3+ stars','All non-rejected media')
-EXTRAS = ('02_Edit','03_Exports')
+EXTRAS = layouts.DEFAULT.extras
 
 
 @dataclass(frozen=True)
@@ -29,14 +30,16 @@ class Plan:
     files: tuple
     skipped: tuple
     size: int
+    template: layouts.Template
+    shoot_name: str
 
     def review(self):
         counts = Counter(reason for _,reason in self.skipped)
         summary = ' · '.join(f'{n} {reason}' for reason,n in counts.items())
-        lines = [str(self.target),self.mode,
+        lines = [str(self.target),self.template.name,self.mode,
                  f'{len(self.files):,} verified copies planned · {duplicates.size_text(self.size)}',
                  'Originals stay in place. No weekly moves or quarantine. Close editors before copying.',
-                 'Create empty 02_Edit and 03_Exports folders.',summary,'']
+                 *['Create folder · '+p for p in self.template.extras],summary,'']
         for item in self.files:
             lines.append(f'{item.src} → {item.dst.relative_to(self.target)}')
         if self.skipped:
@@ -55,11 +58,14 @@ def identity(parent):
     return volumes.key(parent)[0],fs.folder_id(parent)
 
 
-def prepare(directory,rows,parent,name,mode,cancel=None):
+def prepare(directory,rows,parent,name,mode,cancel=None,*,template=layouts.DEFAULT):
+    layouts.validate(template)
     if mode not in MODES or not valid_name(name):
         raise ValueError('Choose a valid shoot name without reserved names or path separators.')
     destinations.check_folder(parent,fs)
-    target = parent/name
+    folder = template.folder(name)
+    if not valid_name(folder): raise ValueError("Invalid project folder name.")
+    target = parent/folder
     if os.path.lexists(target): raise ValueError('Shoot folder already exists. Choose a new name.')
     dest_id = identity(parent)
     if not dest_id[1][1]: raise ValueError('Destination identity unavailable.')
@@ -94,7 +100,7 @@ def prepare(directory,rows,parent,name,mode,cancel=None):
         if r.src in checked[group]:
             raise ValueError('Phone companions changed. Scan again.')
         day = pipelines.shooting_day(r.media)
-        dst = target/'01_Media'/day/kind/r.src.name
+        dst = target/template.route(day,kind)/r.src.name
         key = str(dst).casefold()
         if key in used:
             raise ValueError(f'Overlapping filenames on the same day. Split these into separate shoots. {dst}')
@@ -104,13 +110,13 @@ def prepare(directory,rows,parent,name,mode,cancel=None):
     total = sum(f.sig[2] for f in files)
     if files and shutil.disk_usage(parent).free<total+1024**3:
         raise ValueError('Insufficient space. Keep at least 1 GiB free.')
-    return Plan(target,dest_id,mode,tuple(files),tuple(skipped),total)
+    return Plan(target,dest_id,mode,tuple(files),tuple(skipped),total,template,name)
 
 
 def execute(directory,rows,plan,progress):
     parent = plan.target.parent
     with transfer_recovery.exclusive(directory):
-        if not plan.files or prepare(directory,rows,parent,plan.target.name,plan.mode)!=plan:
+        if not plan.files or prepare(directory,rows,parent,plan.shoot_name,plan.mode,template=plan.template)!=plan:
             raise ValueError('Shoot selection or destination changed. Preview again.')
         with receipts.Receipt(directory,'SHOOT') as journal:
             folders = {}
@@ -124,12 +130,17 @@ def execute(directory,rows,plan,progress):
                 folders[path] = identity(path)
                 journal.finish(key,folders[path][1])
             create(plan.target)
-            for name in ('01_Media',*EXTRAS): create(plan.target/name)
+            def tree(relative):
+                path = plan.target
+                for part in relative.parts:
+                    path = path/part
+                    if path not in folders: create(path)
+                    else: check(path)
+            for extra in plan.template.extras: tree(Path(extra))
             sources = {r.src:r for r in rows}
             for i,item in enumerate(plan.files,1):
                 progress(f'Copying {i:,} of {len(plan.files):,} · {item.src.name}')
-                for path in (item.dst.parent.parent,item.dst.parent):
-                    if path not in folders: create(path)
+                tree(item.dst.parent.relative_to(plan.target))
                 check(item.dst.parent)
                 if volumes.key(item.src)[0]!=sources[item.src].volume:
                     raise ValueError('Source drive changed. Check Recovery.')

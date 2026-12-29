@@ -284,6 +284,29 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_template_controls(self):
+        import qt_tools
+        import production_templates as layouts
+        box,body = self.w.dialog('Templates')
+        name = qt_tools.field(body,'Name','Demo')
+        picker = self.w.template_picker(body,name)
+        picker.setCurrentText('VFX')
+        self.assertFalse(self.button('Remove',box).isEnabled())
+        def save():
+            editor = self.app.activeModalWidget()
+            self.button('Save template',editor).click()
+            if editor.isVisible(): editor.reject()
+        qt_tools.QTimer.singleShot(0,save)
+        self.button('Save as…',box).click()
+        self.assertEqual(picker.currentText(),'VFX copy')
+        self.assertTrue(self.button('Edit',box).isEnabled())
+        self.assertEqual(layouts.load(self.folder)[-1],picker.currentData())
+        with patch.object(self.w,'confirm',return_value=True):
+            self.button('Remove',box).click()
+        self.assertEqual(picker.currentData(),layouts.DEFAULT)
+        self.assertEqual(tuple(layouts.load(self.folder)),layouts.PRESETS)
+        box.close()
+
     def test_shoot_preview_requires_approval(self):
         import media_ratings
         import qt_tools
