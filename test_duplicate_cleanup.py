@@ -53,10 +53,67 @@ class DuplicateCleanup(unittest.TestCase):
         return self.prepare()
 
     def prepare(self):
-        return dc.prepare(self.logs,sorter,lambda _:None,threading.Event())
+        return dc.prepare(self.logs,sorter,lambda _:None,threading.Event(),minimum=0)
 
     def run_plan(self,plan):
-        return dc.execute(self.logs,plan.groups,sorter,lambda _:None)
+        return dc.execute(self.logs,plan.groups,sorter,lambda _:None,minimum=0)
+
+    def test_default_uses_total_extra_and_rechecks_at_execution(self):
+        small=self.scan()
+        plan=dc.prepare(self.logs,sorter,lambda _:None,threading.Event())
+        self.assertEqual((plan.minimum,plan.small,len(plan.groups)),(10<<20,1,0))
+        with self.assertRaisesRegex(ValueError,'minimum'):
+            dc.execute(self.logs,small.groups,sorter,lambda _:None)
+        data=b'x'*(5<<20)
+        for path in ('Downloads/first.zip','Documents/second.zip','Desktop/third.zip'):
+            self.make(path,data)
+        self.scan()
+        plan=dc.prepare(self.logs,sorter,lambda _:None,threading.Event())
+        self.assertEqual(len(plan.groups),1)
+        self.assertEqual(len(plan.groups[0].copies),3)
+
+    def test_managed_member_protects_entire_group_at_all_sizes(self):
+        self.make('Music/Image-Line/FL Studio/Presets/kit.wav')
+        plan=self.scan()
+        self.assertFalse(plan.groups)
+        self.assertEqual(plan.dependencies,1)
+        self.assertEqual(ud.groups(self.logs,'File')[0]['guard'],'Audio library')
+
+    def test_late_marker_in_ancestor_prevents_cleanup(self):
+        self.make('Documents/Client/media/a.pdf',b'web')
+        self.make('Downloads/b.pdf',b'web')
+        plan=self.scan()
+        self.assertEqual(len(plan.groups),2)
+        self.make('Documents/Client/pyproject.toml',b'project')
+        self.assertEqual(self.prepare().dependencies,1)
+        with self.assertRaises(ValueError): self.run_plan(plan)
+        self.assertFalse((self.home/manual_bin.BIN).exists())
+
+    def test_application_paths_and_loose_personal_files(self):
+        from dependency_guard import automatic_reason
+        for rel in ['Music/Samples/hit.wav','Documents/Saved Games/title/slot',
+                    'Documents/Example/kvstore/kv_gameMode','Downloads/config.ini',
+                    'Music/Envelope.env','Downloads/patch.flgsynth','Documents/Presets/test.moe',
+                    'Documents/site/assets/button.png','Videos/Client/design/header.png',
+                    'Downloads/repo/node_modules/app/draft.pdf','Downloads/library.dll',
+                    'Documents/Work/design.blend','Videos/Theme/template.liquid']:
+            self.assertTrue(automatic_reason(self.home/rel),rel)
+        for rel in ['Downloads/installer.msi','Desktop/clip.mp4','Documents/Class/report.pdf']:
+            self.assertFalse(automatic_reason(self.home/rel),rel)
+
+    def test_legacy_protected_receipt_is_flagged_and_restorable(self):
+        p=self.make('Documents/Image-Line/Presets/sound.fst')
+        sig=sorter.stamp(p)
+        target=self.home/manual_bin.BIN/'legacy'
+        target.parent.mkdir()
+        with receipts.Receipt(self.logs,'manual-bin-duplicates') as journal:
+            key=journal.plan('bin',target,p,sig,sorter.digest(p).hex())
+            p.rename(target)
+            journal.finish(key,sig)
+        self.assertEqual(receipts.protected_bins(self.logs)[journal.batch],1)
+        self.assertEqual(receipts.undo(self.logs,journal.batch,sorter.restore_entry),(1,0))
+        self.assertEqual(p.read_bytes(),b'same')
+        self.assertFalse(receipts.protected_bins(self.logs))
 
     def test_catalog_matches_stay_visible_but_out_of_cleanup(self):
         normal=self.make('Pictures/Pokémon/Normal/Card.png',b'card')

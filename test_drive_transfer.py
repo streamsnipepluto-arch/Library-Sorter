@@ -84,6 +84,12 @@ class FolderTransfer(unittest.TestCase):
         self.source.rmdir()
         self.assertEqual(self.undo(),(1,0))
 
+    def test_application_resource_makes_folder_copy_only(self):
+        (self.source/'sub/preset.fst').write_bytes(b'preset')
+        self.assertTrue(dt.plan(self.source,self.b,s).copy_only)
+        with self.assertRaises(ValueError): self.transfer()
+        self.assertTrue(self.source.exists())
+
     def test_project_move_refused(self):
         (self.source/'sub/edit.blend').write_bytes(b'project')
         with self.assertRaises(ValueError): self.transfer()

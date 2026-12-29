@@ -52,6 +52,7 @@ def inventory(root,fs):
 
 
 def plan(source,parent,fs):
+    import dependency_guard
     if source==Path(source.anchor) or Path.home().is_relative_to(source) or fs.HERE.is_relative_to(source):
         raise ValueError('Choose an ordinary data folder, not a drive, profile or app root.')
     if source.parent==Path.home() and source.name.casefold() in {
@@ -63,6 +64,8 @@ def plan(source,parent,fs):
     if source==Path(source.anchor)/'Library':
         raise ValueError('Select a folder inside Library.')
     protected=any(fs.blocked(p.name) for p in source.parents if p.name)
+    if any(dependency_guard.file_reason(f.src) for f in files):
+        protected=True
     try: fs.check_project(source)
     except ValueError: protected=True
     for folder,_ in dirs:

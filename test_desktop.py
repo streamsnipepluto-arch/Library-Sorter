@@ -537,7 +537,7 @@ class Desktop(unittest.TestCase):
             self.assertEqual(approve.call_args.kwargs['default'],'no')
             approve.return_value=True
             buttons['Review cleanup…']()
-            clean.assert_called_once_with(plan.groups,7)
+            clean.assert_called_once_with(plan.groups,7,10<<20)
 
     def test_studio_identity(self):
         import berserk_brand as brand

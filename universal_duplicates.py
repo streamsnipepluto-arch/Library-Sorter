@@ -13,6 +13,7 @@ import stat
 import time
 import uuid
 
+import dependency_guard
 import deep_storage
 import duplicates
 import volumes
@@ -337,6 +338,8 @@ def groups(directory,kind,offset=0,limit=50):
                     FROM members JOIN roots USING(uid) WHERE kind='File' AND digest=?""",(row['digest'],))]
                 if duplicates.image_roles(paths):
                     item['guard']='Shared image'
+                else:
+                    item['guard']=next((reason for p in paths if (reason:=dependency_guard.automatic_reason(p))),None)
             visible.append(item)
         return visible
 

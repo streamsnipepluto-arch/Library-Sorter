@@ -5,6 +5,7 @@ import sys
 if sys.flags.isolated:
     sys.path.append(str(Path(__file__).resolve().parent))
 import destinations, cleanup, phone, dependency_map, pipelines, media_metadata, timeline
+import dependency_guard
 import desktop, filing_rules, transfer_plan, live_transfer
 import receipts, creative, volumes, weekly, selection, duplicates, drive_transfer, transfer_recovery, storage, dashboard
 import hashlib, json, os, queue, re, shutil, stat, threading, time, unicodedata, uuid
@@ -144,11 +145,15 @@ def folder_id(p):
 
 
 def check_project(p,phone_row=None,phone_scan=False):
+    reason=dependency_guard.folder_reason(p)
+    if reason: raise ValueError(reason+' · keep dependent files together')
     for parent in (p,*p.parents):
         if parent==Path(parent.anchor): break
         personal=phone_scan or phone_row is not None
         if parent.name.casefold() in creative.RESOURCES and not (personal and parent.name.casefold()=='dcim'): raise ValueError('Select entire project instead')
         entries=list(parent.iterdir())
+        if dependency_guard.boundary(entries):
+            raise ValueError('Project or application marker in '+str(parent))
         if personal:
             entries,partners,hidden=phone.inspect(entries)
             if parent==p and phone_row is not None:
@@ -323,6 +328,7 @@ def existing_signature(path):
 
 
 def project_reason(entries):
+    if dependency_guard.boundary(entries): return 'application or repository dependency'
     if creative.boundary(entries): return 'project or companion files - use Copy project folder'
     if any(x.name.casefold() in MARKERS or x.suffix.lower() in {
             '.sln','.uproject','.prproj','.csproj','.aep','.blend','.py','.java','.cpp','.gitignore'}
@@ -383,6 +389,10 @@ def scan(pairs,progress=lambda msg:None,index=None,scope=None,mounts=None,cancel
             if len(seen)%100==0: progress(f'{len(seen):,} folders   /   {len(rows):,} files')
             try:
                 ensure(p)
+                protected=dependency_guard.folder_reason(p)
+                if protected:
+                    notes.append(str(p)+' | '+protected)
+                    continue
                 entries=list(p.iterdir())
                 partners={}
                 mode=mode_at(uid,p)
@@ -454,6 +464,8 @@ def apply(row,move=False,journal=None,sha=None,meter=None):
         if stamp(b)[2]==row.sig[2] and (sha or digest(a).hex())==digest(b).hex(): return 'Same bytes - skipped'
         return 'Name conflict - skipped'
     if move:
+        if dependency_guard.file_reason(a) or dependency_guard.live_reason(a.parent):
+            raise ValueError('Application or project dependency. Move blocked.')
         rename_new(a,b)
         return 'Moved'
     if shutil.disk_usage(b.parent).free < row.sig[2]+1024**3: raise ValueError('Keep 1 GiB free')
@@ -666,13 +678,15 @@ class App(desktop.Workspace):
             self.query.set('')
             self.mode.set('Checked' if any(r.checked for r in self.rows) else 'All')
         selection.TransferPicker(self.w,batch,changed)
-    def clean_duplicates(self,groups=None,review_days=30):
+    def clean_duplicates(self,groups=None,review_days=30,minimum=None):
         import duplicate_cleanup as dc
         if self.busy or self.operations.blocked(): return
         directory=logdir()
+        if minimum is None:
+            minimum=dc.MINIMUMS[self.cleanup_min.current()] << 20
         if groups is None:
             cancel=threading.Event()
-            self.work(lambda:dc.prepare(directory,self.fs,self.progress,cancel),'cleanup-plan',
+            self.work(lambda:dc.prepare(directory,self.fs,self.progress,cancel,minimum),'cleanup-plan',
                       name='Duplicate cleanup preview',cancel=cancel.set)
             return
         self.rows=[]
@@ -683,7 +697,7 @@ class App(desktop.Workspace):
         self.show()
         def task():
             try:
-                batch=dc.execute(directory,groups,self.fs,self.progress,review_days)
+                batch=dc.execute(directory,groups,self.fs,self.progress,review_days,minimum)
                 count=sum(len(g.copies)-1 for g in groups)
                 return True,f'{count:,} duplicates in bin · Undo in Recovery · {batch}. No space freed yet.'
             except Exception as ex:

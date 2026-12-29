@@ -23,6 +23,13 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
+03.18 APPLICATION & DEPENDENCY PROTECTION
+Check Recovery for [Review] batches. View receipt before using Undo selected.
+Undo applies to the entire eligible batch. Updating never restores files by itself.
+Duplicate cleanup defaults to 10 MiB of extra content per group.
+All sizes keeps the same dependency protections. Saved scans still work.
+Review all paths because external links may be undetectable.
+
 03.17 AUTOMATIC DUPLICATE CLEANUP
 Close the Whole PC review and choose Duplicates > Clean duplicates.
 Review KEEP and BIN paths across all pages. Exclude groups as needed.

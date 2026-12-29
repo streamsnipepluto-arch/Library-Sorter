@@ -34,6 +34,14 @@ class Tests(unittest.TestCase):
             self.assertIn(d,s.DIRS,t); self.assertTrue(d.endswith(sub),t)
         for t in ['Invoice','document123','CS101 PHYS105','MATH 202','Summer 2026 CS101','State University PHYS105','Acme passport','insurance','Resume tax return']:
             self.assertFalse(s.classify(t)[0],t)
+    def test_application_and_repository_subtrees_stay_out_of_weekly_sort(self):
+        for rel in ['Image-Line/FL Studio/sound.wav','Website/assets/icon.jpg',
+                    'Game/Saved Games/manual.pdf','Site/index.html','Site/img/banner.jpg',
+                    'Repo/pyproject.toml','Repo/Docs/report.pdf']:
+            self.write(rel)
+        safe=self.write('Coursework/Resume.pdf')
+        self.assertEqual([r.src for r in self.scan()],[safe])
+
     def test_scope_preview(self):
         self.write('Resume.pdf')
         for f in ['Code/.git/config','Code/Resume.pdf','OneDrive/Resume.pdf','Backup/Resume.pdf','test.exe','~$Resume.docx','Unity/x.doc','App/.gitignore','App/package.json','App/Resume.doc']:

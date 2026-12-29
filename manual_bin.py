@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import uuid
 
+import dependency_guard
 import receipts
 import transfer_recovery
 import volumes
@@ -37,6 +38,8 @@ def validate(path,uid,fs):
     sig=fs.stamp(path)
     if not sig[1] or not parent_id[1]:
         raise ValueError('Stable file identity unavailable.')
+    reason=dependency_guard.file_reason(path)
+    if reason: raise ValueError(f'{reason} · cannot remove an application or project resource.')
     return Choice(path,uid,sig,parent_id)
 
 

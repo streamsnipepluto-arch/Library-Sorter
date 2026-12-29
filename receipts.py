@@ -1,4 +1,5 @@
 """Local operation journal. Only the private database drives undo, never exported reports."""
+from contextlib import closing
 import json
 import sqlite3
 import time
@@ -56,6 +57,15 @@ def export(db, directory, batch):
         for row in db.execute('SELECT * FROM entries WHERE batch=? ORDER BY id',(batch,)):
             f.write(json.dumps(dict(row),ensure_ascii=False)+'\n')
     tmp.replace(path)
+
+
+def protected_bins(directory):
+    # Inspect journal paths only. Never treat a shared export as an instruction to restore.
+    from collections import Counter
+    import dependency_guard
+    with closing(connect(directory)) as db:
+        rows = db.execute("SELECT batch,source FROM entries WHERE kind='bin' AND state='done'")
+        return Counter(batch for batch,source in rows if dependency_guard.automatic_reason(Path(source)))
 
 
 def history(directory):

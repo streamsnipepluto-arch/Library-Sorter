@@ -422,7 +422,12 @@ class Workspace:
         self.action(f,'Whole PC…',lambda:self.operations.review(lambda:duplicate_view.View(self)))
         self.duplicate_button=self.action(f,'Find duplicates…',self.find_duplicates,True)
         self.action(f,'Clean duplicates…',self.clean_duplicates)
-        label(f,'Cleanup uses the saved Whole PC scan.').pack(side='left',padx=8)
+        import duplicate_cleanup as dc
+        label(f,'Min. extra per group').pack(side='left',padx=6)
+        self.cleanup_min=ttk.Combobox(f,state='readonly',width=10,
+            values=[f'{n} MiB' if n else 'All sizes' for n in dc.MINIMUMS])
+        self.cleanup_min.current(0)
+        self.cleanup_min.pack(side='left')
         self.dupe_body=ttk.Frame(host)
         self.dupe_body.pack(fill='both',expand=True)
         self.dupe_empty('Choose Find duplicates to compare your selected sources.')
@@ -504,6 +509,10 @@ class Workspace:
             return
         if page=='Recovery':
             from datetime import date
+            flagged=receipts.protected_bins(directory)
+            if flagged:
+                label(host,f'{sum(flagged.values()):,} bin entries may be dependencies. Review marked receipts before undoing a batch.',
+                      13,TEXT,wraplength=775).pack(anchor='w')
             due=sum(1 for r in history if r['ready'] and '-duplicates-review-' in r['batch'] and
                     r['batch'].split('-duplicates-review-')[-1][:10]<=date.today().isoformat())
             if due:
@@ -522,7 +531,8 @@ class Workspace:
             tree.column(col,width=width,stretch=col=='batch')
         self.scroll_grid(area,tree)
         for r in history:
-            tree.insert('','end',iid=r['batch'],values=(r['batch'],r['ready'],r['restored'],r['uncertain']))
+            prefix='[Review] ' if page=='Recovery' and r['batch'] in flagged else ''
+            tree.insert('','end',iid=r['batch'],values=(prefix+r['batch'],r['ready'],r['restored'],r['uncertain']))
         label(host,'Counts include folders. Inspect uncertain entries before acting.' if history else
               'No receipts yet. Verified operations will appear here.',12).pack(anchor='w',pady=7)
 

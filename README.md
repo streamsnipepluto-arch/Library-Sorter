@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.17.1 adds shared-image protection and reversible duplicate cleanup to the [Berserk Studios desktop](BRANDING.md).
+Version 03.18 adds application and dependency protection to the [Berserk Studios desktop](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -36,6 +36,17 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
+## 03.18 · Application & dependency protection
+
+**Start in Recovery after updating.** A [Review] prefix marks earlier bin batches containing paths now flagged by the automatic cleanup rules. Select a marked batch and choose **View receipt** to inspect its original paths. Close affected applications before **Undo selected**. Undo covers the entire eligible batch. Occupied paths and modified bin entries are skipped. The update itself never restores or moves anything.
+
+**Duplicates → Min. extra per group** defaults to 10 MiB. Three identical 5 MiB files meet that threshold because retaining one leaves 10 MiB of extra content. Choose 1 MiB, 100 MiB or All sizes before **Clean duplicates…** to change this filter. The filter applies only to duplicate cleanup and never overrides protection. Existing Whole PC results work without another hashing pass.
+
+- A protected member excludes its entire file group. Known application trees, audio presets, game saves, configuration files, website assets, source repositories and project resources are checked using path components, extensions and project markers. Automatic cleanup also excludes nested creative media and unrecognized file types.
+- The preview counts shared images, dependency exclusions and groups below the minimum. The total may be higher because it includes groups already guarded by the scan, cross-volume matches, inaccessible files and other exclusions. Saved snapshot statistics do not measure current eligibility.
+- Eligible files are checked again before moving. The weekly sorter skips recognized application and repository trees. A detected application resource can restrict a whole-folder transfer to copy only. Explicit manual cleanup still checks project boundaries and protected file types.
+- These are conservative local rules. They cannot discover every external reference or identify every custom application folder. Keep unknown dependencies out of cleanup, check the retained paths and maintain an independent backup.
+
 ## 03.17.1 · Shared catalog images
 
 A Normal and Reverse Holofoil card can use identical artwork at separate paths. Keep both paths if a catalog uses them. **Duplicates → Whole PC** can still show the byte match. The **Shared image** caution flags otherwise unprotected image groups for review, including results saved before this patch. Snapshot totals include matched bytes that are ineligible for cleanup.
@@ -55,7 +66,7 @@ Open **Duplicates → Clean duplicates…**. This uses the most recent local Who
 
 Automatic cleanup requires every copy in a group to be eligible on the same volume under the current user's local Desktop, Downloads, Documents, Pictures, Music or Videos. Detected projects, backups, managed groups, protected locations, recent or partial downloads, hard links and uncertain paths are excluded. Folder-only scans have no file cleanup candidates. A duplicate hash proves content equality, not that an external application no longer uses a path. Review the proposed keepers before approval.
 
-For a disposable Windows check, put copies of an old test PDF in Documents and Downloads. Allow five minutes after writing, index and scan, verify the keeper, exclude unrelated groups and approve. Confirm that Recovery restores the Downloads copy with its original name and content.
+For a disposable Windows check, put copies of an old test PDF in Documents and Downloads. Allow five minutes after writing, index and scan, choose All sizes for the test, verify the keeper, exclude unrelated groups and approve. Confirm that Recovery restores the Downloads copy with its original name and content.
 
 ## 03.16 · Background operations manager
 

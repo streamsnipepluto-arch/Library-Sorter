@@ -6,10 +6,15 @@ from pathlib import Path
 import re
 
 import cleanup
+import dependency_guard as protection
 import duplicates
 import manual_bin
 import universal_duplicates as ud
 import volumes
+
+
+MINIMUMS = (10, 1, 100, 0)
+DEFAULT_MINIMUM = MINIMUMS[0] << 20
 
 
 @dataclass(frozen=True)
@@ -35,6 +40,9 @@ class Plan:
     skipped: int
     nested: int
     shared_images: int = 0
+    dependencies: int = 0
+    small: int = 0
+    minimum: int = DEFAULT_MINIMUM
 
 
 def priority(path):
@@ -79,16 +87,20 @@ def candidates(db, kind):
 def check(item, fs):
     manual_bin.verify(item, fs)
     fs.check_project(item.path.parent)
+    reason = protection.automatic_reason(item.path) or protection.live_reason(item.path.parent)
+    if reason:
+        raise ValueError(f'{reason} · cleanup blocked. Refresh the review.')
     if ud.protection(Path(item.path.relative_to(Path.home())), False) or cleanup.pending(item.path,item.signature):
         raise ValueError('Protected or unfinished file. Refresh the review.')
 
 
-def prepare(directory, fs, progress, cancel):
+def prepare(directory, fs, progress, cancel, minimum=DEFAULT_MINIMUM):
     duplicates.checkpoint(cancel)
     if not (directory/ud.RESULT).is_file():
         raise ValueError('Run Duplicates → Whole PC → Start scan first.')
     mounts = volumes.online()
-    shared_images = 0
+    shared_images = dependencies = small = 0
+    markers = {}
     groups, folders, protected = [], [], set()
     with closing(ud.results(directory)) as db:
         total = db.execute("SELECT count(*) FROM groups WHERE kind='File'").fetchone()[0]
@@ -111,6 +123,12 @@ def prepare(directory, fs, progress, cancel):
             if duplicates.image_roles([Path(r['mount'])/r['rel'] for r in rows]):
                 shared_images += 1
                 continue
+            if any(protection.automatic_reason(Path(r['mount'])/r['rel']) for r in rows):
+                dependencies += 1
+                continue
+            if rows[0]['size']*(len(rows)-1) < minimum:
+                small += 1
+                continue
             choices = []
             try:
                 for r in rows:
@@ -125,6 +143,9 @@ def prepare(directory, fs, progress, cancel):
                             or cleanup.pending(path,item.signature)):
                         raise ValueError('Stale or unfinished file')
                     if path.parent not in checked:
+                        if protection.live_reason(path.parent,markers):
+                            dependencies += 1
+                            raise ValueError('Application or project folder')
                         fs.check_project(path.parent)
                         checked.add(path.parent)
                     choices.append(item)
@@ -136,17 +157,21 @@ def prepare(directory, fs, progress, cancel):
             groups.append(Group(number,rows[0]['digest'],tuple(choices),rows[0]['size']))
     visible = collapse(folders)
     groups.sort(key=lambda g: -g.size*(len(g.copies)-1))
-    return Plan(tuple(groups),visible,total-len(groups),len(folders)-len(visible),shared_images)
+    return Plan(tuple(groups),visible,total-len(groups),len(folders)-len(visible),shared_images,dependencies,small,minimum)
 
 
-def execute(directory, groups, fs, progress, review_days=30):
+def execute(directory, groups, fs, progress, review_days=30, minimum=DEFAULT_MINIMUM):
     keepers, seen = {}, set()
     for group in groups:
         if len(group.copies)<2:
             raise ValueError('Missing keeper')
         if duplicates.image_roles([item.path for item in group.copies]):
             raise ValueError('Shared image paths are protected. Keep all catalog variants.')
+        if group.size*(len(group.copies)-1)<minimum:
+            raise ValueError('Group is below the cleanup minimum.')
         for item in group.copies:
+            if item.signature[2]!=group.size or protection.automatic_reason(item.path):
+                raise ValueError('Protected asset or changed size. Cleanup stopped.')
             if item.path in seen:
                 raise ValueError('Overlapping cleanup groups')
             seen.add(item.path)
@@ -194,7 +219,7 @@ def review(app, plan):
     top = band()
     mode = ttk.Combobox(top,state='readonly',width=25,
                         values=('Automatic cleanup','Matching folders'))
-    mode.current(0 if groups or not plan.folders else 1)
+    mode.current(0)
     mode.pack(side='left')
     prev = ttk.Button(top,text='← Previous',command=lambda:page(offset-100))
     prev.pack(side='left',padx=5)
@@ -202,6 +227,9 @@ def review(app, plan):
     nxt.pack(side='left')
     count = ttk.Label(top)
     count.pack(side='left',padx=10)
+    floor = f'{plan.minimum >> 20} MiB minimum' if plan.minimum else 'All sizes'
+    ttk.Label(band(),text=f'{floor} per group   /   {plan.dependencies:,} dependency exclusions   /   '
+              f'{plan.shared_images:,} shared images   /   {plan.small:,} below minimum').pack(anchor='w')
     hint = ttk.Label(band(),wraplength=895)
     hint.pack(anchor='w')
     bottom = band('bottom')
@@ -289,7 +317,8 @@ def review(app, plan):
         nxt.configure(state='normal' if offset+100<len(items) else 'disabled')
         count.configure(text=f'{len(items):,} groups · Page {offset//100+1}')
         hint.configure(text=(f'{plan.nested:,} nested groups hidden. Folder sizes may overlap. Select a path to plan a verified copy. Folders never enter automatic cleanup.'
-                       if folders else f'{plan.skipped:,} groups excluded, including {plan.shared_images:,} shared image groups. Check KEEP paths. Approval covers all pages.'))
+                       if folders else f'{plan.skipped:,} groups excluded in total. Check KEEP paths. Approval covers all pages.'
+                       if groups else 'No eligible file groups at this minimum. Protected files stay excluded at every size. See Matching folders for archive options.'))
         if items:
             table.selection_set(str(offset if focus is None else focus))
         detail()
@@ -326,7 +355,7 @@ def review(app, plan):
             'Nothing expires automatically. Restore with Recovery → Undo selected.',
             parent=box,default='no'): return
         box.destroy()
-        app.clean_duplicates(tuple(g for i,g in enumerate(groups) if i not in excluded),days)
+        app.clean_duplicates(tuple(g for i,g in enumerate(groups) if i not in excluded),days,plan.minimum)
 
     table.bind('<<TreeviewSelect>>',detail)
     paths.bind('<<ListboxSelect>>',enable)
