@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog,QListWidget,QPlainTextEdit,QVBoxLayout,QLineEdit
 import qt_media
+import qt_production_archive as packages
 import media_cache
 from qt_tools import row,label
 import production_projects as projects
@@ -25,6 +26,7 @@ def show(w):
     actions = row(layout)
     def inspect():
         open_btn.setEnabled(False)
+        archive.setEnabled(False)
         protect.setEnabled(False)
         entry = listing.currentItem()
         if entry is None:
@@ -47,6 +49,7 @@ def show(w):
                 lines.append(f"{data['labels'][i]}   {start:+d} ms   ·   {len(data['favorites'][i])} favorites   ·   {data['items'][i]['rel']}")
         detail.setPlainText('\n'.join(lines))
         open_btn.setEnabled(not missing)
+        archive.setEnabled(not missing)
         return name,data
 
     def resume():
@@ -84,6 +87,11 @@ def show(w):
         media_cache.set_released(w.directory,revision,not free)
         inspect()
 
+    tools = row(layout)
+    archive = w.button(tools,"Archive revision…",lambda:packages.create(w,box,listing.currentItem().data(Qt.UserRole)[0]))
+    w.button(tools,"Verify archive…",lambda:packages.open_package(w,box,False))
+    w.button(tools,"Restore archive…",lambda:packages.open_package(w,box,True))
+    tools.addStretch()
     w.button(actions,'Refresh',refresh)
     protect = w.button(actions,'Release proxies…',toggle)
     actions.addStretch()

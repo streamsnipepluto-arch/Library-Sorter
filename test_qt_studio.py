@@ -909,6 +909,10 @@ class StudioTests(unittest.TestCase):
         def inspect(dialog):
             button = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Open revision')
             self.assertFalse(button.isEnabled())
+            buttons = {b.text():b for b in dialog.findChildren(QPushButton)}
+            self.assertFalse(buttons["Archive revision…"].isEnabled())
+            self.assertTrue(buttons["Restore archive…"].isEnabled())
+            self.assertTrue(buttons["Verify archive…"].isEnabled())
             self.assertIn('Reconnect',dialog.findChild(QPlainTextEdit).toPlainText())
             search = dialog.findChild(QLineEdit)
             search.setText('other')
