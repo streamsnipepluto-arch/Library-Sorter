@@ -264,6 +264,26 @@ class StudioTests(unittest.TestCase):
             self.w.live_dialog()
             week.assert_called_once_with(changes=files)
 
+    def test_import_sessions_preserve_checked_files_and_filter(self):
+        from test_import_sessions import sample
+        rows=[sample('LA COMIC CON/card/a.jpg','2026-12-28 11:00:00'),
+              sample('LA COMIC CON/card/b.jpg','2026-12-28 15:00:00')]
+        self.w.staged=rows,(),'Weekly'
+        self.w.preview()
+        with patch.object(q.QDialog,'exec',return_value=q.QDialog.Accepted):
+            self.button('Import sessions').click()
+            self.wait()
+        table=self.w.content.findChild(q.QTableWidget)
+        self.assertEqual(table.rowCount(),1)
+        self.assertEqual(table.item(0,0).text(),'a.jpg')
+        self.button('Clear visible').click()
+        self.assertEqual([r.checked for r in rows],[False,True])
+        with patch.object(self.w,'review_text',return_value=False) as confirm:
+            self.w.approve()
+            self.assertIn('b.jpg',confirm.call_args.args[1])
+        self.button('All files').click()
+        self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
+
     def test_pages_and_orbit(self):
         for n in range(10):
             self.w.page(n)

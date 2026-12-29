@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
     QHeaderView, QInputDialog, QLabel, QLineEdit, QPlainTextEdit, QSlider,
     QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
+import import_sessions
 import sorter as fs
 import drive_map, constellation, qt_space, universal_duplicates, transfer_plan
 import app_cleanup, archive_index, deep_storage, dependency_map, destinations, discovery
@@ -229,7 +230,72 @@ class Tools:
         self.button(bar,'Discover',discover)
         if box.exec()==QDialog.Accepted: self.changed()
 
-    def preview_tools(self,layout,view,rows,page,draw,update):
+    def recognize(self,rows,gap=90):
+        self.job('Grouping imports',lambda p,c:import_sessions.build(rows,gap,c),
+                 lambda sessions:self.session_dialog(rows,sessions,gap),True)
+
+    def session_dialog(self,rows,sessions,gap):
+        if not sessions:
+            self.status.setText('No supported photos, videos or audio in this preview.')
+            return
+        box,layout = self.dialog('Import sessions')
+        top = row(layout)
+        label(top,'Import sessions','title')
+        top.addStretch()
+        label(top,'Split after')
+        interval = combo(top,['30 min','90 min','180 min'])
+        interval.setCurrentText(f'{gap} min')
+        label(layout,'Sessions follow the recorded day, folder and clock offset. Check dates includes missing, '
+              'estimated or conflicting times. Suggestions leave names, destinations and transfer checks unchanged.','guide')
+        view = table(layout,['Suggested name','Time range','Files','Size','Devices'])
+        view.horizontalHeader().setSectionResizeMode(0,QHeaderView.Stretch)
+        for column in (1,2,4): view.horizontalHeader().setSectionResizeMode(column,QHeaderView.Interactive)
+        view.setColumnWidth(1,175)
+        view.setColumnWidth(2,70)
+        view.setColumnWidth(4,210)
+        detail = label(layout,'','guide')
+        detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        bar = row(layout)
+        offset = 0
+        page = []
+        def load(start):
+            nonlocal offset
+            offset = start
+            page[:] = sessions[start:start+100]
+            fill(view,[(s.suggested,s.clock,len(s.items),size_text(s.size),', '.join(s.devices)) for s in page])
+            previous.setEnabled(start>0)
+            more.setEnabled(start+100<len(sessions))
+            count.setText(f'{start+1}–{start+len(page)} of {len(sessions)}')
+            view.selectRow(0)
+        def describe():
+            i = view.currentRow()
+            if 0<=i<len(page):
+                s = page[i]
+                devices = list(s.devices.items())
+                text = ' · '.join(f'{name} ({n})' for name,n in devices[:5])
+                if len(devices)>5: text += f' · {len(devices)-5} more'
+                detail.setText(f'{s.folder}\n{text}\nShow session filters the preview. Other checked files stay checked.')
+        def copy():
+            from PySide6.QtWidgets import QApplication
+            QApplication.clipboard().setText(selected(view,page).suggested)
+        previous = self.button(bar,'Previous',lambda:load(offset-100))
+        count = label(bar,'')
+        more = self.button(bar,'Next',lambda:load(offset+100))
+        bar.addStretch()
+        self.button(bar,'Copy name',copy)
+        self.button(bar,'Close',box.reject)
+        self.button(bar,'Show session',box.accept,'primary')
+        view.itemSelectionChanged.connect(describe)
+        interval.activated.connect(lambda _:box.done(2))
+        load(0)
+        answer = box.exec()
+        if answer==2:
+            self.recognize(rows,int(interval.currentText().split()[0]))
+        elif answer==QDialog.Accepted:
+            self.preview(selected(view,page))
+
+    def preview_tools(self,layout,view,rows,page,draw,update,session=None):
+        pool = session.items if session else rows
         view.setSelectionMode(QAbstractItemView.ExtendedSelection)
         bar = row(layout)
         query = field(bar,'Search file or destination')
@@ -237,7 +303,7 @@ class Tools:
         state = combo(bar,['All','Checked','Unchecked']+sorted({r.status for r in rows}))
         # Keep engine rows by reference. Widget and path allocation is page-local.
         limit = 200
-        matches = rows
+        matches = pool
         offset = 0
         timer = QTimer(view)
         timer.setSingleShot(True)
@@ -245,7 +311,7 @@ class Tools:
             nonlocal offset
             offset = max(0,min(start,max(0,(len(matches)-1)//limit)*limit))
             page[:] = matches[offset:offset+limit]
-            view.filtered = bool(rows) and not page
+            view.filtered = bool(pool) and not page
             draw()
             previous.setEnabled(offset>0)
             following.setEnabled(offset+limit<len(matches))
@@ -253,16 +319,16 @@ class Tools:
         scanned = 0
         def scan():
             nonlocal scanned
-            end = min(len(rows),scanned+1000)
+            end = min(len(pool),scanned+1000)
             term = query.text().strip().casefold()
             status = state.currentText()
             for i in range(scanned,end):
-                r = rows[i]
+                r = pool[i]
                 match = status=='All' or status==r.status or (status=='Checked' and r.checked) or (status=='Unchecked' and not r.checked)
                 if match and (not term or term in str(r.src).casefold() or (r.folder and term in str(r.dst).casefold())):
                     matches.append(r)
             scanned = end
-            if end<len(rows):
+            if end<len(pool):
                 timer.start(1)
             else:
                 render(0)
@@ -274,7 +340,7 @@ class Tools:
             nonlocal matches,scanned
             timer.stop()
             if state.currentIndex()==0 and not query.text().strip():
-                matches = rows
+                matches = pool
                 render(0)
                 enable(True)
                 return
@@ -283,7 +349,7 @@ class Tools:
             enable(False)
             previous.setEnabled(False)
             following.setEnabled(False)
-            if len(rows)>1000:
+            if len(pool)>1000:
                 update(None,0)
                 timer.start(120)
             else: scan()
@@ -339,7 +405,7 @@ class Tools:
         for button,name in ((previous,'Previous page'),(following,'Next page')):
             button.setToolTip(name)
             button.setAccessibleName(name)
-            button.setVisible(len(rows)>limit)
+            button.setVisible(len(pool)>limit)
         return checked,refresh
 
     def timeline(self,rows):

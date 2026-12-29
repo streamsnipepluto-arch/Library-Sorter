@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
     QAbstractItemView,QSplitter,QDialog,QPlainTextEdit)
 
 from operations import ScanControl
+import import_sessions
 import live_sources
 import qt_tray
 import scan_jobs, scan_schedule as schedule
@@ -784,7 +785,7 @@ class Studio(Tools,QMainWindow):
             return live_sources.review(result,changes) if changes is not None else result
         self.job('Preparing preview',prepare,ready,True)
 
-    def preview(self):
+    def preview(self,session=None):
         for i,tab in enumerate(self.tabs): tab.setChecked(i==1)
         self.content.hide()
         self.host.removeWidget(self.content)
@@ -799,7 +800,11 @@ class Studio(Tools,QMainWindow):
         count = label(bar,'','eyebrow')
         count.setWordWrap(False)
         bar.addStretch()
+        if session:
+            self.button(bar,'All files',self.preview)
+        self.button(bar,'Import sessions',lambda:self.recognize(rows))
         self.button(bar,'Scan summary',lambda:self.report('Original scan results',note))
+        if session: label(layout,f'{session.suggested}    /    {session.clock}    /    Session filter only','eyebrow')
         view = table(layout,['File','Destination folder','Action','Status','Size'],
                      'No files to organize. Check your sources or open Scan summary.')
         view.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch)
@@ -833,7 +838,10 @@ class Studio(Tools,QMainWindow):
                 detail.setText('Select a file to see its paths and filing reason.')
                 return
             r = page[view.currentRow()]
-            capture = f'   /   {r.media.label}' if r.media else ''
+            capture = ''
+            if r.media:
+                name,evidence = import_sessions.device(r)
+                capture = '   /   '+' · '.join(filter(None,(name,evidence,r.media.date,r.media.source,r.media.status,r.media.alternative)))
             detail.setText(f'{r.src}\n→ {r.dst if r.folder else "No destination"}   /   {r.reason}{capture}')
         def draw():
             view.blockSignals(True)
@@ -843,7 +851,7 @@ class Studio(Tools,QMainWindow):
                     if r.status=='Ready': view.item(i,0).setCheckState(Qt.Checked if r.checked else Qt.Unchecked)
             finally: view.blockSignals(False)
             show()
-        checked_changed,refresh = self.preview_tools(layout,view,rows,page,draw,update)
+        checked_changed,refresh = self.preview_tools(layout,view,rows,page,draw,update,session)
         notice = label(layout,'','guide')
         bar = row(layout)
         actions = [self.button(bar,'Copy and verify',lambda:self.manual(False),'primary' if settings is None else ''),
