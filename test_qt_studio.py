@@ -878,6 +878,108 @@ class StudioTests(unittest.TestCase):
             job.assert_not_called()
         self.assertTrue(all(r.checked for r in rows))
 
+    def test_cinematic_footage_browser(self):
+        import qt_media,qt_catalog,qt_footage as ft,qt_video
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import av
+        from PIL import Image
+        from PySide6.QtTest import QTest
+        from PySide6.QtCore import Qt,QPoint
+        folder = self.root/'Footage'
+        folder.mkdir()
+        for name,count in [('A',40),('B',20)]:
+            with av.open(str(folder/(name+'.mp4')),'w') as out:
+                stream = out.add_stream('mpeg4',rate=10)
+                stream.width,stream.height = 160,120
+                stream.pix_fmt = 'yuv420p'
+                for i in range(count):
+                    pic = Image.new('RGB',(160,120),'red' if i<10 else 'blue')
+                    for packet in stream.encode(av.VideoFrame.from_image(pic)): out.mux(packet)
+                for packet in stream.encode(): out.mux(packet)
+        before = {p:p.read_bytes() for p in folder.iterdir()}
+        qt_catalog.build(self.folder,folder,False,False,str,None)
+        items = qt_catalog.catalog.search(self.folder,kind='Video')[2]
+        clips = [dict(item=r) for r in items]
+        def wait():
+            deadline = time.monotonic()+35
+            while box.busy or box.clock.isActive():
+                self.app.processEvents()
+                time.sleep(.01)
+                self.assertLess(time.monotonic(),deadline)
+            self.assertTrue(box.duration,box.status.text())
+        box = ft.Browser(self.w,clips)
+        try:
+            box.show()
+            wait()
+            self.assertEqual(box.strip.count(),8)
+            self.assertFalse(box.strip.item(7).icon().isNull())
+            box.b.setCurrentIndex(2)
+            wait()
+            box.seek(3100)
+            wait()
+            self.assertIn('00:01.900',box.status.text())
+            box.seek(200)
+            wait()
+            self.assertEqual(box.status.text().count('00:00.200'),2)
+            QTest.keyClick(box,Qt.Key_I)
+            box.seek(600)
+            QTest.keyClick(box,Qt.Key_O)
+            box.save.click()
+            box.save.click()
+            self.assertEqual(box.saved,[(200,600)])
+            box.preview.click()
+            wait()
+            self.assertEqual(box.pos,600)
+            from PySide6.QtGui import QMouseEvent
+            from PySide6.QtCore import QPointF,QEvent
+            pt = QPointF((box.timeline.width()-1)/2,16)
+            self.app.sendEvent(box.timeline,QMouseEvent(QEvent.MouseMove,pt,pt,Qt.NoButton,Qt.NoButton,Qt.NoModifier))
+            wait()
+            self.assertIn('00:02.000',box.status.text())
+            self.assertEqual(box.pos,600)
+            self.app.sendEvent(box.timeline,QEvent(QEvent.Leave))
+            wait()
+            self.assertEqual(box.status.text().count('00:00.600'),2)
+            QTest.mouseClick(box.timeline,Qt.LeftButton,pos=QPoint(box.timeline.width()//2,16))
+            wait()
+            self.assertAlmostEqual(box.pos,2000,delta=10)
+        finally:
+            box.close()
+        self.assertIsNone(box.proc)
+        result = qt_video.clip(items[0],str,None)
+        box = ft.Browser(self.w,[dict(result,item=items[0])],at=1)
+        try:
+            box.show()
+            wait()
+            self.assertEqual(box.strip.count(),2)
+            self.assertEqual(box.pos,1000)
+            self.assertEqual(box.saved,[(200,600)])
+            box.favorites.setCurrentIndex(1)
+            box.recall(1)
+            self.assertEqual(box.pos,200)
+            box.remove.click()
+            self.assertFalse(box.saved)
+        finally:
+            box.close()
+        self.assertEqual(before,{p:p.read_bytes() for p in folder.iterdir()})
+        self.assertFalse(self.errors)
+
+    def test_favorite_range_guards(self):
+        import footage,json
+        path = self.root/'clip.mov'
+        path.write_bytes(b'original')
+        uid,rel = q.volumes.key(path)
+        item = dict(uid=uid,rel=rel,signature=json.dumps(q.fs.stamp(path)))
+        for pair in [(-1,500),(500,500),(501,500),(0,1001)]:
+            with self.assertRaises(ValueError): footage.ranges(self.folder,item,1000,add=pair)
+        self.assertEqual(footage.ranges(self.folder,item,1000,add=(10,990)),[(10,990)])
+        with patch.object(q.volumes,'online',return_value={}):
+            with self.assertRaises(ValueError): footage.ranges(self.folder,item,1000,remove=(10,990))
+        path.write_bytes(b'replaced file')
+        with self.assertRaises(ValueError): footage.ranges(self.folder,item,1000)
+        updated = dict(item,signature=json.dumps(q.fs.stamp(path)))
+        self.assertEqual(footage.ranges(self.folder,updated,1000),[])
+
     def test_video_analysis_scene_review(self):
         import qt_media,qt_catalog,qt_video,video_analysis
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')

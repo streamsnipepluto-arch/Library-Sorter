@@ -116,7 +116,12 @@ def show(w):
     def sheet():
         import qt_contact
         qt_contact.run(w,criteria(),lambda:refresh(page))
-    w.button(filters,'Contact sheet',sheet,'primary')
+    contact = w.button(filters,'Contact sheet',sheet,'primary')
+    def browse():
+        import qt_footage
+        qt_footage.run(w,selected())
+    browser = w.button(filters,'Browse footage',browse,'primary')
+    browser.hide()
     def videos():
         import qt_video
         qt_video.run(w,selected())
@@ -143,6 +148,8 @@ def show(w):
         chosen = selected()
         single = len(chosen)==1
         analyze.setEnabled(bool(chosen) and all(r['kind']=='Video' for r in chosen))
+        browser.setVisible(analyze.isEnabled())
+        contact.setVisible(not analyze.isEnabled())
         handoff.setEnabled(bool(chosen))
         for b in (tag,event): b.setEnabled(bool(chosen))
         for b in (rate,reveal): b.setEnabled(single and bool(chosen[0]['mount']))

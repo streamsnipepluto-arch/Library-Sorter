@@ -1,0 +1,101 @@
+"""One persistent local decoder per pane. The parent requests both at the same clock time."""
+import base64
+from contextlib import ExitStack
+from io import BytesIO
+import json
+from math import isfinite
+import os
+from pathlib import Path
+import sys
+
+if sys.flags.isolated:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+
+import av
+import archive_index
+import media_decoder
+import sorter as fs
+import volumes
+
+
+class Reader:
+    def __init__(self,item,stack):
+        self.item = item
+        self.path = archive_index.locate(item,fs)
+        self.sig = tuple(json.loads(item['signature']))
+        self.stream = stack.enter_context(self.path.open('rb'))
+        self.verify()
+        self.container = stack.enter_context(av.open(self.stream,mode='r',
+            format=media_decoder.VIDEO[self.path.suffix.lower()],options={'protocol_whitelist':'pipe'}))
+        self.track = t = next(t for t in self.container.streams.video if not t.disposition & av.stream.Disposition.attached_pic)
+        if not 0<t.width*t.height<=40000000: raise ValueError('Invalid video dimensions.')
+        t.thread_count = 2
+        self.duration = float(t.duration*t.time_base) if t.duration else (self.container.duration or 0)/av.time_base
+        self.frames = self.container.decode(t)
+        self.frame = next(self.frames)
+        self.origin = self.frame.pts
+        if self.origin is None: raise ValueError('Clip has no usable timestamps.')
+        self.following = None
+        self.eof = False
+
+    def verify(self):
+        st = os.fstat(self.stream.fileno())
+        if ((st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)!=self.sig or st.st_nlink!=1 or
+                volumes.key(self.path)[0]!=self.item['uid'] or fs.existing_signature(self.path)!=self.sig):
+            raise ValueError('Clip changed or disconnected. Reindex and reopen.')
+
+    def position(self):
+        return float((self.frame.pts-self.origin)*self.track.time_base)
+
+    def render(self,seconds,limit):
+        self.verify()
+        if not isfinite(seconds) or seconds<0: raise ValueError('Invalid preview time.')
+        if self.duration>0: seconds = min(seconds,max(0,self.duration-.001))
+        if seconds<self.position()-.00001 or seconds-self.position()>1.5:
+            target = self.origin+int(seconds/self.track.time_base)
+            self.container.seek(target,stream=self.track,backward=True)
+            self.frames = self.container.decode(self.track)
+            self.frame = next(self.frames)
+            self.following = None
+            self.eof = False
+        while not self.eof:
+            if self.following is None: self.following = next(self.frames,None)
+            if self.following is None:
+                self.eof = True
+                break
+            if self.following.pts is None: raise ValueError('Missing frame timestamp.')
+            if float((self.following.pts-self.origin)*self.track.time_base)>seconds+.00001: break
+            self.frame,self.following = self.following,None
+        f = self.frame
+        if not 0<f.width*f.height<=40000000: raise ValueError('Frame too large.')
+        scale = min(1,limit/max(f.width,f.height))
+        pic = f.reformat(width=max(1,int(f.width*scale)),height=max(1,int(f.height*scale)),format='rgb24').to_image()
+        if f.rotation in (90,-90,180,-180): pic = pic.rotate(f.rotation,expand=True)
+        out = BytesIO()
+        pic.save(out,'JPEG',quality=84)
+        self.verify()
+        return dict(at=self.position(),jpeg=base64.b64encode(out.getvalue()).decode('ascii'))
+
+
+def serve():
+    readers = []
+    with ExitStack() as stack:
+        for line in sys.stdin.buffer:
+            try:
+                req = json.loads(line)
+                if 'items' in req:
+                    stack.close()
+                    readers = [Reader(item,stack) for item in req['items']]
+                limit = 640 if len(readers)>1 else 960
+                if req.get('tile'): limit = 180
+                result = dict(pictures=[r.render(req['ms']/1000,limit) for r in readers],
+                              durations=[r.duration for r in readers])
+                for r in readers: r.verify()
+                print(json.dumps(result,allow_nan=False),flush=True)
+            except Exception as exc:
+                message = str(exc) if type(exc)==ValueError else 'Cannot read video. Check the clip and drive.'
+                print(json.dumps(dict(error=message)),flush=True)
+                break
+
+
+if __name__=='__main__': serve()

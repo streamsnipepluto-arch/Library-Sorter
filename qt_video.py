@@ -124,6 +124,12 @@ def review(w,results):
         dialog.editor.setCurrentText('DaVinci Resolve')
         try: dialog.exec()
         finally: dialog.deleteLater()
+    def browse():
+        import qt_footage
+        clips = [r for r in results if r.get('scenes')]
+        start = current['scenes'][max(0,view.currentRow())]['start']
+        qt_footage.show(w,clips,box,next(i for i,r in enumerate(clips) if r is current),start)
+    browser = w.button(footer,'Browse footage',browse)
     cues = w.button(footer,'Copy scene list',copy)
     send = w.button(footer,'Editor handoff',handoff,'primary')
     def draw():
@@ -149,6 +155,7 @@ def review(w,results):
         scenes = current.get('scenes',[])
         fill(view,[readings(s) for s in scenes])
         view.blockSignals(False)
+        browser.setEnabled(bool(scenes))
         cues.setEnabled(bool(scenes))
         send.setEnabled(bool(scenes) and current['item']['flag']!='Reject')
         canvas.clear()
