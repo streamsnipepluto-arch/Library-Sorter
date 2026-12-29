@@ -136,6 +136,7 @@ def show(w):
     def describe():
         chosen = selected()
         single = len(chosen)==1
+        handoff.setEnabled(bool(chosen))
         for b in (tag,event): b.setEnabled(bool(chosen))
         for b in (rate,reveal): b.setEnabled(single and bool(chosen[0]['mount']))
         raw.setEnabled(single and bool(chosen[0]['mount']) and Path(chosen[0]['rel']).suffix.lower() in raw_engine.EXTENSIONS)
@@ -196,6 +197,10 @@ def show(w):
     reveal = w.button(actions,'Show folder',folder)
     raw = w.button(actions,'RAW studio',studio)
     raw.setToolTip('Select one online RAW file. Compare with a same-name JPEG or the default RAW rendering.')
+    def editors():
+        import qt_editors
+        qt_editors.open_review(w,selected())
+    handoff = w.button(actions,'Editor handoff',editors)
     actions.addStretch()
     prev = w.button(actions,'Previous',lambda:refresh(page-1))
     count = label(actions,'')

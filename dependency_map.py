@@ -57,7 +57,7 @@ def resolve(root,source,reference,inventory):
     target=root.joinpath(*parts)
     if target in inventory:
         return Link(reference,'Included',str(target.relative_to(root)),target)
-    return Link(reference,'Missing','Absent from inventory · '+str(target.relative_to(root)))
+    return Link(reference,'Missing','Absent from inventory · '+str(target.relative_to(root)),target)
 
 
 def references(ext,blob):

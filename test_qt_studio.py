@@ -599,6 +599,47 @@ class StudioTests(unittest.TestCase):
         self.assertFalse(any('Delete' in s or 'Quarantine' in s for s in seen))
         self.assertEqual(len(list(folder.iterdir())),2)
 
+    def test_editor_handoff_actions(self):
+        import qt_editors as ed
+        import json
+        from PySide6.QtCore import Qt
+        from unittest.mock import Mock
+        path = self.root/'R50.CR3'
+        path.write_bytes(b'unchanged')
+        side = self.root/'R50.xmp'
+        side.write_bytes(b'sidecar')
+        uid,rel = q.volumes.key(path)
+        row = dict(uid=uid,rel=rel,signature=json.dumps(q.fs.stamp(path)))
+        box = ed.Review(self.w,[row])
+        self.addCleanup(box.close)
+        box.show()
+        box.check.click()
+        self.assertFalse(box.drag.isEnabled())
+        box.ack.click()
+        self.assertTrue(box.drag.isEnabled())
+        with patch.object(ed,'QDrag') as drag:
+            box.send(True)
+            drag.return_value.exec.assert_called_once_with(Qt.CopyAction)
+            urls = drag.return_value.setMimeData.call_args.args[0].urls()
+            self.assertEqual([Path(u.toLocalFile()) for u in urls],[path])
+        clipboard = Mock()
+        with patch.object(ed.QApplication,'clipboard',return_value=clipboard):
+            box.copy.click()
+            self.assertEqual(clipboard.setMimeData.call_args.args[0].text(),str(path))
+            side.write_bytes(b'changed sidecar file')
+            box.copy.click()
+            self.assertEqual(clipboard.setMimeData.call_count,1)
+            self.assertFalse(box.drag.isEnabled())
+        box.editor.setCurrentText('Blender')
+        box.check.click()
+        self.assertFalse(box.copy.isEnabled())
+        self.assertIn('outside',box.status.text())
+        with patch.object(ed.QInputDialog,'getText',return_value=('BS Scene',True)):
+            self.button('Save layout…',box).click()
+        self.assertEqual(ed.layouts.load(self.folder)[-1].name,'BS Scene')
+        self.assertEqual(path.read_bytes(),b'unchanged')
+        self.assertFalse(self.errors)
+
     def test_contact_sheet_pages_marks_and_handoff(self):
         import qt_contact as sheet,qt_catalog,qt_stacks
         from PySide6.QtCore import Qt

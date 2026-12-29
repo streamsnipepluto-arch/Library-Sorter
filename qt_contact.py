@@ -108,7 +108,11 @@ class Sheet(QDialog):
         self.compare = w.button(actions,'Compare two',self.pair)
         actions.addStretch()
         self.total = label(actions,'')
-        self.copy = w.button(actions,'Copy file references',self.handoff,'primary')
+        self.copy = w.button(actions,'Copy file references',self.handoff)
+        def editors():
+            import qt_editors
+            qt_editors.open_review(w,list(self.selected.values()),self)
+        self.editors = w.button(top,'Editor handoff',editors,'primary')
         self.note = label(body,'Arrows navigate · Space adds or removes a photo · Ratings save locally. The list clears on close.')
         for b in self.findChildren(type(self.copy)): b.setAutoDefault(False)
         for key,b in zip(['P','X','U']+list('012345'),self.markers):
@@ -160,6 +164,7 @@ class Sheet(QDialog):
         self.list_button.setEnabled(bool(self.selected))
         self.clear.setEnabled(bool(self.selected))
         self.compare.setEnabled(len(self.selected)==2)
+        self.editors.setEnabled(bool(self.selected))
         self.copy.setEnabled(bool(self.selected) and all(x['mount'] for x in self.selected.values()))
         self.copy.setToolTip('Reconnect offline drives and reopen the sheet.' if self.selected and not self.copy.isEnabled()
                              else 'Copy file links and paths for compatible editors. No files are created.')

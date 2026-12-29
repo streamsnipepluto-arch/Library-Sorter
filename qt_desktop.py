@@ -1165,6 +1165,10 @@ class Studio(Tools,QMainWindow):
             self.job('Inspecting folders',lambda p,c:transfer_plan.inspect(sources,dest,fs,self.directory),ready)
         self.button(bar,'Choose destination and inspect',plan,'primary')
         bar = row(self.body)
+        def editors():
+            import qt_editors
+            qt_editors.open_review(self)
+        self.button(bar,'Editor handoff',editors)
         self.button(bar,'Dependency map',lambda:self.project(False))
         self.button(bar,'Copy project',lambda:self.project(True))
         self.button(bar,'Receipts and recovery',lambda:self.page(6))
