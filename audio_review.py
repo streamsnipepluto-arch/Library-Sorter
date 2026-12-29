@@ -157,7 +157,11 @@ def main():
             reply(error='No audio track')
             return
         stream = reader.container.streams.audio[0]
-        if 'start' in req:
+        if 'reference' in req:
+            from audio_sync import match
+            reference = Reader(req['reference'],stack)
+            reply(sync=match(reference,reader,req['durations']))
+        elif 'start' in req:
             start,end = req['start'],req['end']
             checked = [0.]
             def clock(ms):
@@ -165,7 +169,17 @@ def main():
                     reader.verify()
                     checked[0] = time.monotonic()+.5
                 reply(position=ms)
-            play(pcm(reader,start,end,RATE,'stereo'),start,end,clock)
+            offset = req.get('offset',0)
+            def aligned():
+                cursor = start+offset
+                limit = end+offset
+                while cursor<min(0,limit):
+                    step = min(100, min(0,limit)-cursor)
+                    yield bytes(step*RATE*4//1000)
+                    cursor += step
+                if cursor<limit:
+                    yield from pcm(reader,cursor,limit,RATE,'stereo')
+            play(aligned(),start,end,clock)
             reply(done=True)
         else:
             duration = req['duration']
@@ -174,7 +188,9 @@ def main():
             def progress(ms):
                 reader.verify()
                 reply(progress=ms)
-            data = measure(pcm(reader,0,duration,rate,layout.name),rate,len(layout.channels),duration,progress)
+            start = req.get('start_ms',0)
+            if start>=duration: raise ValueError('No overlap.')
+            data = measure(pcm(reader,start,duration,rate,layout.name),rate,len(layout.channels),duration-start,progress)
             reader.verify()
             reply(analysis=data)
 

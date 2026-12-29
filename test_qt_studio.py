@@ -878,6 +878,66 @@ class StudioTests(unittest.TestCase):
             job.assert_not_called()
         self.assertTrue(all(r.checked for r in rows))
 
+    def test_camera_and_mic_sync(self):
+        import qt_catalog,qt_footage as ft,qt_media,wave
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import numpy as np
+        from test_audio_review import make_clip
+        folder = self.root/'Cameras'
+        folder.mkdir()
+        rng = np.random.default_rng(431)
+        samples = rng.integers(-12000,12000,144000,dtype=np.int16)
+        make_clip(folder/'A.mov',signal=samples)
+        make_clip(folder/'B.mov',signal=np.roll(samples,24000))
+        mic = folder/'Recorder.wav'
+        with wave.open(str(mic),'wb') as f:
+            f.setparams((1,2,48000,0,'NONE','NONE'))
+            f.writeframes(samples[12000:].tobytes())
+        qt_catalog.build(self.folder,folder,False,False,str,None)
+        items = qt_catalog.catalog.search(self.folder,kind='Video')[2]
+        box = ft.Browser(self.w,[dict(item=i) for i in sorted(items,key=lambda i:i['rel'])])
+        audio = box.audio
+        def wait():
+            end = time.monotonic()+30
+            while box.busy or audio.scan:
+                self.app.processEvents()
+                time.sleep(.01)
+                self.assertLess(time.monotonic(),end)
+        try:
+            box.show()
+            box.b.setCurrentIndex(2)
+            wait()
+            audio.sync_btn.click()
+            wait()
+            self.assertEqual(audio.offset,500,audio.summary.text())
+            self.assertIn('00:00.500',box.status.text())
+            audio.button.click()
+            wait()
+            self.assertEqual(audio.results[1]['duration'],2500)
+            with patch('qt_audio_review.QFileDialog.getOpenFileName',return_value=(str(mic),'')):
+                audio.add_wave()
+            wait()
+            self.assertEqual(audio.offset,0)
+            audio.sync_btn.click()
+            wait()
+            self.assertEqual(audio.offset,-250,audio.summary.text())
+            self.assertIn('Outside B',box.status.text())
+            audio.copy_btn.click()
+            self.assertIn('Place B relative to A (ms)\t+250',self.app.clipboard().text())
+            box.seek(1000)
+            wait()
+            self.assertIn('00:00.750',box.status.text())
+            audio.shift.setValue(-100)
+            wait()
+            self.assertEqual(audio.offset,-100)
+            audio.sync_btn.click()
+            box.b.setCurrentIndex(0)
+            wait()
+            self.assertIsNone(audio.scan)
+            self.assertEqual(audio.offset,0)
+        finally:
+            box.close()
+
     def test_audio_waveform_browser(self):
         import qt_media,qt_catalog,qt_footage as ft
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')

@@ -25,8 +25,14 @@ class Reader:
         self.sig = tuple(json.loads(item['signature']))
         self.stream = stack.enter_context(self.path.open('rb'))
         self.verify()
+        self.mic = self.path.suffix.lower()=='.wav'
         self.container = stack.enter_context(av.open(self.stream,mode='r',
-            format=media_decoder.VIDEO[self.path.suffix.lower()],options={'protocol_whitelist':'pipe'}))
+            format="wav" if self.mic else media_decoder.VIDEO[self.path.suffix.lower()],options={'protocol_whitelist':'pipe'}))
+        if self.mic:
+            self.track = t = self.container.streams.audio[0]
+            self.origin = t.start_time or 0
+            self.duration = float(t.duration*t.time_base) if t.duration else (self.container.duration or 0)/av.time_base
+            return
         self.track = t = next(t for t in self.container.streams.video if not t.disposition & av.stream.Disposition.attached_pic)
         if not 0<t.width*t.height<=40000000: raise ValueError('Invalid video dimensions.')
         t.thread_count = 2
@@ -88,7 +94,13 @@ def serve():
                     readers = [Reader(item,stack) for item in req['items']]
                 limit = 640 if len(readers)>1 else 960
                 if req.get('tile'): limit = 180
-                result = dict(pictures=[r.render(req['ms']/1000,limit) for r in readers],
+                def preview(i,r):
+                    seconds = (req['ms']+(req.get('offset',0) if i else 0))/1000
+                    if i and (seconds<0 or (req.get('aligned') and r.duration and seconds>=r.duration)):
+                        return dict(message='Outside B recording')
+                    if r.mic: return dict(message='External WAV',at=seconds)
+                    return r.render(seconds,limit)
+                result = dict(pictures=[preview(i,r) for i,r in enumerate(readers)],
                               durations=[r.duration for r in readers])
                 for r in readers: r.verify()
                 print(json.dumps(result,allow_nan=False),flush=True)

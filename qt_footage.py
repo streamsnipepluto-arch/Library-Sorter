@@ -72,7 +72,7 @@ class Timeline(QWidget):
 class Browser(QDialog):
     def __init__(self,w,clips,parent=None,initial=0,at=0):
         super().__init__(parent or w)
-        self.w,self.clips = w,clips
+        self.w,self.clips = w,list(clips)
         self.setWindowTitle('Berserk Studios   /   Footage browser')
         self.resize(min(1180,w.width()),min(800,w.height()))
         self.duration = self.pos = self.start = self.end = 0
@@ -215,7 +215,7 @@ class Browser(QDialog):
             tile = self.tiles.pop(0)
             ms = tile.data(Qt.UserRole)
         else: return
-        req = dict(ms=ms,tile=tile is not None)
+        req = dict(ms=ms,tile=tile is not None,offset=self.audio.offset,aligned=self.audio.aligned)
         if not self.duration:
             clips = [self.clip]
             if self.b.currentIndex(): clips.append(self.clips[self.b.currentIndex()-1])
@@ -241,12 +241,17 @@ class Browser(QDialog):
                 if self.end>self.duration or self.start>self.duration: self.start,self.end = 0,self.duration
                 self.populate()
                 self.audio.button.setEnabled(True)
+                self.audio.sync_bar.setEnabled(bool(self.b.currentIndex()))
                 self.update_ranges()
             if tile is not None:
                 tile.setIcon(QIcon(picture(data['pictures'][0]['jpeg'])))
             else:
                 times = []
                 for pane,frame,name in zip(self.panes,data['pictures'],'AB'):
+                    if 'message' in frame:
+                        pane.setText(frame['message'])
+                        times.append(name+'   '+(stamp(frame['at']) if 'at' in frame else frame['message']))
+                        continue
                     pix = picture(frame['jpeg'])
                     pane.setPixmap(pix.scaled(pane.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
                     times.append(name+'   '+stamp(frame['at']))
@@ -266,7 +271,7 @@ class Browser(QDialog):
                 tile.setToolTip('Scene preview at '+stamp(scenes[i]['at']))
             elif not scenes: self.tiles.append(tile)
         kind = 'Scene starts' if scenes else 'Evenly spaced previews · Analyze video for scenes'
-        self.help.setText(kind+'   /   Hover to skim · Click to seek · Space plays · B follows A and holds its last frame.')
+        self.help.setText(kind+'   /   Hover to skim · Click to seek · Space plays · B time = A time + offset.')
 
     def refresh(self):
         ready = self.duration>0

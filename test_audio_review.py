@@ -8,7 +8,7 @@ import unittest
 import audio_review as ar
 
 
-def make_clip(path,level=32767):
+def make_clip(path,level=32767,signal=None):
     import av,math
     from fractions import Fraction
     from array import array
@@ -26,6 +26,7 @@ def make_clip(path,level=32767):
             data = array('h')
             for j in range(4800):
                 sample = int(amplitude*math.sin(2*math.pi*j/120))
+                if signal is not None: sample = int(signal[i*4800+j])
                 data.extend((sample,-sample))
             samples = av.AudioFrame(format='s16',layout='stereo',samples=4800)
             samples.planes[0].update(data.tobytes())
