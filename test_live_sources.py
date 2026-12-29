@@ -70,7 +70,8 @@ class Monitoring(unittest.TestCase):
             self.assertEqual(set(self.cycle()),{(uid,original)})
             with patch.object(volumes,'online',return_value={}):
                 self.assertFalse(self.cycle())
-            self.assertFalse(self.cycle())
+                self.assertIn('1 saved offline',self.monitor.latest[0])
+            self.assertEqual(set(self.cycle()),{(uid,original)})
 
     def test_review_rejects_changed_signature_and_partial_pair(self):
         def row(path,sig,partner=None):
@@ -88,6 +89,58 @@ class Monitoring(unittest.TestCase):
             self.cycle()
             self.monitor.cycle()
             self.assertEqual(scan.call_count,1)
+
+    def restart(self):
+        for signal in self.monitor.signals.values(): signal.close()
+        self.monitor=live.Monitor(self.folder,[self.key],fs)
+
+    def test_restart_recovers_ready_pending_and_offline_imports(self):
+        old=self.source/'before.pdf'
+        old.touch()
+        a,b,c=[self.source/(name+'.pdf') for name in 'abc']
+        with patch.object(live.time,'monotonic',return_value=100) as clock:
+            self.assertFalse(self.cycle())
+            a.touch()
+            self.cycle()
+            b.touch()
+            clock.return_value=111
+            self.assertEqual(set(self.cycle()),{(self.key[0],a)})
+            self.restart()
+            c.touch()
+            clock.return_value=200
+            self.assertEqual(set(self.cycle()),{(self.key[0],a)})
+            clock.return_value=211
+            all_items=self.cycle()
+            self.assertEqual(set(all_items),{(self.key[0],p) for p in (a,b,c)})
+            self.monitor.dismiss(all_items)
+            self.restart()
+            self.assertFalse(self.cycle())
+            a.write_bytes(b'edited')
+            self.assertFalse(self.cycle())
+            clock.return_value=222
+            ready=self.cycle()
+            self.monitor.dismiss(all_items)
+            self.assertEqual(set(ready),{(self.key[0],a)})
+            self.restart()
+            self.assertEqual(self.cycle(),ready)
+
+    def test_removed_source_drops_only_metadata(self):
+        original=self.source/'a.pdf'
+        original.write_bytes(b'personal')
+        self.cycle()
+        live.inbox.prune(self.folder,[])
+        with live.inbox.database(self.folder) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM files').fetchone()[0],0)
+        self.assertEqual(original.read_bytes(),b'personal')
+
+    def test_group_keeps_camera_cards_together_and_respects_nested_sources(self):
+        shoot=self.source/'LA COMIC CON'
+        clip=shoot/'Card 01'/'DCIM'/'clip.mp4'
+        modes={('uid',self.source):live.pipelines.INBOX}
+        self.assertEqual(live.inbox.group(clip,'uid',modes),shoot)
+        self.assertEqual(live.inbox.group(self.source/'DCIM'/'a.mov','uid',modes),self.source)
+        modes['uid',shoot]=live.pipelines.EVENT
+        self.assertEqual(live.inbox.group(clip,'uid',modes),shoot)
 
     def test_native_recursive_change_and_rearm(self):
         if os.name!='nt': return

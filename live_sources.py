@@ -1,4 +1,4 @@
-"""Session-local changes in weekly sources. No content reads or file operations."""
+"""Persistent changes in weekly sources. No content reads or file operations."""
 from pathlib import Path
 import os
 import threading
@@ -9,6 +9,9 @@ import duplicates
 import pipelines
 import selection
 import volumes
+import smart_inbox as inbox
+
+STORAGE_LOCK = threading.Lock()
 
 SETTLE = 10
 
@@ -69,6 +72,8 @@ class Monitor:
         self.stop = threading.Event()
         self.lock = threading.Lock()
         self.latest = ('Preparing baseline…',{})
+        self.initialized = False
+        self.unavailable = None
         self.signals = {}
         self.history = {}
         self.due = {}
@@ -76,7 +81,8 @@ class Monitor:
         self.thread = threading.Thread(target=self.loop,daemon=True,name='Source monitor')
 
     def dismiss(self,shown):
-        with self.lock:
+        with STORAGE_LOCK, self.lock:
+            inbox.dismiss(self.directory,self.sources,shown)
             self.dismissed.update(shown)
             status,current = self.latest
             self.latest = status,{k:v for k,v in current.items() if shown.get(k)!=v}
@@ -95,7 +101,13 @@ class Monitor:
 
     def cycle(self):
         fs = self.fs
+        if not self.initialized:
+            with STORAGE_LOCK:
+                duplicates.checkpoint(self.stop)
+                inbox.prune(self.directory,self.sources)
+                self.initialized = True
         mounts = volumes.online()
+        unavailable = set()
         now = time.monotonic()
         ready = {}
         online = pending = fallback = notes = 0
@@ -110,13 +122,16 @@ class Monitor:
                 fs.ensure(root)
                 identity = root,fs.folder_id(root)
             except (ValueError,OSError):
+                unavailable.add(key)
                 if key in self.signals: self.signals.pop(key).close()
                 continue
             online += 1
             if key not in self.signals or self.history[key][0]!=identity:
                 if key in self.signals: self.signals.pop(key).close()
+                restored = Changes()
+                inbox.restore(self.directory,key,root,restored,now)
                 self.signals[key] = Signal(root)
-                self.history[key] = identity,Changes(),0
+                self.history[key] = identity,restored,0
                 self.due[key] = now
             signal = self.signals[key]
             _,changes,issues = self.history[key]
@@ -134,18 +149,27 @@ class Monitor:
                     self.signals.pop(key).close()
                     continue
                 end = time.monotonic()
-                changes.update(current,end)
+                try:
+                    with STORAGE_LOCK:
+                        duplicates.checkpoint(self.stop)
+                        inbox.record(self.directory,key,root,changes,current,end)
+                except Exception:
+                    self.signals.pop(key).close()
+                    raise
                 issues = len(warnings)
                 self.history[key] = identity,changes,issues
                 self.due[key] = end+(SETTLE if changes.pending else 30 if signal.handle is None else 600)
             notes += issues
             pending += len(changes.pending)
             for path,sig in changes.ready.items(): ready[uid,path] = sig
+        if unavailable!=self.unavailable:
+            self.waiting = inbox.waiting(self.directory,unavailable)
+            self.unavailable = unavailable
         with self.lock:
             self.dismissed = {k:v for k,v in self.dismissed.items() if ready.get(k)==v}
             visible = {k:v for k,v in ready.items() if self.dismissed.get(k)!=v}
             self.latest = (f'{online} of {len(self.sources)} sources available · {pending} settling · '
-                           f'{notes} scan notes · {fallback} polling',visible)
+                           f'{self.waiting} saved offline · {notes} scan notes · {fallback} polling',visible)
 
 
 def review(result,changes):
@@ -153,5 +177,5 @@ def review(result,changes):
     rows,settings,note = result
     eligible = {r.src for r in rows if changes.get((r.volume,r.src))==r.sig}
     selected = [r for r in rows if r.src in eligible and (not r.partner or r.partner in eligible)]
-    return selected,settings,(f'{len(selected)} live changes in this preview. Changed again, filed, '
+    return selected,settings,(f'{len(selected)} inbox files in this preview. Changed again, filed, '
         'excluded or incomplete pairs are omitted. Full weekly scan summary follows.\n'+note)

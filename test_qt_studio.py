@@ -238,10 +238,31 @@ class StudioTests(unittest.TestCase):
             self.assertFalse(self.w.monitor.latest[1])
             self.button('Stop monitoring',box).click()
             return q.QDialog.Rejected
-        with patch.object(q.QDialog,'exec',dismiss): self.w.live_dialog()
+        with patch.object(q.QDialog,'exec',dismiss),patch.object(self.w,'confirm',return_value=True): self.w.live_dialog()
         self.assertFalse((self.folder/'live-enabled').exists())
         self.assertIsNone(self.w.monitor)
         self.assertEqual(path.read_bytes(),b'camera')
+
+    def test_smart_inbox_filters_and_pages_only_matching_imports(self):
+        source=self.root/'Media'
+        source.mkdir()
+        uid,rel=q.volumes.key(source)
+        self.w.sources=[(uid,rel)]
+        self.w.monitor=q.live_sources.Monitor(self.folder,self.w.sources,q.fs)
+        files={(uid,source/'LA COMIC CON'/f'clip{i}.mov'):(1,i,10,0) for i in range(205)}
+        other={(uid,source/'Studio'/'clip.mov'):(1,500,3,0)}
+        self.w.monitor.latest=('Ready',files|other)
+        def select(box):
+            groups=box.findChild(q.QComboBox)
+            self.assertEqual(groups.count(),3)
+            groups.setCurrentIndex(1)
+            self.button('Next',box).click()
+            self.assertEqual(box.findChild(q.QTableWidget).rowCount(),5)
+            box.findChild(q.QLineEdit).setText('clip')
+            return q.QDialog.Accepted
+        with patch.object(q.QDialog,'exec',select),patch.object(self.w,'week') as week:
+            self.w.live_dialog()
+            week.assert_called_once_with(changes=files)
 
     def test_pages_and_orbit(self):
         for n in range(10):

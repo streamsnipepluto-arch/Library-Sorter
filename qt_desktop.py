@@ -157,7 +157,7 @@ class Studio(Tools,QMainWindow):
         header = row(body)
         self.title = label(header,'','title')
         header.addStretch()
-        self.live_button = self.button(header,'Live changes',self.live_dialog)
+        self.live_button = self.button(header,'Smart Inbox',self.live_dialog)
         self.tray_button = QPushButton('System tray')
         header.addWidget(self.tray_button)
         self.tray_button.hide()
@@ -203,26 +203,34 @@ class Studio(Tools,QMainWindow):
 
     def live_update(self):
         if not self.monitor:
-            self.live_button.setText('Live changes · Off')
+            self.live_button.setText('Smart Inbox · Off')
             self.live_button.setToolTip('Monitor weekly source folders')
             return
         status,changes = self.monitor.latest
-        self.live_button.setText(f'Live changes · {len(changes):,}')
+        self.live_button.setText(f'Smart Inbox · {len(changes):,}')
         self.live_button.setToolTip(status)
         if changes is self.reported: return
         new = sum(self.reported.get(k)!=v for k,v in changes.items())
         self.reported = changes
-        if new and self.tray: self.tray.notify('Live changes',f'{len(changes):,} files to review')
+        if new and self.tray: self.tray.notify('Smart Inbox',f'{len(changes):,} files to review')
 
     def live_dialog(self):
-        box,layout = self.dialog('Live changes')
-        label(layout,'Live changes','title')
-        label(layout,'Watch weekly sources for new or modified files, including in the tray. '
-              'A file needs two matching observations at least 10 seconds apart. Wait for copies to finish before approval. '
-              'The list resets on restart or changes to source settings.','guide')
+        box,layout = self.dialog('Smart Inbox')
+        label(layout,'Smart Inbox','title')
+        label(layout,'New and changed files from Organize. Monitoring saves local metadata between sessions. '
+              'Wait for imports to finish. Review and dismissal apply to all matching pages.','guide')
         status = label(layout,'')
-        view = table(layout,['File','Folder','Size'],'No settled changes this session.')
+        filters = row(layout)
+        groups = combo(filters,['All imports'])
+        groups.setMinimumContentsLength(18)
+        groups.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        search = field(filters,'Search names and folders')
+        view = table(layout,['File','Import folder','Size'],'No matching files. Add sources in Organize or clear the filters.')
         view.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch)
+        paging = row(layout)
+        previous = self.button(paging,'Previous',lambda:draw(offset-200))
+        position = label(paging,'')
+        following = self.button(paging,'Next',lambda:draw(offset+200))
         bar = row(layout)
         def toggle():
             marker = self.directory/'live-enabled'
@@ -231,8 +239,11 @@ class Studio(Tools,QMainWindow):
             self.restart_live()
             update()
         def dismiss():
-            if self.monitor:
-                self.monitor.dismiss(shown)
+            batch = shown
+            if self.monitor and self.confirm('Dismiss inbox items?',
+                    f'Dismiss {len(batch):,} matching files across all pages? Originals stay on disk. '
+                    'Edited versions can appear again. The full weekly plan remains available.'):
+                self.monitor.dismiss(batch)
                 self.live_update()
                 update()
         switch = self.button(bar,'',toggle)
@@ -240,21 +251,53 @@ class Studio(Tools,QMainWindow):
         bar.addStretch()
         self.button(bar,'Close',box.reject)
         review = self.button(bar,'Review changes',box.accept,'primary')
-        shown = None
-        def update():
+        cached,shown,offset = None,{},0
+        grouped = {}
+        def draw(start=0):
+            nonlocal offset
+            offset = max(0,min(start,((len(shown)-1)//200)*200))
+            from itertools import islice
+            rows = list(islice(shown.items(),offset,offset+200))
+            fill(view,[(path.name,str(path.parent),size_text(sig[2])) for (_,path),sig in rows])
+            previous.setEnabled(offset>0)
+            following.setEnabled(offset+200<len(shown))
+            total = sum(sig[2] for sig in shown.values())
+            position.setText(f'{offset+1 if shown else 0:,}–{offset+len(rows):,} of {len(shown):,} matching · {size_text(total)}')
+            review.setEnabled(bool(shown) and not self.worker)
+            clear.setEnabled(bool(shown))
+        def apply_filter(*_):
             nonlocal shown
-            message,changes = self.monitor.latest if self.monitor else ('Monitoring off · Add sources in Organize.',{})
+            query = search.text().strip().casefold()
+            selected = groups.currentData()
+            shown = {key:sig for key,sig in (cached or {}).items()
+                     if (selected is None or grouped[key]==selected) and query in str(key[1]).casefold()}
+            draw()
+        def update():
+            nonlocal cached,grouped
+            message,changes = self.monitor.latest if self.monitor else ('Monitoring off · Saved history resumes when enabled.',{})
             switch.setText('Stop monitoring' if self.monitor else 'Start monitoring')
-            status.setText(message+f'   /   {len(changes):,} changes'+(' · First 200 shown' if len(changes)>200 else ''))
-            review.setEnabled(bool(changes) and not self.worker)
-            clear.setEnabled(bool(changes))
-            if changes!=shown:
-                shown = changes
-                from itertools import islice
-                fill(view,[(path.name,str(path.parent),size_text(sig[2])) for (_,path),sig in islice(changes.items(),200)])
+            status.setText(message)
+            if cached==changes: return
+            chosen = groups.currentData()
+            modes = pipelines.sources(self.sources,volumes.online(),pipelines.load(self.directory))
+            grouped = {key:str(live_sources.inbox.group(key[1],key[0],modes)) for key in changes}
+            cached = dict(sorted(changes.items(),key=lambda item:(grouped[item[0]].casefold(),str(item[0][1]).casefold())))
+            groups.blockSignals(True)
+            try:
+                groups.clear()
+                groups.addItem('All imports')
+                names = set(grouped.values())
+                if chosen: names.add(chosen)
+                for name in sorted(names,key=str.casefold):
+                    groups.addItem(f'{Path(name).name}  ·  {name}',name)
+                if chosen: groups.setCurrentIndex(groups.findData(chosen))
+            finally: groups.blockSignals(False)
+            apply_filter()
+        search.textChanged.connect(apply_filter)
+        groups.currentIndexChanged.connect(apply_filter)
         timer = QTimer(box)
-        timer.timeout.connect(update)
-        timer.start(1000)
+        timer.timeout.connect(lambda:self.safe(update))
+        timer.start(1500)
         update()
         if box.exec()==QDialog.Accepted and shown and not self.worker:
             self.week(changes=shown)
@@ -692,6 +735,8 @@ class Studio(Tools,QMainWindow):
 
     def save(self):
         weekly.save(self.directory,self.sources)
+        if not self.monitor and (self.directory/live_sources.inbox.CACHE).exists():
+            live_sources.inbox.prune(self.directory,self.sources)
         self.restart_live()
         self.staged = None
         self.page(1)
@@ -824,7 +869,7 @@ class Studio(Tools,QMainWindow):
         if not self.review_text(f'{action} {len(batch)} checked files?',note+'\n\n'+'\n'.join(f'{r.src} → {r.dst}' for r in batch),action+' checked files'): return
         self.staged = None
         self.page(1)
-        self.job('Organizing',lambda p,c:fs.execute_batch(batch,sources if move else set(),settings,action,p),self.completed)
+        self.job('Organizing',lambda p,c:fs.execute_batch(batch,sources if move else set(),settings,action,p),lambda text:self.filed(text,batch))
 
     def approve(self):
         rows,settings,note = self.staged
@@ -835,7 +880,15 @@ class Studio(Tools,QMainWindow):
         if not self.review_text('Review weekly plan',question,f'Run {len(batch):,} checked actions'): return
         self.staged = None
         self.page(1)
-        self.job('Organizing',lambda p,c:commit_week(batch,settings,p),self.completed)
+        self.job('Organizing',lambda p,c:commit_week(batch,settings,p),lambda text:self.filed(text,batch))
+
+    def filed(self,text,batch):
+        self.completed(text)
+        if self.monitor:
+            done = {(r.volume,r.src):r.sig for r in batch if r.result in ('Verified copy','Moved','Same bytes - skipped')}
+            if done:
+                self.monitor.dismiss(done)
+                self.live_update()
 
     def completed(self,text):
         self.staged = None
