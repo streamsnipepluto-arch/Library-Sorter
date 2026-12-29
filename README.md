@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.23 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.24 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.23 · Qt desktop
+## 04.00–04.24 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -38,6 +38,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.21 · Automated quality assessment | Inspect edge detail, directional softness and exposure estimates in each stack. |
 | 04.22 · Full-resolution quality analysis | Inspect linked original pixels, local edge definition, RGB histograms and highlight clipping. |
 | 04.23 · RAW photography | Compare a RAW rendering with a companion JPEG or a fixed default rendering. Adjust exposure, white balance and highlight reconstruction in memory. |
+| 04.24 · Intelligent photo culling | Review capture bursts, compare a suggested keeper with alternatives and jump to close calls. |
+
+### Choosing a keeper from a burst
+
+1. Open **Archives → Media catalog**. Choose **Index media folder** and enable thumbnails. For RAW thumbnails, set up **RAW studio** below and reindex. Cached previews also work offline.
+2. Filter by event or folder name if needed. Choose **Photos** or **All media**, then **Review bursts**. Review covers every page matching the filters. Clear star and flag filters to include your entire shoot.
+3. When a shot has a clear technical advantage, it stays on the left. **Compare** starts with the strongest alternative. Step through the others to check expressions, framing and motion. Choose **Inspect originals at 100%** while connected to verify fine detail.
+4. Use **Next undecided** for close calls. These groups stay in capture order. **Back to catalog** returns to the gallery where you can rate your choice. Review never changes flags, ratings, transfer selections or files.
+
+**Grouping rules.** Each shot needs a readable preview, camera name and embedded capture time. The same volume, folder, camera label, time offset and event must match. The default limits are two seconds between consecutive shots and ten seconds overall. Each preview must stay within 4% of the first aspect ratio and 24 levels of mean RGB difference on an 8 × 8 grid. Rapid scene changes can split a burst. Identical camera models can share a label.
+
+**RAW + JPEG.** If exactly one RAW and one JPEG share a stem and capture second in that group, the JPEG represents both. The caption lists its RAW companion. A Reject on either excludes the pair from recommendations. Pairing only considers files with usable previews and metadata in the filtered results.
+
+**Recommendations.** Edge detail, brightness, possible clipping and directional softness determine the ranking. The app needs two eligible shots, measurable detail and a lead of at least six points. It also withholds weak or heavily clipped winners. A thumbnail cannot tell whether a subject blinked or which moment tells the story. Your existing Picks and stars remain independent.
 
 ### Comparing RAW and JPEG in RAW studio
 
@@ -249,7 +263,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.23
+### Reviewing a weekly plan in 04.24
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -276,7 +290,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.23
+### Finding tools in 04.24
 
 | Workspace | How to use it |
 |---|---|
