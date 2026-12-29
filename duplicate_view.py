@@ -75,7 +75,7 @@ class View:
         bottom=band('bottom')
         self.more=ttk.Button(bottom,text='More paths',state='disabled',command=self.more_paths)
         self.more.pack(side='right')
-        ttk.Label(bottom,text='Saved paths only. Backups and project copies may be intentional.').pack(side='left')
+        ttk.Label(bottom,text='Shared image means identical bytes may serve different paths. Keep both variants.').pack(side='left')
         self.list=tk.Text(w,height=6,wrap='char',state='disabled',font=('Consolas',-13))
         self.list.pack(side='bottom',fill='x',padx=12)
         area=ttk.Frame(w)
@@ -182,7 +182,7 @@ class View:
             f"{data['indexed_files']:,} indexed files online · {c.get('candidates',0):,} candidates · "
             f"{c.get('hashed',0):,} hashed · {c.get('cached',0):,} reused · {data['offline']} offline drives")
         note=(f"File excess {size_text(data['extra'])} including protected and cached matches · "
-            f"Fresh unflagged excess {size_text(data['verified'])}. " if data['mode']!='Selected folder' and data['mode']!='Directory'
+            f"Snapshot unflagged excess before cleanup checks {size_text(data['verified'])}. " if data['mode']!='Selected folder' and data['mode']!='Directory'
             else 'Folder sizes overlap. ')
         if data['mode']=='Selected folder' and not data['groups']:
             note=('No other indexed folder has the same size and file count. ' if not c.get('candidates') else

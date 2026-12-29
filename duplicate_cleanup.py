@@ -34,6 +34,7 @@ class Plan:
     folders: tuple
     skipped: int
     nested: int
+    shared_images: int = 0
 
 
 def priority(path):
@@ -87,6 +88,7 @@ def prepare(directory, fs, progress, cancel):
     if not (directory/ud.RESULT).is_file():
         raise ValueError('Run Duplicates → Whole PC → Start scan first.')
     mounts = volumes.online()
+    shared_images = 0
     groups, folders, protected = [], [], set()
     with closing(ud.results(directory)) as db:
         total = db.execute("SELECT count(*) FROM groups WHERE kind='File'").fetchone()[0]
@@ -106,6 +108,9 @@ def prepare(directory, fs, progress, cancel):
             duplicates.checkpoint(cancel)
             if i%50 == 0:
                 progress(f'Checking personal files · {i:,} groups reviewed')
+            if duplicates.image_roles([Path(r['mount'])/r['rel'] for r in rows]):
+                shared_images += 1
+                continue
             choices = []
             try:
                 for r in rows:
@@ -131,7 +136,7 @@ def prepare(directory, fs, progress, cancel):
             groups.append(Group(number,rows[0]['digest'],tuple(choices),rows[0]['size']))
     visible = collapse(folders)
     groups.sort(key=lambda g: -g.size*(len(g.copies)-1))
-    return Plan(tuple(groups),visible,total-len(groups),len(folders)-len(visible))
+    return Plan(tuple(groups),visible,total-len(groups),len(folders)-len(visible),shared_images)
 
 
 def execute(directory, groups, fs, progress, review_days=30):
@@ -139,6 +144,8 @@ def execute(directory, groups, fs, progress, review_days=30):
     for group in groups:
         if len(group.copies)<2:
             raise ValueError('Missing keeper')
+        if duplicates.image_roles([item.path for item in group.copies]):
+            raise ValueError('Shared image paths are protected. Keep all catalog variants.')
         for item in group.copies:
             if item.path in seen:
                 raise ValueError('Overlapping cleanup groups')
@@ -282,7 +289,7 @@ def review(app, plan):
         nxt.configure(state='normal' if offset+100<len(items) else 'disabled')
         count.configure(text=f'{len(items):,} groups · Page {offset//100+1}')
         hint.configure(text=(f'{plan.nested:,} nested groups hidden. Folder sizes may overlap. Select a path to plan a verified copy. Folders never enter automatic cleanup.'
-                       if folders else f'{plan.skipped:,} file groups left out. Only eligible personal files appear here. Check the KEEP paths before approval. Changes apply across all pages.'))
+                       if folders else f'{plan.skipped:,} groups excluded, including {plan.shared_images:,} shared image groups. Check KEEP paths. Approval covers all pages.'))
         if items:
             table.selection_set(str(offset if focus is None else focus))
         detail()

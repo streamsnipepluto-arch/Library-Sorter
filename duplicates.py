@@ -4,11 +4,30 @@ from contextlib import closing
 from itertools import chain
 from dataclasses import dataclass
 from pathlib import Path
+import re
 import tkinter as tk
 from tkinter import ttk
 
 import receipts
 import volumes
+
+
+# Matching content can serve different catalog entries or project references.
+_IMAGE = frozenset(('jpg jpeg jpe png tif tiff bmp gif webp avif heic heif dng cr2 cr3 '
+                    'nef nrw arw raf rw2 orf pef srw raw svg jxl jfif ico').split())
+_CARD = re.compile(r'pok[eé]mon|reverse[ _.-]*holo|holo[ _.-]*foil|(?:^|[\W_])(?:tcg|holo|reverse[ _.-]*foil)(?:[\W_]|$)',re.I)
+_COPY = re.compile(r' (?:\([0-9]+\)|- copy(?: \([0-9]+\))?)$',re.I)
+
+
+def image_roles(paths):
+    """Only obvious same-folder copy names can qualify for automatic image cleanup."""
+    images = [p for p in paths if p.suffix[1:].casefold() in _IMAGE]
+    if not images:
+        return False
+    if len(images)!=len(paths) or any(_CARD.search(str(p)) for p in images):
+        return True
+    names = {(p.parent,p.suffix.casefold(),_COPY.sub('',p.stem).casefold()) for p in images}
+    return len(names)!=1 or sum(not _COPY.search(p.stem) for p in images)!=1
 
 
 class Cancelled(Exception):
@@ -193,7 +212,8 @@ class Review:
         self.items.clear()
         shown=[g for g in self.groups if not self.cross.get() or g.across]
         for n,g in enumerate(shown,1):
-            node=self.tree.insert('','end',text=f'{n} · {len(g.files)} identical files',
+            label='shared image · keep paths' if image_roles([f.path for f in g.files]) else 'identical files'
+            node=self.tree.insert('','end',text=f'{n} · {len(g.files)} {label}',
                     values=(size_text(g.excess),'Multiple volumes' if g.across else 'One volume','Extra bytes'),open=n==1)
             self.items[node]=(g,None)
             for f in g.files:

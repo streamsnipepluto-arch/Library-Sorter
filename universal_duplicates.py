@@ -324,8 +324,21 @@ def summary(directory):
 
 def groups(directory,kind,offset=0,limit=50):
     with closing(results(directory)) as db:
-        return db.execute("""SELECT rowid AS id,* FROM groups WHERE kind=?
+        rows = db.execute("""SELECT rowid AS id,* FROM groups WHERE kind=?
             ORDER BY extra DESC,rowid LIMIT ? OFFSET ?""",(kind,limit,offset)).fetchall()
+        if kind!='File':
+            return rows
+        # Evaluate old snapshots at read time. A variant may be beyond the first page of paths.
+        visible = []
+        for row in rows:
+            item = dict(row)
+            if not row['guard']:
+                paths = [Path(mount)/rel for mount,rel in db.execute("""SELECT mount,rel
+                    FROM members JOIN roots USING(uid) WHERE kind='File' AND digest=?""",(row['digest'],))]
+                if duplicates.image_roles(paths):
+                    item['guard']='Shared image'
+            visible.append(item)
+        return visible
 
 
 def paths(directory,group,offset=0):

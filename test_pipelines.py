@@ -50,6 +50,18 @@ class PipelineTests(unittest.TestCase):
         self.filed=index.filed
         return rows
 
+    def test_card_finish_variants_need_review(self):
+        data=photo('2026:10:02 15:00:01')
+        self.file('Normal/Card.jpg',data)
+        self.file('Reverse Holofoil/Card.jpg',data)
+        pp.save(self.base,self.paths,pp.EVENT)
+        rows=self.prepare()
+        self.assertEqual(len(rows),2)
+        for row in rows:
+            self.assertFalse(row.checked)
+            self.assertEqual(row.status,'Review')
+            self.assertIn('Shared image',row.reason)
+
     def test_real_event_copy_rerun_and_undo(self):
         video=box(b'moov',apple(dict(creationdate='2026-10-02T23:59:00-0700')))
         original=self.file('R50/take.mp4',video)

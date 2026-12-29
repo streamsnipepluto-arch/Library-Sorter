@@ -199,6 +199,11 @@ def prepare(rows,configured,directory,mounts,fs,notes,progress=lambda _:None,can
         if path in ready:
             hold(ready[path],'Unchecked','Could not verify content. Refresh before filing.')
     for group in groups:
+        if duplicates.image_roles([f.path for f in group.files]):
+            for member in group.files:
+                if member.path in ready:
+                    hold(ready[member.path],'Review','Shared image · keep separate catalog or project paths')
+            continue
         def priority(file):
             row=ready.get(file.path)
             uncertain=row and individual(row)

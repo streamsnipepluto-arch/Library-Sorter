@@ -58,6 +58,30 @@ class DuplicateCleanup(unittest.TestCase):
     def run_plan(self,plan):
         return dc.execute(self.logs,plan.groups,sorter,lambda _:None)
 
+    def test_catalog_matches_stay_visible_but_out_of_cleanup(self):
+        normal=self.make('Pictures/Pokémon/Normal/Card.png',b'card')
+        reverse=self.make('Pictures/Pokémon/Reverse Holofoil/Card.png',b'card')
+        plan=self.scan()
+        self.assertEqual(plan.shared_images,1)
+        self.assertEqual(len(plan.groups),1)
+        self.assertTrue(any(g['guard']=='Shared image' for g in ud.groups(self.logs,'File')))
+        choices=tuple(manual_bin.validate(p,self.uid,sorter) for p in (normal,reverse))
+        forced=dc.Group(123,sorter.digest(normal).hex(),choices,4)
+        with self.assertRaisesRegex(ValueError,'Shared image'):
+            dc.execute(self.logs,[forced],sorter,lambda _:None)
+        self.run_plan(plan)
+        self.assertTrue(normal.exists() and reverse.exists())
+
+    def test_image_copy_policy(self):
+        def protected(*names):
+            return duplicates.image_roles([Path(n) for n in names])
+        self.assertTrue(protected('1-normal.png','1-reverseHolofoil.png'))
+        self.assertTrue(protected('Pokemon/1.jpg','Pokemon/1 (1).jpg'))
+        self.assertTrue(protected('Images/A/1.webp','Images/B/1.webp'))
+        self.assertTrue(protected('1.jpg','1 (1).jpg','unrelated.png'))
+        self.assertFalse(protected('shot.jpg','shot (1).jpg','shot - Copy.jpg'))
+        self.assertFalse(protected('work.pdf','notes.pdf'))
+
     def test_bulk_undo_and_stale_review(self):
         third=self.make('Desktop/third.pdf')
         plan=self.scan()

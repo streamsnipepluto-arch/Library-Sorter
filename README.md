@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.17 adds reversible duplicate cleanup to the [Berserk Studios desktop](BRANDING.md).
+Version 03.17.1 adds shared-image protection and reversible duplicate cleanup to the [Berserk Studios desktop](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -35,6 +35,14 @@ if ($LASTEXITCODE -eq 0) {
     if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
 }
 ```
+
+## 03.17.1 · Shared catalog images
+
+A Normal and Reverse Holofoil card can use identical artwork at separate paths. Keep both paths if a catalog uses them. **Duplicates → Whole PC** can still show the byte match. The **Shared image** caution flags otherwise unprotected image groups for review, including results saved before this patch. Snapshot totals include matched bytes that are ineligible for cleanup.
+
+**Clean duplicates** excludes recognized image groups with different folders, distinct base names, mixed extensions or detected card-catalog labels. Only obvious same-folder copy names such as `photo.jpg` and `photo (1).jpg` remain eligible for image cleanup outside those labels. Weekly automatic sorting holds shared matches for review. These checks use paths and recognized extensions. They cannot identify a physical card finish or validate artwork against a catalog.
+
+If a prior cleanup moved a required image, open **Recovery → View receipt** and check the original paths. **Undo selected** restores the whole eligible batch and skips occupied paths. Matching files in a scan alone leaves them in place.
 
 ## 03.17 · Automatic duplicate cleanup
 
