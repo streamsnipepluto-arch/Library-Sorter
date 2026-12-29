@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.28 QT DESKTOP
+04.29 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -30,7 +30,11 @@ stars and P / X / U to pick, reject or unflag. Ctrl+Z undoes the last mark.
 Space adds or removes a photo across pages. Compare two listed photos or
 use Copy file references to paste paths into a compatible editor.
 Marks persist. The temporary list clears on close. Select RAW and JPEG separately.
-For footage, filter to Video, select clips on one page and choose Analyze video.
+For footage, filter to Video, select clips on one page and choose Browse footage.
+Choose a second clip in B for silent comparison. Space plays or pauses. Hover
+to skim while paused and click to seek. I and O mark a range on A. Save favorite
+keeps it locally without trimming the clip. Copy ranges copies timing notes.
+Choose Analyze video first for scene thumbnails instead of evenly spaced frames.
 Keep the drive connected. Select a scene for timing, motion, exposure and a still.
 Copy scene list saves approximate timings to the clipboard. Editor handoff sends
 the entire clip to handoff review. No edits or copies are made by analysis.
@@ -98,7 +102,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.28 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.29 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
