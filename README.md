@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.07 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.08 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.07 · Qt desktop
+## 04.00–04.08 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -22,8 +22,21 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.05 · Native Qt tools | Select a source in **Organize** to edit subfolders or mappings. Specialist tools are now in their own workspaces. **Classic.cmd** remains available as a fallback. |
 | 04.06 · Interface polish | Start with **Add your first folder**, **Build weekly plan** or **Continue preview** on the command center. The available action depends on your saved sources and current session. |
 | 04.07 · Performance | The preview displays up to 200 rows at a time. Storage reports unchanged entries, and duplicate scans show grouping, rechecking and saving progress. |
+| 04.08 · Persistent background operations | Start **Storage → Scan all drives** or **Duplicates → Compare indexed**. Browse the previous results while the scan runs. After a stop or restart, open **Command center → Resume scan**. |
 
-### Reviewing a weekly plan in 04.07
+### Leaving a scan and coming back
+
+Use **Pause** for a short break. You can switch pages in the sidebar and browse saved Storage and Duplicates results. Other workspaces are view-only during the scan. **Operations** shows the current session. Only one scan checkpoint is saved at a time.
+
+Choose **Stop scan** or confirm **Save and close** when closing the window. Wait for the current checkpoint. Scanning stops when the app exits. On the next launch, choose **Resume scan** to continue or **Discard scan** to remove the checkpoint and private inventory copy. Discarding keeps published results, fingerprints and your files. No cleanup, transfer or weekly plan starts automatically.
+
+- **Inventory** keeps completed drives at their scan times and restarts the unfinished drive. Allow space for a second copy of the index and SQLite temporary files. The previous inventory remains visible until the replacement is ready. Start over for a new reading of all drives.
+- **Duplicate comparison** restores the scope and minimum size, checks candidates again and rebuilds groups. Counts start over. Completed fingerprints with matching file signatures can save hours of reads. Reused hashes count as cached evidence. **Rehash** repeats all reads. A forced exit can lose the last uncommitted batch of hashes. An interrupted file starts over.
+- **Changed drives** must be reconnected at their original mounts. If you replaced the index, discard the checkpoint and start a new scan. Use one instance and one interface at a time. Checkpoints are local to the Reports directory.
+
+To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
+
+### Reviewing a weekly plan in 04.08
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -50,7 +63,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.07
+### Finding tools in 04.08
 
 | Workspace | How to use it |
 |---|---|
