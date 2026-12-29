@@ -261,7 +261,9 @@ class StudioTests(unittest.TestCase):
         import test_duplicate_cleanup
         fixture = test_duplicate_cleanup.DuplicateCleanup()
         self.addCleanup(fixture.doCleanups)
-        fixture.setUp()
+        # Windows TEMP is normally under protected AppData. Match the audit fixture root.
+        with patch.object(tempfile,"tempdir",str(self.root)):
+            fixture.setUp()
         self.w.directory = fixture.logs
         plan = fixture.scan()
         self.w.page(3)
