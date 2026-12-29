@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.34 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.35 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.34 · Qt desktop
+## 04.00–04.35 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -49,6 +49,21 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.32 · Multi-camera production timeline | Group up to eight recordings by shared audio and preview camera angles and WAV tracks on a common timeline. |
 | 04.33 · Persistent production projects | Save named revisions with track labels, sync groups, timing, waveforms, favorites and the current viewing position. |
 | 04.34 · Professional NLE timeline export | Export a synchronized group as editable stacked tracks in legacy XML or FCPXML with favorite markers. |
+| 04.35 · Intelligent proxy generation | Generate verified ProRes Proxy MOVs for the browser or active production group, compare against originals and reuse existing copies. |
+
+### Editing with proxies
+
+1. In **Archives → Media catalog**, select videos on the current page. Choose **Browse footage → Proxies** to process the videos in the browser. In **Production timeline**, **Proxies** processes only the current group's cameras. External WAVs stay untouched.
+2. Choose **Auto** to keep recordings at or below 1280 pixels on the long edge on their originals and reduce larger clips to a maximum of 1280. The manual 960, 1280 and 1920 settings encode even smaller clips at their existing size. Dimensions round to even pixels. For example, Auto turns 3840 × 2160 into 1280 × 720. Portrait rotation is baked into the preview.
+3. Choose a writable folder outside weekly source folders. The encoder writes ProRes Proxy MOVs and signed 16-bit PCM audio where present. ProRes can take **more disk space** than a highly compressed camera original. Check free space before starting. A periodic 256 MiB reserve check cannot guarantee a batch will fit.
+4. **Cancel** stops the current job and keeps completed files. Check the per-file results and use **Show folder** to locate the output. Run the same settings against the same folder to reuse valid matches. A conflicting file is left in place. Use another destination if a receipt or output has changed.
+5. Close the batch dialog. A **Proxy** label identifies previews using a linked file. Clear **Use proxies** to compare against originals. Audio monitoring and sync analysis continue to read the original recordings. **Save project** in the production timeline keeps the links for future sessions. Browser-only links last until the window closes.
+
+Each completed folder under `Library Sorter Proxies/Proxies` holds one MOV and a `receipt.json` with source and proxy volume identities, relative paths, file signatures, profile size and verification counts. Before publishing the folder, the worker decodes the result, checks frame positions on a 90 kHz clock, compares duration and frame count, and checks the encoded PCM against the prepared samples. One audio stream with up to eight channels is supported. Audio follows the video span with silence for gaps. Verification checks timing and audio integrity, not color accuracy. A forced shutdown may leave a hidden or visible `.partial-` directory. Partial directories are never reused as completed outputs.
+
+Original recordings must remain connected. Missing or changed proxies fall back to the originals. Reuse checks file metadata and the receipt, without a new full decode. To retire a proxy, close the viewer and remove only its generated folder after checking the receipt and any editor projects referencing it. This leaves the original in place.
+
+**Editor handoff.** Legacy XML continues to reference originals only. FCPXML includes a valid linked proxy as an additional media representation alongside the original, independent of the preview checkbox. Confirm proxy attachment and switch to original media for final rendering in your editor. Generated copies are for review, not camera metadata, grading or archival use.
 
 ### Sending a production group to an editor
 
@@ -389,7 +404,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.34
+### Reviewing a weekly plan in 04.35
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -416,7 +431,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.34
+### Finding tools in 04.35
 
 | Workspace | How to use it |
 |---|---|
