@@ -23,6 +23,13 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
+03.23 INTELLIGENT STORAGE RECLAMATION CENTER
+Open Reclaim (Ctrl+9) and choose Analyze saved scans. Review groups by risk
+or largest size first. Set up missing scans using Whole PC and Find duplicates.
+Potential counts extra personal duplicate bytes at 10 MiB or more per group.
+Other footprints may overlap. Quarantine occupies space until permanent purge.
+Analysis never deletes files. Analyze again after scans or changes.
+
 03.22 IN-APP PURGE SAFETY CHECK
 Open Cleanup (Ctrl+8) and click Run purge check, even with an empty bin.
 Choose View report for the 14 Windows checks. They use disposable files.
@@ -115,8 +122,8 @@ See AUDIT-03.09.md for the Windows and physical-drive checklist.
 Use disposable files until you have verified the weekly plan and undo.
 If settings or files change before transfer, run Organize my files again.
 
-Use Ctrl+1 through Ctrl+7 or the sidebar for Organize, Storage, Duplicates,
-Archives, Transfers, Recovery and Rules. Start in Organize. If Recovery
+Use Ctrl+1 through Ctrl+9 or the sidebar for Organize, Storage, Duplicates,
+Archives, Transfers, Recovery, Rules, Cleanup and Reclaim. Start in Organize. If Recovery
 opens first, check for interrupted jobs. Nothing resumes automatically.
 
 FIND EXISTING FOLDERS

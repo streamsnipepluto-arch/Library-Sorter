@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.22 brings the Windows purge check into Cleanup on the [Berserk Studios desktop](BRANDING.md).
+Version 03.23 adds the Intelligent Storage Reclamation Center to the [Berserk Studios desktop](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -35,6 +35,23 @@ if ($LASTEXITCODE -eq 0) {
     if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
 }
 ```
+
+## 03.23 · Intelligent Storage Reclamation Center
+
+Open **Reclaim** (Ctrl+9) and choose **Analyze saved scans**. The review reads local scan databases, checks duplicate candidates against current metadata and project markers, and checks recorded quarantine locations. It does not start a new drive scan, hash file contents, move files, empty the bin or uninstall software. Cancel from Operations if needed.
+
+If reports are missing, **Whole PC → Scan all drives** builds the index. **Find duplicates** opens Whole PC comparison. Choose a mode that includes files and start the comparison there. Return to Reclaim and analyze again after a scan, restore, purge, drive change or other file operation. An unavailable estimate displays a dash. A zero means the current review found no qualifying groups in its coverage.
+
+| Priority | What to inspect |
+|---|---|
+| Review | Personal duplicate groups with at least 10 MiB extra per group. **Review group** opens just that group to compare paths and change the keeper. Every move needs approval and a fresh content check. |
+| Investigate | Older installers or archives and recorded quarantine batches. **Review batch** opens the matching receipt in Cleanup. Check paths, dependencies and restore options first. |
+| Protected | Saved backup, managed and project matches, plus selected application data, caches, games, virtual disks and dependency footprints. Review with the owning application. **App cleanup** opens the separate optional software review. |
+| Offline | Stored paths on disconnected drives. Reconnect and refresh the index before acting. |
+
+**Duplicate potential** counts extra logical file bytes once per qualifying group. For example, three matching 5 MiB files contribute 10 MiB. Saved hashes may be cached and the scan minimum, skipped files or offline drives can limit coverage. Current file metadata cannot prove a match. **In quarantine** counts held files matching receipt metadata, including files that may never qualify for purge. Same-drive quarantine frees no space.
+
+Search the displayed results by category, name or detail, or switch to **Largest first**. Filters affect the list only. Deep analysis supplies up to 100 entries per category per saved drive. Its folder and file footprints can overlap or be stale. Protected match amounts describe the saved comparison. Folder matches, protected groups, storage footprints and bin sizes never add to duplicate potential. Actual space recovered depends on the filesystem and other drive activity.
 
 ## 03.22 · In-app purge safety check
 
@@ -629,6 +646,8 @@ Use the permanent sidebar or press Ctrl and a number to switch pages. The Window
 | Ctrl+5 | Transfers | Transfer a folder, copy a project or monitor a running folder transfer. |
 | Ctrl+6 | Recovery | Inspect receipts, undo eligible operations and resume interrupted folder transfers. |
 | Ctrl+7 | Rules | Edit and simulate a preset before activating it. |
+| Ctrl+8 | Cleanup | Inspect receipts, run the purge check and restore files. |
+| Ctrl+9 | Reclaim | Rank opportunities from saved scans and review one group or batch. |
 
 Switching pages preserves search filters, checked files and unsaved rule edits. Changing sources or activating a preset clears the preview. Changing the checked batch clears its duplicate review. Finish or cancel active scans before switching pages. The app opens Recovery when it detects interrupted transfers and waits for you to choose whether to resume.
 
