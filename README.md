@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.35 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.36 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.35 · Qt desktop
+## 04.00–04.36 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -50,6 +50,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.33 · Persistent production projects | Save named revisions with track labels, sync groups, timing, waveforms, favorites and the current viewing position. |
 | 04.34 · Professional NLE timeline export | Export a synchronized group as editable stacked tracks in legacy XML or FCPXML with favorite markers. |
 | 04.35 · Intelligent proxy generation | Generate verified ProRes Proxy MOVs for the browser or active production group, compare against originals and reuse existing copies. |
+| 04.36 · Intelligent media cache manager | Review proxy storage across drives, protect active projects and reclaim verified generated files after explicit approval. |
+
+### Managing proxy storage
+
+Open **Media cache** in **Media catalog** or **Cleanup**. New proxy jobs register their destinations. Saved project revisions also identify proxy folders. For other existing caches, choose **Add cache folder** and select the folder containing `Library Sorter Proxies`, that folder itself or its `Proxies` child. Refresh after reconnecting a drive. The manager checks these specific folders. It does not search unrelated media, editor caches or thumbnail databases.
+
+- **Review space.** The largest entries appear first. Filter by drive, status, age or text. Age uses the proxy modification date. It cannot tell when someone last watched a clip. Offline totals use the last scanned logical bytes and exclude unknown files.
+- **Check project use.** Protected proxies show the referencing project revisions. In **Projects**, select a finished revision and choose **Release proxies** to remove only that revision’s protection. **Protect proxies** reinstates it. Every other revision retains its own protection. A proxy used as a saved original stays protected. Close open viewers and check external editors, exported timelines and unsaved work yourself. Unlinked means no protected references were found in this installation’s saved projects.
+- **Hold and restore.** Select unlinked proxies with Ctrl or Shift and review the paths. **Hold** renames the entire generated package on its current drive. This frees zero bytes and prevents regeneration at that location until resolved. **Restore** returns the package to its recorded path if vacant. You can restore even if the camera original is temporarily offline. Previous 04.35 or imported packages have no local creation hash and support hold and restore only.
+- **Permanent purge on Windows.** Only a held MOV recorded at creation by this installation is eligible. Review the list and type the displayed count confirmation. The worker rechecks project references, original availability, identities, folder contents and the generated MOV’s SHA-256 hash. It uses Windows file handles to lock the original and remove the verified MOV. Extra streams, busy files or unsupported filesystems can block removal. **Purge cannot be undone.** The small receipt stays on the drive. Regenerate from the original if needed. Logical bytes removed can differ from free space gained.
+- **Check activity.** The latest 500 recorded steps appear under **Activity**. Pending entries without a matching completion need review. A batch can stop after earlier items completed. Refresh and inspect the affected folders before retrying. Changed or incomplete packages stay under Review. Avoid manually moving files inside cache packages.
+
+The local registry in `Reports/media-cache.sqlite3` stores folder identities, last scanned sizes, creation hashes, revision releases and activity. Keep the production project database and this registry with the installation. External software and other installations do not share these records.
 
 ### Editing with proxies
 
@@ -61,7 +74,7 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 Each completed folder under `Library Sorter Proxies/Proxies` holds one MOV and a `receipt.json` with source and proxy volume identities, relative paths, file signatures, profile size and verification counts. Before publishing the folder, the worker decodes the result, checks frame positions on a 90 kHz clock, compares duration and frame count, and checks the encoded PCM against the prepared samples. One audio stream with up to eight channels is supported. Audio follows the video span with silence for gaps. Verification checks timing and audio integrity, not color accuracy. A forced shutdown may leave a hidden or visible `.partial-` directory. Partial directories are never reused as completed outputs.
 
-Original recordings must remain connected. Missing or changed proxies fall back to the originals. Reuse checks file metadata and the receipt, without a new full decode. To retire a proxy, close the viewer and remove only its generated folder after checking the receipt and any editor projects referencing it. This leaves the original in place.
+Original recordings must remain connected. Missing or changed proxies fall back to the originals. Reuse checks file metadata and the receipt, without a new full decode. Use Media cache to review and retire eligible proxies after checking external editor projects.
 
 **Editor handoff.** Legacy XML continues to reference originals only. FCPXML includes a valid linked proxy as an additional media representation alongside the original, independent of the preview checkbox. Confirm proxy attachment and switch to original media for final rendering in your editor. Generated copies are for review, not camera metadata, grading or archival use.
 
@@ -404,7 +417,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.35
+### Reviewing a weekly plan in 04.36
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -431,7 +444,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.35
+### Finding tools in 04.36
 
 | Workspace | How to use it |
 |---|---|
