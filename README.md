@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.37 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.38 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.37 · Qt desktop
+## 04.00–04.38 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -52,6 +52,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.35 · Intelligent proxy generation | Generate verified ProRes Proxy MOVs for the browser or active production group, compare against originals and reuse existing copies. |
 | 04.36 · Intelligent media cache manager | Review proxy storage across drives, protect active projects and reclaim verified generated files after explicit approval. |
 | 04.37 · Production archival & consolidation | Package a revision and its originals, verify it offline and restore a new working copy. |
+| 04.38 · Production integrity & missing media recovery | Check recording hashes, search indexed copies and save verified links in a new revision. |
+
+### Checking a production and recovering missing recordings
+
+**Before moving footage**, save the timeline, then choose **Archives → Media catalog → Projects → Check and recover** while all originals are connected. The first check records SHA-256 fingerprints locally for recordings whose saved volume, path and file metadata still match. A new baseline describes the bytes available today. It cannot establish whether earlier damage occurred. Saving or opening a project alone does not run this full read. Check each new production before retiring a drive.
+
+**After a move**, run the check again. It rereads available recordings and compares them with known hashes. The tool searches the Whole PC index and Archives catalog for replacements of the same size and extension, even under different names. Refresh stale indexes or use **Browse** for an unindexed recording. Offline leads are unverified. Reconnect the drive and check again. Searches consider up to 100 online candidates per size and extension, with up to five offline hints. System, hidden, quarantine and linked paths are excluded from recovery. Large recordings can take time to hash.
+
+**Older projects** can use a duplicate scan fingerprint matching the original volume, path and saved file signature. Alternatively choose **Use trusted manifest** and select the corresponding production archive folder. The manifest must match the original track records. This reads reference hashes only. Use **Verify archive** to check the package itself. If no trusted fingerprint exists, reconnect the unchanged original or restore a verified archive. A filename or similar timestamp cannot authorize relinking.
+
+**Review links** shows the old and proposed locations. Choose one verified file for each affected track. All tracks must resolve to distinct paths. Approval rereads every track and saves a new Recovered revision with timing, favorites and labels intact. Replaced tracks lose their old proxy links. Open the new revision from Projects and check playback. The earlier revision and all media remain in place. This feature repairs Library Sorter timeline links only. It cannot reconstruct deleted bytes or update external editor projects.
 
 ### Archiving a production
 
@@ -430,7 +441,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.37
+### Reviewing a weekly plan in 04.38
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -457,7 +468,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.37
+### Finding tools in 04.38
 
 | Workspace | How to use it |
 |---|---|
