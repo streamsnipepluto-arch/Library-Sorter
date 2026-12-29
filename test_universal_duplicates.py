@@ -210,3 +210,17 @@ class WholeDuplicates(unittest.TestCase):
         self.assertEqual(data['groups'],{'Directory':1,'File':55})
         self.assertEqual(data['extra'],sum(len(str(i)) for i in range(55)))
         self.assertEqual(len(ud.groups(self.logs,'File',50)),5)
+
+    def test_final_phase_counts_and_cancel_before_publication(self):
+        self.make(self.a,'one')
+        self.make(self.b,'two')
+        self.index()
+        messages=[]
+        saved=self.scan(notify=messages.append)
+        self.assertEqual(saved['counts']['rechecked'],2)
+        self.assertTrue(any('Grouping equal' in m for m in messages))
+        event=threading.Event()
+        def stop(msg):
+            if 'Saving group paths' in msg: event.set()
+        with self.assertRaises(duplicates.Cancelled): self.scan(notify=stop,cancel=event)
+        self.assertEqual(ud.summary(self.logs),saved)

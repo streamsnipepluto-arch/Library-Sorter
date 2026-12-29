@@ -11,6 +11,7 @@ from duplicates import checkpoint
 import volumes
 
 PAGE=60
+BATCH=512
 CACHE='whole-pc.sqlite3'
 
 
@@ -39,6 +40,7 @@ def scan(directory,progress,cancel=None,project=lambda entries:False):
     skipped=[]
     with closing(connect(directory)) as db, db:
         db.executescript("""
+        PRAGMA temp_store=FILE;
         CREATE TABLE IF NOT EXISTS drives(uid TEXT PRIMARY KEY,mount,measured,files,folders,size,issues,reused);
         CREATE TABLE IF NOT EXISTS items(
             uid TEXT,parent TEXT,name TEXT,kind TEXT,size INTEGER,modified INTEGER,
@@ -51,9 +53,11 @@ def scan(directory,progress,cancel=None,project=lambda entries:False):
         for uid,root in mounts.items():
             checkpoint(cancel)
             progress(f'Indexing {root} · reading names and sizes only…')
+            # A first scan has no old rows to reconcile or remove.
+            incremental=db.execute('SELECT 1 FROM items WHERE uid=? LIMIT 1',(uid,)).fetchone() is not None
             db.execute('SAVEPOINT drive')
             try:
-                totals=walk(db,uid,root,directory,progress,cancel,project)
+                totals=walk(db,uid,root,directory,progress,cancel,project,incremental)
             except PermissionError as ex:
                 db.execute('ROLLBACK TO drive')
                 skipped.append(f'{root} ({ex})')
@@ -63,8 +67,18 @@ def scan(directory,progress,cancel=None,project=lambda entries:False):
             checkpoint(cancel)
             if volumes.identify(root)!=uid:
                 raise ValueError('Drive changed. Previous index preserved.')
-            db.execute('DELETE FROM items WHERE uid=? AND rowid NOT IN (SELECT id FROM seen)',(uid,))
-            db.execute('DELETE FROM seen')
+            if incremental:
+                progress(f'{root} · Reconciling removed paths · {totals.reused:,} unchanged')
+                db.set_progress_handler(lambda:int(cancel is not None and cancel.is_set()),10000)
+                try:
+                    db.execute('DELETE FROM items WHERE uid=? AND rowid NOT IN (SELECT id FROM seen)',(uid,))
+                    db.execute('DELETE FROM seen')
+                except sqlite3.OperationalError:
+                    checkpoint(cancel)
+                    raise
+                finally:
+                    db.set_progress_handler(None,0)
+            checkpoint(cancel)
             db.execute('INSERT OR REPLACE INTO drives VALUES(?,?,?,?,?,?,?,?)',
                        (uid,str(root),int(time.time()),totals.files,totals.folders,
                         totals.size,totals.issues,totals.reused))
@@ -84,26 +98,50 @@ def blocked(info,device):
     return ''
 
 
-def walk(db,uid,root,directory,progress,cancel,project):
+def walk(db,uid,root,directory,progress,cancel,project,incremental=True):
     device=root.lstat().st_dev
     totals=Totals()
-    # Keep one iterator per depth. A finished directory already knows its subtree totals.
+    lookup=db.cursor()
+    lookup.row_factory=None
+    seen=[]
+    def flush():
+        if seen:
+            db.executemany('INSERT INTO seen VALUES(?)',seen)
+            seen.clear()
+
+    # Keep the iterative traversal so deeply nested folders do not exhaust Python's stack.
     def visit(path,t):
         checkpoint(cancel)
         rel=str(path.relative_to(root))
-        old={r['name']:r for r in db.execute('SELECT rowid,* FROM items WHERE uid=? AND parent=?',(uid,rel))}
+        old={}
+        # Range reads follow the existing binary (uid,parent,name) primary key.
+        # A large deleted range must never inflate one batch of live names.
+        def previous(names):
+            start,end=names[0].name,names[-1].name
+            rows=lookup.execute("""SELECT name,rowid,kind,size,modified,files,folders,project,issue
+                FROM items WHERE uid=? AND parent=? AND name BETWEEN ? AND ? LIMIT ?""",
+                (uid,rel,start,end,BATCH+1)).fetchall()
+            if len(rows)>BATCH:
+                checkpoint(cancel)
+                keys=','.join('?' for _ in names)
+                rows=lookup.execute(f"""SELECT name,rowid,kind,size,modified,files,folders,project,issue
+                    FROM items WHERE uid=? AND parent=? AND name IN ({keys})""",
+                    (uid,rel,*(e.name for e in names)))
+            return {r[0]:r for r in rows}
         def record(name,kind,size,modified,files,folders,protected,issue):
             # NTFS can represent dates outside SQLite's signed nanosecond range.
             if not -(1<<63)<=modified<(1<<63): modified='ns'+str(modified)
             values=(kind,size,modified,files,folders,int(bool(protected)),issue)
             previous=old.pop(name,None)
-            if previous and tuple(previous)[4:]==values:
-                key=previous['rowid']
+            if previous and previous[2:]==values:
+                key=previous[1]
                 totals.reused+=1
             else:
                 key=db.execute('INSERT OR REPLACE INTO items VALUES(?,?,?,?,?,?,?,?,?,?)',
                                (uid,rel,name,*values)).lastrowid
-            db.execute('INSERT INTO seen VALUES(?)',(key,))
+            if incremental:
+                seen.append((key,))
+                if len(seen)>=BATCH: flush()
             totals.issues+=bool(issue)
         try:
             info=path.lstat()
@@ -121,9 +159,16 @@ def walk(db,uid,root,directory,progress,cancel,project):
             t.issue=str(ex)
             return
         t.protected=project([path/e.name for e in entries]) if entries else False
-        for entry in entries:
+        if incremental: entries.sort(key=lambda entry:entry.name,reverse=True)
+        # Drop each DirEntry immediately after use, including its cached stat.
+        remaining=0
+        while entries:
             checkpoint(cancel)
-            child=path/entry.name
+            if incremental and not remaining:
+                remaining=BATCH
+                old=previous(entries[-1:-BATCH-1:-1])
+            remaining-=1
+            entry=entries.pop()
             issue=''
             try:
                 info=entry.stat(follow_symlinks=False)
@@ -137,7 +182,7 @@ def walk(db,uid,root,directory,progress,cancel,project):
             elif stat.S_ISDIR(info.st_mode):
                 totals.folders+=1
                 sub=Totals()
-                yield visit(child,sub)
+                yield visit(path/entry.name,sub)
                 t.files+=sub.files
                 t.size+=sub.size
                 t.folders+=1+sub.folders
@@ -149,12 +194,13 @@ def walk(db,uid,root,directory,progress,cancel,project):
                 totals.files+=1
                 record(entry.name,'File',info.st_size,info.st_mtime_ns,1,0,False,'')
             if (totals.files+totals.folders+totals.issues)%2000==0:
-                progress(f'{root} · {totals.files:,} files · {totals.folders:,} folders · {totals.issues:,} notes')
+                progress(f'{root} · {totals.files:,} files · {totals.folders:,} folders · {totals.reused:,} unchanged · {totals.issues:,} notes')
     top=Totals()
     stack=[visit(root,top)]
     while stack:
         try: stack.append(next(stack[-1]))
         except StopIteration: stack.pop()
+    flush()
     totals.size=top.size
     return totals
 

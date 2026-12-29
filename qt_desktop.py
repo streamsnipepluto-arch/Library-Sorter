@@ -469,31 +469,45 @@ class Studio(Tools,QMainWindow):
         view.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch)
         detail = label(layout,'Select a file to see its full path and the reason for its destination.','guide')
         detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        def update():
-            checked = [r for r in rows if r.checked]
-            shown = sum(not view.isRowHidden(i) for i in range(len(rows)))
-            hidden = sum(r.checked and view.isRowHidden(i) for i,r in enumerate(rows))
-            count.setText(f'{shown:,} of {len(rows):,} shown    /    {len(checked):,} checked    /    {size_text(sum(r.sig[2] for r in checked))}')
-            moves = sum(r.operation=='Move' for r in checked)
-            summary = f'Move   {moves:,}     /     Copy   {len(checked)-moves:,}' if settings is not None else 'Choose Copy or Move for all checked files.'
-            if hidden: summary += f'   /   Checked but hidden by filters   {hidden:,}'
+        page = []
+        def update(total,offset):
+            if total is None:
+                count.setText('Filtering…')
+                for btn in actions: btn.setEnabled(False)
+                return
+            checked = moves = size = 0
+            for r in rows:
+                if r.checked:
+                    checked += 1
+                    size += r.sig[2]
+                    moves += r.operation=='Move'
+            hidden = checked-sum(r.checked for r in page)
+            shown = f'{offset+1:,}–{offset+len(page):,}' if page else '0'
+            count.setText(f'{shown} of {total:,}    /    {checked:,} checked    /    {size_text(size)}')
+            summary = f'Move   {moves:,}     /     Copy   {checked-moves:,}' if settings is not None else 'Choose Copy or Move for all checked files.'
+            if hidden: summary += f'   /   Checked but hidden by filters or paging   {hidden:,}'
             notice.setText(summary if checked else 'Check ready files to continue.')
             for btn in actions: btn.setEnabled(bool(checked))
         def toggle(cell):
             if cell.column()==0:
-                rows[cell.row()].checked = cell.checkState()==Qt.Checked
-                refresh()
+                page[cell.row()].checked = cell.checkState()==Qt.Checked
+                checked_changed()
         def show():
             if not view.selectionModel().selectedRows():
                 detail.setText('Select a file to see its paths and filing reason.')
                 return
-            r = rows[view.currentRow()]
+            r = page[view.currentRow()]
             capture = f'   /   {r.media.label}' if r.media else ''
             detail.setText(f'{r.src}\n→ {r.dst if r.folder else "No destination"}   /   {r.reason}{capture}')
-        fill(view,[(r.src.name,r.dst.parent if r.folder else '—',r.operation or 'Manual',r.status,size_text(r.sig[2])) for r in rows])
-        for i,r in enumerate(rows):
-            if r.status=='Ready': view.item(i,0).setCheckState(Qt.Checked if r.checked else Qt.Unchecked)
-        refresh = self.preview_tools(layout,view,rows,update)
+        def draw():
+            view.blockSignals(True)
+            try:
+                fill(view,[(r.src.name,r.dst.parent if r.folder else '—',r.operation or 'Manual',r.status,size_text(r.sig[2])) for r in page])
+                for i,r in enumerate(page):
+                    if r.status=='Ready': view.item(i,0).setCheckState(Qt.Checked if r.checked else Qt.Unchecked)
+            finally: view.blockSignals(False)
+            show()
+        checked_changed,refresh = self.preview_tools(layout,view,rows,page,draw,update)
         notice = label(layout,'','guide')
         bar = row(layout)
         actions = [self.button(bar,'Copy and verify',lambda:self.manual(False),'primary' if settings is None else ''),
@@ -504,7 +518,7 @@ class Studio(Tools,QMainWindow):
             actions.append(self.button(bar,'Review checked files  →',self.approve,'primary'))
         view.itemChanged.connect(toggle)
         view.itemSelectionChanged.connect(show)
-        update()
+        refresh()
 
     def manual(self,move):
         rows,settings,_ = self.staged
@@ -514,7 +528,7 @@ class Studio(Tools,QMainWindow):
             raise ValueError('Check ready files. Live Photos require both files and Copy.')
         action = 'MOVE' if move else 'COPY'
         batch.sort(key=lambda r:(fs.timeline.group(r),r.naming.number) if r.naming else (('~',''),0))
-        note = 'This overrides weekly actions across all filters. Close editors. '
+        note = 'This overrides weekly actions across all pages and filters. Close editors. '
         note += 'Moves remove originals and can break links. Confirm an independent backup.' if move else 'Copies keep originals.'
         if not self.review_text(f'{action} {len(batch)} checked files?',note+'\n\n'+'\n'.join(f'{r.src} → {r.dst}' for r in batch),action+' checked files'): return
         self.staged = None
@@ -526,7 +540,7 @@ class Studio(Tools,QMainWindow):
         batch = [r for r in rows if r.checked]
         if not batch: raise ValueError('Check at least one ready file.')
         question = weekly.approval(batch,'')+'Copies keep originals. Moves remove originals and can break links. Confirm you have a backup and close open files.'
-        question += '\n\nAll checked files across filters\n'+'\n'.join(f'{r.operation.upper()}   {r.src} → {r.dst}' for r in batch)
+        question += '\n\nAll checked files across pages and filters\n'+'\n'.join(f'{r.operation.upper()}   {r.src} → {r.dst}' for r in batch)
         if not self.review_text('Review weekly plan',question,f'Run {len(batch):,} checked actions'): return
         self.staged = None
         self.page(1)
@@ -539,8 +553,11 @@ class Studio(Tools,QMainWindow):
 
     def storage(self):
         bar = row(self.body)
+        def scanned(skipped):
+            self.page(2)
+            if skipped: self.report('Drives skipped · previous snapshots retained','\n'.join(skipped))
         self.button(bar,'Scan all drives',lambda:self.job('Indexing drives',
-            lambda p,c:index.scan(self.directory,p,c,project=fs.project_reason),lambda _:self.page(2),True),'primary')
+            lambda p,c:index.scan(self.directory,p,c,project=fs.project_reason),scanned,True),'primary')
         choice = combo(bar,[])
         drives = index.drives(self.directory)
         online = volumes.online()
@@ -563,6 +580,7 @@ class Studio(Tools,QMainWindow):
             back.setEnabled(bool(offset))
             more.setEnabled(len(result)>index.PAGE)
             address.setText(f"{Path(drive['mount'])/path}    /    Page {1+offset//index.PAGE}    /    Saved {datetime.fromtimestamp(drive['measured']):%Y-%m-%d %H:%M}")
+            inventory.setText(f"{drive['files']:,} files    /    {drive['folders']:,} folders    /    {drive['reused']:,} unchanged entries    /    {drive['issues']:,} notes")
             graph.populate([(r['name'],r['size']) for r in entries])
             held = manual_bin.in_bin(self.directory,drive['uid'],path,entries)
             fill(view,[(r['name'],size_text(r['size']),'In bin' if r['name'] in held else r['kind']) for r in entries])
@@ -620,6 +638,7 @@ class Studio(Tools,QMainWindow):
             self.page(5)
         self.button(tools,'Plan current folder',transfer)
         address = label(self.body,'No saved index. Scan all drives for a read-only inventory.')
+        inventory = label(self.body,'','eyebrow')
         split = QSplitter()
         graph = qt_space.explorer()
         split.addWidget(graph)

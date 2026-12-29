@@ -4,7 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, QTimer
 from PySide6.QtGui import QDesktopServices, QPen, QPainter, QColor, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox,
     QDialog, QFileDialog, QFrame, QGraphicsScene, QGraphicsView, QHBoxLayout,
@@ -228,41 +228,80 @@ class Tools:
         self.button(bar,'Discover',discover)
         if box.exec()==QDialog.Accepted: self.changed()
 
-    def preview_tools(self,layout,view,rows,update):
+    def preview_tools(self,layout,view,rows,page,draw,update):
         view.setSelectionMode(QAbstractItemView.ExtendedSelection)
         bar = row(layout)
         query = field(bar,'Search file or destination')
         search_shortcut(query)
         state = combo(bar,['All','Checked','Unchecked']+sorted({r.status for r in rows}))
-        paths = [(str(r.src)+' '+(str(r.dst) if r.folder else '')).casefold() for r in rows]
-        def refresh():
+        # Keep engine rows by reference. Widget and path allocation is page-local.
+        limit = 200
+        matches = rows
+        offset = 0
+        timer = QTimer(view)
+        timer.setSingleShot(True)
+        def render(start):
+            nonlocal offset
+            offset = max(0,min(start,max(0,(len(matches)-1)//limit)*limit))
+            page[:] = matches[offset:offset+limit]
+            view.filtered = bool(rows) and not page
+            draw()
+            previous.setEnabled(offset>0)
+            following.setEnabled(offset+limit<len(matches))
+            update(len(matches),offset)
+        scanned = 0
+        def scan():
+            nonlocal scanned
+            end = min(len(rows),scanned+1000)
             term = query.text().strip().casefold()
             status = state.currentText()
-            visible = 0
-            view.setUpdatesEnabled(False)
-            try:
-                for i,r in enumerate(rows):
-                    match = status=='All' or status==r.status or (status=='Checked' and r.checked) or (status=='Unchecked' and not r.checked)
-                    show = match and term in paths[i]
-                    view.setRowHidden(i,not show)
-                    visible += int(show)
-                view.filtered = bool(rows) and not visible
-                if view.currentRow()>=0 and view.isRowHidden(view.currentRow()): view.clearSelection()
-            finally: view.setUpdatesEnabled(True)
-            update()
+            for i in range(scanned,end):
+                r = rows[i]
+                match = status=='All' or status==r.status or (status=='Checked' and r.checked) or (status=='Unchecked' and not r.checked)
+                if match and (not term or term in str(r.src).casefold() or (r.folder and term in str(r.dst).casefold())):
+                    matches.append(r)
+            scanned = end
+            if end<len(rows):
+                timer.start(1)
+            else:
+                render(0)
+                enable(True)
+        timer.timeout.connect(scan)
+        def enable(active):
+            for widget in (view,mark,clear,assign_button): widget.setEnabled(active)
+        def refresh():
+            nonlocal matches,scanned
+            timer.stop()
+            if state.currentIndex()==0 and not query.text().strip():
+                matches = rows
+                render(0)
+                enable(True)
+                return
+            matches = []
+            scanned = 0
+            enable(False)
+            previous.setEnabled(False)
+            following.setEnabled(False)
+            if len(rows)>1000:
+                update(None,0)
+                timer.start(120)
+            else: scan()
         query.textChanged.connect(refresh)
         state.currentIndexChanged.connect(refresh)
+        def checked():
+            if state.currentText() in ('Checked','Unchecked'): refresh()
+            else: update(len(matches),offset)
         def check(value):
             view.blockSignals(True)
             try:
-                for i,r in enumerate(rows):
-                    if not view.isRowHidden(i) and r.status=='Ready' and not (value and pipelines.individual(r)):
+                for i,r in enumerate(page):
+                    if r.status=='Ready' and not (value and pipelines.individual(r)):
                         r.checked = value
                         view.item(i,0).setCheckState(Qt.Checked if value else Qt.Unchecked)
             finally: view.blockSignals(False)
-            refresh()
+            checked()
         def assign():
-            items = chosen(view,rows)
+            items = chosen(view,page)
             if any(r.result or r.hold or r.partner for r in items):
                 raise ValueError('Leave completed, held and paired files unchanged.')
             folder,ok = QInputDialog.getItem(self,'Assign and check','Library folder on each original drive',list(fs.DIRS),0,False)
@@ -288,13 +327,19 @@ class Tools:
             if dlg.exec()==QDialog.Accepted:
                 batch.apply()
                 self.preview()
-        self.button(bar,'Check visible',lambda:check(True))
-        self.button(bar,'Clear visible',lambda:check(False))
+        mark = self.button(bar,'Check visible',lambda:check(True))
+        clear = self.button(bar,'Clear visible',lambda:check(False))
         self.button(bar,'By folder',folders)
-        self.button(bar,'Assign',assign)
+        assign_button = self.button(bar,'Assign',assign)
         if self.staged[1] is not None:
             self.button(bar,'Timeline',lambda:self.timeline(rows))
-        return refresh
+        previous = self.button(bar,'‹',lambda:render(offset-limit))
+        following = self.button(bar,'›',lambda:render(offset+limit))
+        for button,name in ((previous,'Previous page'),(following,'Next page')):
+            button.setToolTip(name)
+            button.setAccessibleName(name)
+            button.setVisible(len(rows)>limit)
+        return checked,refresh
 
     def timeline(self,rows):
         groups = {}

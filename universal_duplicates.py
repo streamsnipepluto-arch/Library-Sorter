@@ -60,9 +60,31 @@ class Run:
     last:float=0
     projects:set=field(default_factory=set)
     token:str=''
+    phase:str=''
+    phase_start:float=0
+    recheck_total:int=0
+
+    def stage(self,message):
+        self.phase=message
+        self.phase_start=self.last=time.monotonic()
+        self.notify(message)
+        duplicates.checkpoint(self.cancel)
+
+    def pulse(self):
+        # SQLite can spend minutes sorting before yielding even one row.
+        if self.phase and time.monotonic()-self.last>1:
+            self.last=time.monotonic()
+            detail=f'{int(self.last-self.phase_start):,} s'
+            if self.phase.startswith('Rechecking'):
+                detail+=f" · {self.counts['rechecked']:,} of {self.recheck_total:,} checked"
+            self.notify(f'{self.phase}  {detail}')
+        return int(self.cancel is not None and self.cancel.is_set())
 
     def tick(self):
         duplicates.checkpoint(self.cancel)
+        if self.phase:
+            self.pulse()
+            return
         if time.monotonic()-self.last>.4:
             self.last=time.monotonic()
             self.notify(f"{self.counts['candidates']:,} candidates · {self.counts['hashed']:,} hashed · "
@@ -212,12 +234,14 @@ def candidates(source,online,mode,minimum,focus):
 
 def finalize(run,focus):
     db=run.db
-    run.notify('Rechecking matches for changed files…')
+    run.stage('Grouping equal fingerprints…')
     db.execute('CREATE INDEX by_hash ON hits(kind,digest)')
-    db.execute('''CREATE TEMP TABLE repeated AS SELECT kind,digest FROM hits
+    db.execute('''CREATE TEMP TABLE repeated AS SELECT kind,digest,count(*) AS copies FROM hits
                   GROUP BY kind,digest HAVING count(*)>1''')
     db.execute('CREATE UNIQUE INDEX matches ON repeated(kind,digest)')
     db.execute('CREATE TEMP TABLE invalid(id INTEGER PRIMARY KEY)')
+    run.recheck_total=db.execute('SELECT coalesce(sum(copies),0) FROM repeated').fetchone()[0]
+    run.stage('Rechecking matches for changed files…')
     for row in db.execute('SELECT h.rowid,h.* FROM hits h JOIN repeated USING(kind,digest)'):
         run.tick()
         try: run.recheck(row)
@@ -226,6 +250,8 @@ def finalize(run,focus):
                 raise ValueError('Selected folder changed during verification. Refresh Whole PC.') from ex
             run.failed(ex)
             db.execute('INSERT INTO invalid VALUES(?)',(row['rowid'],))
+        run.counts['rechecked']+=1
+    run.stage('Building verified groups…')
     db.execute('DELETE FROM hits WHERE rowid IN (SELECT id FROM invalid)')
     sql="""CREATE TABLE groups AS SELECT kind,digest,size,files,count(*) AS copies,
             count(DISTINCT uid) AS drives,max(cached) AS cached,
@@ -236,6 +262,7 @@ def finalize(run,focus):
         key=str(Path(focus.parent)/focus.name)
         db.execute(sql,(focus.uid,key))
     else: db.execute(sql)
+    run.stage('Saving group paths and rankings…')
     db.execute('CREATE UNIQUE INDEX matched ON groups(kind,digest)')
     db.execute('''CREATE TABLE members AS SELECT h.kind,h.digest,h.uid,h.rel,h.guard,h.cached
                   FROM hits h JOIN groups USING(kind,digest)''')
@@ -271,13 +298,13 @@ def scan(directory,fs,notify=lambda msg:None,cancel=None,mode='Both',minimum=0,f
             cache.execute('CREATE TABLE IF NOT EXISTS hashes(uid,rel,sig,digest,run,cached,PRIMARY KEY(uid,rel))')
             run=Run(directory,fs,mounts,db,cache,cancel,notify,fresh)
             run.token=token
-            def stop(): return int(cancel is not None and cancel.is_set())
-            for conn in (src,db): conn.set_progress_handler(stop,10000)
-            notify('Finding equal sizes in the saved index…')
+            for conn in (src,db): conn.set_progress_handler(run.pulse,10000)
+            run.stage('Finding equal sizes in the saved index…')
             try:
                 for uid,parent,name in src.execute("SELECT uid,parent,name FROM items WHERE project=1 AND kind='Directory'"):
                     if uid in online: run.projects.add((uid,str(Path(parent)/name).casefold()))
                 for row in candidates(src,online,mode,minimum,focus):
+                    run.phase=''
                     run.tick()
                     run.counts['candidates']+=1
                     try: run.candidate(row)

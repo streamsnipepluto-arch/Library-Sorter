@@ -160,3 +160,30 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(len(first),index.PAGE+1)
         self.assertEqual(len(second),4)
         self.assertEqual(first[-1]['name'],second[0]['name'])
+
+    def test_batch_edges_deleted_ranges_and_project_markers(self):
+        with patch.object(index,'BATCH',4):
+            folder=self.root/'wide'
+            folder.mkdir()
+            for i in range(20): (folder/f'{i:02}.raw').write_bytes(b'abc')
+            (folder/'00.xmp').touch()
+            (folder/'99.blend').touch()
+            self.scan()
+            self.assertEqual(self.scan()['reused'],23)
+            for i in range(1,17): (folder/f'{i:02}.raw').unlink()
+            self.assertEqual(self.scan()['files'],6)
+            self.assertEqual(len(self.read('wide')),6)
+            self.assertEqual(self.scan()['reused'],7)
+            self.assertTrue(self.read()['wide']['project'])
+
+    def test_cancel_during_reconcile_rolls_back_flushed_batches(self):
+        for i in range(15): (self.root/str(i)).touch()
+        self.scan()
+        (self.root/'1').unlink()
+        (self.root/'new').touch()
+        event=threading.Event()
+        def stop(msg):
+            if 'Reconciling' in msg: event.set()
+        with patch.object(index,'BATCH',3),self.assertRaises(duplicates.Cancelled):
+            index.scan(self.base,stop,event)
+        self.assertEqual(set(self.read()),{str(i) for i in range(15)})

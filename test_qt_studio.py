@@ -364,6 +364,51 @@ class StudioTests(unittest.TestCase):
         self.assertFalse(self.button('Restore selected').isEnabled())
         self.assertTrue(view.isRowHidden(0))
 
+    def test_paged_selection_maps_to_correct_original(self):
+        rows=[q.fs.Row(self.root/f'{i}.pdf',self.root/'Library',(1,i,10,2),'Docs','Test',
+                       checked=True,operation='Copy',origin=self.root) for i in range(405)]
+        self.w.staged=rows,(),'Original'
+        self.w.preview()
+        view=self.w.content.findChild(q.QTableWidget)
+        self.assertEqual(view.rowCount(),200)
+        self.button('›').click()
+        self.assertEqual(view.item(0,0).text(),'200.pdf')
+        self.button('Clear visible').click()
+        self.assertEqual(sum(r.checked for r in rows),205)
+        self.assertTrue(rows[199].checked and rows[400].checked)
+        self.assertFalse(rows[200].checked or rows[399].checked)
+        self.button('›').click()
+        self.assertEqual(view.rowCount(),5)
+        view.item(2,0).setCheckState(q.Qt.Unchecked)
+        self.assertFalse(rows[402].checked)
+        with patch.object(self.w,'review_text',return_value=False) as review:
+            self.w.approve()
+            self.assertIn(str(rows[199].src),review.call_args.args[1])
+            self.assertNotIn(str(rows[402].src),review.call_args.args[1])
+
+    def test_large_preview_search_replaces_stale_query(self):
+        rows=[q.fs.Row(self.root/f'file-{i}.pdf',self.root/'Library',(1,i,10,2),'Docs','Test') for i in range(2501)]
+        self.w.staged=rows,None,'Preview'
+        self.w.preview()
+        query=self.w.content.findChild(q.QLineEdit)
+        view=self.w.content.findChild(q.QTableWidget)
+        query.setText('file-12')
+        query.setText('file-2500')
+        self.assertFalse(view.isEnabled())
+        deadline=time.monotonic()+5
+        while not view.isEnabled():
+            self.app.processEvents()
+            time.sleep(.005)
+            self.assertLess(time.monotonic(),deadline)
+        self.assertEqual(view.rowCount(),1)
+        self.button('Check visible').click()
+        self.assertEqual([i for i,r in enumerate(rows) if r.checked],[2500])
+        query.setText('file-24')
+        query.clear()
+        self.assertTrue(view.isEnabled())
+        self.assertEqual(view.rowCount(),200)
+        self.assertFalse(self.errors)
+
     def test_updates_need_consent(self):
         with patch.object(self.w,'confirm',return_value=False): self.w.toggle_updates()
         self.assertFalse(launcher.marker().exists())
