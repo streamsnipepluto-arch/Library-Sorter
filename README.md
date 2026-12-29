@@ -2,23 +2,45 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.04 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.05 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.04 · Qt desktop
+## 04.00–04.05 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
 | Milestone | Where to start |
 |---|---|
-| 04.00 · Desktop | The monochrome sidebar keeps the studio mark visible. Ctrl+0 opens home, Ctrl+1 through Ctrl+9 open the workspaces. Classic tools switches back to the previous interface for specialist features such as folder exclusions, destination mappings, advanced rule conditions, dependency graphs, time travel and multi-selection purge. |
+| 04.00 · Desktop | The monochrome sidebar keeps the studio mark visible. Ctrl+0 opens home, Ctrl+1 through Ctrl+9 open the workspaces. |
 | 04.01 · Storage | Choose **Scan all drives** for a metadata snapshot. Select a volume and drag to orbit, scroll to zoom, click a folder to descend, or click the center to go up. Each page shows up to 60 items. Sphere radius uses square-root scaling relative to the largest item on the page. Offline records stay searchable. |
 | 04.02 · Command center | Check live capacity, staged sources, interrupted jobs and receipts. Open a drive from the map, or go to Reclaim for saved duplicate estimates. Capacity and indexed logical size measure different things. |
 | 04.03 · Weekly | Set sources, pipelines and Copy or Move in Organize. **Build weekly plan** checks saved sources in one click. Review checked paths and approve separately. Events use named folders and capture days. Phone exports use months. Live Photo pairs must stay together. Recovery uses the same verified journal as Classic. |
 | 04.04 · Installation | Use Git as below or the Windows installer. Automatic updates start off. Enable them from the command center to fetch and run new code from GitHub main on the next normal startup. |
+| 04.05 · Native Qt tools | Select a source in **Organize** to edit subfolders or mappings. Specialist tools are now in their own workspaces. **Classic.cmd** remains available as a fallback. |
+
+### Finding tools in 04.05
+
+| Workspace | How to use it |
+|---|---|
+| Organize | Select a source, then **Choose subfolders** or **My folders**. Double-click branches to expand. Toggling a parent replaces its exceptions. **Discover** searches for existing destinations on the same drive. Select one proposal per match. |
+| Preview | **Build weekly plan** applies saved pipelines. **Manual preview** offers an optional pass over filed copies. Search, check visible files, select by folder or assign a destination. Manual Copy and Move override saved actions for all checked rows, including hidden ones. Review all paths before approval. |
+| Timeline | In a weekly preview, check dated event files and choose **Timeline**. Double-click a camera label, correction in seconds or missing UTC offset to edit it. Preview the names before staging. The files stay put until you approve the batch. |
+| Storage | **Time Machine and sources** measures drives and eligible sources. Scrub the date slider for folder changes. Use **Map** for the source hierarchy or the dropdown for recommendations. **Deep analysis** ranks saved whole-drive data. Double-click folders to drill down. A completed focused folder comparison replaces saved duplicate results. |
+| Duplicates | **Compare sources** can uncheck copies in a staged preview. **Compare indexed** supports minimum sizes, rehashing and file or folder matches. **Plan quarantine** checks eligible personal files. Select groups with Ctrl or Shift, choose keepers and review every KEEP and BIN path. Folder matches are informational. |
+| Archives | Search by drive, availability, extension, size and date. Name a drive or refresh a saved root. **Show folder** checks the online file against its recorded identity. Offline paths may be stale. |
+| Transfers | Add folders on one drive, select a destination on another drive and review projected space. Inspect a project with **Dependency map** or use **Copy project**. Expand the tree for all detected references. The graph shows up to 60 per project. Check unsupported or external references in the original editor. |
+| Rules | Create or duplicate a preset. Add conditions for filename, type, parent, size and dates. Reorder, disable or simulate rules before saving. Leaving without saving discards draft changes. |
+| Cleanup | **Installed apps** opens a local review with Keep flags. Removal uses Windows Settings and cannot be undone here. Review filtered app, deep storage and duplicate exports before sharing. Saving creates a text file under Reports/Share. |
+| Reclaim | Filter the saved analysis by risk or search term. Review the underlying duplicate group or bin batch before acting. Estimated bytes can include intentional copies. |
+
+**Quarantine and purge.** Storage → **Move files to bin** accepts selected eligible personal files. Quarantine frees no space. Use **Cleanup** to inspect keepers and restore one entry or a batch. For duplicates past their review date, run the Windows purge check first. Select up to 100 entries from one batch and choose **Preview purge**. Review eligible and blocked paths. Only the exact confirmation phrase for the eligible count enables permanent deletion. Purge bypasses the Recycle Bin and cannot be reversed. A matching hash alone does not establish that a catalog variant, application resource or project asset is expendable.
+
+**Operations.** The footer shows session history. One job runs at a time. Pause and stop take effect at safe checkpoints. For interrupted cross-drive transfers check **Recovery** before starting another job. The Qt interface uses the existing local engine, which still imports Tk. The Classic layout and its saved node positions are separate from the Qt orbit view.
+
+**First-run smoke test.** Add a disposable event folder with dated photos from two cameras. Exclude one subfolder, preview the event, stage timeline names and cancel the final review. Confirm the originals are unchanged. Then copy a disposable file, verify its receipt, undo the copy and confirm the original remains. Test external-drive behavior with expendable copies before moving production projects.
 
 The storage renderer requests OpenGL and uses a painter fallback when a context is unavailable. To force compatibility mode in PowerShell, set `$env:LIBRARY_SORTER_SOFTWARE="1"` before launching. The OpenGL workflow uses a virtual display with Mesa software rendering. Test performance and graphics drivers on your hardware.
 
