@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.25 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.26 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.25 · Qt desktop
+## 04.00–04.26 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -40,6 +40,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.23 · RAW photography | Compare a RAW rendering with a companion JPEG or a fixed default rendering. Adjust exposure, white balance and highlight reconstruction in memory. |
 | 04.24 · Intelligent photo culling | Review capture bursts, compare a suggested keeper with alternatives and jump to close calls. |
 | 04.25 · Face detection and eye focus | Compare portrait bursts, flag possible blinks and inspect corresponding eyes at 100%. |
+| 04.26 · Professional contact sheets | Rate a shoot, compare any two frames and copy an explicit shortlist for editing. |
+
+### Reviewing a shoot on a contact sheet
+
+1. Open **Archives → Media catalog**, index a shoot with thumbnails and filter by folder or event, such as LA COMIC CON. Choose **Photos** or **All media**, then **Contact sheet**. All matching photos are included across catalog pages. The app holds their metadata in memory and loads 48 previews at a time. Narrow the filters first for a very large archive.
+2. Choose **Compact**, **Standard** or **Large**. The sheet sorts by recorded capture text, then drive and path. Undated files come last. Times from different zones are not normalized. Changing marks keeps the sheet order and membership stable until you reopen it.
+3. Use the arrow keys to focus a tile. Press **1–5** for stars, **0** to clear stars, **P** to pick, **X** to reject or **U** to clear the flag. **Ctrl+Z** undoes the last rating or flag change while this sheet stays open. The app verifies the online original and saves marks locally. Reject removes the photo from the shortlist and leaves the original in place.
+4. Use **Space** or double-click to add or remove a photo. **Page Up** and **Page Down** change pages. **Add all picks** adds every Pick in the filtered sheet. **Review list** lets you remove entries across pages. Check RAW, JPEG and other variants separately. The list contains only the files you add.
+5. With exactly two photos listed, choose **Compare two** for a side-by-side view. Offline photos can use cached previews. Connect both drives and reopen the sheet for **Inspect originals at 100%**. The original inspector requires the optional media tools.
+6. Choose **Copy file references**. The app rechecks every path, drive and saved signature before replacing the clipboard. A failed check or cancellation leaves the clipboard unchanged. Paste into an editor that accepts file URLs or newline-separated paths. Keep drives connected. Clipboard history or sync can retain paths. The receiving program controls what it imports or copies.
+
+The shortlist and undo history clear when the sheet closes. Picks and stars persist. To rebuild a shortlist later, use **Pick** and **Add all picks**. This workflow does not create copies, write sidecars or change transfer checks.
 
 ### Checking portraits for eye focus
 
@@ -275,7 +287,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.25
+### Reviewing a weekly plan in 04.26
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -302,7 +314,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.25
+### Finding tools in 04.26
 
 | Workspace | How to use it |
 |---|---|
