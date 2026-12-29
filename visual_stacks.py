@@ -172,8 +172,13 @@ def shortlist(stack):
     items = [reference]+[row[0] for row in group]
     candidates = [item for item in items if item.get('flag')!='Reject'
                   and item.get('companion',{}).get('flag')!='Reject']
-    winner,reason = recommend(candidates)
-    if winner is None: return items,reason,False
-    ranked = sorted(candidates,key=lambda item:item['quality'].score,reverse=True)
+    if 'portrait' in reference:
+        import portrait
+        ranked,reason = portrait.rank(candidates)
+        if ranked is None: return items,reason,False
+    else:
+        winner,reason = recommend(candidates)
+        if winner is None: return items,reason,False
+        ranked = sorted(candidates,key=lambda item:item['quality'].score,reverse=True)
     return ranked+[item for item in items if item.get('flag')=='Reject'
                    or item.get('companion',{}).get('flag')=='Reject'],reason,True

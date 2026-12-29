@@ -133,6 +133,7 @@ class Inspection(QDialog):
         self.setMinimumWidth(800)
         self.center = (.5,.5)
         self.items = items
+        self.eye = None
         self.busy = self.pending = self.closed = False
         body = QVBoxLayout(self)
         top = row(body)
@@ -145,6 +146,13 @@ class Inspection(QDialog):
         self.overlay = QCheckBox('Highlight clipping')
         self.overlay.toggled.connect(self.request)
         top.addWidget(self.overlay)
+        if all(item.get('portrait',{}).get('eyes') for item in items):
+            self.eye = 0
+            def aim(index):
+                self.eye = index
+                self.request()
+            qt_media.button(top,'Left eye',lambda:aim(0))
+            qt_media.button(top,'Right eye',lambda:aim(1))
         qt_media.button(top,'Center',lambda:self.move_to(.5,.5))
         qt_media.button(top,'Close' if studio else 'Back to stack',self.accept)
         if studio:
@@ -204,6 +212,7 @@ class Inspection(QDialog):
         self.request()
 
     def move_to(self,x,y):
+        self.eye = None
         self.center = (max(0,min(1,x)),max(0,min(1,y)))
         self.request()
 
@@ -220,6 +229,9 @@ class Inspection(QDialog):
         self.busy = True
         self.status.setText('Reading original pixels…')
         payload = dict(center=self.center,overlay=self.overlay.isChecked())
+        if self.eye is not None:
+            payload['centers'] = [item['portrait']['eyes'][self.eye] for item in self.items]
+            self.center = payload['centers'][0]
         if self.studio:
             self.debounce.stop()
             payload.update(raw=dict(ev=self.ev.value(),balance=self.balance.currentText(),recover=self.recover.isChecked()),
@@ -243,6 +255,7 @@ class Inspection(QDialog):
             return
         self.busy = False
         self.status.setText(self.panels[0].info.get('balance','') if self.studio else
+                            'Eye locations estimated independently · Click either overview to resume linked navigation.' if self.eye is not None else
                             'Linked by relative position · Focus estimates use original pixels before highlighting.')
         if self.pending:
             self.pending = False

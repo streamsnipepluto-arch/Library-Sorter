@@ -53,3 +53,26 @@ class QualityTests(unittest.TestCase):
         self.assertIsNone(recommend(entries)[0])
         self.assertEqual(recommend(entries+[dict(quality=replace(sharp,sharpness=33))])[0],1)
         self.assertEqual(entries,before)
+
+
+class PortraitTests(unittest.TestCase):
+    def test_eyes_require_clear_evidence(self):
+        import portrait
+        from photo_quality import Quality
+        def shot(score,center=.5,sharp=70):
+            return dict(quality=Quality(sharp,120,0,0,False),
+                        portrait=dict(score=score,center=[center,.5],width=.35))
+        best,soft = shot(35),shot(24)
+        self.assertEqual(portrait.rank([soft,best])[0],[best,soft])
+        for item in [shot(33),shot(25,.8),shot(50,sharp=30),dict(portrait=dict(note='Offline'))]:
+            self.assertIsNone(portrait.rank([best,item])[0])
+
+    def test_rejected_portrait_cannot_win(self):
+        from visual_stacks import shortlist
+        from photo_quality import Quality
+        def shot(score):
+            return dict(quality=Quality(60,100,0,0,False),
+                        portrait=dict(score=score,center=[.3,.4],width=.4))
+        rejected = dict(shot(90),companion=dict(flag='Reject'))
+        a,b = shot(23),shot(41)
+        self.assertEqual(shortlist((rejected,[(a,0,True),(b,0,True)]))[0],[b,a,rejected])

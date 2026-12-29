@@ -32,13 +32,17 @@ def installed():
 
 def install_raw(progress):
     import raw_engine
+    install_optional(progress,'RAW','rawpy=='+raw_engine.VERSION)
+
+
+def install_optional(progress,name,package):
     if sys.prefix==sys.base_prefix:
-        raise ValueError('Use Start.cmd to install RAW tools in the private app environment.')
-    progress('Installing RAW preview tools…')
+        raise ValueError(f'Use Start.cmd to install {name} tools in the private app environment.')
+    progress(f'Installing {name} tools…')
     result = subprocess.run([str(PYTHON),'-I','-m','pip','install','--disable-pip-version-check',
-        '--only-binary=:all:','rawpy=='+raw_engine.VERSION],capture_output=True,
+        '--only-binary=:all:',package],capture_output=True,
         timeout=300,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-    if result.returncode: raise ValueError('RAW decoder installation failed. Check your connection and Python version.')
+    if result.returncode: raise ValueError(f'{name} installation failed. Check your connection and Python version.')
 
 
 def prepare(rows,install,progress,cancel):

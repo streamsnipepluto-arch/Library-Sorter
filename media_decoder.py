@@ -86,6 +86,9 @@ def decode(request,*,original=False,adjustments=None):
         else:
             return {'error':'No decoder for this format. Metadata only.'}
     if not current(): return {'error':'File changed during preview. Refresh the preview.'}
+    if request.get('portrait'):
+        import portrait
+        return portrait.analyze(image)
     if original: return image
     out = BytesIO()
     image.save(out,'JPEG',quality=87)

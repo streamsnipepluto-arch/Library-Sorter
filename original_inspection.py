@@ -89,10 +89,11 @@ class Session:
             if isinstance(pic,dict): raise ValueError(pic['error'])
             self.frames[0] = pic
             self.adjustments = settings
-        center = request['center']
-        if len(center)!=2 or not all(0<=v<=1 for v in center): raise ValueError('Invalid position.')
+        centers = request.get('centers',[request['center']]*2)
+        if len(centers)!=2: raise ValueError('Invalid positions.')
         results = []
-        for pic in self.frames:
+        for pic,center in zip(self.frames,centers):
+            if len(center)!=2 or not all(0<=v<=1 for v in center): raise ValueError('Invalid position.')
             data = region(pic,center,request['overlay'])
             if 'items' in request or (changed and not results):
                 data.update(overview(pic))

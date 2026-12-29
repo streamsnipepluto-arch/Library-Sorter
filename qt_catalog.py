@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt,QSize,QProcess,QUrl
 from PySide6.QtGui import QIcon,QPixmap,QDesktopServices,QPainter
-from PySide6.QtWidgets import (QAbstractItemView,QFileDialog,QInputDialog,QListWidget,
+from PySide6.QtWidgets import (QAbstractItemView,QCheckBox,QFileDialog,QInputDialog,QListWidget,
                                QListWidgetItem,QListView)
 
 import archive_index
@@ -30,19 +30,32 @@ class Decoder:
             self.proc.kill()
             self.proc.waitForFinished(2000)
 
-    def __call__(self,path,uid,sig):
+    def __call__(self,path,uid,sig,*,portrait=False,cancel=None):
         p = self.proc
         if p.state()==QProcess.NotRunning:
             p.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'media_decoder.py')])
             if not p.waitForStarted(5000): raise RuntimeError('Could not start the media preview worker.')
-        request = dict(path=str(path),uid=uid,sig=sig,thumb=True,fraction=0)
+        request = dict(path=str(path),uid=uid,sig=sig,thumb=not portrait,fraction=0,portrait=portrait)
         p.write(json.dumps(request).encode()+b'\n')
+        if portrait:
+            import duplicates
+            from time import monotonic
+            deadline = monotonic()+30
+            while not p.canReadLine():
+                duplicates.checkpoint(cancel)
+                if monotonic()>deadline or p.state()==QProcess.NotRunning:
+                    self.close()
+                    p.readAllStandardOutput()
+                    return dict(note='Portrait decoder unavailable or timed out')
+                p.waitForReadyRead(150)
         while not p.canReadLine():
             if not p.waitForReadyRead(12000):
                 self.close()
                 p.readAllStandardOutput()
                 return None
         reply = json.loads(bytes(p.readLine()))
+        if portrait:
+            return reply if 'note' in reply else dict(note=reply.get('error','Portrait unavailable'))
         return base64.b64decode(reply.get('data',''),validate=True)
 
 
@@ -85,8 +98,11 @@ def show(w):
     w.button(tools,'Visual stacks',stacks)
     def cull():
         import qt_stacks
-        qt_stacks.run(w,criteria(),bursts=True)
+        qt_stacks.run(w,criteria(),bursts=True,portraits=eyes.isChecked())
     w.button(tools,'Review bursts',cull)
+    eyes = QCheckBox('Eye focus')
+    eyes.setToolTip('Review bursts using larger previews from connected originals. Best for one frontal face.')
+    tools.addWidget(eyes)
     w.button(tools,'Clear thumbnails',clear)
     w.button(tools,'Index media folder…',cache,'primary')
     filters = row(w.body)

@@ -63,15 +63,54 @@ def assess_stacks(directory,result,progress,cancel):
     return result
 
 
-def run(w,filters,*,bursts=False):
+def analyze_portraits(result,progress,cancel):
+    from qt_catalog import Decoder
+    import json
+    import archive_index
+    import sorter
+    decoder = Decoder()
+    try:
+        for i,(ref,group) in enumerate(result.stacks,1):
+            for n,item in enumerate([ref]+[entry[0] for entry in group],1):
+                duplicates.checkpoint(cancel)
+                progress(f'Eye focus · burst {i} of {len(result.stacks)} · shot {n} of {len(group)+1}')
+                if not item['mount']:
+                    item['portrait'] = dict(note='Offline · reconnect and review again')
+                    continue
+                try:
+                    path = archive_index.locate(item,sorter)
+                    item['portrait'] = decoder(path,item['uid'],json.loads(item['signature']),
+                                               portrait=True,cancel=cancel)
+                except (OSError,ValueError):
+                    item['portrait'] = dict(note='Original changed or unavailable · reindex')
+    finally:
+        decoder.close()
+
+
+def run(w,filters,*,bursts=False,portraits=False):
     build = visual_stacks.bursts if bursts else visual_stacks.build
     query,kind,*rest = filters
     if kind and kind!='Photos':
         raise ValueError('Choose Photos or All media to compare cached photos.')
+    if portraits:
+        import qt_media,portrait
+        from importlib import metadata
+        try: installed = metadata.version('opencv-python-headless')==portrait.VERSION
+        except metadata.PackageNotFoundError: installed = False
+        media = qt_media.installed()
+        if not (media and installed) and not w.confirm('Install eye focus tools?',
+                'Install OpenCV, NumPy and missing preview tools from PyPI in the private app environment? '
+                'Portrait analysis runs locally.'):
+            return
     def work(progress,cancel):
+        if portraits:
+            if not media: qt_media.prepare([],True,progress,cancel)
+            if not installed: qt_media.install_optional(progress,'eye focus','opencv-python-headless=='+portrait.VERSION)
         result = catalog.search(w.directory,query,'Photos',*rest,
             consume=lambda items:build(items,sample,progress,cancel))
-        return assess_stacks(w.directory,result,progress,cancel)
+        assess_stacks(w.directory,result,progress,cancel)
+        if portraits: analyze_portraits(result,progress,cancel)
+        return result
     w.job('Finding photo bursts' if bursts else 'Finding visual stacks',work,
           lambda result:review(w,result,bursts=bursts),True)
 
@@ -81,10 +120,13 @@ def review(w,result,*,bursts=False):
     counts = f'{result.scanned-result.unavailable:,} photos compared · {result.unavailable:,} without usable previews'
     title = 'Burst review' if bursts else 'Visual stacks'
     if bursts:
+        if stacks and 'portrait' in stacks[0][0]: title = 'Eye focus'
         reviews = [visual_stacks.shortlist(stack) for stack in stacks]
         stacks = [(items[0],[(item,None,True) for item in items[1:]]) for items,_,_ in reviews]
         manual = [i for i,(_,_,clear) in enumerate(reviews,1) if not clear]
-        counts = (f'{len(stacks):,} bursts · {len(stacks)-len(manual):,} suggestions · '
+        suggested = len(stacks)-len(manual)
+        counts = (f"{len(stacks):,} burst{'s' if len(stacks)!=1 else ''} · "
+                  f"{suggested:,} suggestion{'s' if suggested!=1 else ''} · "
                   f'{len(manual):,} undecided · {result.unavailable:,} of {result.scanned:,} files missing data')
         if not stacks:
             w.report('No bursts found',counts+'\n\nIndex with thumbnails enabled. Look for visually similar shots '
@@ -153,8 +195,9 @@ def review(w,result,*,bursts=False):
         caption.setMaximumHeight(110)
         panels.append((heading,canvas,caption,metrics))
     evidence = label(body,'','guide')
-    label(body,'Thumbnail estimates only. Check originals for focus, motion blur, clipping and subtle variants. '
-               'Ratings, files and selections stay unchanged.')
+    label(body,('Eye detail uses larger previews. Overall sharpness uses thumbnails. ' if title=='Eye focus'
+                else 'Thumbnail estimates only. Check originals for focus, motion blur, clipping and subtle variants. ')
+               +'Ratings, files and selections stay unchanged.')
     def inspect():
         from qt_inspection import Inspection
         reference,group = stacks[stack.value()-1]
@@ -183,6 +226,8 @@ def review(w,result,*,bursts=False):
                 heading.setText(heading.text()+'   ·   Suggested')
             quality = item.get('quality')
             metrics.setText(quality.summary() if quality else 'Quality estimate unavailable')
+            if 'portrait' in item:
+                metrics.setText(item['portrait']['note']+'\n'+metrics.text())
             if i and diff.isChecked(): metrics.setText('Source photo · '+metrics.text())
             if pic.isNull(): canvas.setText('Preview unavailable')
             else:
@@ -198,6 +243,9 @@ def review(w,result,*,bursts=False):
         if bursts:
             if winner==0: panels[0][0].setText('Suggested keeper')
             if not diff.isChecked(): panels[1][0].setText('Alternative')
+            if 'portrait' in reference:
+                evidence.setText('L / R follow image sides. Glasses, shadows or noise can mislead. Verify eyes at 100%.')
+                return
             evidence.setText(f'{len(group)+1} shots · Up to 2 s between shots · RAW + JPEG counts once · '
                              'Rejected shots stay visible and cannot win.')
             return

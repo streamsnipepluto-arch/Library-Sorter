@@ -429,6 +429,75 @@ class StudioTests(unittest.TestCase):
             box.close()
         self.assertEqual(box.proc.state(),inspect.QProcess.NotRunning)
 
+    def test_portrait_detector(self):
+        import importlib.util
+        if not importlib.util.find_spec('cv2'): self.skipTest('Optional OpenCV unavailable')
+        import portrait
+        import numpy as np
+        from PIL import Image,ImageFilter
+        from unittest.mock import Mock
+        for name in ('frontalface_default','eye_tree_eyeglasses'):
+            self.assertFalse(portrait.cascade(name).empty())
+        frame = Image.new('L',(300,300),180)
+        self.assertNotIn('score',portrait.analyze(frame))
+        faces,eyes = Mock(),Mock()
+        faces.detectMultiScale.return_value = [(0,0,280,280)]
+        eyes.detectMultiScale.return_value = []
+        with patch.object(portrait,'cascade',side_effect=lambda name:faces if 'face' in name else eyes):
+            self.assertIn('uncertain',portrait.analyze(frame)['note'])
+            gray = np.array(frame)
+            gray[112:118,:] = 30
+            self.assertIn('blink',portrait.analyze(Image.fromarray(gray))['note'])
+            eyes.detectMultiScale.return_value = [(60,90,50,50),(170,90,50,50)]
+            gray[:,::10] = 50
+            pic = Image.fromarray(gray)
+            a = portrait.analyze(pic)
+            self.assertEqual(len(a['eyes']),2)
+            self.assertGreater(a['score'],portrait.analyze(pic.filter(ImageFilter.GaussianBlur(1.4)))['score'])
+            faces.detectMultiScale.return_value *= 2
+            self.assertIn('Multiple',portrait.analyze(pic)['note'])
+
+    def test_portrait_worker_and_eye_positions(self):
+        import importlib.util,json,qt_media,qt_stacks,qt_inspection,visual_stacks
+        if not qt_media.installed() or not importlib.util.find_spec('cv2'):
+            self.skipTest('Optional portrait tools unavailable')
+        from PIL import Image
+        rows = []
+        for i in range(2):
+            path = self.root/f'eye{i}.jpg'
+            Image.new('RGB',(1000,600),'gray').save(path)
+            uid,rel = q.volumes.key(path)
+            rows.append(dict(uid=uid,rel=rel,mount=self.root,signature=json.dumps(q.fs.stamp(path))))
+        result = visual_stacks.Result([(rows[0],[(rows[1],0,True)])],2,0)
+        qt_stacks.analyze_portraits(result,str,None)
+        self.assertEqual(rows[0]['portrait']['note'],'No clear frontal face')
+        for i,item in enumerate(rows):
+            item['portrait'] = dict(eyes=[[.3+.05*i,.4],[.6+.05*i,.4]])
+        box = qt_inspection.Inspection(self.w,rows)
+        def check(left,right):
+            end = time.monotonic()+30
+            while box.busy:
+                self.app.processEvents()
+                time.sleep(.01)
+                self.assertLess(time.monotonic(),end)
+            self.assertFalse(box.closed,box.status.text())
+            self.assertEqual([panel.info['rect'][0] for panel in box.panels],[left,right])
+        try:
+            box.show()
+            check(120,170)
+            self.button('Right eye',box).click()
+            check(420,470)
+            self.button('Center',box).click()
+            check(320,320)
+        finally:
+            box.stop()
+            box.close()
+        path.write_bytes(b'changed')
+        rows[0]['mount'] = None
+        qt_stacks.analyze_portraits(result,str,None)
+        self.assertIn('Offline',rows[0]['portrait']['note'])
+        self.assertIn('changed',rows[1]['portrait']['note'])
+
     def test_burst_review_offline(self):
         import qt_catalog,qt_stacks,qt_media,media_metadata
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
