@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
     QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
 
 import qt_media
+import shoot
 import import_sessions
 import sorter as fs
 import drive_map, constellation, qt_space, universal_duplicates, transfer_plan
@@ -284,6 +285,7 @@ class Tools:
         more = self.button(bar,'Next',lambda:load(offset+100))
         bar.addStretch()
         self.button(bar,'Copy name',copy)
+        self.button(bar,'Organize shoot…',lambda:box.done(3))
         self.button(bar,'Close',box.reject)
         self.button(bar,'Show session',box.accept,'primary')
         view.itemSelectionChanged.connect(describe)
@@ -292,8 +294,55 @@ class Tools:
         answer = box.exec()
         if answer==2:
             self.recognize(rows,int(interval.currentText().split()[0]))
+        elif answer==3:
+            session = selected(view,page)
+            self.organize_shoot(session.items,session.suggested)
         elif answer==QDialog.Accepted:
             self.preview(selected(view,page))
+
+    def organize_shoot(self,items,suggestion=''):
+        rows = tuple(items)
+        if not suggestion:
+            scopes = {import_sessions.scope(r) for r in rows}
+            if len(scopes)==1: suggestion = import_sessions.title(next(iter(scopes)))
+        box,layout = self.dialog('Berserk Studios   /   Organize shoot')
+        label(layout,'Organize shoot','title')
+        label(layout,f'{len(rows):,} files in scope · Uses ratings across this view, independent of weekly checks. '
+                     'Rejects, holds and known pairs stay out. Originals stay in place.','guide')
+        label(layout,'NEW PROJECT FOLDER','eyebrow')
+        name = field(layout,'Shoot name, e.g. LA COMIC CON')
+        name.setText(suggestion)
+        mode = combo(layout,shoot.MODES)
+        bar = row(layout)
+        parent = field(bar,'Choose an existing destination outside the source')
+        parent.setReadOnly(True)
+        def choose():
+            folder = QFileDialog.getExistingDirectory(box,'Choose a parent folder for this shoot')
+            if folder: parent.setText(folder)
+        self.button(bar,'Choose folder…',choose)
+        label(layout,'01_Media groups files by capture day and type. Uncertain dates go into Undated. '
+                     '02_Edit and 03_Exports start empty. Existing shoots cannot be merged.')
+        layout.addStretch()
+        actions = row(layout)
+        actions.addStretch()
+        self.button(actions,'Cancel',box.reject)
+        preview = self.button(actions,'Preview shoot',box.accept,'primary')
+        def enable():
+            preview.setEnabled(bool(parent.text() and shoot.valid_name(name.text())))
+        name.textChanged.connect(enable)
+        parent.textChanged.connect(enable)
+        enable()
+        if box.exec()!=QDialog.Accepted: return
+        args = Path(parent.text()),name.text(),mode.currentText()
+        self.job('Planning shoot',lambda p,c:shoot.prepare(self.directory,rows,*args,c),
+                 lambda plan:self.review_shoot(rows,plan),True)
+
+    def review_shoot(self,rows,plan):
+        if not plan.files:
+            self.report('No eligible shots · Review your selection',plan.review())
+            return
+        if self.review_text('Review shoot copies',plan.review(),'Copy and verify shoot'):
+            self.job('Creating shoot',lambda p,c:shoot.execute(self.directory,rows,plan,p),self.completed)
 
     def preview_tools(self,layout,view,rows,page,draw,update,session,media_button):
         pool = session.items if session else rows

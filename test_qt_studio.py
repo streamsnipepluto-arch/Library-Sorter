@@ -284,6 +284,32 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_shoot_preview_requires_approval(self):
+        import media_ratings
+        import qt_tools
+        path = self.root/'frame.jpg'
+        path.write_bytes(b'photo')
+        parent = self.root/'Projects'
+        parent.mkdir()
+        source = self.root/'Card'
+        source.mkdir()
+        path = path.rename(source/'frame.jpg')
+        r = q.fs.Row(path,self.root,q.fs.stamp(path),'Photos','test',volume=q.volumes.key(path)[0])
+        media_ratings.save(self.folder,r,flag='Pick')
+        def choose():
+            dialog = self.app.activeModalWidget()
+            self.button('Choose folder…',dialog).click()
+            self.button('Preview shoot',dialog).click()
+            if dialog.isVisible(): dialog.reject()
+        with patch.object(qt_tools.QFileDialog,'getExistingDirectory',return_value=str(parent)),patch.object(self.w,'review_text',return_value=False) as review:
+            qt_tools.QTimer.singleShot(0,choose)
+            self.w.organize_shoot([r],'Studio')
+            self.wait()
+            self.assertIn('frame.jpg',review.call_args.args[1])
+            self.assertFalse((parent/'Studio').exists())
+            self.assertFalse(r.checked)
+            self.assertTrue(path.exists())
+
     def test_reject_review_requires_confirmation(self):
         import qt_media
         from PySide6.QtWidgets import QTableWidget

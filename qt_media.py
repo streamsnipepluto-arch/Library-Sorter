@@ -69,7 +69,9 @@ def browse(window,rows,selected):
         finally:
             box.stop()
             box.deleteLater()
-        if box.quarantine_rows:
+        if box.shoot_requested:
+            window.organize_shoot(items)
+        elif box.quarantine_rows:
             batch = box.quarantine_rows
             window.job('Checking rejected files',lambda p,c:ratings.prepare(window.directory,batch),
                        lambda choices:confirm_move(window,batch,choices))
@@ -119,6 +121,7 @@ class Browser(QDialog):
         self.directory = parent.directory
         self.marks = ratings.load(self.directory,rows) if marks is None else marks
         self.quarantine_rows = None
+        self.shoot_requested = False
         self.reference = None
         self.index = -1
         self.block = -1
@@ -173,6 +176,10 @@ class Browser(QDialog):
         text(details,'PLANNED ACTION','eyebrow')
         self.action = text(details,'')
         details.addStretch()
+        def organize():
+            self.shoot_requested = True
+            self.accept()
+        button(details,'Organize shoot…',organize)
         self.slider = QSlider(Qt.Horizontal)
         self.slider.setRange(0,1000)
         self.slider.setStyleSheet('QSlider::groove:horizontal{height:4px;background:#393939;}'
