@@ -911,6 +911,7 @@ class StudioTests(unittest.TestCase):
             self.assertFalse(button.isEnabled())
             buttons = {b.text():b for b in dialog.findChildren(QPushButton)}
             self.assertFalse(buttons["Archive revision…"].isEnabled())
+            self.assertTrue(buttons["Check and recover…"].isEnabled())
             self.assertTrue(buttons["Restore archive…"].isEnabled())
             self.assertTrue(buttons["Verify archive…"].isEnabled())
             self.assertIn('Reconnect',dialog.findChild(QPlainTextEdit).toPlainText())
