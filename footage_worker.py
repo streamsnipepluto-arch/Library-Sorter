@@ -92,6 +92,16 @@ def serve():
                 if 'items' in req:
                     stack.close()
                     readers = [Reader(item,stack) for item in req['items']]
+                if 'positions' in req:
+                    pictures = []
+                    for r,ms in zip(readers,req['positions']):
+                        r.verify()
+                        if ms is None or ms<0 or ms>=round(1000*r.duration):
+                            pictures.append(None)
+                        elif r.mic: pictures.append(dict(at=ms/1000))
+                        else: pictures.append(r.render(ms/1000,400))
+                    print(json.dumps(dict(pictures=pictures,durations=[round(r.duration*1000) for r in readers])),flush=True)
+                    continue
                 limit = 640 if len(readers)>1 else 960
                 if req.get('tile'): limit = 180
                 def preview(i,r):

@@ -878,6 +878,78 @@ class StudioTests(unittest.TestCase):
             job.assert_not_called()
         self.assertTrue(all(r.checked for r in rows))
 
+    def test_production_timeline(self):
+        import qt_multicam,qt_footage,qt_media,volumes,json,wave
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import numpy as np
+        from test_audio_review import make_clip
+        rng = np.random.default_rng(432)
+        signal = rng.integers(-12000,12000,144000,dtype=np.int16)
+        items = []
+        for name in ('A.mov','B.mov','Mic.wav','Quiet.wav'):
+            path = self.root/name
+            if name.endswith('.mov'):
+                make_clip(path,signal=signal if not items else np.roll(signal,24000))
+            else:
+                with wave.open(str(path),'wb') as f:
+                    f.setparams((1,2,48000,0,'NONE','NONE'))
+                    f.writeframes(signal[12000:].tobytes() if name=='Mic.wav' else bytes(288000))
+            uid,rel = volumes.key(path)
+            items.append(dict(uid=uid,rel=rel,signature=json.dumps(q.fs.stamp(path))))
+        browser = qt_footage.Browser(self.w,[dict(item=i) for i in items[:2]])
+        box = qt_multicam.Production(browser,items)
+        def wait():
+            deadline = time.monotonic()+40
+            while not box.rows or box.busy or box.matcher:
+                self.app.processEvents()
+                self.assertIsNotNone(box.decoder,box.status.text())
+                self.assertLess(time.monotonic(),deadline,box.status.text())
+                time.sleep(.01)
+        try:
+            box.show()
+            wait()
+            box.match()
+            wait()
+            self.assertEqual(box.groups,[[[0,0],[1,-500],[2,250]],[[3,0]]],box.status.text())
+            self.assertEqual((box.origin,box.end),(-500,3000))
+            box.seek(0)
+            wait()
+            self.assertIn('Outside',box.panes[0].text())
+            self.assertFalse(box.panes[1].pixmap().isNull())
+            box.seek(1000)
+            wait()
+            self.assertIn('00:00.250',box.panes[2].text())
+            box.copy()
+            self.assertIn('\t-500\t0\t3000',self.app.clipboard().text())
+            box.track.setCurrentIndex(1)
+            box.shift.setValue(-300)
+            wait()
+            self.assertEqual(box.origin,-300)
+            box.seek(3200)
+            wait()
+            self.assertIn('Outside',box.panes[1].text())
+            box.toggle()
+            deadline = time.monotonic()+5
+            while box.clock.isActive():
+                self.app.processEvents()
+                self.assertLess(time.monotonic(),deadline)
+            self.assertEqual(box.pos,3300)
+            box.group.setCurrentIndex(1)
+            wait()
+            self.assertEqual(box.rows,[[3,0]])
+            box.match()
+            box.match()
+            self.assertIsNone(box.matcher)
+            self.assertEqual(box.rows,[[3,0]])
+            box.restore()
+            wait()
+            self.assertEqual(len(box.rows),4)
+        finally:
+            box.close()
+            browser.stop()
+            browser.close()
+        self.assertIsNone(box.decoder)
+
     def test_camera_and_mic_sync(self):
         import qt_catalog,qt_footage as ft,qt_media,wave
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')

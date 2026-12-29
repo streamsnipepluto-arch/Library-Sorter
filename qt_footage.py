@@ -99,6 +99,7 @@ class Browser(QDialog):
         for title,picker in [('A',self.a),('B',self.b)]:
             label(head,title)
             head.addWidget(picker,1)
+        w.button(head,'Production timeline',self.production)
         w.button(head,'Reload',lambda:self.open_clip(self.pos,True))
         w.button(head,'Close',self.accept)
         screens = row(body)
@@ -151,6 +152,11 @@ class Browser(QDialog):
         self.b.currentIndexChanged.connect(lambda:self.open_clip(self.pos,True))
         self.finished.connect(self.stop)
         self.open_clip(round(1000*at))
+
+    def production(self):
+        import qt_multicam
+        if self.clock.isActive(): self.seek(self.pos)
+        qt_multicam.show(self)
 
     def open_clip(self,pos,keep=False):
         self.stop()
