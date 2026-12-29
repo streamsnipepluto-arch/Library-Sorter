@@ -6,9 +6,12 @@ from time import monotonic
 from PySide6.QtCore import Qt,QProcess,QTimer
 from PySide6.QtGui import QColor,QPainter,QShortcut
 from PySide6.QtWidgets import (QApplication,QComboBox,QDialog,QGridLayout,QLabel,
-    QPushButton,QSizePolicy,QSpinBox,QVBoxLayout,QWidget)
+    QPushButton,QInputDialog,QSizePolicy,QSpinBox,QVBoxLayout,QWidget)
 
 import audio_review
+import footage
+import production_projects as projects
+import qt_audio_review
 import multicam
 import qt_media
 from qt_footage import picture,timecode
@@ -55,11 +58,19 @@ class Lanes(QWidget):
 
 
 class Production(QDialog):
-    def __init__(self,browser,items):
+    def __init__(self,browser,items,*,snapshot=None,name=""):
         super().__init__(browser)
-        self.browser = browser
+        self.w = browser if snapshot else browser.w
+        self.snapshot = snapshot
+        self.baseline = None
+        self.project_name = name
+        self.favorites = [[] for _ in items]
+        self.labels = [Path(item['rel']).name for item in items]
+        if snapshot:
+            self.labels = list(snapshot['labels'])
+            self.favorites = snapshot['favorites']
         self.items = items
-        self.names = [f"{i+1:02}  {Path(item['rel']).name}" for i,item in enumerate(items)]
+        self.names = [f"{i+1:02}  {title}" for i,title in enumerate(self.labels)]
         self.setWindowTitle('Berserk Studios   /   Production timeline')
         self.resize(1180,760)
         self.setMinimumWidth(820)
@@ -80,9 +91,10 @@ class Production(QDialog):
         self.group.currentIndexChanged.connect(self.choose)
         top.addWidget(self.group,1)
         def button(line,title,fn):
-            btn = browser.w.button(line,title,fn)
+            btn = self.w.button(line,title,fn)
             btn.setAutoDefault(False)
             return btn
+        self.save_btn = button(top,'Save project…',self.save_project)
         self.auto = button(top,'Group by audio',self.match)
         self.reset = button(top,'Reset all',self.restore)
         button(top,'Close',self.accept)
@@ -107,6 +119,11 @@ class Production(QDialog):
         self.play = button(playbar,'Play',self.toggle)
         self.time = label(playbar,'')
         playbar.addStretch()
+        self.marks = QComboBox()
+        self.marks.setMinimumContentsLength(15)
+        self.marks.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.marks.activated.connect(self.jump)
+        playbar.addWidget(self.marks)
         self.listen = QComboBox()
         self.listen.activated.connect(self.monitor)
         playbar.addWidget(self.listen)
@@ -120,6 +137,7 @@ class Production(QDialog):
         for picker in (self.track,self.listen,self.group):
             picker.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
             picker.setMinimumContentsLength(14)
+        self.rename_btn = button(edit,'Name track…',self.rename_track)
         label(edit,'Start relative to track one')
         self.shift = QSpinBox()
         self.shift.setRange(-3600000,3600000)
@@ -134,7 +152,7 @@ class Production(QDialog):
         self.launch('decoder','footage_worker',dict(items=items,positions=[None]*len(items)))
 
     def enable(self,ready):
-        for w in (self.auto,self.reset,self.play,self.track,self.group,self.listen,self.lanes):
+        for w in (self.save_btn,self.rename_btn,self.marks,self.auto,self.reset,self.play,self.track,self.group,self.listen,self.lanes):
             w.setEnabled(ready)
         self.adjust.setEnabled(ready and self.track.currentIndex()>0)
         self.shift.setEnabled(self.adjust.isEnabled())
@@ -203,8 +221,19 @@ class Production(QDialog):
                 if not self.durations:
                     self.durations = data['durations']
                     if min(self.durations)<=0: return self.failed(key,p,'A track has no duration. Reopen without it.')
+                    if self.snapshot and self.durations!=self.snapshot['durations']:
+                        return self.failed(key,p,'Recording duration changed. Recheck the originals.')
                     self.enable(True)
-                    self.restore()
+                    if self.snapshot:
+                        self.resume()
+                    else:
+                        try:
+                            self.favorites = [footage.ranges(self.w.directory,item,duration)
+                                              for item,duration in zip(self.items,self.durations)]
+                        except Exception as exc:
+                            return self.failed(key,p,'Cannot load favorites. '+str(exc))
+                        self.restore()
+                    self.baseline = self.layout_key()
                 else:
                     self.busy = False
                     if self.sent_group==self.generation:
@@ -265,7 +294,74 @@ class Production(QDialog):
         self.shift.blockSignals(False)
         self.shift.setEnabled(index>0)
         self.adjust.setEnabled(index>0)
+        self.marks.clear()
+        self.marks.addItem('Track favorites')
+        i,start = self.rows[index]
+        for a,b in self.favorites[i]:
+            self.marks.addItem(timecode(a)+' – '+timecode(b),a)
         self.lanes.update()
+
+    def jump(self,index):
+        if index>0:
+            start = self.rows[self.track.currentIndex()][1]
+            self.seek(start-self.origin+self.marks.itemData(index))
+
+    def rename_track(self):
+        self.pause()
+        lane = self.track.currentIndex()
+        i = self.rows[lane][0]
+        text,ok = QInputDialog.getText(self,'Name track','Camera or recorder label',text=self.labels[i])
+        if not ok: return
+        text = text.strip()
+        if not text or len(text)>100 or not text.isprintable():
+            self.status.setText('Use 1–100 printable characters.')
+            return
+        self.labels[i] = text
+        self.names[i] = f'{i+1:02}  {text}'
+        self.track.setItemText(lane,self.names[i])
+        self.listen.setItemText(lane+1,'Listen · '+self.names[i])
+        if lane==0:
+            k = self.group.currentIndex()
+            self.group.setItemText(k,f'Group {k+1}  ·  {len(self.rows)} tracks  /  '+self.names[i])
+        self.display(self.pos)
+
+    def layout_key(self):
+        return json.dumps([self.labels,self.groups])
+
+    def done(self,result):
+        if self.decoder and self.baseline is not None and self.baseline!=self.layout_key():
+            self.pause()
+            if not self.w.confirm('Discard timeline changes?',
+                    'Track labels or placements have changed. Close without saving? Choose No to return and save a revision.'):
+                return
+        super().done(result)
+
+    def state(self):
+        return dict(version=1,items=self.items,labels=self.labels,favorites=self.favorites,
+                    durations=self.durations,groups=self.groups,waves=self.waves,
+                    group=self.group.currentIndex(),track=self.track.currentIndex(),pos=self.pos)
+
+    def save_project(self):
+        self.pause()
+        name,ok = QInputDialog.getText(self,'Save project','Project name · Each save creates a revision',
+                                     text=self.project_name or Path(self.items[0]['rel']).stem)
+        if not ok or not self.decoder: return
+        revision = projects.save(self.w.directory,name,self.state())
+        self.baseline = self.layout_key()
+        self.project_name = name.strip()
+        self.setWindowTitle('Berserk Studios   /   '+self.project_name+f'   /   #{revision}')
+        self.status.setText(f'Saved {self.project_name} · Revision #{revision} · Reopen from Media catalog → Projects.')
+
+    def resume(self):
+        data = self.snapshot
+        self.snapshot = None
+        self.waves = data['waves']
+        self.populate(data['groups'])
+        self.group.setCurrentIndex(data['group'])
+        self.track.setCurrentIndex(data['track'])
+        self.seek(data['pos'])
+        self.setWindowTitle('Berserk Studios   /   '+self.project_name)
+        self.status.setText('Restored '+self.project_name+' · Paused and muted. Save project to keep changes.')
 
     def place(self):
         self.shift.setValue(self.origin+self.pos)
@@ -287,7 +383,7 @@ class Production(QDialog):
             self.status.setText('Cancelled. Previous timing retained.')
             return
         self.pause()
-        if not self.browser.audio.install('numpy','audio sync'):
+        if not qt_audio_review.install(self.w,self,self.status,'numpy','audio sync'):
             self.status.setText('Audio grouping needs NumPy. Manual timing is available.')
             return
         self.enable(False)
@@ -312,7 +408,7 @@ class Production(QDialog):
 
     def monitor(self,index):
         self.pause()
-        if index and not self.browser.audio.install('miniaudio','audio playback',audio_review.VERSION):
+        if index and not qt_audio_review.install(self.w,self,self.status,'miniaudio','audio playback',audio_review.VERSION):
             self.listen.setCurrentIndex(0)
             self.status.setText('Monitoring requires miniaudio. Preview is muted.')
 

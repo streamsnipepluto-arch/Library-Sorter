@@ -74,6 +74,10 @@ def show(w):
     w.button(tools,'← Archives',lambda:w.page(4))
     events = combo(tools,['All events'])
     events.setMaximumWidth(230)
+    def projects():
+        import qt_projects
+        qt_projects.show(w)
+    w.button(tools,'Projects…',projects)
     tools.addStretch()
     def cache():
         folder = QFileDialog.getExistingDirectory(w,'Index media and read camera details')

@@ -143,32 +143,7 @@ class Audio(QWidget):
             self.source.setCurrentIndex(0)
 
     def install(self,name,feature,version=None):
-        try:
-            current = metadata.version(name)
-            if version is None or current==version: return True
-        except metadata.PackageNotFoundError: pass
-        if not self.v.w.confirm(f'Install {feature}?',
-                f'Install {name} from PyPI into the private app environment for {feature}?'):
-            return False
-        import sys
-        if sys.prefix==sys.base_prefix:
-            self.summary.setText('Use Start.cmd to install audio in the private app environment.')
-            return
-        dialog = QProgressDialog(f'Installing {feature}…','Cancel',0,0,self.v)
-        dialog.setWindowTitle('Berserk Studios')
-        proc = QProcess(dialog)
-        proc.finished.connect(lambda *_:dialog.accept())
-        proc.errorOccurred.connect(lambda *_:dialog.reject())
-        QTimer.singleShot(300000,dialog,dialog.reject)
-        proc.start(str(qt_media.PYTHON),['-I','-m','pip','install','--disable-pip-version-check',
-                   '--only-binary=:all:',name+('=='+version if version else '')])
-        ok = dialog.exec() and proc.exitCode()==0
-        if proc.state()!=QProcess.NotRunning:
-            proc.kill()
-            proc.waitForFinished(1000)
-        dialog.deleteLater()
-        if not ok: self.summary.setText('Install cancelled or unavailable. Check your connection.')
-        return ok
+        return install(self.v.w,self.v,self.summary,name,feature,version)
 
     def start(self,index,**args):
         p = QProcess(self)
@@ -306,3 +281,32 @@ class Audio(QWidget):
                 p.fillRect(left,y-height,max(1,right-left),2*height,QColor('#eeeeee' if not index else '#bbbbbb'))
             p.fillRect(0,y-9,15,18,QColor('#111111'))
             p.drawText(3,y+5,'AB'[index])
+
+
+def install(w,parent,summary,name,feature,version=None):
+    try:
+        current = metadata.version(name)
+        if version is None or current==version: return True
+    except metadata.PackageNotFoundError: pass
+    if not w.confirm(f'Install {feature}?',
+            f'Install {name} from PyPI into the private app environment for {feature}?'):
+        return False
+    import sys
+    if sys.prefix==sys.base_prefix:
+        summary.setText('Use Start.cmd to install audio in the private app environment.')
+        return
+    dialog = QProgressDialog(f'Installing {feature}…','Cancel',0,0,parent)
+    dialog.setWindowTitle('Berserk Studios')
+    proc = QProcess(dialog)
+    proc.finished.connect(lambda *_:dialog.accept())
+    proc.errorOccurred.connect(lambda *_:dialog.reject())
+    QTimer.singleShot(300000,dialog,dialog.reject)
+    proc.start(str(qt_media.PYTHON),['-I','-m','pip','install','--disable-pip-version-check',
+               '--only-binary=:all:',name+('=='+version if version else '')])
+    ok = dialog.exec() and proc.exitCode()==0
+    if proc.state()!=QProcess.NotRunning:
+        proc.kill()
+        proc.waitForFinished(1000)
+    dialog.deleteLater()
+    if not ok: summary.setText('Install cancelled or unavailable. Check your connection.')
+    return ok

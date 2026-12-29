@@ -878,6 +878,26 @@ class StudioTests(unittest.TestCase):
             job.assert_not_called()
         self.assertTrue(all(r.checked for r in rows))
 
+    def test_offline_projects(self):
+        import qt_projects,production_projects as projects
+        from PySide6.QtWidgets import QDialog,QPlainTextEdit,QPushButton,QLineEdit
+        from test_production_projects import Projects
+        fixture = Projects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        projects.save(self.folder,'Shoot',fixture.data)
+        def inspect(dialog):
+            button = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Open revision')
+            self.assertFalse(button.isEnabled())
+            self.assertIn('Reconnect',dialog.findChild(QPlainTextEdit).toPlainText())
+            search = dialog.findChild(QLineEdit)
+            search.setText('other')
+            self.assertIn('No matching',dialog.findChild(QPlainTextEdit).toPlainText())
+            search.clear()
+            self.assertFalse(button.isEnabled())
+        with patch('volumes.online',return_value={}),patch.object(QDialog,'exec',inspect):
+            qt_projects.show(self.w)
+
     def test_production_timeline(self):
         import qt_multicam,qt_footage,qt_media,volumes,json,wave
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
@@ -896,6 +916,8 @@ class StudioTests(unittest.TestCase):
                     f.writeframes(signal[12000:].tobytes() if name=='Mic.wav' else bytes(288000))
             uid,rel = volumes.key(path)
             items.append(dict(uid=uid,rel=rel,signature=json.dumps(q.fs.stamp(path))))
+        import footage,production_projects as projects
+        footage.ranges(self.folder,items[1],3000,add=(100,650))
         browser = qt_footage.Browser(self.w,[dict(item=i) for i in items[:2]])
         box = qt_multicam.Production(browser,items)
         def wait():
@@ -925,6 +947,31 @@ class StudioTests(unittest.TestCase):
             box.shift.setValue(-300)
             wait()
             self.assertEqual(box.origin,-300)
+            with patch('qt_multicam.QInputDialog.getText',return_value=('Pocket 3',True)):
+                box.rename_btn.click()
+            box.seek(1250)
+            wait()
+            with patch('qt_multicam.QInputDialog.getText',return_value=('Workshop',True)):
+                box.save_btn.click()
+            revision,name,_ = projects.history(self.folder)[0]
+            box.close()
+            footage.ranges(self.folder,items[1],3000,remove=(100,650))
+            data = projects.load(self.folder,revision)
+            box = qt_multicam.Production(self.w,data['items'],snapshot=data,name=name)
+            box.show()
+            wait()
+            self.assertEqual(box.labels[1],'Pocket 3')
+            self.assertEqual(box.pos,1250)
+            self.assertEqual(box.track.currentIndex(),1)
+            self.assertEqual(box.shift.value(),-300)
+            self.assertEqual(len(box.groups),2)
+            self.assertTrue(box.waves[0])
+            self.assertFalse(box.clock.isActive())
+            self.assertEqual(box.listen.currentIndex(),0)
+            self.assertEqual(box.marks.count(),2)
+            box.jump(1)
+            wait()
+            self.assertEqual(box.pos,100)
             box.seek(3200)
             wait()
             self.assertIn('Outside',box.panes[1].text())
@@ -944,8 +991,12 @@ class StudioTests(unittest.TestCase):
             box.restore()
             wait()
             self.assertEqual(len(box.rows),4)
+            with patch.object(self.w,'confirm',return_value=False):
+                box.close()
+                self.assertTrue(box.isVisible())
         finally:
-            box.close()
+            with patch.object(self.w,'confirm',return_value=True):
+                box.close()
             browser.stop()
             browser.close()
         self.assertIsNone(box.decoder)
