@@ -123,6 +123,101 @@ class StudioTests(unittest.TestCase):
             dialog.assert_called_once()
             execute.assert_not_called()
 
+    def button(self,text,root=None):
+        return next(b for b in (root or self.w.content).findChildren(q.QPushButton) if b.text()==text)
+
+    def test_manual_pair_guards_and_decline(self):
+        r = q.fs.Row(self.root/'a.jpg',self.root,(1,2,3,4),'photos','test',checked=True,partner=self.root/'a.mov')
+        self.w.staged = [r],None,'Preview'
+        self.w.preview()
+        with patch.object(q.fs,'execute_batch') as run, patch.object(self.w,'review_text',return_value=False) as review:
+            for move in (True,False):
+                with self.assertRaises(ValueError): self.w.manual(move)
+            review.assert_not_called()
+            r.partner = None
+            self.w.manual(True)
+            review.assert_called_once()
+            run.assert_not_called()
+
+    def test_exclusions_persist(self):
+        import selection
+        from qt_tools import QTreeWidget
+        source = self.root/'Ingest'
+        (source/'Skip').mkdir(parents=True)
+        uid,rel = q.volumes.key(source)
+        self.w.sources = [(uid,rel)]
+        self.w.save()
+        self.w.source_table.selectRow(0)
+        def select(box):
+            child = box.findChild(QTreeWidget).topLevelItem(0).child(0)
+            child.setCheckState(0,q.Qt.Unchecked)
+            return q.QDialog.Accepted
+        with patch.object(q.QDialog,'exec',select): self.w.scope()
+        self.assertFalse(selection.Scope.load(self.folder).included(uid,Path(rel)/'Skip'))
+        self.assertFalse(self.errors)
+
+    def test_advanced_rule_and_simulation(self):
+        self.w.page(7)
+        with patch.object(q.QInputDialog,'getText',return_value=('Camera',True)):
+            self.button('New preset').click()
+        def edit(box):
+            values = ['Raw','IMG*','cr3','Camera','1','200','2020-01-01','2030-01-01']
+            for widget,value in zip(box.findChildren(q.QLineEdit),values): widget.setText(value)
+            self.button('Apply rule',box).click()
+        with patch.object(q.QDialog,'exec',edit): self.button('Add rule').click()
+        self.button('Save and activate').click()
+        rules = q.filing_rules.load(self.folder).rules
+        self.assertEqual((rules[0].extensions,rules[0].minimum),('cr3','1'))
+        with patch.object(self.w,'report') as report:
+            self.button('Simulate').click()
+            self.wait()
+            report.assert_called_once()
+
+    def test_native_reviews(self):
+        import dependency_map,qt_tools
+        snap = q.storage.collect(self.folder,[],q.fs,lambda _:None)
+        with patch.object(q.QDialog,'exec',return_value=q.QDialog.Rejected) as dialog:
+            self.w.snapshot(snap)
+            self.w.source_map(snap,next(iter(snap.mounts)))
+            self.w.dependencies([dependency_map.Node(self.root,())],'Test',True)
+            self.w.apps(([q.app_cleanup.App('mock','Trial software')],[]))
+            self.w.deep(q.deep_storage.Analysis({}))
+            self.w.duplicate_plan(q.duplicate_cleanup.Plan((),(),0,0))
+            self.w.source_matches(([],'No candidates'))
+            self.assertEqual(dialog.call_count,7)
+        self.assertFalse(self.errors)
+
+    def test_multi_purge_displays_all_and_blocks_unconfirmed(self):
+        from types import SimpleNamespace
+        self.w.page(8)
+        self.wait()
+        items = [object(),object()]
+        self.w.bin_report = SimpleNamespace(batch='batch',items=items)
+        view = self.w.content.findChild(q.QTableWidget)
+        q.fill(view,[(name,'Held','1 B','') for name in ('a','b')])
+        view.selectAll()
+        ready = tuple(q.quarantine.Candidate(i,self.root/str(i),self.root/f'bin{i}',self.root/f'keep{i}',(1,i,1,1),(),'sha') for i in (1,2))
+        plan = q.quarantine.Preview('batch',ready,(('other','blocked reason'),))
+        messages = []
+        def review(box):
+            messages.append(box.findChild(q.QPlainTextEdit).toPlainText())
+            return q.QDialog.Accepted
+        with patch.object(q.quarantine,'preview',return_value=plan) as preview, patch.object(q.quarantine,'execute') as execute, patch.object(q.QDialog,'exec',review):
+            self.button('Preview purge…').click()
+            self.wait()
+            self.assertEqual(preview.call_args.args[2],items)
+            for part in ('keep1','keep2','blocked reason'): self.assertIn(part,messages[0])
+            execute.assert_not_called()
+
+    def test_archive_filters(self):
+        self.w.page(4)
+        for edit in self.w.content.findChildren(q.QLineEdit):
+            if edit.placeholderText()=='Extensions': edit.setText('mov')
+        with patch.object(q.archive_index,'search',wraps=q.archive_index.search) as search:
+            self.button('Search').click()
+            self.wait()
+            self.assertEqual(search.call_args.kwargs['extensions'],'mov')
+
     def test_updates_need_consent(self):
         with patch.object(self.w,'confirm',return_value=False): self.w.toggle_updates()
         self.assertFalse(launcher.marker().exists())

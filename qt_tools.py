@@ -1,0 +1,677 @@
+"""Native Qt reviews for the shared Library Sorter engines."""
+from contextlib import closing
+from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QPen
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox,
+    QDialog, QFileDialog, QFrame, QGraphicsScene, QGraphicsView, QHBoxLayout,
+    QHeaderView, QInputDialog, QLabel, QLineEdit, QPlainTextEdit, QSlider,
+    QTableWidget, QTableWidgetItem, QTreeWidget, QTreeWidgetItem, QVBoxLayout)
+
+import sorter as fs
+import drive_map, constellation, qt_space, universal_duplicates
+import app_cleanup, archive_index, deep_storage, dependency_map, destinations, discovery
+import duplicate_cleanup, duplicates, filing_rules, manual_bin, pipelines, receipts
+import recommendations, review_export, selection, storage, time_machine, timeline, volumes
+from duplicates import size_text
+
+def label(layout,text,kind='sub'):
+    node = QLabel(str(text))
+    node.setTextFormat(Qt.PlainText)
+    node.setObjectName(kind)
+    node.setWordWrap(True)
+    layout.addWidget(node)
+    return node
+
+
+def row(layout):
+    line = QHBoxLayout()
+    layout.addLayout(line)
+    return line
+
+
+def panel(layout,weight=1):
+    frame = QFrame()
+    frame.setObjectName('panel')
+    body = QVBoxLayout(frame)
+    body.setContentsMargins(17,14,17,14)
+    layout.addWidget(frame,weight)
+    return body
+
+
+def combo(layout,values):
+    box = QComboBox()
+    box.addItems(values)
+    layout.addWidget(box)
+    return box
+
+
+def table(layout,titles):
+    view = QTableWidget(0,len(titles))
+    view.setHorizontalHeaderLabels(titles)
+    view.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    view.setSelectionBehavior(QAbstractItemView.SelectRows)
+    view.setSelectionMode(QAbstractItemView.SingleSelection)
+    view.verticalHeader().hide()
+    view.verticalHeader().setDefaultSectionSize(37)
+    view.setShowGrid(False)
+    view.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+    view.horizontalHeader().setSectionResizeMode(0,QHeaderView.Stretch)
+    layout.addWidget(view,1)
+    return view
+
+
+def fill(view,records):
+    view.setRowCount(0)
+    view.setRowCount(len(records))
+    for i,values in enumerate(records):
+        for j,value in enumerate(values):
+            cell = QTableWidgetItem(str(value))
+            cell.setToolTip(str(value))
+            view.setItem(i,j,cell)
+
+
+def selected(view,rows):
+    i = view.currentRow()
+    if not 0<=i<len(rows): raise ValueError('Select a row first.')
+    return rows[i]
+
+
+def field(layout,hint,value=''):
+    edit = QLineEdit(str(value))
+    edit.setPlaceholderText(hint)
+    edit.setToolTip(hint)
+    layout.addWidget(edit)
+    return edit
+
+
+def chosen(view,items):
+    indices = sorted(i.row() for i in view.selectionModel().selectedRows() if not view.isRowHidden(i.row()))
+    if not indices: raise ValueError('Select one or more rows first.')
+    return [items[i] for i in indices]
+
+
+class Tools:
+    def dialog(self,title):
+        box = QDialog(self)
+        box.setWindowTitle(title)
+        box.resize(min(940,self.width()-40),min(620,self.height()-50))
+        return box,QVBoxLayout(box)
+
+    def review_text(self,title,message,action):
+        box,layout = self.dialog(title)
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText(message)
+        layout.addWidget(text)
+        bar = row(layout)
+        self.button(bar,'Cancel',box.reject).setDefault(True)
+        self.button(bar,action,box.accept).setAutoDefault(False)
+        return box.exec()==QDialog.Accepted
+
+    def changed(self):
+        self.staged = None
+        self.page(1)
+
+    def scope(self):
+        uid,rel = selected(self.source_table,self.sources)
+        root = volumes.resolve(uid,rel,volumes.online())
+        scope = selection.Scope.load(self.directory)
+        box,layout = self.dialog('Choose subfolders')
+        label(layout,'Double-click to expand. Changing a branch replaces all its exceptions. Project and system exclusions always apply.')
+        tree = QTreeWidget()
+        tree.setHeaderLabel(str(root))
+        layout.addWidget(tree)
+        paths = {}
+        states = {'on':Qt.Checked,'off':Qt.Unchecked,'partial':Qt.PartiallyChecked}
+        def add(parent,path):
+            item = QTreeWidgetItem(parent,[path.name])
+            paths[path] = item
+            item.setData(0,Qt.UserRole,str(path))
+            item.setChildIndicatorPolicy(QTreeWidgetItem.ShowIndicator)
+            item.setCheckState(0,states[scope.state(uid,path.relative_to(root.anchor))])
+        def expand(item):
+            if item.childCount(): return
+            children = fs.selectable_children(Path(item.data(0,Qt.UserRole)))
+            if not children: item.setChildIndicatorPolicy(QTreeWidgetItem.DontShowIndicator)
+            for child in children: add(item,child)
+        def update(item):
+            path = Path(item.data(0,Qt.UserRole))
+            scope.set(uid,path.relative_to(root.anchor),item.checkState(0)==Qt.Checked)
+            tree.blockSignals(True)
+            try:
+                for p,node in paths.items():
+                    node.setCheckState(0,states[scope.state(uid,p.relative_to(root.anchor))])
+            finally: tree.blockSignals(False)
+        add(tree,root)
+        tree.itemExpanded.connect(lambda item:self.safe(lambda:expand(item)))
+        tree.topLevelItem(0).setExpanded(True)
+        tree.itemChanged.connect(lambda item,_:self.safe(lambda:update(item)))
+        self.button(layout,'Save exclusions',box.accept,'primary')
+        if box.exec()==QDialog.Accepted:
+            scope.save(self.directory)
+            self.changed()
+
+    def mappings(self):
+        choice = selected(self.source_table,self.sources)
+        uid,rel = choice
+        mode = pipelines.load(self.directory).get((uid,Path(rel)),pipelines.WEEKLY)
+        box,layout = self.dialog('My folders')
+        label(layout,f'{rel}   /   {mode}   /   Destinations must be on this drive.')
+        links = [x for x in destinations.read(self.directory) if x.uid==uid and Path(x.source)==Path(rel)]
+        view = table(layout,['Destination','Type','Phrase'])
+        fill(view,[(x.target,x.kind,x.phrase) for x in links])
+        bar = row(layout)
+        kind = combo(bar,destinations.KINDS)
+        phrase = field(bar,'Filename phrase')
+        def save():
+            folder = QFileDialog.getExistingDirectory(box,'Choose an existing destination')
+            if folder and self.confirm('Save mapping?',f'Replace any matching {kind.currentText()} mapping for this source with {folder}?'):
+                destinations.save(self.directory,choice,kind.currentText(),phrase.text(),Path(folder),fs)
+                box.accept()
+        def remove():
+            link = selected(view,links)
+            if self.confirm('Remove mapping?',link.target):
+                destinations.remove(self.directory,link)
+                box.accept()
+        def discover():
+            name = QFileDialog.getExistingDirectory(box,'Search for existing destination folders')
+            if not name: return
+            box.reject()
+            self.job('Finding destinations',lambda p,c:discovery.scan(self.directory,choice,Path(name),mode,fs,c,p),review,True)
+        def review(out):
+            items,visited,skipped,limited = out
+            dlg,body = self.dialog('Suggested destinations')
+            label(body,f'{visited} visited · {skipped} skipped · limit reached {limited}. Select one per match with Ctrl or Shift.')
+            results = table(body,['Folder','Match','Evidence'])
+            results.setSelectionMode(QAbstractItemView.ExtendedSelection)
+            fill(results,[(x.path,x.key,x.reason) for x in items])
+            self.button(body,'Save selected mappings',dlg.accept)
+            if dlg.exec()==QDialog.Accepted:
+                discovery.approve(self.directory,choice,mode,chosen(results,items),fs)
+                self.changed()
+        self.button(bar,'Set folder',save)
+        self.button(bar,'Remove',remove)
+        self.button(bar,'Discover',discover)
+        if box.exec()==QDialog.Accepted: self.changed()
+
+    def preview_tools(self,layout,view,rows):
+        view.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        bar = row(layout)
+        query = field(bar,'Search paths')
+        state = combo(bar,['All','Checked']+sorted({r.status for r in rows}))
+        def refresh():
+            term = query.text().casefold()
+            status = state.currentText()
+            for i,r in enumerate(rows):
+                visible = status=='All' or status==r.status or (status=='Checked' and r.checked)
+                view.setRowHidden(i,not visible or term not in str(r.src).casefold())
+        query.textChanged.connect(refresh)
+        state.currentIndexChanged.connect(refresh)
+        def check(value):
+            for i,r in enumerate(rows):
+                if not view.isRowHidden(i) and r.status=='Ready' and not (value and pipelines.individual(r)):
+                    r.checked = value
+            self.preview()
+        def assign():
+            items = chosen(view,rows)
+            if any(r.result or r.hold or r.partner for r in items):
+                raise ValueError('Leave completed, held and paired files unchanged.')
+            folder,ok = QInputDialog.getItem(self,'Assign and check','Library folder on each original drive',list(fs.DIRS),0,False)
+            if ok:
+                for r in items:
+                    r.folder,r.event,r.naming,r.link,r.checked,r.reason = folder,None,None,None,True,'Manual selection'
+                self.preview()
+        def folders():
+            batch = selection.Batch([r for r in rows if not pipelines.individual(r)])
+            paths = sorted(batch.groups)
+            dlg,body = self.dialog('Choose files by folder')
+            label(body,'Double-click a branch to toggle eligible files. Individual review items stay unchanged.')
+            groups = table(body,['Folder','Files','Selection'])
+            def draw():
+                fill(groups,[(p,len(batch.groups[p]),batch.state(p)) for p in paths])
+            draw()
+            def toggle(i):
+                batch.toggle(paths[i])
+                draw()
+                groups.selectRow(i)
+            groups.cellDoubleClicked.connect(lambda i,j:toggle(i))
+            self.button(body,'Apply checks',dlg.accept)
+            if dlg.exec()==QDialog.Accepted:
+                batch.apply()
+                self.preview()
+        self.button(bar,'Check visible',lambda:check(True))
+        self.button(bar,'Clear visible',lambda:check(False))
+        self.button(bar,'By folder',folders)
+        self.button(bar,'Assign',assign)
+        self.button(bar,'Timeline',lambda:self.timeline(rows))
+
+    def timeline(self,rows):
+        groups = {}
+        for r in rows:
+            if timeline.eligible(r): groups.setdefault(timeline.group(r),[]).append(r)
+        if not groups: raise ValueError('Check dated event files in a weekly preview first.')
+        names = [str(items[0].event) for items in groups.values()]
+        name,ok = QInputDialog.getItem(self,'Timeline','Event',names,0,False)
+        if not ok: return
+        items = list(groups.values())[names.index(name)]
+        with closing(receipts.connect(self.directory)) as db: start = timeline.next_number(db,items[0])
+        box,layout = self.dialog('Timeline naming')
+        label(layout,'Event prefix, first number and filename format. Clock corrections affect proposed names and folders only.')
+        bar = row(layout)
+        prefix = field(bar,'Event',items[0].event.name)
+        number = field(bar,'Start',start)
+        style = combo(bar,timeline.FORMATS)
+        cameras = list(dict.fromkeys(map(timeline.camera,items)))
+        view = table(layout,['Camera folder / model','Label','Seconds','UTC offset'])
+        fill(view,[(' / '.join(filter(None,k)),f'Cam{i+1}',0,'') for i,k in enumerate(cameras)])
+        view.setEditTriggers(QAbstractItemView.DoubleClicked|QAbstractItemView.EditKeyPressed)
+        for i in range(len(cameras)):
+            view.item(i,0).setFlags(Qt.ItemIsEnabled)
+        self.button(layout,'Preview names',box.accept)
+        if box.exec()!=QDialog.Accepted: return
+        clocks = {k:timeline.Clock(view.item(i,1).text(),int(view.item(i,2).text()),view.item(i,3).text())
+                  for i,k in enumerate(cameras)}
+        plan = timeline.preview(items,clocks,prefix.text(),int(number.text()),style.currentText())
+        if self.review_text('Review proposed names','\n'.join(f'{a.src} → {b.dst}' for a,b in plan),'Stage names'):
+            def stage(p,c):
+                with closing(receipts.connect(self.directory)) as db: timeline.stage(plan,rows,fs,db)
+            self.job('Validating names',stage,lambda _:self.preview())
+
+    def rules(self):
+        config = filing_rules.load(self.directory)
+        label(self.body,'First enabled match wins. Save before leaving this page to keep edits.')
+        bar = row(self.body)
+        presets = combo(bar,list(config.sets))
+        presets.setCurrentText(config.active)
+        def refresh():
+            config.active = presets.currentText()
+            fill(view,[(r.name,r.extensions or r.pattern or r.parent,r.action,r.destination,'On' if r.enabled else 'Off') for r in config.rules])
+        def editable():
+            if config.active==filing_rules.BUILTIN: raise ValueError('Create a custom preset first.')
+        def create(copy):
+            name,ok = QInputDialog.getText(self,'New preset','Name')
+            if ok:
+                config.create(name,copy)
+                presets.addItem(config.active)
+                presets.setCurrentText(config.active)
+        def remove():
+            editable()
+            if self.confirm('Remove preset?',config.active):
+                del config.sets[config.active]
+                presets.removeItem(presets.currentIndex())
+                refresh()
+        def edit(new):
+            editable()
+            old = None if new else selected(view,config.rules)
+            box,layout = self.dialog('Filing rule')
+            action = combo(layout,filing_rules.ACTIONS)
+            folder = combo(layout,list(fs.DIRS))
+            if old:
+                action.setCurrentText(old.action)
+                folder.setCurrentText(old.destination)
+            fields = {}
+            for key,hint in [('name','Rule name'),('pattern','Filename pattern'),('extensions','Extensions'),
+                             ('parent','Parent folder'),('minimum','Minimum MiB'),('maximum','Maximum MiB'),
+                             ('after','From YYYY-MM-DD'),('before','Through YYYY-MM-DD')]:
+                line = row(layout)
+                label(line,hint)
+                fields[key] = field(line,hint,getattr(old,key,''))
+            def apply():
+                rule = filing_rules.Rule(action=action.currentText(),destination=folder.currentText() if not action.currentIndex() else '',
+                                         enabled=new or old.enabled,**{k:v.text() for k,v in fields.items()})
+                if new: config.rules.append(rule)
+                else: config.rules[view.currentRow()] = rule
+                box.accept()
+                refresh()
+            self.button(layout,'Apply rule',apply)
+            box.exec()
+        def change(step):
+            editable()
+            rule = selected(view,config.rules)
+            i = view.currentRow()
+            if step is None: config.rules.pop(i)
+            elif step==0: config.rules[i] = replace(rule,enabled=not rule.enabled)
+            elif 0<=i+step<len(config.rules):
+                config.rules.insert(i+step,config.rules.pop(i))
+                i += step
+            refresh()
+            if i<len(config.rules): view.selectRow(i)
+        def save():
+            config.save(self.directory,fs.DIRS)
+            self.staged = None
+            self.status.setText('Saved. Build a new weekly plan.')
+        def simulate():
+            rules = list(config.rules)
+            def show(out):
+                results,notes = out
+                self.report('Simulation only','\n'.join(f'{p}   {old} → {new}   {reason}   {names}' for p,old,new,reason,names in results)+'\n'+'\n'.join(map(str,notes)))
+            self.job('Simulating rules',lambda p,c:filing_rules.simulate(self.directory,self.sources,rules,fs,p,c),show,True)
+        self.button(bar,'New preset',lambda:create(False))
+        self.button(bar,'Duplicate',lambda:create(True))
+        self.button(bar,'Remove preset',remove)
+        self.button(bar,'Simulate',simulate)
+        self.button(bar,'Save and activate',save,'primary')
+        view = table(self.body,['Name','Match','Action','Destination','Enabled'])
+        bar = row(self.body)
+        self.button(bar,'Add rule',lambda:edit(True))
+        self.button(bar,'Edit',lambda:edit(False))
+        for title,step in [('Up',-1),('Down',1),('Toggle',0),('Remove rule',None)]:
+            self.button(bar,title,lambda s=step:change(s))
+        presets.currentIndexChanged.connect(refresh)
+        refresh()
+
+    def project(self,copy):
+        name = QFileDialog.getExistingDirectory(self,'Choose a complete project folder')
+        if not name: return
+        src = Path(name)
+        parent = None
+        if copy:
+            dest = QFileDialog.getExistingDirectory(self,'Choose destination parent')
+            if not dest: return
+            parent = Path(dest)
+        def inspect(p,c):
+            plan = fs.project_plan(src,parent) if copy else None
+            files = plan[2] if plan else fs.project_inventory(src,src,src.parent)[1]
+            return plan,fs.project_links(src,files)
+        def show(result):
+            plan,nodes = result
+            if not self.dependencies(nodes,str(src),copy): return
+            if plan and self.confirm('Copy complete project?',f'{len(plan[2])} files to {plan[0]}\nExternal links are not rewritten. Close editors first.'):
+                self.job('Copying project',lambda p,c:fs.copy_project(src,parent,plan,p),self.completed)
+        self.job('Inspecting project',inspect,show)
+
+    def dependencies(self,nodes,title,proceed):
+        box,layout = self.dialog('Dependency map')
+        label(layout,title+'\n'+dependency_map.summary(nodes)+'\nExpand a project to inspect references. Unsupported or dynamic links may be missing.')
+        tree = QTreeWidget()
+        tree.setHeaderLabels(['Project / reference','State','Target or note'])
+        layout.addWidget(tree)
+        for node in nodes:
+            root = QTreeWidgetItem(tree,[str(node.source),str(len(node.links)),node.note])
+            for link in node.links:
+                QTreeWidgetItem(root,[link.reference,link.state,str(link.target or link.detail)])
+        tree.setColumnWidth(0,385)
+        if proceed: self.button(layout,'Continue to confirmation',box.accept)
+        return box.exec()==QDialog.Accepted
+
+    def export(self,text,**options):
+        if self.review_text('Check for private information before sharing',text,'Save local report'):
+            self.report('Saved locally',review_export.save(self.directory,text,**options))
+
+    def apps(self,result):
+        apps,notes = result
+        with closing(app_cleanup.store(self.directory)) as db:
+            kept = {r[0] for r in db.execute('SELECT id FROM kept')}
+        box,layout = self.dialog('Installed applications')
+        label(layout,'Windows handles removal. Uninstalls cannot be undone here. Usage is unknown. '+' '.join(notes))
+        bar = row(layout)
+        mode = combo(bar,['Suggestions','All apps','Keep'])
+        search = field(bar,'Search names or publishers')
+        visible = []
+        view = table(layout,['Application','Publisher','Estimate','Keep'])
+        reason = label(layout,'')
+        def refresh():
+            visible[:] = app_cleanup.filtered(apps,kept,mode.currentText(),search.text())
+            fill(view,[(x.name,x.publisher,size_text(x.size) if x.size else 'Unknown',app_cleanup.identity(x) in kept) for x in visible])
+            reason.setText(f'{len(visible)} applications')
+        def toggle():
+            app = selected(view,visible)
+            key = app_cleanup.identity(app)
+            app_cleanup.keep(self.directory,app,key not in kept)
+            kept.symmetric_difference_update({key})
+            refresh()
+        def settings():
+            app = selected(view,visible)
+            if app.protected or app_cleanup.PROTECTED.search(app.name) or app_cleanup.identity(app) in kept:
+                raise ValueError('Protected or marked Keep.')
+            if self.confirm('Open Windows Settings?',app.name+'\nUninstalling may remove settings and data. Recovery cannot reverse it.'):
+                app_cleanup.settings(app,self.directory)
+        def export():
+            context = SimpleNamespace(apps=apps,visible=visible,kept=kept,notes=notes,directory=self.directory)
+            self.export(review_export.report(context,True,include.isChecked()))
+        include = QCheckBox('Include storage')
+        bar.addWidget(include)
+        self.button(bar,'Export visible',export)
+        self.button(bar,'Toggle keep',toggle)
+        self.button(bar,'Windows Settings',settings)
+        mode.currentIndexChanged.connect(refresh)
+        search.textChanged.connect(refresh)
+        view.itemSelectionChanged.connect(lambda:reason.setText(visible[view.currentRow()].reason) if 0<=view.currentRow()<len(visible) else None)
+        refresh()
+        box.exec()
+
+    def deep(self,out,initial=None):
+        box,layout = self.dialog('Deep storage analysis')
+        bar = row(layout)
+        group = combo(bar,deep_storage.GROUPS)
+        if initial: group.setCurrentText(initial)
+        drives = [None]+list(out.drives)
+        drive = combo(bar,['All drives']+[d['label'] for d in out.drives.values()])
+        note = label(layout,'')
+        view = table(layout,['Indexed path','Category','Size','Files','Project'])
+        stack = []
+        def draw():
+            entries = stack[-1]
+            fill(view,[(out.drives[x.uid]['label']+'  '+x.path,x.category,size_text(x.size),x.files,x.project) for x in entries])
+            back.setEnabled(len(stack)>1)
+        def reset():
+            stack[:] = [out.rows(group.currentText(),drives[drive.currentIndex()])]
+            note.setText(deep_storage.HINTS[group.currentText()]+'  '+' '.join(map(str,out.notes)))
+            draw()
+        def open_folder():
+            item = selected(view,stack[-1])
+            if item.kind=='Directory':
+                stack.append(deep_storage.children(self.directory,item,out.drives[item.uid]['measured']))
+                draw()
+        def up():
+            stack.pop()
+            draw()
+        def compare():
+            item = selected(view,stack[-1])
+            if item.kind!='Directory' or not item.size: raise ValueError('Choose a nonempty folder.')
+            if self.confirm('Compare this folder?',item.path+'\nA completed comparison replaces the saved duplicate results.'):
+                box.reject()
+                self.job('Comparing folder',lambda p,c:universal_duplicates.scan(self.directory,fs,p,c,focus=item),lambda _:self.page(3),True)
+        def copy():
+            item = selected(view,stack[-1])
+            QApplication.clipboard().setText(str(Path(out.drives[item.uid]['mount'])/item.path))
+        actions = row(layout)
+        self.button(actions,'Copy path',copy)
+        self.button(actions,'Compare folder',compare)
+        back = self.button(bar,'Back',up)
+        self.button(bar,'Export drive report',lambda:self.export(deep_storage.share(out,drives[drive.currentIndex()]),deep=True))
+        view.cellDoubleClicked.connect(lambda *_:self.safe(open_folder))
+        group.currentIndexChanged.connect(reset)
+        drive.currentIndexChanged.connect(reset)
+        reset()
+        box.exec()
+
+    def snapshot(self,data):
+        box,layout = self.dialog('Source map and Time Machine')
+        ids = list(data.drives)
+        if not ids: raise ValueError('No drives recorded yet.')
+        bar = row(layout)
+        drive = combo(bar,[f"{data.names.get(k) or data.drives[k]}   {k[-8:]}   "+('Online' if k in data.mounts else 'Offline') for k in ids])
+        mode = combo(bar,['Time Machine','Recommendations','Types','Largest files','Folders','Archive candidates'])
+        age = combo(bar,['12 months','6 months','24 months'])
+        self.button(bar,'Map',lambda:self.source_map(data,ids[drive.currentIndex()]))
+        self.button(bar,'Scan notes',lambda:self.report('Scan notes','\n'.join(map(str,data.notes)) or 'No notes'))
+        note = label(layout,'')
+        scene = QGraphicsScene(box)
+        chart = QGraphicsView(scene)
+        chart.setFixedHeight(124)
+        layout.addWidget(chart)
+        slider = QSlider(Qt.Horizontal)
+        layout.addWidget(slider)
+        view = table(layout,['Folder or file','Size','Change / evidence'])
+        detail = label(layout,'')
+        scene.setSceneRect(0,0,640,105)
+        def scrub(i):
+            uid = ids[drive.currentIndex()]
+            series = data.history.get(uid,[])
+            scene.clear()
+            fill(view,[])
+            if not series:
+                note.setText('No readings yet.')
+                return
+            point = series[i]
+            note.setText(f'{point.day}   /   {size_text(point.used)} used   /   {size_text(point.free)} free   /   '+time_machine.forecast(series[:i+1]))
+            points = [(x,100-95*p.used/max(1,p.total)) for x,p in zip(time_machine.positions(series,640),series)]
+            pen = QPen(Qt.white,2)
+            for a,b in zip(points,points[1:]): scene.addLine(*a,*b,pen)
+            x,y = points[i]
+            scene.addEllipse(x-4,y-4,8,8,pen)
+            def folders(j): return time_machine.unpack(data.folder_days.get((uid,series[j].day)))
+            changes = time_machine.compare(folders(i),folders(i-1) if i else None)
+            fill(view,[(name,size_text(n),time_machine.delta(d) if d is not None else '—') for name,n,d in changes[:200]])
+        def draw():
+            uid = ids[drive.currentIndex()]
+            m = mode.currentIndex()
+            detail.clear()
+            for item in (slider,chart): item.setVisible(m==0)
+            if not m:
+                slider.blockSignals(True)
+                slider.setRange(0,max(0,len(data.history.get(uid,[]))-1))
+                slider.setValue(slider.maximum())
+                slider.blockSignals(False)
+                scrub(slider.value())
+                return
+            months = int(age.currentText().split()[0])
+            stats = storage.breakdown(data.rows,uid,data.measured,months)
+            note.setText(f"{len(stats['files']):,} eligible files · {size_text(stats['total'])} · Selected sources only")
+            if m==1: values = [(r.path,size_text(r.size),r.kind+' · '+r.reason) for r in recommendations.suggest(data,uid,stats,months)]
+            elif m==2: values = [(k,size_text(n),'') for k,n in stats['types']]
+            elif m==4: values = [(p,size_text(n),f'{count} direct files') for p,n,count in stats['folders'][:200]]
+            else: values = [(r.src,size_text(r.sig[2]),storage.category(r.src)) for r in stats['files' if m==3 else 'old'][:200]]
+            fill(view,values)
+        view.horizontalHeader().setSectionResizeMode(2,QHeaderView.Stretch)
+        view.itemClicked.connect(lambda item:detail.setText(item.text()))
+        slider.valueChanged.connect(lambda i:self.safe(lambda:scrub(i)))
+        for widget in (drive,age,mode): widget.currentIndexChanged.connect(lambda _:self.safe(draw))
+        draw()
+        box.exec()
+
+    def bin_files(self,uid,path,rows):
+        folder = volumes.resolve(uid,path,volumes.online())
+        choices = manual_bin.prepare(folder,uid,rows,fs)
+        text = 'Moves to the local bin can break links and free no space. Restore through Cleanup.\n\n'
+        if self.review_text('Review manual quarantine',text+'\n'.join(str(x.path) for x in choices),'Move to bin'):
+            self.staged = None
+            self.job('Moving to bin',lambda p,c:manual_bin.move(self.directory,choices,fs,p),self.bin_done)
+
+    def bin_done(self,key):
+        self.pending_batch = key
+        self.page(8)
+
+    def duplicate_plan(self,plan):
+        groups = list(plan.groups)
+        box,layout = self.dialog('Review duplicate cleanup')
+        label(layout,f'{len(groups)} eligible groups · {plan.skipped} skipped · {plan.shared_images} shared images · {plan.dependencies} dependencies. Select groups with Ctrl or Shift. Folder matches are informational.')
+        view = table(layout,['Keeper','Copies','Extra'])
+        view.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        fill(view,[(g.copies[0].path,len(g.copies),size_text(g.size*(len(g.copies)-1))) for g in groups])
+        bar = row(layout)
+        days = combo(bar,['30 days','7 days','90 days'])
+        def keeper():
+            g = selected(view,groups)
+            paths = [str(x.path) for x in g.copies]
+            name,ok = QInputDialog.getItem(box,'Keeper','Keep this copy and quarantine the others',paths,0,False)
+            if ok:
+                i = paths.index(name)
+                groups[view.currentRow()] = replace(g,copies=(g.copies[i],)+g.copies[:i]+g.copies[i+1:],chosen=True)
+                view.item(view.currentRow(),0).setText(name)
+                view.item(view.currentRow(),0).setToolTip(name)
+        self.button(bar,'Choose keeper',keeper)
+        self.button(bar,'Folder matches',lambda:self.report('Overlapping folders','\n'.join(f'{f.paths}   {f.guard}' for f in plan.folders)))
+        self.button(bar,'Review selected',box.accept,'primary')
+        if box.exec()!=QDialog.Accepted: return
+        items = chosen(view,groups)
+        interval = int(days.currentText().split()[0])
+        text = f'No space freed. Links can break. Review after {interval} days. No automatic deletion.\n\n'
+        text += '\n'.join(('BIN   ' if i else 'KEEP   ')+str(x.path) for g in items for i,x in enumerate(g.copies))
+        if self.review_text('Confirm quarantine',text,'Quarantine listed copies'):
+            self.staged = None
+            self.job('Checking copies',lambda p,c:duplicate_cleanup.execute(self.directory,items,fs,p,interval,plan.minimum),self.bin_done)
+
+    def source_matches(self,result):
+        groups,summary = result
+        box,layout = self.dialog('Source duplicates')
+        label(layout,summary+' Changes only uncheck files in your current preview.')
+        decisions = duplicates.Decisions(self.staged[0] if self.staged else [])
+        view = table(layout,['First path','Copies','Extra','Decision'])
+        fill(view,[(g.files[0].path,len(g.files),size_text(g.excess),'No change') for g in groups])
+        def choose():
+            group = selected(view,groups)
+            names = ['Skip all checked copies']+[str(f.path) for f in group.files]
+            name,ok = QInputDialog.getItem(box,'Compare paths','Keep checked if already selected',names,0,False)
+            if ok:
+                decisions.choose(group,group.files[names.index(name)-1] if name!=names[0] else None)
+                view.item(view.currentRow(),3).setText(name)
+        self.button(layout,'Inspect paths and choose',choose)
+        if self.staged: self.button(layout,'Apply to preview',box.accept)
+        if box.exec()==QDialog.Accepted:
+            decisions.apply()
+            self.preview()
+
+    def archive_filters(self):
+        drives,mounts,roots = archive_index.inventory(self.directory)
+        ids = [None]+list(drives)
+        bar = row(self.body)
+        drive = combo(bar,['All drives']+[f"{v['label'] or v['mount']}  {k[-8:]}" for k,v in drives.items()])
+        order = combo(bar,list(archive_index.SORTS))
+        extensions = field(bar,'Extensions')
+        minimum = field(bar,'Min MiB')
+        after = field(bar,'From YYYY-MM-DD')
+        before = field(bar,'To YYYY-MM-DD')
+        def rename():
+            uid = ids[drive.currentIndex()]
+            if not uid: raise ValueError('Choose one drive first.')
+            name,ok = QInputDialog.getText(self,'Name drive','Local display name')
+            if ok:
+                archive_index.nickname(self.directory,uid,name)
+                self.page(4)
+        def refresh():
+            if not roots: raise ValueError('Index a folder first.')
+            names = [f"{i+1}   {r['uid'][-8:]}   {r['rel']}" for i,r in enumerate(roots)]
+            name,ok = QInputDialog.getItem(self,'Refresh archive','Saved folder',names,0,False)
+            if not ok: return
+            item = roots[names.index(name)]
+            expected = item['uid'],item['rel']
+            folder = volumes.resolve(*expected,volumes.online())
+            self.job('Refreshing archive',lambda p,c:archive_index.index_folder(self.directory,folder,fs,p,c,expected),lambda _:self.page(4),True)
+        actions = row(self.body)
+        self.button(actions,'Name drive',rename)
+        self.button(actions,'Refresh drives',lambda:self.page(4))
+        self.button(actions,'Reindex saved folder',refresh)
+        def options():
+            return dict(uid=ids[drive.currentIndex()],order=order.currentText(),extensions=extensions.text(),
+                        minimum=minimum.text(),after=after.text(),before=before.text())
+        return options,actions
+
+    def source_map(self,data,uid):
+        if uid not in data.mounts: raise ValueError('Connect this drive first.')
+        nav = constellation.Navigation(drive_map.hierarchy(data.mounts[uid],(r for r in data.rows if r.volume==uid)))
+        box,layout = self.dialog('Eligible source folders')
+        caption = label(layout,'')
+        graph = qt_space.explorer()
+        layout.addWidget(graph,2)
+        view = table(layout,['Name','Type','Size'])
+        def draw():
+            caption.setText(f'{nav.current.path} · {size_text(nav.current.size)} · Double-click a row to enter. Map shows the first 60 entries.')
+            fill(view,[(n.label,n.kind,size_text(n.size)) for n in nav.visible])
+            graph.populate([(n.label,n.size) for n in nav.visible[:60]])
+        def browse(i):
+            if i<0: nav.up()
+            elif not nav.activate(i):
+                view.selectRow(i)
+                return
+            draw()
+        graph.chosen.connect(browse)
+        view.cellDoubleClicked.connect(lambda i,j:browse(i))
+        self.button(layout,'Parent',lambda:browse(-1))
+        draw()
+        box.exec()

@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
-import threading
+from operations import ScanControl
 import time
 from contextlib import closing
 from datetime import datetime
@@ -53,66 +53,10 @@ QScrollBar::handle {background:#454548;min-height:28px;}
 """
 
 
-def label(layout,text,kind='sub'):
-    node = QLabel(str(text))
-    node.setTextFormat(Qt.PlainText)
-    node.setObjectName(kind)
-    node.setWordWrap(True)
-    layout.addWidget(node)
-    return node
-
-
-def row(layout):
-    line = QHBoxLayout()
-    layout.addLayout(line)
-    return line
-
-
-def panel(layout,weight=1):
-    frame = QFrame()
-    frame.setObjectName('panel')
-    body = QVBoxLayout(frame)
-    body.setContentsMargins(17,14,17,14)
-    layout.addWidget(frame,weight)
-    return body
-
-
-def combo(layout,values):
-    box = QComboBox()
-    box.addItems(values)
-    layout.addWidget(box)
-    return box
-
-
-def table(layout,titles):
-    view = QTableWidget(0,len(titles))
-    view.setHorizontalHeaderLabels(titles)
-    view.setEditTriggers(QAbstractItemView.NoEditTriggers)
-    view.setSelectionBehavior(QAbstractItemView.SelectRows)
-    view.setSelectionMode(QAbstractItemView.SingleSelection)
-    view.verticalHeader().hide()
-    view.verticalHeader().setDefaultSectionSize(37)
-    view.setShowGrid(False)
-    view.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-    view.horizontalHeader().setSectionResizeMode(0,QHeaderView.Stretch)
-    layout.addWidget(view,1)
-    return view
-
-
-def fill(view,records):
-    view.setRowCount(0)
-    view.setRowCount(len(records))
-    for i,values in enumerate(records):
-        for j,value in enumerate(values):
-            cell = QTableWidgetItem(str(value))
-            cell.setToolTip(str(value))
-            view.setItem(i,j,cell)
-
-
-def selected(view,rows):
-    i = view.currentRow()
-    if not 0<=i<len(rows): raise ValueError('Select a row first.')
-    return rows[i]
+from qt_tools import Tools, label, row, panel, combo, table, fill, selected, chosen, field
+import app_cleanup, deep_storage, storage, live_transfer
+from PySide6.QtWidgets import QCheckBox
+from PySide6.QtCore import QTimer
 
 
 class Worker(QThread):
@@ -120,8 +64,9 @@ class Worker(QThread):
 
     def __init__(self,fn):
         super().__init__()
+        self.meter = live_transfer.Meter()
         self.fn = fn
-        self.stop = threading.Event()
+        self.stop = ScanControl()
         self.error = None
         self.stamp = 0.
 
@@ -132,7 +77,9 @@ class Worker(QThread):
 
     def run(self):
         try:
-            self.result = self.fn(self.notify,self.stop)
+            def progress(message): self.notify(message)
+            progress.meter = self.meter
+            self.result = self.fn(progress,self.stop)
         except Exception as exc:
             self.error = exc
 
@@ -149,7 +96,7 @@ def commit_week(rows,settings,notify):
     return fs.execute_batch(batch,{r.src for r in batch if r.operation=='Move'},settings,'WEEKLY',notify)
 
 
-class Studio(QMainWindow):
+class Studio(Tools,QMainWindow):
     pages = ('Command center','Organize','Storage','Duplicates','Archives','Transfers','Recovery','Rules','Cleanup','Reclaim')
 
     def __init__(self):
@@ -186,7 +133,6 @@ class Studio(QMainWindow):
             btn.setShortcut('Ctrl+'+str(i))
             self.tabs.append(btn)
         rail.addStretch()
-        self.button(rail,'Classic tools',self.classic)
         self.button(rail,'Open reports',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.directory))))
         label(rail,'LIBRARY SORTER   /   '+brand.VERSION,'eyebrow')
         body = QVBoxLayout()
@@ -198,11 +144,17 @@ class Studio(QMainWindow):
         body.addLayout(self.host,1)
         self.loader = QProgressBar()
         self.loader.setRange(0,0)
+        self.tick = QTimer(self)
+        self.tick.timeout.connect(self.meter_update)
         self.loader.hide()
         body.addWidget(self.loader)
         foot = row(body)
         self.status = label(foot,'Ready   /   Local files only')
         foot.addStretch()
+        self.activity = []
+        self.button(foot,'Operations',self.operations)
+        self.pause = self.button(foot,'Pause',self.toggle_pause)
+        self.pause.hide()
         self.cancel = self.button(foot,'Stop scan',lambda:self.worker.stop.set())
         self.cancel.hide()
         self.content = None
@@ -229,12 +181,30 @@ class Studio(QMainWindow):
         layout.addWidget(btn)
         return btn
 
+    def operations(self):
+        lines = list(reversed(self.activity))
+        if self.worker: lines.insert(0,self.task_name+'   '+self.status.text())
+        self.report('Operations this session','\n'.join(lines) or 'No operations yet.')
+
+    def toggle_pause(self):
+        if not self.worker: return
+        self.worker.stop.toggle()
+        paused = not self.worker.stop.go.is_set()
+        self.pause.setText('Resume' if paused else 'Pause')
+        self.status.setText('Pausing at next checkpoint…' if paused else 'Resuming…')
+
     def job(self,name,fn,done,cancellable=False):
         if self.worker: return
         self.sidebar.setEnabled(False)
         self.content.setEnabled(False)
         self.status.setText(name+'…')
+        self.loader.setRange(0,0)
         self.loader.show()
+        self.tick.start(220)
+        self.task_name = name
+        self.started = time.monotonic()
+        self.pause.setVisible(cancellable)
+        self.pause.setText('Pause')
         self.cancel.setVisible(cancellable)
         self.worker = Worker(fn)
         self.worker.progress.connect(self.status.setText)
@@ -242,16 +212,28 @@ class Studio(QMainWindow):
         self.worker.finished.connect(self.finish)
         self.worker.start()
 
+    def meter_update(self):
+        frame = self.worker and self.worker.meter.latest
+        if self.worker and self.worker.stop.waiting.is_set(): self.status.setText('Paused')
+        if not frame: return
+        self.loader.setRange(0,1000)
+        self.loader.setValue(min(1000,int(1000*frame.staged/max(1,frame.total))))
+        self.status.setText(f'{frame.source} → {frame.target}   {frame.operation}   {frame.phase}   {size_text(frame.staged)} / {size_text(frame.total)}   {size_text(int(frame.speed))}/s   ETA {live_transfer.duration(frame.eta)}')
+
     def finish(self):
+        self.tick.stop()
         w,self.worker = self.worker,None
         self.sidebar.setEnabled(True)
         self.content.setEnabled(True)
         self.loader.hide()
         self.cancel.hide()
+        self.pause.hide()
+        outcome = ('Cancelled' if w.stop.stop.is_set() else 'Failed') if w.error else 'Finished'
+        self.activity.append(f'{self.task_name}   {outcome}   {time.monotonic()-self.started:.1f}s')
         w.deleteLater()
         if w.error:
             self.status.setText('Stopped. Check Recovery if any transfers started.')
-            if not isinstance(w.error,Cancelled): self.warn(str(w.error))
+            if not isinstance(w.error,(Cancelled,InterruptedError)): self.warn(str(w.error))
             return
         self.status.setText('Complete')
         done,self.complete = self.complete,None
@@ -262,11 +244,6 @@ class Studio(QMainWindow):
             event.ignore()
             self.warn('Finish the current operation or stop the scan before closing.')
         else: event.accept()
-
-    def classic(self):
-        import subprocess
-        subprocess.Popen([sys.executable,'-I','-B',str(ROOT/'sorter.py')],cwd=ROOT)
-        self.close()
 
     def page(self,n):
         if self.worker: return
@@ -368,8 +345,18 @@ class Studio(QMainWindow):
         fill(self.source_table,[(str(online[u]/rel) if u in online else 'Offline · '+rel,
             modes.get((u,Path(rel)),pipelines.WEEKLY),'Move' if (u,Path(rel)) in moves else 'Copy')
             for u,rel in self.sources])
-        label(self.body,'Removing a source only changes the saved list. Use Classic tools for subfolders and custom destination mapping.')
-        if self.staged: self.button(self.body,'Reopen weekly preview',self.preview)
+        bar = row(self.body)
+        self.button(bar,'Choose subfolders',self.scope)
+        self.button(bar,'My folders',self.mappings)
+        full = QCheckBox('Include filed copies')
+        bar.addWidget(full)
+        self.button(bar,'Manual preview',lambda:self.week(False,full.isChecked()))
+        def setup():
+            if not all(r.parent.is_dir() for r in fs.ROOTS): raise ValueError('Connect both C: and D: first.')
+            if self.confirm('Create Library folders?',', '.join(map(str,fs.ROOTS))):
+                self.job('Creating folders',lambda p,c:fs.setup(fs.ROOTS),self.completed)
+        self.button(bar,'Create library folders',setup)
+        if self.staged: self.button(self.body,'Reopen preview',self.preview)
 
     def save(self):
         weekly.save(self.directory,self.sources)
@@ -401,7 +388,7 @@ class Studio(QMainWindow):
             self.staged = None
             self.page(1)
 
-    def week(self):
+    def week(self,automatic=True,full=False):
         if not self.sources:
             self.page(1)
             self.status.setText('Add a source folder first.')
@@ -410,7 +397,7 @@ class Studio(QMainWindow):
         def ready(result):
             self.staged = result
             self.preview()
-        self.job('Preparing weekly plan',lambda p,c:fs.build_preview(list(self.sources),p,c),ready,True)
+        self.job('Preparing preview',lambda p,c:fs.build_preview(list(self.sources),p,c,automatic,full),ready,True)
 
     def preview(self):
         for i,tab in enumerate(self.tabs): tab.setChecked(i==1)
@@ -421,11 +408,13 @@ class Studio(QMainWindow):
         self.host.addWidget(self.content)
         layout = QVBoxLayout(self.content)
         rows,settings,note = self.staged
-        self.title.setText('Weekly preview')
+        self.title.setText('Weekly preview' if settings is not None else 'Manual preview')
         label(layout,note)
         bar = row(layout)
         self.button(bar,'Sources',lambda:self.page(1))
-        self.button(bar,'Review checked files',self.approve,'primary')
+        if settings is not None: self.button(bar,'Review checked files',self.approve,'primary')
+        self.button(bar,'Copy and verify',lambda:self.manual(False))
+        self.button(bar,'Move checked',lambda:self.manual(True))
         count = label(bar,'')
         view = table(layout,['File','Action','Status','Size'])
         detail = label(layout,'Select a row to inspect its paths and reason.')
@@ -445,7 +434,23 @@ class Studio(QMainWindow):
             if r.status=='Ready': view.item(i,0).setCheckState(Qt.Checked if r.checked else Qt.Unchecked)
         view.itemChanged.connect(toggle)
         view.itemSelectionChanged.connect(show)
+        self.preview_tools(layout,view,rows)
         update()
+
+    def manual(self,move):
+        rows,settings,_ = self.staged
+        batch = [r for r in rows if r.checked]
+        sources = {r.src for r in batch}
+        if not batch or any(r.status!='Ready' or (r.partner and (move or r.partner not in sources)) for r in batch):
+            raise ValueError('Check ready files. Live Photos require both files and Copy.')
+        action = 'MOVE' if move else 'COPY'
+        batch.sort(key=lambda r:(fs.timeline.group(r),r.naming.number) if r.naming else (('~',''),0))
+        note = 'This overrides weekly actions across all filters. Close editors. '
+        note += 'Moves remove originals and can break links. Confirm an independent backup.' if move else 'Copies keep originals.'
+        if not self.review_text(f'{action} {len(batch)} checked files?',note+'\n\n'+'\n'.join(f'{r.src} → {r.dst}' for r in batch),action+' checked files'): return
+        self.staged = None
+        self.page(1)
+        self.job('Organizing',lambda p,c:fs.execute_batch(batch,sources if move else set(),settings,action,p),self.completed)
 
     def approve(self):
         rows,settings,note = self.staged
@@ -520,12 +525,36 @@ class Studio(QMainWindow):
         back = self.button(bar,'Previous',lambda:shift(-index.PAGE))
         more = self.button(bar,'Next',lambda:shift(index.PAGE))
         bar.addStretch()
+        tools = row(self.body)
+        self.button(tools,'Time Machine and sources',lambda:self.job('Reading sources',lambda p,c:storage.collect(self.directory,self.sources,fs,p,c),self.snapshot,True))
+        self.button(tools,'Deep analysis',lambda:self.job('Reviewing index',lambda p,c:deep_storage.analyze(self.directory,c,p),self.deep,True))
+        def current():
+            if choice.currentIndex()<0: raise ValueError('Select an indexed drive.')
+            return drives[choice.currentIndex()]['uid']
+        def notes():
+            uid = current()
+            offset = 0
+            while True:
+                rows = index.page(self.directory,uid,path,offset,True)
+                lines = [str(Path(r['parent'])/r['name'])+'   '+r['issue'] for r in rows[:index.PAGE]]
+                if len(rows)<=index.PAGE: return self.report('Scan notes','\n'.join(lines) or 'No notes.')
+                if not self.review_text('Scan notes','\n'.join(lines),'Next page'): return
+                offset += index.PAGE
+        self.button(tools,'Scan notes',notes)
+        self.button(tools,'Move files to bin',lambda:self.bin_files(current(),path,chosen(view,entries)))
+        def transfer():
+            uid = current()
+            folder = volumes.resolve(uid,path,volumes.online())
+            self.transfer_source = transfer_plan.endpoint(folder,fs,uid)
+            self.page(5)
+        self.button(tools,'Plan current folder',transfer)
         address = label(self.body,'No saved index. Scan all drives for a read-only inventory.')
         split = QSplitter()
         graph = qt_space.explorer()
         split.addWidget(graph)
         right = QWidget()
         view = table(QVBoxLayout(right),['Name','Size','Type'])
+        view.setSelectionMode(QAbstractItemView.ExtendedSelection)
         split.addWidget(right)
         split.setSizes([580,405])
         self.body.addWidget(split,1)
@@ -538,9 +567,29 @@ class Studio(QMainWindow):
 
     def duplicates(self):
         bar = row(self.body)
-        self.button(bar,'Compare indexed files',lambda:self.job('Comparing',
-            lambda p,c:matches.scan(self.directory,fs,p,c),lambda _:self.page(3),True),'primary')
+        mode = combo(bar,['Both','File','Directory'])
+        size = combo(bar,['0 MiB','1 MiB','10 MiB','100 MiB','1024 MiB'])
+        fresh = QCheckBox('Rehash')
+        bar.addWidget(fresh)
+        def scan():
+            args = mode.currentText(),int(size.currentText().split()[0])<<20,fresh.isChecked()
+            self.job('Comparing',lambda p,c:matches.scan(self.directory,fs,p,c,*args),lambda _:self.page(3),True)
+        self.button(bar,'Compare indexed',scan,'primary')
+        def share():
+            if not matches.summary(self.directory): raise ValueError('Run a comparison first.')
+            self.export(matches.share(self.directory),duplicate=True)
+        self.button(bar,'Export',share)
         self.button(bar,'Review cleanup',lambda:self.page(9))
+        bar = row(self.body)
+        def sources():
+            include = self.confirm('Include filed copies?','Yes includes recorded destinations. No compares sources only.')
+            self.job('Comparing sources',lambda p,c:fs.duplicate_scan(self.sources,self.directory,include,p,c),self.source_matches,True)
+        self.button(bar,'Compare sources',sources)
+        threshold = combo(bar,[str(n)+' MiB' for n in duplicate_cleanup.MINIMUMS])
+        def prepare():
+            minimum = int(threshold.currentText().split()[0])<<20
+            self.job('Checking protections',lambda p,c:duplicate_cleanup.prepare(self.directory,fs,p,c,minimum),self.duplicate_plan,True)
+        self.button(bar,'Plan quarantine',prepare)
         kind = combo(bar,['File','Directory'])
         note = label(self.body,'Use Storage to index drives first. Comparisons may take hours. No files are removed.')
         view = table(self.body,['Group','Copies','Drives','Extra','Protection'])
@@ -552,20 +601,30 @@ class Studio(QMainWindow):
         offset = 0
         def load(n):
             nonlocal offset
-            if not matches.summary(self.directory): return
+            summary = matches.summary(self.directory)
+            if not summary: return
             offset = max(0,n)
             data = matches.groups(self.directory,kind.currentText(),offset,51)
             groups[:] = data[:50]
             prev.setEnabled(offset>0)
             nxt.setEnabled(len(data)>50)
-            note.setText(f'Page {1+offset//50}   /   Saved matches. Folder sizes overlap. Select a group to see up to 100 paths.')
+            note.setText(f"{summary['mode']} · {summary['groups'].get(kind.currentText(),0):,} groups · Page {1+offset//50} · {summary['counts'].get('hashed',0):,} hashed · {sum(summary['skipped'].values()):,} skipped. Saved file excess {size_text(summary['extra'])} includes protected copies. Folder sizes overlap.")
             paths.clear()
             fill(view,[(r['id'],r['copies'],r['drives'],size_text(r['extra']),r['guard'] or 'Review') for r in groups])
+        def more_paths():
+            group = selected(view,groups)
+            for i in range(0,group['copies'],100):
+                text = '\n'.join(matches.paths(self.directory,group,i))
+                if i+100>=group['copies']: return self.report('Saved paths',text)
+                if not self.review_text('Saved paths',text,'Next paths'): return
+        self.button(bar,'Paths',more_paths)
         def show():
             if 0<=view.currentRow()<len(groups):
                 paths.setPlainText('\n'.join(matches.paths(self.directory,groups[view.currentRow()])))
         prev = self.button(bar,'Previous',lambda:load(offset-50))
         nxt = self.button(bar,'Next',lambda:load(offset+50))
+        summary = matches.summary(self.directory)
+        if summary and (summary['mode'] in ('Selected folder','Directory') or summary['groups'].get('Directory')): kind.setCurrentIndex(1)
         kind.currentIndexChanged.connect(lambda _:self.safe(lambda:load(0)))
         view.itemSelectionChanged.connect(lambda:self.safe(show))
         load(0)
@@ -576,16 +635,19 @@ class Studio(QMainWindow):
         query.setPlaceholderText('Search saved names, paths and batches')
         bar.addWidget(query,1)
         state = combo(bar,['All','Online','Offline','Missing','History'])
+        options,actions = self.archive_filters()
+        saved = []
         def find(n=0):
+            filters = options()
             term,scope = query.text(),state.currentText()
             def search(p,c):
                 with closing(receipts.connect(self.directory)) as db: archive_index.sync(db)
-                mounts = volumes.online()
-                total,items = archive_index.search(self.directory,mounts,query=term,status=scope,page=n)
-                return [(str(mounts.get(r['uid'],Path('Offline'))/r['rel']),size_text(r['bytes']),
-                         r['origin'],r['uid'][-8:]) for r in items],total
+                drives,mounts,_ = archive_index.inventory(self.directory)
+                total,items = archive_index.search(self.directory,mounts,query=term,status=scope,page=n,**filters)
+                return [(str(mounts.get(r['uid'],Path(drives[r['uid']]['mount']) if r['uid'] in drives else Path('Offline'))/r['rel']),size_text(r['bytes']),
+                         r['origin'],r['uid'][-8:]) for r in items],total,items
             def show(result):
-                rows,total = result
+                rows,total,saved[:] = result
                 fill(view,rows)
                 note.setText(f'{total:,} matches   /   Page {n+1}')
                 prev.setEnabled(n>0)
@@ -604,39 +666,56 @@ class Studio(QMainWindow):
         nxt.setEnabled(False)
         note = label(self.body,'Search your local archive records, including disconnected drives.')
         view = table(self.body,['Saved location','Size','Source','Volume'])
-        query.returnPressed.connect(find)
+        def path(): return archive_index.locate(selected(view,saved),fs)
+        self.button(actions,'Show folder',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(path().parent))))
+        self.button(actions,'Copy path',lambda:QApplication.clipboard().setText(view.item(saved.index(selected(view,saved)),0).text()))
+        query.returnPressed.connect(lambda:self.safe(find))
 
     def transfers(self):
         label(self.body,'Choose a complete source folder and a parent on another drive. Linked projects remain copy-only.')
-        fields = []
-        for name in ('Source folder','Destination parent'):
-            bar = row(self.body)
-            field = QLineEdit()
-            field.setReadOnly(True)
-            bar.addWidget(field,1)
-            fields.append(field)
-            def pick(f=field,title=name):
-                path = QFileDialog.getExistingDirectory(self,title)
-                if path: f.setText(path)
-            self.button(bar,name,pick)
-        action = combo(self.body,['Copy','Move'])
+        sources = []
+        if getattr(self,'transfer_source',None):
+            sources.append(self.transfer_source)
+            self.transfer_source = None
+        view = table(self.body,['Source folder','Volume'])
+        def draw(): fill(view,[(x.path,x.uid[-8:]) for x in sources])
+        draw()
+        bar = row(self.body)
+        def add():
+            name = QFileDialog.getExistingDirectory(self,'Choose source folder')
+            if name:
+                sources.append(transfer_plan.endpoint(Path(name),fs))
+                draw()
+        def remove():
+            sources.remove(selected(view,sources))
+            draw()
+        self.button(bar,'Add folder',add)
+        self.button(bar,'Remove',remove)
+        action = combo(bar,['Copy','Move'])
         def plan():
-            if not all(f.text() for f in fields): raise ValueError('Choose both folders.')
-            src,dest = [Path(f.text()) for f in fields]
+            if not sources: raise ValueError('Add a folder first.')
+            name = QFileDialog.getExistingDirectory(self,'Choose destination parent')
+            if not name: return
+            dest = transfer_plan.endpoint(Path(name),fs)
             move = action.currentIndex()==1
             def ready(route):
                 if not route.allowed: raise ValueError('Insufficient destination space including reserve.')
                 if move and route.copy_only: raise ValueError('This project requires Copy.')
-                message = (f'{action.currentText()} {size_text(route.size)} from {src} to {route.items[0].target}?\n'
-                           f'{len(route.nodes)} dependency nodes. External links are not rewritten. Close editing apps.\n'
+                if route.nodes and not self.dependencies(route.nodes,'Review before transfer',True): return
+                left,right = route.remaining(move)
+                message = (f'{size_text(route.size)}   /   Estimated free after transfer   {size_text(left)} source · {size_text(right)} destination\n'
+                           'External links are not rewritten. Close editing apps.\n'
                            +('Move removes originals. Verify your independent backup first.' if move else 'Original files stay in place.'))
-                if self.confirm('Approve transfer?',message):
+                message += '\n\n'+'\n'.join(f'{x.source} → {x.target}' for x in route.items)
+                if self.review_text('Approve transfer?',message,action.currentText()+' listed folders'):
+                    self.staged = None
                     self.job('Transferring',lambda p,c:transfer_plan.execute(route,move,self.directory,fs,p),self.completed)
-            self.job('Inspecting folder',lambda p,c:transfer_plan.inspect([transfer_plan.endpoint(src,fs)],
-                     transfer_plan.endpoint(dest,fs),fs,self.directory),ready)
-        self.button(self.body,'Inspect transfer',plan,'primary')
-        self.button(self.body,'View receipts and recovery',lambda:self.page(6))
-        self.body.addStretch()
+            self.job('Inspecting folders',lambda p,c:transfer_plan.inspect(sources,dest,fs,self.directory),ready)
+        self.button(bar,'Choose destination and inspect',plan,'primary')
+        bar = row(self.body)
+        self.button(bar,'Dependency map',lambda:self.project(False))
+        self.button(bar,'Copy project',lambda:self.project(True))
+        self.button(bar,'Receipts and recovery',lambda:self.page(6))
 
     def recovery(self):
         pending = transfer_recovery.pending(self.directory)
@@ -680,53 +759,24 @@ class Studio(QMainWindow):
         self.button(layout,'Close',box.accept)
         box.exec()
 
-    def rules(self):
-        config = filing_rules.load(self.directory)
-        label(self.body,'First enabled match wins. Save to activate the selected preset. Classic tools offers advanced conditions.')
-        bar = row(self.body)
-        presets = combo(bar,list(config.sets))
-        presets.setCurrentText(config.active)
-        def refresh():
-            config.active = presets.currentText()
-            fill(view,[(r.name,r.extensions or r.pattern,r.action,r.destination,'On' if r.enabled else 'Off') for r in config.rules])
-        def create():
-            name,ok = QInputDialog.getText(self,'New preset','Name')
-            if ok:
-                config.create(name)
-                presets.addItem(config.active)
-                presets.setCurrentText(config.active)
-        def add():
-            if config.active==filing_rules.BUILTIN: raise ValueError('Create a custom preset first.')
-            ext,ok = QInputDialog.getText(self,'File types','Extensions separated by commas')
-            if not ok: return
-            folder,ok = QInputDialog.getItem(self,'Destination','Library folder',list(fs.DIRS),0,False)
-            if ok:
-                config.rules.append(filing_rules.Rule(ext,filing_rules.ACTIONS[0],folder,extensions=ext))
-                refresh()
-        def remove():
-            config.rules.remove(selected(view,config.rules))
-            refresh()
-        def save():
-            config.save(self.directory,fs.DIRS)
-            self.staged = None
-            self.status.setText('Saved. Build a new weekly plan.')
-        self.button(bar,'New preset',create)
-        self.button(bar,'Add extension rule',add)
-        self.button(bar,'Remove rule',remove)
-        self.button(bar,'Save and activate',save,'primary')
-        view = table(self.body,['Name','Match','Action','Destination','Enabled'])
-        presets.currentIndexChanged.connect(lambda _:refresh())
-        refresh()
-
     def cleanup(self):
         bar = row(self.body)
         self.button(bar,'Run purge check',lambda:self.job('Testing disposable files',lambda p,c:purge_audit.run(self.directory),
                     lambda result:self.report(result.message,result.report or result.message)))
         self.button(bar,'Audit report',lambda:self.report('Windows purge check',purge_audit.latest(self.directory).report or 'Run the check first.'))
         self.button(bar,'Recovery',lambda:self.page(6))
+        self.button(bar,'Installed apps',lambda:self.job('Reviewing installed apps',lambda p,c:app_cleanup.scan(),self.apps))
+        bar = row(self.body)
         note = label(self.body,'Review quarantine receipts. Restoring checks file identity and contents.')
         batches = combo(self.body,[])
         view = table(self.body,['Original path','Status','Size','Protection'])
+        view.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        search = field(bar,'Filter by path or status')
+        def filter_items():
+            view.clearSelection()
+            for i in range(view.rowCount()):
+                view.setRowHidden(i,search.text().casefold() not in ' '.join(view.item(i,j).text() for j in range(4)).casefold())
+        search.textChanged.connect(filter_items)
         self.bin_report = None
         def show(report):
             self.bin_report = report
@@ -736,13 +786,16 @@ class Studio(QMainWindow):
             batches.setCurrentText(report.batch)
             batches.blockSignals(False)
             fill(view,[(i.source,i.status,size_text(i.size),i.caution) for i in report.items])
-            note.setText(f'{len(report.held)} in bin   /   {size_text(sum(i.size for i in report.held))} held   /   {len(report.review)} need review. Quarantine frees 0 B.')
+            filter_items()
+            note.setText(f'{len(report.held)} in bin   /   {size_text(sum(i.size for i in report.held))} held   /   {len(report.review)} need review. Quarantine frees 0 B. {report.comparison}')
         def load(key=None):
             self.job('Checking receipts',lambda p,c:cleanup_activity.load(self.directory,fs,key),show)
         def restore():
             report = self.bin_report
             if not report: return
-            item = selected(view,report.items)
+            items = chosen(view,report.items)
+            if len(items)!=1: raise ValueError('Select one file or use Restore batch.')
+            item = items[0]
             if item.eligible and self.confirm('Restore selected?',item.source+'\nExisting files will not be overwritten.'):
                 self.job('Restoring',lambda p,c:receipts.undo_bin(self.directory,report.batch,fs.restore_entry,item.key),
                          lambda counts:self.completed(f'{counts[0]} restored · {counts[1]} skipped'))
@@ -753,16 +806,21 @@ class Studio(QMainWindow):
         batches.activated.connect(lambda _:load(batches.currentText()))
         self.button(bar,'Inspect',inspect)
         self.button(bar,'Restore selected',restore,'primary')
+        def restore_batch():
+            report = self.bin_report
+            if report and report.batch and self.confirm('Restore entire batch?',report.batch+'\nIncludes hidden entries. Existing files will not be overwritten.'):
+                self.job('Restoring',lambda p,c:receipts.undo_bin(self.directory,report.batch,fs.restore_entry),
+                         lambda counts:self.completed(f'{counts[0]} restored · {counts[1]} skipped'))
+        self.button(bar,'Restore batch',restore_batch)
         def preview_purge():
             report = self.bin_report
             if not report: return
-            item = selected(view,report.items)
+            items = chosen(view,report.items)
             self.job('Verifying keeper and bin contents',
-                     lambda p,c:quarantine.preview(self.directory,report.batch,[item],fs,p),review_purge)
+                     lambda p,c:quarantine.preview(self.directory,report.batch,items,fs,p),review_purge)
         def review_purge(plan):
             if not plan.ready:
                 return self.report('Purge blocked','\n'.join(f'{path}  /  {why}' for path,why in plan.blocked))
-            candidate = plan.ready[0]
             audit = purge_audit.latest(self.directory)
             warning = '' if audit.status=='Passed' else 'Keep the file until the purge check passes.\n'
             box = QDialog(self)
@@ -773,7 +831,7 @@ class Studio(QMainWindow):
             label(layout,audit.message+'\n'+warning)
             text = QPlainTextEdit()
             text.setReadOnly(True)
-            text.setPlainText(f'Original   {candidate.source}\nBin   {candidate.target}\nKEEP   {candidate.keeper}\nLogical size   {size_text(candidate.signature[2])}')
+            text.setPlainText('\n\n'.join(f'Original   {candidate.source}\nBin   {candidate.target}\nKEEP   {candidate.keeper}\nLogical size   {size_text(candidate.signature[2])}' for candidate in plan.ready)+'\n\n'+'\n'.join(f'BLOCKED   {path}   {why}' for path,why in plan.blocked))
             layout.addWidget(text)
             field = QLineEdit()
             field.setPlaceholderText('Type '+plan.phrase+' to confirm')
@@ -792,7 +850,7 @@ class Studio(QMainWindow):
                 load(plan.batch)
             self.job('Rechecking selected duplicate',lambda p,c:quarantine.execute(self.directory,plan,phrase,fs,p),finished)
         footer = row(self.body)
-        label(footer,'Purge only one verified duplicate after its review date. No automatic deletion.')
+        label(footer,'Select up to 100 duplicates past their review date. No automatic deletion.')
         self.button(footer,'Preview purge…',preview_purge)
         if receipts.history(self.directory): load(getattr(self,'pending_batch',None))
         self.pending_batch = None
@@ -803,9 +861,21 @@ class Studio(QMainWindow):
         view = table(self.body,['File or batch','Category','Priority','Size'])
         details = label(self.body,'Select a result to inspect its evidence.')
         rows = []
-        def ready(out):
-            rows[:] = out.ranked()
+        result = None
+        risk = combo(bar,['All',*reclamation.ORDER])
+        search = field(bar,'Search')
+        largest = QCheckBox('Largest first')
+        bar.addWidget(largest)
+        def redraw():
+            if result is None: return
+            rows[:] = result.ranked(risk.currentText(),search.text(),largest.isChecked())
+            details.clear()
             fill(view,[(r.name,r.category,r.risk,size_text(r.size)) for r in rows])
+        for signal in (risk.currentIndexChanged,search.textChanged,largest.toggled): signal.connect(redraw)
+        def ready(out):
+            nonlocal result
+            result = out
+            redraw()
             note.setText('Potential   '+(size_text(out.potential) if out.potential is not None else 'unknown')+'   /   '+'  '.join(out.notes))
         def review():
             item = selected(view,rows)
@@ -813,12 +883,11 @@ class Studio(QMainWindow):
                 self.pending_batch = item.payload
                 self.page(8)
             elif item.action=='Review group':
-                group = item.payload
-                keep,*rest = group.copies
-                text = 'KEEP   '+str(keep.path)+'\n\n'+'\n'.join('BIN   '+str(r.path) for r in rest)
-                self.report('Review all paths',text)
-                if self.confirm('Move duplicate copies to quarantine?',f'Keep {keep.path}\nMove {len(rest)} files to the bin? Links can break. No space is freed. Review after 30 days.'):
-                    self.job('Quarantining',lambda p,c:duplicate_cleanup.execute(self.directory,(group,),fs,p),lambda key:self.page(8))
+                self.duplicate_plan(duplicate_cleanup.Plan((item.payload,),(),0,0))
+            elif item.action=='Open Whole PC': self.page(2)
+            elif item.action=='Inspect matches': self.page(3)
+            elif item.action=='Deep analysis':
+                self.job('Reviewing index',lambda p,c:deep_storage.analyze(self.directory,c,p),lambda out:self.deep(out,item.payload),True)
             else:
                 self.report(item.category,item.detail)
         self.button(bar,'Analyze saved scans',lambda:self.job('Reviewing storage',
