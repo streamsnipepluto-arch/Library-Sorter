@@ -182,7 +182,7 @@ def walk(db,uid,root,directory,progress,cancel,project,incremental=True):
             try:
                 info=entry.stat(follow_symlinks=False)
                 issue=blocked(info,device)
-                if path==directory and entry.name in (STAGE,'pending-scan.json',CACHE,CACHE+'-journal',CACHE+'-wal',CACHE+'-shm'):
+                if path==directory and entry.name in (STAGE,'pending-scan.json','scan-schedule.json',CACHE,CACHE+'-journal',CACHE+'-wal',CACHE+'-shm'):
                     issue='Local index database · excluded'
             except OSError as ex:
                 issue=str(ex)

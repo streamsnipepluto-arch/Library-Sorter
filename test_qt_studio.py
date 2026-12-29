@@ -82,6 +82,28 @@ class StudioTests(unittest.TestCase):
             self.assertTrue(self.button('Compare indexed').isEnabled())
             self.assertIsNone(q.scan_jobs.read(self.folder))
 
+    def test_scheduling_dialog_and_dispatch(self):
+        from datetime import datetime
+        def enable(dialog):
+            dialog.findChildren(q.QCheckBox)[0].setChecked(True)
+            return q.QDialog.Accepted
+        with patch.object(q.QDialog,'exec',enable):
+            self.w.schedule_dialog()
+        self.assertTrue(q.schedule.load(self.folder).enabled)
+        plan = q.schedule.Plan(day=7).advance(datetime(2020,1,1))
+        q.schedule.save(self.folder,plan)
+        with patch.object(q.schedule,'execute',return_value=[]) as execute, patch.object(q.volumes,'online',return_value={'a':self.root}):
+            self.w.page(7)
+            self.w.check_schedule()
+            execute.assert_not_called()
+            self.w.page(0)
+            self.w.check_schedule()
+            self.w.check_schedule()
+            self.wait()
+            self.w.check_schedule()
+            execute.assert_called_once()
+            self.assertIn('Finished',q.schedule.load(self.folder).last)
+
     def test_pages_and_orbit(self):
         for n in range(10):
             self.w.page(n)

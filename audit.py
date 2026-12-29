@@ -11,7 +11,7 @@ import uuid
 ROOT=Path(__file__).resolve().parent
 MODULES="""archive_index constellation dependency_map desktop drive_map drive_transfer
 duplicates filing_rules hologram live_transfer recommendations recovery selection
-sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup purge_audit reclamation""".split()
+sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup purge_audit reclamation scan_schedule""".split()
 
 
 class TimedResult(unittest.TextTestResult):

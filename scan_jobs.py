@@ -36,7 +36,7 @@ def read(directory):
         return {}
 
 
-def write(directory,job):
+def write(directory,job,filename=MARK):
     with tempfile.NamedTemporaryFile('w',dir=directory,delete=False,encoding='utf8') as f:
         temp = directory/f.name
         try:
@@ -48,7 +48,7 @@ def write(directory,job):
             temp.unlink(missing_ok=True)
             raise
     try:
-        temp.replace(directory/MARK)
+        temp.replace(directory/filename)
     finally:
         temp.unlink(missing_ok=True)
 

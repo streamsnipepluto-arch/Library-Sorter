@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
     QAbstractItemView,QSplitter,QDialog,QPlainTextEdit)
 
 from operations import ScanControl
-import scan_jobs
+import scan_jobs, scan_schedule as schedule
 import manual_bin
 import sorter as fs
 import weekly, volumes, pipelines, receipts, filing_rules, archive_index
@@ -144,6 +144,7 @@ class Studio(Tools,QMainWindow):
             btn.setShortcut('Ctrl+'+str(i))
             self.tabs.append(btn)
         rail.addStretch()
+        self.schedule_button = self.button(rail,'Scan schedule',self.schedule_dialog)
         self.button(rail,'Open reports',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.directory))))
         label(rail,'LIBRARY SORTER   /   '+brand.VERSION,'eyebrow')
         body = QVBoxLayout()
@@ -169,7 +170,97 @@ class Studio(Tools,QMainWindow):
         self.cancel = self.button(foot,'Stop scan',self.request_stop)
         self.cancel.hide()
         self.content = None
+        self.scheduled = None
         self.page(0)
+        self.scheduler = QTimer(self)
+        self.scheduler.timeout.connect(self.check_schedule)
+        self.scheduler.start(30000)
+        self.schedule_caption()
+
+    def schedule_caption(self):
+        try:
+            plan = schedule.load(self.directory)
+            text = ('Next · '+plan.due if plan.enabled else 'Scheduling off')
+            self.schedule_button.setText('Scan schedule' + ('  ·  On' if plan.enabled else ''))
+            self.schedule_button.setToolTip(text+'\n'+plan.last)
+        except (OSError,ValueError) as exc:
+            self.schedule_button.setText('Check schedule')
+            self.schedule_button.setToolTip(str(exc))
+
+    def schedule_dialog(self):
+        from PySide6.QtWidgets import QTimeEdit
+        from PySide6.QtCore import QTime
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Berserk Studios   /   Scan schedule')
+        dialog.setMinimumWidth(480)
+        layout = QVBoxLayout(dialog)
+        try:
+            plan = schedule.load(self.directory)
+        except ValueError as exc:
+            label(layout,str(exc),'guide')
+            plan = schedule.Plan()
+        label(layout,'Scan schedule','title')
+        label(layout,'Scan all connected drives while Library Sorter is open. Missed scans run once when available. No files are moved or deleted.','guide')
+        def check(text,value):
+            box = QCheckBox(text)
+            box.setChecked(value)
+            layout.addWidget(box)
+            return box
+        enabled = check('Enable automatic inventory',plan.enabled)
+        line = row(layout)
+        day = combo(line,schedule.DAYS)
+        day.setCurrentIndex(plan.day)
+        clock = QTimeEdit(QTime(plan.minute//60,plan.minute%60))
+        clock.setDisplayFormat('HH:mm')
+        line.addWidget(clock)
+        label(line,'Local time')
+        idle = check('Wait for 5 minutes without keyboard or mouse input',plan.idle)
+        idle.setEnabled(os.name=='nt')
+        low = check('Use low CPU priority',plan.low)
+        compare = check('Check duplicate files after inventory',plan.compare)
+        line = row(layout)
+        label(line,'Minimum file size')
+        minimum = combo(line,[str(n)+' MiB' for n in schedule.MINIMUMS])
+        minimum.setCurrentIndex(schedule.MINIMUMS.index(plan.minimum))
+        minimum.setEnabled(plan.compare)
+        compare.toggled.connect(minimum.setEnabled)
+        label(layout,'Leave Command center, Storage or Duplicates open. Active jobs, dialogs and saved scans take priority.')
+        label(layout,('Next due · '+plan.due if plan.enabled else 'Currently off')+
+              ('\nLast run · '+plan.last if plan.last else ''),'eyebrow')
+        buttons = row(layout)
+        self.button(buttons,'Cancel',dialog.reject)
+        self.button(buttons,'Save schedule',dialog.accept,'primary')
+        if dialog.exec()!=QDialog.Accepted: return
+        t = clock.time()
+        new = schedule.Plan(False,day.currentIndex(),t.hour()*60+t.minute(),compare.isChecked(),
+                            schedule.MINIMUMS[minimum.currentIndex()],idle.isChecked(),low.isChecked(),last=plan.last)
+        if enabled.isChecked():
+            new = new.advance(datetime.now())
+            if plan.enabled and (new.day,new.minute)==(plan.day,plan.minute):
+                new = schedule.replace(new,due=plan.due)
+        schedule.save(self.directory,new)
+        self.schedule_caption()
+        self.status.setText('Next scan due · '+new.due if new.enabled else 'Scan scheduling off')
+
+    def check_schedule(self):
+        if (self.worker or not self.isVisible() or self.current_page not in (0,2,3)
+                or self.title.text()!=self.pages[self.current_page]
+                or QApplication.activeModalWidget() or QApplication.activePopupWidget()): return
+        try:
+            plan = schedule.load(self.directory)
+            started = schedule.claim(self.directory,plan,datetime.now())
+        except (ValueError,OSError) as exc:
+            self.status.setText('Scheduling paused · '+str(exc))
+            return
+        if started is None: return
+        self.scheduled = started
+        self.schedule_caption()
+        def finished(skipped):
+            if skipped:
+                self.status.setText('Scheduled inventory skipped drives. See Operations.')
+                self.activity.extend(skipped)
+        self.job('Scheduled scan',lambda p,c:schedule.execute(self.directory,fs,p,c,started),
+                 finished,True,background=True)
 
     def safe(self,fn):
         try: fn()
@@ -241,6 +332,7 @@ class Studio(Tools,QMainWindow):
         if self.worker: return
         self.background = background
         self.sidebar.setEnabled(background)
+        self.schedule_button.setEnabled(False)
         if background: self.scan_view()
         else: self.content.setEnabled(False)
         self.status.setText(name+'…')
@@ -259,7 +351,9 @@ class Studio(Tools,QMainWindow):
         self.worker.progress.connect(self.status.setText)
         self.complete = done
         self.worker.finished.connect(self.finish)
-        self.worker.start()
+        if self.scheduled and self.scheduled.low:
+            self.worker.start(QThread.LowPriority)
+        else: self.worker.start()
 
     def meter_update(self):
         frame = self.worker and self.worker.meter.latest
@@ -273,6 +367,7 @@ class Studio(Tools,QMainWindow):
         self.tick.stop()
         w,self.worker = self.worker,None
         self.sidebar.setEnabled(True)
+        self.schedule_button.setEnabled(True)
         self.content.setEnabled(True)
         self.loader.hide()
         self.cancel.hide()
@@ -281,6 +376,12 @@ class Studio(Tools,QMainWindow):
         self.activity.append(f'{self.task_name}   {outcome}   {time.monotonic()-self.started:.1f}s')
         w.deleteLater()
         done,self.complete = self.complete,None
+        if self.scheduled:
+            plan,self.scheduled = self.scheduled,None
+            if not w.error and w.result: outcome = 'Drives skipped' + (' · comparison skipped' if plan.compare else '')
+            try: schedule.complete(self.directory,plan,outcome,datetime.now())
+            except (ValueError,OSError) as exc: self.activity.append('Schedule status unavailable · '+str(exc))
+            self.schedule_caption()
         if self.background:
             self.background = False
             self.safe(lambda:self.page(self.current_page))
@@ -316,7 +417,9 @@ class Studio(Tools,QMainWindow):
                     elif not self.worker: event.accept()
                 return
             self.warn('Finish the current operation or stop the scan before closing.')
-        else: event.accept()
+        else:
+            self.scheduler.stop()
+            event.accept()
 
     def page(self,n):
         if self.worker and not self.background: return
