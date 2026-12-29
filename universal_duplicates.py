@@ -326,7 +326,12 @@ def scan(directory,fs,notify=lambda msg:None,cancel=None,mode='Both',minimum=0,f
                 db.execute('CREATE TABLE summary(data)')
                 db.execute('INSERT INTO summary VALUES(?)',(json.dumps(summary),))
                 db.commit()
+            except duplicates.Cancelled:
+                # Only complete, post-read signature-checked digests enter this cache.
+                cache.commit()
+                raise
             except sqlite3.OperationalError:
+                if cancel is not None and cancel.is_set(): cache.commit()
                 duplicates.checkpoint(cancel)
                 raise
             if volumes.online()!=mounts: raise ValueError('Connected drives changed. Previous results retained.')

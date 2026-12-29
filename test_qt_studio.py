@@ -47,6 +47,41 @@ class StudioTests(unittest.TestCase):
             self.assertLess(time.monotonic(),deadline)
         self.assertFalse(self.errors)
 
+    def test_background_navigation_close_and_manual_restart(self):
+        import threading
+        entered = threading.Event()
+        def hold(directory,progress,cancel,*args,**kwargs):
+            entered.set()
+            cancel.stop.wait(5)
+            raise q.Cancelled()
+        with patch.object(q.volumes,'online',return_value={'test':self.root}), \
+                patch.object(q.index,'scan',side_effect=hold),patch.object(self.w,'confirm',return_value=True):
+            self.w.page(2)
+            self.button('Scan all drives').click()
+            self.assertTrue(entered.wait(3))
+            self.w.tabs[3].click()
+            self.assertEqual(self.w.current_page,3)
+            self.assertFalse(self.button('Plan quarantine').isEnabled())
+            self.w.tabs[5].click()
+            self.assertFalse(self.w.content.isEnabled())
+            self.w.toggle_pause()
+            self.w.close()
+            self.wait()
+            self.assertFalse(self.w.isVisible())
+        with patch.object(q.volumes,'online',return_value={'test':self.root}), \
+                patch.object(q.volumes,'identify',return_value='test'):
+            self.w=q.Studio()
+            self.addCleanup(self.w.close)
+            self.w.warn=self.errors.append
+            self.w.show()
+            self.assertIsNone(self.w.worker)
+            self.button('Resume scan').click()
+            self.w.page(3)
+            self.wait()
+            self.assertEqual(self.w.current_page,3)
+            self.assertTrue(self.button('Compare indexed').isEnabled())
+            self.assertIsNone(q.scan_jobs.read(self.folder))
+
     def test_pages_and_orbit(self):
         for n in range(10):
             self.w.page(n)

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
     QAbstractItemView,QSplitter,QDialog,QPlainTextEdit)
 
 from operations import ScanControl
+import scan_jobs
 import manual_bin
 import sorter as fs
 import weekly, volumes, pipelines, receipts, filing_rules, archive_index
@@ -115,6 +116,8 @@ class Studio(Tools,QMainWindow):
         self.resize(1320,820)
         self.directory = fs.logdir()
         self.worker = None
+        self.background = False
+        self.exit_after_scan = False
         self.staged = None
         self.sources = weekly.sources(self.directory,fs.defaults())
         root = QWidget()
@@ -213,10 +216,33 @@ class Studio(Tools,QMainWindow):
         self.pause.setText('Resume' if paused else 'Pause')
         self.status.setText('Pausing at next checkpoint…' if paused else 'Resuming…')
 
-    def job(self,name,fn,done,cancellable=False,transfer=False):
+    def scan_job(self,kind,args=(),resume=None):
         if self.worker: return
-        self.sidebar.setEnabled(False)
-        self.content.setEnabled(False)
+        if resume is None and scan_jobs.read(self.directory) is not None:
+            self.page(0)
+            self.status.setText('Resume or discard the saved scan first.')
+            return
+        def finished(result):
+            if kind=='index' and result:
+                self.report('Drives skipped · previous snapshots retained','\n'.join(result))
+        name = 'Indexing drives' if kind=='index' else 'Comparing indexed files'
+        self.job(name,lambda p,c:scan_jobs.run(self.directory,fs,p,c,kind,args,resume),
+                 finished,True,background=True)
+
+    def scan_view(self):
+        if self.current_page in (2,3):
+            for button in self.content.findChildren(QPushButton):
+                if button.text() not in ('Parent','Previous','Next','Paths','Scan notes'):
+                    button.setEnabled(False)
+        else:
+            self.content.setEnabled(False)
+
+    def job(self,name,fn,done,cancellable=False,transfer=False,background=False):
+        if self.worker: return
+        self.background = background
+        self.sidebar.setEnabled(background)
+        if background: self.scan_view()
+        else: self.content.setEnabled(False)
         self.status.setText(name+'…')
         self.loader.setRange(0,0)
         self.loader.show()
@@ -255,6 +281,21 @@ class Studio(Tools,QMainWindow):
         self.activity.append(f'{self.task_name}   {outcome}   {time.monotonic()-self.started:.1f}s')
         w.deleteLater()
         done,self.complete = self.complete,None
+        if self.background:
+            self.background = False
+            self.safe(lambda:self.page(self.current_page))
+            saved = scan_jobs.read(self.directory) is not None
+            self.status.setText(('Scan saved · Resume in Command center' if saved else 'Scan stopped') if w.error
+                                else self.task_name+' complete')
+            if self.exit_after_scan:
+                self.exit_after_scan = False
+                if not w.error or (saved and isinstance(w.error,Cancelled)):
+                    self.close()
+                    return
+            if w.error:
+                if not isinstance(w.error,Cancelled): self.warn(str(w.error))
+            else: self.safe(lambda:done(w.result))
+            return
         if w.error:
             self.status.setText('Stopped. Check Recovery if any transfers started.')
             if not isinstance(w.error,(Cancelled,InterruptedError)): self.warn(str(w.error))
@@ -265,11 +306,21 @@ class Studio(Tools,QMainWindow):
     def closeEvent(self,event):
         if self.worker:
             event.ignore()
+            if self.background:
+                worker = self.worker
+                if not self.exit_after_scan and self.confirm('Save and close?',
+                        'Stop at a safe checkpoint and close? Resume later in Command center.'):
+                    if self.worker is worker:
+                        self.exit_after_scan = True
+                        self.request_stop()
+                    elif not self.worker: event.accept()
+                return
             self.warn('Finish the current operation or stop the scan before closing.')
         else: event.accept()
 
     def page(self,n):
-        if self.worker: return
+        if self.worker and not self.background: return
+        self.current_page = n
         if self.content:
             self.host.removeWidget(self.content)
             self.content.hide()
@@ -283,6 +334,7 @@ class Studio(Tools,QMainWindow):
         for j,btn in enumerate(self.tabs): btn.setChecked(n==j)
         (self.home,self.organize,self.storage,self.duplicates,self.archives,self.transfers,
          self.recovery,self.rules,self.cleanup,self.reclaim)[n]()
+        if self.background: self.scan_view()
 
     def home(self):
         drives = volumes.online()
@@ -345,6 +397,22 @@ class Studio(Tools,QMainWindow):
         label(side,history[0]['batch'] if history else 'No recorded file operations')
         self.button(side,'Operation history',lambda:self.page(6))
         self.body.setStretch(1,1)
+        job = scan_jobs.read(self.directory)
+        if job is not None and not self.worker:
+            bar = row(self.body)
+            if job:
+                description = (f"Inventory · {len(job['completed'])} drives saved" if job['kind']=='index'
+                               else f"Duplicates · {job['args'][0]} · {job['args'][1]>>20} MiB" +
+                               (' · Rehash from start' if job['args'][2] else ' · Reuse fingerprints'))
+                label(bar,description+'\n'+job['progress'][:100])
+                self.button(bar,'Resume scan',lambda:self.scan_job(job['kind'],resume=job),'primary')
+            else: label(bar,'Unreadable scan checkpoint')
+            def discard():
+                if self.confirm('Discard saved scan?','Remove pending scan progress? Completed reports and your files stay in place.'):
+                    scan_jobs.discard(self.directory,job)
+                    self.page(0)
+                    self.status.setText('Saved scan discarded')
+            self.button(bar,'Discard scan',discard)
 
     def update_caption(self):
         self.updates.setText('Automatic updates   /   '+('On' if launcher.marker().exists() else 'Off'))
@@ -553,11 +621,7 @@ class Studio(Tools,QMainWindow):
 
     def storage(self):
         bar = row(self.body)
-        def scanned(skipped):
-            self.page(2)
-            if skipped: self.report('Drives skipped · previous snapshots retained','\n'.join(skipped))
-        self.button(bar,'Scan all drives',lambda:self.job('Indexing drives',
-            lambda p,c:index.scan(self.directory,p,c,project=fs.project_reason),scanned,True),'primary')
+        self.button(bar,'Scan all drives',lambda:self.scan_job('index'),'primary')
         choice = combo(bar,[])
         drives = index.drives(self.directory)
         online = volumes.online()
@@ -663,7 +727,7 @@ class Studio(Tools,QMainWindow):
         bar.addWidget(fresh)
         def scan():
             args = mode.currentText(),int(size.currentText().split()[0])<<20,fresh.isChecked()
-            self.job('Comparing',lambda p,c:matches.scan(self.directory,fs,p,c,*args),lambda _:self.page(3),True)
+            self.scan_job('compare',args)
         self.button(bar,'Compare indexed',scan,'primary')
         def share():
             if not matches.summary(self.directory): raise ValueError('Run a comparison first.')
@@ -982,7 +1046,7 @@ class Studio(Tools,QMainWindow):
             else: selection_note.setText('Select a row to see the original and retained paths.')
         view.itemSelectionChanged.connect(availability)
         availability()
-        if receipts.history(self.directory): load(getattr(self,'pending_batch',None))
+        if not self.worker and receipts.history(self.directory): load(getattr(self,'pending_batch',None))
         self.pending_batch = None
 
     def reclaim(self):

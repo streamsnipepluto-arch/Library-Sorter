@@ -13,6 +13,7 @@ import volumes
 PAGE=60
 BATCH=512
 CACHE='whole-pc.sqlite3'
+STAGE='pending-inventory'
 
 
 def connect(directory):
@@ -33,12 +34,14 @@ class Totals:
     issue:str=""
 
 
-def scan(directory,progress,cancel=None,project=lambda entries:False):
+def scan(directory,progress,cancel=None,project=lambda entries:False,*,stage=None,completed=(),saved=None,expected=None):
     mounts=volumes.online()
+    if expected is not None and mounts!=expected:
+        raise ValueError('Drive list changed. Reconnect the original drives.')
     if not mounts:
         raise ValueError('No identifiable local drives connected. Saved indexes are unchanged.')
     skipped=[]
-    with closing(connect(directory)) as db, db:
+    with closing(connect(stage or directory)) as db, db:
         db.executescript("""
         PRAGMA temp_store=FILE;
         CREATE TABLE IF NOT EXISTS drives(uid TEXT PRIMARY KEY,mount,measured,files,folders,size,issues,reused);
@@ -52,6 +55,8 @@ def scan(directory,progress,cancel=None,project=lambda entries:False):
         """)
         for uid,root in mounts.items():
             checkpoint(cancel)
+            if uid in completed:
+                continue
             progress(f'Indexing {root} · reading names and sizes only…')
             # A first scan has no old rows to reconcile or remove.
             incremental=db.execute('SELECT 1 FROM items WHERE uid=? LIMIT 1',(uid,)).fetchone() is not None
@@ -82,6 +87,10 @@ def scan(directory,progress,cancel=None,project=lambda entries:False):
             db.execute('INSERT OR REPLACE INTO drives VALUES(?,?,?,?,?,?,?,?)',
                        (uid,str(root),int(time.time()),totals.files,totals.folders,
                         totals.size,totals.issues,totals.reused))
+            if stage:
+                db.commit()
+                saved(uid)
+                db.execute('BEGIN IMMEDIATE')
         if volumes.online()!=mounts:
             raise ValueError('Drives changed. Previous index preserved. Please rescan.')
         checkpoint(cancel)
@@ -173,7 +182,7 @@ def walk(db,uid,root,directory,progress,cancel,project,incremental=True):
             try:
                 info=entry.stat(follow_symlinks=False)
                 issue=blocked(info,device)
-                if path==directory and entry.name in (CACHE,CACHE+'-journal',CACHE+'-wal',CACHE+'-shm'):
+                if path==directory and entry.name in (STAGE,'pending-scan.json',CACHE,CACHE+'-journal',CACHE+'-wal',CACHE+'-shm'):
                     issue='Local index database · excluded'
             except OSError as ex:
                 issue=str(ex)

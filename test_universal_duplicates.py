@@ -6,6 +6,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
+import scan_jobs
 import deep_storage
 import duplicates
 import sorter
@@ -40,6 +41,64 @@ class WholeDuplicates(unittest.TestCase):
 
     def scan(self,**kwargs):
         return ud.scan(self.logs,sorter,**kwargs)
+
+    def test_inventory_restart_preserves_published_index_and_completed_drive(self):
+        self.index()
+        self.make(self.a,'first')
+        self.make(self.b,'second')
+        stop=threading.Event()
+        def progress(msg):
+            if msg.startswith('Indexing '+str(self.b)): stop.set()
+        with self.assertRaises(duplicates.Cancelled):
+            scan_jobs.run(self.logs,sorter,progress,stop,'index')
+        job=scan_jobs.read(self.logs)
+        self.assertEqual(job['completed'],['private-a'])
+        self.assertEqual(sum(d['files'] for d in universal_index.drives(self.logs)),0)
+        stop.clear()
+        del self.mounts['private-b']
+        with self.assertRaisesRegex(ValueError,'Drives'):
+            scan_jobs.run(self.logs,sorter,progress,stop,'index',resume=job)
+        self.mounts['private-b']=self.b
+        messages=[]
+        scan_jobs.run(self.logs,sorter,messages.append,stop,'index',resume=job)
+        self.assertFalse(any(m.startswith('Indexing '+str(self.a)) for m in messages))
+        self.assertEqual(sum(d['files'] for d in universal_index.drives(self.logs)),2)
+        self.assertIsNone(scan_jobs.read(self.logs))
+
+    def test_comparison_restart_flushes_tail_and_rechecks_metadata(self):
+        for name in ('a','b','c','d'): self.make(self.a,name)
+        self.index()
+        before=self.scan(mode='Directory')
+        stop=threading.Event()
+        real=ud.Run.fingerprint
+        seen=[]
+        def interrupt(run,uid,path,expected=None):
+            result=real(run,uid,path,expected)
+            seen.append(path)
+            if len(seen)==2: stop.set()
+            return result
+        with patch.object(ud.Run,'fingerprint',interrupt),self.assertRaises(duplicates.Cancelled):
+            scan_jobs.run(self.logs,sorter,lambda _:None,stop,'compare',('File',0,False))
+        self.assertEqual(ud.summary(self.logs),before)
+        job=scan_jobs.read(self.logs)
+        self.assertEqual(job['args'],['File',0,False])
+        seen[0].write_bytes(b'changed')
+        stop.clear()
+        result=scan_jobs.run(self.logs,sorter,lambda _:None,stop,'compare',resume=job)
+        self.assertEqual(result['counts']['cached'],1)
+        self.assertEqual(result['counts']['hashed'],2)
+        self.assertEqual(result['verified'],0)
+        self.assertIsNone(scan_jobs.read(self.logs))
+
+    def test_bad_scan_never_executes_or_replaces_results(self):
+        self.index()
+        scan_jobs.write(self.logs,dict(kind='move',version=1,args=[]))
+        self.assertEqual(scan_jobs.read(self.logs),{})
+        with self.assertRaises(ValueError):
+            scan_jobs.run(self.logs,sorter,print,None,'index',resume={})
+        scan_jobs.discard(self.logs,{})
+        self.assertIsNone(scan_jobs.read(self.logs))
+        self.assertEqual(len(universal_index.drives(self.logs)),2)
 
     def test_real_scan_pauses_resumes_and_cancels_without_replacing_results(self):
         from operations import ScanControl
