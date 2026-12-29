@@ -45,7 +45,7 @@ def movie(stream,kind,fraction,limit):
         return img,width,height,duration,max(0,at)
 
 
-def decode(request):
+def decode(request,*,original=False):
     path = Path(request['path'])
     uid,sig = request['uid'],tuple(request['sig'])
     if not path.is_absolute() or '..' in path.parts or not uid: return {'error':'Refresh the preview to verify this path.'}
@@ -63,17 +63,19 @@ def decode(request):
         if (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)!=sig or st.st_nlink!=1:
             return {'error':'File changed. Refresh the preview.'}
         ext = path.suffix.lower()
+        if original and ext not in PHOTO: return {'error':'Unsupported still image. RAW requires a separate viewer.'}
         if ext in VIDEO:
             image,w,h,duration,at = movie(stream,VIDEO[ext],min(1,max(0,request['fraction'])),limit)
         elif ext in PHOTO:
             with Image.open(stream,formats=['JPEG','HEIF','PNG','WEBP','BMP','TIFF','AVIF','GIF']) as src:
                 w,h = src.size
                 if w*h>Image.MAX_IMAGE_PIXELS: raise ValueError()
-                src.thumbnail((limit,limit))
+                if not original: src.thumbnail((limit,limit))
                 image = ImageOps.exif_transpose(src).convert('RGB')
         else:
             return {'error':'No decoder for this format. Metadata only.'}
     if not current(): return {'error':'File changed during preview. Refresh the preview.'}
+    if original: return image
     out = BytesIO()
     image.save(out,'JPEG',quality=87)
     return dict(data=base64.b64encode(out.getvalue()).decode('ascii'),width=w,height=h,duration=duration,at=at)

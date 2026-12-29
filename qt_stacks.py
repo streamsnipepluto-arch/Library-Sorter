@@ -134,10 +134,24 @@ def review(w,result):
     evidence = label(body,'','guide')
     label(body,'Thumbnail estimates only. Check originals for focus, motion blur, clipping and subtle variants. '
                'Ratings, files and selections stay unchanged.')
-    w.button(body,'Back to catalog',box.accept)
+    def inspect():
+        from qt_inspection import Inspection
+        reference,group = stacks[stack.value()-1]
+        dialog = Inspection(box,[reference,group[member.value()-1][0]])
+        try: dialog.exec()
+        finally:
+            dialog.stop()
+            dialog.deleteLater()
+    actions = row(body)
+    w.button(actions,'Back to catalog',box.accept)
+    actions.addStretch()
+    inspect_button = w.button(actions,'Inspect originals at 100%',inspect,'primary')
     def draw():
         reference,group = stacks[stack.value()-1]
         other,error,burst = group[member.value()-1]
+        online = bool(reference['mount'] and other['mount'])
+        inspect_button.setEnabled(online)
+        inspect_button.setToolTip('' if online else 'Reconnect both drives and run Visual stacks again.')
         pics = [image(data) for data in catalog.previews(w.directory,(reference,other))]
         if diff.isChecked() and all(not pic.isNull() for pic in pics):
             pics[1] = difference(*pics)

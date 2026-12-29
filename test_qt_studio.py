@@ -284,6 +284,106 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_inspect_original_pixels_and_clipping(self):
+        import qt_media
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import original_inspection as oi
+        from PIL import Image
+        from io import BytesIO
+        import base64
+        path = self.root/'frame.png'
+        photo = Image.new('RGB',(2010,370),(31,45,50))
+        photo.putpixel((2009,369),(255,1,3))
+        photo.save(path)
+        uid,rel = q.volumes.key(path)
+        item = dict(uid=uid,rel=rel,sig=q.fs.stamp(path))
+        session = oi.Session([item,item])
+        req = dict(items=[item,item],center=(1,1),overlay=False)
+        data = session.render(req)['images'][0]
+        self.assertEqual(data['size'],(2010,370))
+        self.assertEqual(data['rect'],(1650,130,2010,370))
+        self.assertEqual(data['focus'],(1882,242,2010,370))
+        self.assertEqual(sum(data['histogram']),2010*370*3)
+        self.assertEqual(data['saturated'],[1,0,0])
+        self.assertEqual(data['clipped'],1)
+        def pixel(row):
+            with Image.open(BytesIO(base64.b64decode(row['crop']))) as frame:
+                return frame.getpixel((359,239))
+        self.assertEqual(pixel(data),(255,1,3))
+        marked = session.render(dict(req,overlay=True))['images'][0]
+        self.assertEqual(pixel(marked),(255,0,200))
+        self.assertEqual(marked['sharpness'],data['sharpness'])
+        self.assertEqual(pixel(session.render(req)['images'][0]),(255,1,3))
+        with patch.object(q.volumes,'online',return_value={}):
+            with self.assertRaises(ValueError): session.render(req)
+        path.write_bytes(b'changed')
+        with self.assertRaises(ValueError): session.render(req)
+
+    def test_inspection_orientation_and_small_images(self):
+        import qt_media
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import original_inspection as oi
+        from PIL import Image
+        path = self.root/'rotated.jpg'
+        tags = Image.Exif()
+        tags[274] = 6
+        Image.new('RGB',(300,160),'orange').save(path,exif=tags)
+        uid,rel = q.volumes.key(path)
+        item = dict(uid=uid,rel=rel,sig=q.fs.stamp(path))
+        session = oi.Session([item,item])
+        self.assertEqual(session.frames[0].size,(160,300))
+        self.assertEqual(oi.bounds((160,300),(0,0),oi.CROP),(0,0,160,240))
+        self.assertIsNone(oi.region(Image.new('RGB',(15,10)),(.5,.5),False)['sharpness'])
+        with self.assertRaises(ValueError): oi.Session([dict(item,rel='../wrong.jpg'),item])
+
+    def test_inspection_process_and_linked_navigation(self):
+        import qt_media
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import json
+        import qt_inspection as inspect
+        from PIL import Image,ImageDraw,ImageFilter
+        rows = []
+        for i,scale in enumerate((1,2)):
+            path = self.root/f'test{i}.png'
+            pic = Image.new('RGB',(800*scale,600*scale),'#252525')
+            draw = ImageDraw.Draw(pic)
+            for x in range(0,pic.width,16): draw.rectangle((x,0,x+5,pic.height-1),fill='white')
+            if i: pic = pic.filter(ImageFilter.GaussianBlur(2))
+            pic.save(path)
+            uid,rel = q.volumes.key(path)
+            rows.append(dict(uid=uid,rel=rel,signature=json.dumps(q.fs.stamp(path))))
+        box = inspect.Inspection(self.w,rows)
+        def wait():
+            end = time.monotonic()+35
+            while box.busy:
+                self.app.processEvents()
+                time.sleep(.01)
+                self.assertLess(time.monotonic(),end)
+        try:
+            box.show()
+            wait()
+            self.assertFalse(box.closed,box.status.text())
+            a,b = box.panels
+            self.assertGreater(a.info['sharpness'],b.info['sharpness'])
+            self.assertEqual(a.info['rect'],[220,180,580,420])
+            box.move_to(.25,.25)
+            box.move_to(.75,.5)
+            box.overlay.click()
+            wait()
+            self.assertEqual(a.info['rect'],[420,180,780,420])
+            self.assertEqual(b.info['rect'],[1020,480,1380,720])
+            self.assertEqual(a.canvas.pixmap().width(),360)
+            self.assertEqual(a.info['saturated'],[300*600]*3)
+            path.write_bytes(b'replaced')
+            box.pan(-1,0)
+            wait()
+            self.assertTrue(box.closed)
+            self.assertEqual(a.canvas.text(),'Original unavailable')
+        finally:
+            box.stop()
+            box.close()
+        self.assertEqual(box.proc.state(),inspect.QProcess.NotRunning)
+
     def test_quality_suggestion_offline(self):
         import qt_catalog
         import qt_stacks
@@ -306,6 +406,7 @@ class StudioTests(unittest.TestCase):
         qt_catalog.media_ratings.save(self.folder,pick,stars=5,flag='Pick')
         inspected = []
         def inspect(box):
+            self.assertFalse(self.button('Inspect originals at 100%',box).isEnabled())
             button = self.button('Show suggestion',box)
             self.assertTrue(button.isEnabled())
             button.click()

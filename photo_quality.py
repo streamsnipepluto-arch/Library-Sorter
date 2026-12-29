@@ -1,4 +1,4 @@
-"""Heuristics for comparing similar thumbnails. No access to originals or ratings stores."""
+"""Heuristics for comparing grayscale samples. No access to originals or ratings stores."""
 from dataclasses import dataclass
 
 
