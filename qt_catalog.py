@@ -1,5 +1,7 @@
 """Paged archive gallery with optional isolated thumbnail decoding."""
 import base64
+import sys
+from importlib import metadata
 from html import escape
 import json
 from pathlib import Path
@@ -13,6 +15,7 @@ import archive_index
 import media_catalog as catalog
 import media_ratings
 import qt_media
+import raw_engine
 from qt_tools import combo,field,label,row,size_text
 import sorter as fs
 
@@ -111,6 +114,7 @@ def show(w):
         single = len(chosen)==1
         for b in (tag,event): b.setEnabled(bool(chosen))
         for b in (rate,reveal): b.setEnabled(single and bool(chosen[0]['mount']))
+        raw.setEnabled(single and bool(chosen[0]['mount']) and Path(chosen[0]['rel']).suffix.lower() in raw_engine.EXTENSIONS)
         if not single:
             detail.setText(f'{len(chosen)} selected' if chosen else 'Select files to tag them or assign an event.')
             return
@@ -137,6 +141,28 @@ def show(w):
             r = fs.Row(path,path.parent,tuple(json.loads(item['signature'])),'','Catalog',volume=item['uid'])
             media_ratings.save(directory,r,stars=value)
             refresh(page)
+    def studio():
+        item = selected()[0]
+        if sys.version_info<(3,11):
+            raise ValueError('RAW studio requires a Python 3.11–3.14 installation.')
+        try: installed = metadata.version('rawpy')==raw_engine.VERSION
+        except metadata.PackageNotFoundError: installed = False
+        media = qt_media.installed()
+        if not (media and installed) and not w.confirm('Install RAW tools?',
+                'Install rawpy, NumPy and any missing media preview tools from PyPI in the private app environment?'):
+            return
+        def prepare(p,c):
+            if not media: qt_media.prepare([],True,p,c)
+            if not installed: qt_media.install_raw(p)
+            return raw_engine.pair(item)
+        def launch(items):
+            from qt_inspection import Inspection
+            box = Inspection(w,items,studio=True)
+            try: box.exec()
+            finally:
+                box.stop()
+                box.deleteLater()
+        w.job('Preparing RAW studio',prepare,launch)
     def folder():
         path = archive_index.locate(selected()[0],fs)
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
@@ -144,6 +170,8 @@ def show(w):
     tag = w.button(actions,'Set tags',lambda:edit('tags'))
     rate = w.button(actions,'Rate',rating)
     reveal = w.button(actions,'Show folder',folder)
+    raw = w.button(actions,'RAW studio',studio)
+    raw.setToolTip('Select one online RAW file. Compare with a same-name JPEG or the default RAW rendering.')
     actions.addStretch()
     prev = w.button(actions,'Previous',lambda:refresh(page-1))
     count = label(actions,'')

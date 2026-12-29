@@ -10,6 +10,7 @@ if sys.flags.isolated:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 import sorter as fs
+import raw_engine
 import volumes
 from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
@@ -45,7 +46,7 @@ def movie(stream,kind,fraction,limit):
         return img,width,height,duration,max(0,at)
 
 
-def decode(request,*,original=False):
+def decode(request,*,original=False,adjustments=None):
     path = Path(request['path'])
     uid,sig = request['uid'],tuple(request['sig'])
     if not path.is_absolute() or '..' in path.parts or not uid: return {'error':'Refresh the preview to verify this path.'}
@@ -63,8 +64,18 @@ def decode(request,*,original=False):
         if (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns)!=sig or st.st_nlink!=1:
             return {'error':'File changed. Refresh the preview.'}
         ext = path.suffix.lower()
-        if original and ext not in PHOTO: return {'error':'Unsupported still image. RAW requires a separate viewer.'}
-        if ext in VIDEO:
+        if ext in raw_engine.EXTENSIONS:
+            if st.st_size>512*1024**2: return {'error':'RAW file exceeds 512 MiB.'}
+            try:
+                image = raw_engine.develop(stream,small=not original,**(adjustments or {}))
+            except ImportError:
+                return {'error':'Select a RAW photo in Media catalog and open RAW studio to install rawpy.'}
+            except Exception:
+                return {'error':'Unreadable or unsupported RAW photo. Check format and 64 MP sensor limit.'}
+            w,h = image.size
+            if not original: image.thumbnail((limit,limit))
+        elif original and ext not in PHOTO: return {'error':'Unsupported still image.'}
+        elif ext in VIDEO:
             image,w,h,duration,at = movie(stream,VIDEO[ext],min(1,max(0,request['fraction'])),limit)
         elif ext in PHOTO:
             with Image.open(stream,formats=['JPEG','HEIF','PNG','WEBP','BMP','TIFF','AVIF','GIF']) as src:

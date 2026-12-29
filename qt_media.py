@@ -30,6 +30,17 @@ def installed():
     except metadata.PackageNotFoundError: return False
 
 
+def install_raw(progress):
+    import raw_engine
+    if sys.prefix==sys.base_prefix:
+        raise ValueError('Use Start.cmd to install RAW tools in the private app environment.')
+    progress('Installing RAW preview tools…')
+    result = subprocess.run([str(PYTHON),'-I','-m','pip','install','--disable-pip-version-check',
+        '--only-binary=:all:','rawpy=='+raw_engine.VERSION],capture_output=True,
+        timeout=300,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    if result.returncode: raise ValueError('RAW decoder installation failed. Check your connection and Python version.')
+
+
 def prepare(rows,install,progress,cancel):
     if install:
         if sys.prefix==sys.base_prefix: raise ValueError('Open Library Sorter with Start.cmd to install preview tools privately.')

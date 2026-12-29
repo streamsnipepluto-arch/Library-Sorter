@@ -284,6 +284,51 @@ class StudioTests(unittest.TestCase):
         self.button('All files').click()
         self.assertEqual(self.w.content.findChild(q.QTableWidget).rowCount(),2)
 
+    def test_raw_studio(self):
+        import json, importlib.util, qt_media
+        if not qt_media.installed() or not importlib.util.find_spec('rawpy'):
+            self.skipTest('Optional RAW tools unavailable')
+        from test_raw_engine import dng
+        import qt_inspection, raw_engine
+        from PIL import Image
+        path = self.root/'IMG_001.DNG'
+        path.write_bytes(dng())
+        path.with_suffix('.xmp').write_bytes(b'keep')
+        Image.new('RGB',(160,120),'gray').save(path.with_suffix('.JPG'))
+        before = {p:p.read_bytes() for p in self.root.iterdir() if p.is_file()}
+        uid,rel = q.volumes.key(path)
+        rows = raw_engine.pair(dict(uid=uid,rel=rel,signature=json.dumps(q.fs.stamp(path))))
+        box = qt_inspection.Inspection(self.w,rows,studio=True)
+        def wait():
+            end = time.monotonic()+35
+            while box.busy or box.debounce.isActive():
+                self.app.processEvents()
+                time.sleep(.01)
+                self.assertLess(time.monotonic(),end)
+            self.assertFalse(box.closed,box.status.text())
+        try:
+            box.show()
+            wait()
+            a,b = box.panels
+            initial,reference = a.info['histogram'],b.info['crop']
+            box.ev.setValue(-1)
+            box.recover.click()
+            box.balance.setCurrentIndex(2)
+            wait()
+            self.assertIn('Daylight WB',box.status.text())
+            self.assertNotEqual(initial,a.info['histogram'])
+            box.fit.click()
+            wait()
+            self.assertTrue(box.overlay.isEnabled())
+            self.assertEqual(reference,b.info['crop'])
+            self.button('Reset',box).click()
+            wait()
+            self.assertEqual(initial,a.info['histogram'])
+        finally:
+            box.stop()
+            box.close()
+        self.assertEqual(before,{p:p.read_bytes() for p in self.root.iterdir() if p.is_file()})
+
     def test_inspect_original_pixels_and_clipping(self):
         import qt_media
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')

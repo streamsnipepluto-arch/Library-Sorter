@@ -7,9 +7,10 @@ from pathlib import Path
 from PySide6.QtCore import Qt,QTimer,QProcess,QRectF
 from PySide6.QtGui import QPixmap,QPainter,QColor,QPen,QShortcut
 from PySide6.QtWidgets import (QLabel,QDialog,QVBoxLayout,QCheckBox,
-                               QSizePolicy,QWidget)
+                               QSizePolicy,QWidget,QDoubleSpinBox,QComboBox)
 
 import qt_media
+import raw_engine
 from qt_tools import label,row
 
 
@@ -81,7 +82,7 @@ class Panel:
     def __init__(self,layout,item,move):
         column = QVBoxLayout()
         layout.addLayout(column,1)
-        title = label(column,Path(item['rel']).name,'brand')
+        title = label(column,item.get('display','')+Path(item['rel']).name,'brand')
         title.setToolTip(item['rel'])
         title.setMaximumHeight(46)
         self.canvas = QLabel('Reading original…')
@@ -106,10 +107,14 @@ class Panel:
         left,top,right,bottom = data['focus']
         outline(pic,QRectF(left-x,top-y,right-left-1,bottom-top-1),'#71f5fa')
         pic.setDevicePixelRatio(self.canvas.devicePixelRatioF())
+        if 'fit' in data:
+            pic = unpack(data['fit'])
         self.canvas.setPixmap(pic)
         sharp = data['sharpness']
         score = 'Uncertain' if sharp is None else f'{sharp}/100'
         self.stats.setText(f"Focus {score}   ·   Crop at {x}, {y}   ·   {data['clipped']/((r-x)*(b-y)):.2%} at limit")
+        if 'fit' in data:
+            self.stats.setText('Full frame · Rendered RGB')
         self.navigator.update_view(self.info)
         if 'histogram' in data:
             self.graph.bins = data['histogram']
@@ -120,30 +125,70 @@ class Panel:
 
 
 class Inspection(QDialog):
-    def __init__(self,parent,items):
+    def __init__(self,parent,items,*,studio=False):
         super().__init__(parent)
         self.setWindowTitle('Berserk Studios   /   Inspect originals')
-        self.resize(980,700)
+        self.studio = studio
+        self.resize(980,750 if studio else 700)
         self.setMinimumWidth(800)
         self.center = (.5,.5)
         self.items = items
         self.busy = self.pending = self.closed = False
         body = QVBoxLayout(self)
         top = row(body)
-        label(top,'Originals   /   100%','title')
+        label(top,'RAW studio' if studio else 'Originals   /   100%','title')
+        if studio:
+            self.fit = QCheckBox('Fit frame')
+            self.fit.setChecked(True)
+            top.addWidget(self.fit)
         top.addStretch()
         self.overlay = QCheckBox('Highlight clipping')
         self.overlay.toggled.connect(self.request)
         top.addWidget(self.overlay)
         qt_media.button(top,'Center',lambda:self.move_to(.5,.5))
-        qt_media.button(top,'Back to stack',self.accept)
+        qt_media.button(top,'Close' if studio else 'Back to stack',self.accept)
+        if studio:
+            tools = row(body)
+            label(tools,'Left preview')
+            self.ev = QDoubleSpinBox()
+            self.ev.setRange(-2,3)
+            self.ev.setSingleStep(.25)
+            self.ev.setSuffix(' EV')
+            self.ev.setKeyboardTracking(False)
+            tools.addWidget(self.ev)
+            self.balance = QComboBox()
+            self.balance.addItems(raw_engine.BALANCES)
+            tools.addWidget(self.balance)
+            self.recover = QCheckBox('Reconstruct highlights')
+            tools.addWidget(self.recover)
+            def reset():
+                self.ev.setValue(0)
+                self.balance.setCurrentIndex(0)
+                self.recover.setChecked(False)
+                self.request()
+            qt_media.button(tools,'Reset',reset)
+            self.debounce = QTimer(self)
+            self.debounce.setSingleShot(True)
+            self.debounce.timeout.connect(self.request)
+            for signal in (self.ev.valueChanged,self.balance.currentIndexChanged,self.recover.toggled):
+                signal.connect(lambda *_:self.debounce.start(300))
+            self.overlay.setEnabled(False)
+            def toggle():
+                self.overlay.setEnabled(not self.fit.isChecked())
+                self.request()
+            self.fit.toggled.connect(toggle)
+            prefix = 'As shot · ' if items[0]['rel']==items[1]['rel'] else 'JPEG · '
+            self.items = items = [dict(items[0],display='RAW · '),dict(items[1],display=prefix)]
         self.status = label(body,'Reading originals…','guide')
         pair = row(body)
         body.setStretchFactor(pair,1)
         self.panels = [Panel(pair,item,self.move_to) for item in items]
-        label(body,'Click either overview to aim both crops. Arrow keys pan. Cyan outlines the focus sample. '
+        if studio:
+            label(body,'Preview only. Uncheck Fit frame for linked 100% crops and clipping. '
+                       'Highlight reconstruction estimates missing color. Originals and sidecars stay unchanged.')
+        else: label(body,'Click either overview to aim both crops. Arrow keys pan. Cyan outlines the focus sample. '
                    'Magenta marks crop pixels where any decoded RGB channel reaches 255. '
-                   'Histograms show full-frame counts on a log scale. Check RAW files separately.')
+                   'Histograms show full-frame counts on a log scale. RAW photos use a rendered preview.')
         for key,dx,dy in [('Left',-1,0),('Right',1,0),('Up',0,-1),('Down',0,1)]:
             QShortcut(key,self,activated=lambda a=dx,b=dy:self.pan(a,b))
         self.timer = QTimer(self)
@@ -175,10 +220,14 @@ class Inspection(QDialog):
         self.busy = True
         self.status.setText('Reading original pixels…')
         payload = dict(center=self.center,overlay=self.overlay.isChecked())
+        if self.studio:
+            self.debounce.stop()
+            payload.update(raw=dict(ev=self.ev.value(),balance=self.balance.currentText(),recover=self.recover.isChecked()),
+                           fit=self.fit.isChecked())
         if not self.panels[0].info:
             payload['items'] = [dict(uid=r['uid'],rel=r['rel'],sig=json.loads(r['signature'])) for r in self.items]
         self.proc.write(json.dumps(payload).encode()+b'\n')
-        self.timer.start(30000)
+        self.timer.start(90000 if self.studio else 30000)
 
     def receive(self):
         if self.closed or not self.proc.canReadLine(): return
@@ -193,7 +242,8 @@ class Inspection(QDialog):
             self.fail('Unreadable image response.')
             return
         self.busy = False
-        self.status.setText('Linked by relative position · Focus estimates use original pixels before highlighting.')
+        self.status.setText(self.panels[0].info.get('balance','') if self.studio else
+                            'Linked by relative position · Focus estimates use original pixels before highlighting.')
         if self.pending:
             self.pending = False
             self.request()

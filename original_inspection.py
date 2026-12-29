@@ -61,6 +61,7 @@ class Session:
         if len(items)!=2: raise ValueError('Choose two photos.')
         self.items = items
         self.frames = []
+        self.adjustments = dict(ev=0,balance="Camera",recover=False)
         for item,path in zip(items,self.paths()):
             pic = media_decoder.decode(dict(path=str(path),uid=item['uid'],sig=item['sig'],thumb=False),original=True)
             if isinstance(pic,dict): raise ValueError(pic['error'])
@@ -78,13 +79,28 @@ class Session:
         return paths
 
     def render(self,request):
-        self.paths()
+        paths = self.paths()
+        settings = request.get('raw')
+        changed = settings is not None and settings!=self.adjustments
+        if changed:
+            item = self.items[0]
+            pic = media_decoder.decode(dict(path=str(paths[0]),uid=item['uid'],sig=item['sig'],thumb=False),
+                                       original=True,adjustments=settings)
+            if isinstance(pic,dict): raise ValueError(pic['error'])
+            self.frames[0] = pic
+            self.adjustments = settings
         center = request['center']
         if len(center)!=2 or not all(0<=v<=1 for v in center): raise ValueError('Invalid position.')
         results = []
         for pic in self.frames:
             data = region(pic,center,request['overlay'])
-            if 'items' in request: data.update(overview(pic))
+            if 'items' in request or (changed and not results):
+                data.update(overview(pic))
+                data['balance'] = pic.info.get('raw','')
+            if request.get('fit'):
+                fit = pic.resize(tuple(max(1,round(d*min(1,400/pic.width,260/pic.height))) for d in pic.size),
+                                 Image.Resampling.LANCZOS,reducing_gap=2)
+                data['fit'] = png(fit)
             results.append(data)
         self.paths()
         return dict(images=results)
