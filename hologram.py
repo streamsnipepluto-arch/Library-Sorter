@@ -7,10 +7,10 @@ from tkinter import ttk
 
 from duplicates import size_text
 
-BG = '#091520'
-CYAN = '#6ae4fa'
-GOLD = '#ffc477'
-DIM = '#99b2c6'
+BG = '#0b0b0b'
+CYAN = '#c0c0c0'
+GOLD = '#ffffff'
+DIM = '#aeaeae'
 
 
 @dataclass(frozen=True)
@@ -112,25 +112,25 @@ def draw(canvas, view, data, active, angle):
                               outline='', fill=color)
 
     for x in range(view.width//2 % 32, view.width, 32):
-        line([(x,0),(x,view.height)], '#0e202f')
+        line([(x,0),(x,view.height)], '#1d1d1d')
     for y in range(view.height//2 % 32, view.height, 32):
-        line([(0,y),(view.width,y)], '#0e202f')
+        line([(0,y),(view.width,y)], '#1d1d1d')
     base = -view.spacing-.1
-    line(path(1.12,base),'#24546b')
+    line(path(1.12,base),'#4c4c4c')
     for j in range(72):
         t = angle+j*tau/72
         line([point(1.15,t,base),point(1.23 if j%6==0 else 1.18,t,base)],
-             '#6697af' if j%6==0 else '#235267')
+             '#8e8e8e' if j%6==0 else '#4a4a4a')
     for j in range(24):
         t = angle+j*tau/24
-        line([point(.26,t,-view.spacing),point(.26,t,view.spacing)], '#194962')
+        line([point(.26,t,-view.spacing),point(.26,t,view.spacing)], '#414141')
     for i in (2,1,0):
         r,z = view.ring(i)
         share = data[i].share
-        bright,fill,shadow = ((GOLD,'#674321','#3c2a20') if i==active else
-                              (CYAN,'#16506a','#102f44'))
+        bright,fill,shadow = ((GOLD,'#747474','#2d2d2d') if i==active else
+                              (CYAN,'#464646','#2a2a2a'))
         if share is None:
-            bright,fill,shadow = '#75899e','#263648','#162333'
+            bright,fill,shadow = '#868686','#343434','#212121'
         half = tau/2
         canvas.create_polygon(*(path(r,z,0,half)+path(r,z-.085,0,half)[::-1]),
                               outline='',fill=shadow)
@@ -138,21 +138,21 @@ def draw(canvas, view, data, active, angle):
         for j in range(36):
             t = (j+angle%1)*half/36
             line([point(r,t,z),point(r,t,z-.085)],fill)
-        band(r,.31,z,0,tau,'#0b1c2b')
-        band(r,r-.19,z,0,tau,'#253749')
+        band(r,.31,z,0,tau,'#191919')
+        band(r,r-.19,z,0,tau,'#343434')
         start = angle+i*.95
         end = start+tau*(share or 0)
-        line(path(r,z),'#577084')
+        line(path(r,z),'#6c6c6c')
         if share:
             band(r,r-.19,z,start,end,fill)
             line(path(r,z,start,end),shadow,7)
             line(path(r,z,start,end),bright,2)
             line(path(r-.19,z,start,end),bright)
-            line([point(r-.19,end,z),point(r+.035,end,z)],'#f1faff',2)
+            line([point(r-.19,end,z),point(r+.035,end,z)],'#f8f8f8',2)
         for j in range(96):
             t = start+j*tau/96
             line([point(r-.035,t,z),point(r-(.15 if j%6==0 else .075),t,z)],
-                 bright if t<end else '#506a82')
+                 bright if t<end else '#666666')
         line(path(.31,z),bright)
         line(path(r-.24,z),fill)
         for j in range(12):
@@ -182,7 +182,7 @@ class Explorer:
         panel.pack(side='right',padx=16)
         self.title = tk.Label(panel,bg=BG,fg=GOLD,font=('Segoe UI',-12,'bold'))
         self.title.pack(anchor='w')
-        self.value = tk.Label(panel,bg=BG,fg='#e2f7ff',font=('Segoe UI',-34,'bold'))
+        self.value = tk.Label(panel,bg=BG,fg='#f3f3f3',font=('Segoe UI',-34,'bold'))
         self.value.pack(anchor='w')
         self.detail = tk.Label(panel,bg=BG,fg=DIM,font=('Segoe UI',-13),justify='left',
                                anchor='w',height=4,wraplength=244)
@@ -191,7 +191,7 @@ class Explorer:
         for i in range(3):
             button = tk.Button(panel,command=lambda j=i:self.select(j),width=29,anchor='w',
                                relief='flat',bd=0,padx=10,pady=7,font=('Segoe UI',-13),
-                               activebackground='#204054',activeforeground='white')
+                               activebackground='#3b3b3b',activeforeground='white')
             button.pack(fill='x',pady=2)
             self.buttons.append(button)
         self.report = ttk.Button(panel,command=lambda:open_report(self.data[self.active].report))
@@ -200,7 +200,7 @@ class Explorer:
         tools.pack(side='bottom',fill='x',padx=12,pady=8)
         tk.Label(tools,text='Layer spacing',fg=DIM,bg=BG).pack(side='left')
         self.spacing = tk.Scale(tools,from_=0,to=100,orient='horizontal',showvalue=False,
-                                bg=BG,troughcolor='#193d50',highlightthickness=0,bd=0,
+                                bg=BG,troughcolor='#373737',highlightthickness=0,bd=0,
                                 sliderlength=14,length=120)
         self.spacing.set(70)
         self.spacing.pack(side='left',padx=8)
@@ -223,7 +223,7 @@ class Explorer:
         self.report.configure(text='View '+layer.report.lower()+'  →')
         for i,(button,item) in enumerate(zip(self.buttons,self.data)):
             button.configure(text=f'0{i+1}    {item.name}   {item.value}',
-                             bg='#382b20' if i==index else '#102738',
+                             bg='#484848' if i==index else '#232323',
                              fg=GOLD if i==index else CYAN)
         self.redraw()
 

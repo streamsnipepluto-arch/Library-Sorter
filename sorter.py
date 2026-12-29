@@ -550,6 +550,8 @@ class App(desktop.Workspace):
         self.build(w,sys.modules[__name__])
 
     def close(self):
+        if 'analysis' in self.operations.jobs:
+            return messagebox.showinfo('Operations','A background analysis is active. Finish or cancel it in Operations before closing.')
         if self.browser and self.browser.busy:
             return messagebox.showinfo('Archives','Finish or cancel indexing before closing.')
         if self.busy: return messagebox.showinfo('Working','Wait for the current operation to finish.')
@@ -665,6 +667,7 @@ class App(desktop.Workspace):
             self.mode.set('Checked' if any(r.checked for r in self.rows) else 'All')
         selection.TransferPicker(self.w,batch,changed)
     def start_bin(self,choices):
+        if self.operations.blocked(): return
         import manual_bin
         if self.busy: return
         self.rows=[]
@@ -682,18 +685,19 @@ class App(desktop.Workspace):
         self.work(task,'manual-bin')
 
     def index_drives(self):
+        if self.operations.blocked(): return
         if self.busy or not self.whole_pc: return
         import universal_index
         cancel=threading.Event()
         self.dashboard_button.configure(text='Stop scan',command=cancel.set)
-        self.work(lambda:universal_index.scan(logdir(),self.progress,cancel,project_reason),'inventory')
+        self.work(lambda:universal_index.scan(logdir(),self.progress,cancel,project_reason),'inventory',cancel=cancel.set)
 
     def storage_overview(self):
         if self.busy: return
         cancel=threading.Event()
         paths=list(self.paths)
         self.dashboard_button.configure(text='Stop scan',command=cancel.set)
-        self.work(lambda:storage.collect(logdir(),paths,sys.modules[__name__],self.progress,cancel),'dashboard')
+        self.work(lambda:storage.collect(logdir(),paths,sys.modules[__name__],self.progress,cancel),'dashboard',cancel=cancel.set)
 
     def find_duplicates(self):
         decision=messagebox.askyesnocancel('Compare duplicates',
@@ -703,13 +707,17 @@ class App(desktop.Workspace):
         self.dupe_empty('Scanning selected sources. Cancelling leaves your transfer checks unchanged.')
         self.stop_scan.clear()
         self.duplicate_button.configure(text='Cancel scan',command=self.stop_scan.set)
-        self.work(lambda:duplicate_scan(paths,logdir(),decision,self.progress,self.stop_scan),'duplicates')
+        self.work(lambda:duplicate_scan(paths,logdir(),decision,self.progress,self.stop_scan),'duplicates',cancel=self.stop_scan.set)
 
-    def work(self,fn,event='done'):
+    def work(self,fn,event='done',*,name=None,cancel=None,pause=None,control=None):
+        if self.busy: return
+        labels={'manual-bin':'Move to bin','inventory':'Whole PC index','dashboard':'Storage overview',
+                'duplicates':'Source duplicates','dependencies':'Project links','organized':'Weekly plan'}
+        self.operations.start('main',name or labels.get(event,'File operation'),cancel=cancel,pause=pause,control=control)
         self.busy=True; self.status.set('Working…'); self.indicator.pack(side='right'); self.indicator.start(14)
         def worker():
             try: self.events.put((event,fn()))
-            except duplicates.Cancelled: self.events.put(('done','Organization cancelled. No files transferred.' if event=='organized' else 'Scan cancelled. Checks unchanged.'))
+            except duplicates.Cancelled: self.events.put(('cancelled','Organization cancelled. No files transferred.' if event=='organized' else 'Scan cancelled. Checks unchanged.'))
             except Exception as ex: self.events.put(('error',str(ex)))
         threading.Thread(target=worker).start()
     def poll(self):
@@ -722,7 +730,13 @@ class App(desktop.Workspace):
                                 'Access denied · previous records retained for '+', '.join(msg))
             elif k=='dashboard': self.status.set('Storage overview ready. Preview checks preserved.')
             else: self.status.set(msg[1] if k=='duplicates' else msg)
-            if k=='progress': continue
+            if k=='progress':
+                self.operations.progress('main',msg)
+                continue
+            outcome='Failed' if k=='error' or (k=='manual-bin' and not msg[0]) else 'Cancelled' if k=='cancelled' else 'Finished'
+            if self.transfer_window and 'Stopped at a safe boundary' in str(msg):
+                outcome='Stopped'
+            self.operations.finish('main',outcome,self.status.get())
             self.transfer_window=None
             self.restore_storage_button()
             self.duplicate_button.configure(text='Find duplicates…',command=lambda:None if self.busy else self.find_duplicates())
@@ -751,13 +765,16 @@ class App(desktop.Workspace):
             if k=='organized' and any(r.checked for r in self.rows):
                 self.run(None,summary=msg)
             if k=='error': messagebox.showerror('Operation stopped',msg)
+        self.operations.tick()
         self.w.after(120,self.poll)
     def progress(self,msg): self.events.put(('progress',msg))
     def make(self):
+        if self.operations.blocked(): return
         if not all(r.parent.is_dir() for r in ROOTS): return messagebox.showerror('Drive missing','Connect both C: and D: first.')
         if messagebox.askyesno('Create folders?',f'Confirm D: is your archive drive. Create or check {len(DIRS)} folders per drive in C:\\Library and D:\\Library? No files will be sorted.'):
-            self.work(lambda:setup(ROOTS))
+            self.work(lambda:setup(ROOTS),name='Create library folders')
     def preview(self,automatic=False):
+        if automatic and self.operations.blocked(): return
         if not self.paths: return messagebox.showinfo('Sources','Add a folder to scan.')
         self.media_view.set(False)
         self.mode.set('All'); self.query.set('')
@@ -802,7 +819,7 @@ class App(desktop.Workspace):
             if automatic:
                 return pipelines.summary(rows,index.filed,offline,notes)
             return f'{index.preset} · {index.new} new, {index.changed} changed, {index.cached} cached, {index.filed} already filed, {offline} offline sources. {len(notes)} notes in Reports.'
-        self.work(task,'organized' if automatic else 'done')
+        self.work(task,'organized' if automatic else 'done',name='Weekly plan' if automatic else 'Preview sort',cancel=cancel.set if cancel else None)
     def show(self,*_):
         if self.busy: return
         self.detailtext.set('Click the first column to check a file. Select its name to see the full path.')
@@ -923,6 +940,7 @@ class App(desktop.Workspace):
             box.destroy(); self.mode.set('Checked')
         ttk.Button(box,text='Assign and check',command=accept).pack(pady=14); box.grab_set()
     def run(self,move,summary=None):
+        if self.operations.blocked(): return
         batch=[r for r in self.rows if r.checked and r.status=='Ready']
         if not batch: return messagebox.showinfo('No checked files','Check at least one suggested or manually assigned document first.')
         planned=move is None
@@ -997,8 +1015,9 @@ class App(desktop.Workspace):
                     r.checked=False
                     record(out,action=operation,source=r.src,target=r.dst,result=r.result,detail=r.reason)
             return f'{action} complete. {ok} successful, {len(batch)-ok} skipped or failed. See Results and Reports.'
-        self.work(task)
+        self.work(task,name=action.title()+" files")
     def drive_folder(self,paths=(),uid=None,**options):
+        if self.operations.blocked(): return
         if self.busy or self.w.grab_current() is not None:
             return
         try:
@@ -1023,6 +1042,7 @@ class App(desktop.Workspace):
             self.work(scan_links,'dependencies')
 
     def project(self):
+        if self.operations.blocked(): return
         src=filedialog.askdirectory(title='Choose the complete project folder',mustexist=True)
         if not src: return
         dest=filedialog.askdirectory(title='Choose a parent folder for the new copy',mustexist=True)
@@ -1036,7 +1056,7 @@ class App(desktop.Workspace):
     def confirm_project(self,src,parent,plan):
         target,dirs,files,parent_id=plan
         if messagebox.askyesno('Copy entire project?',f'{src}\n→ {target}\n\n{len(files)} files, {len(dirs)} folders, {sum(f.sig[2] for f in files)/1048576:,.1f} MiB. Includes all file types. Close editing apps first. External links and absolute paths are not rewritten. Keep the original.',default='no'):
-            self.work(lambda:copy_project(src,parent,plan,self.progress))
+            self.work(lambda:copy_project(src,parent,plan,self.progress),name="Copy project")
 
 if __name__=='__main__':
     win=tk.Tk()

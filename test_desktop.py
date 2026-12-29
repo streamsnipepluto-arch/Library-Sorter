@@ -46,7 +46,7 @@ class Desktop(unittest.TestCase):
         stack=ExitStack()
         self.addCleanup(stack.close)
         self.directory=Path(stack.enter_context(tempfile.TemporaryDirectory()))
-        for module,names in ((tk,'Label Canvas Frame Toplevel Listbox Button Scale PhotoImage'),(ttk,'Frame Label Progressbar Style Button Checkbutton Entry Combobox Treeview Scrollbar')):
+        for module,names in ((tk,'Label Canvas Frame Toplevel Listbox Button Scale PhotoImage Text'),(ttk,'Frame Label Progressbar Style Button Checkbutton Entry Combobox Treeview Scrollbar')):
             for name in names.split(): stack.enter_context(patch.object(module,name,Fake))
         for name in ['StringVar','BooleanVar']:
             stack.enter_context(patch.object(tk,name,Variable))
@@ -182,7 +182,7 @@ class Desktop(unittest.TestCase):
         scan=sorter.scan
         def local_scan(pairs,*args,**kwargs):
             return scan([(p,root) for p,_ in pairs],*args,**kwargs)
-        def synchronous(fn,event='done'):
+        def synchronous(fn,event='done',**options):
             app.busy=True
             app.events.put((event,fn()))
         with patch.object(app,'work',synchronous),patch.object(sorter,'scan',local_scan), \
@@ -233,7 +233,7 @@ class Desktop(unittest.TestCase):
                        checked=True,volume=uid,operation='Move',origin=self.directory)
         app.rows=[row]
         weekly.set_action(self.directory,[(uid,rel)],'Copy')
-        with patch.object(app,'work',lambda fn:fn()),patch.object(sorter.messagebox,'askyesno',return_value=True):
+        with patch.object(app,'work',lambda fn,**options:fn()),patch.object(sorter.messagebox,'askyesno',return_value=True):
             with self.assertRaisesRegex(ValueError,'actions changed'):
                 app.run(None)
         self.assertTrue(src.exists())
@@ -254,7 +254,7 @@ class Desktop(unittest.TestCase):
         scan=sorter.scan
         def local_scan(pairs,*args,**kwargs):
             return scan([(p,root) for p,_ in pairs],*args,**kwargs)
-        def synchronous(fn,event='done'):
+        def synchronous(fn,event='done',**options):
             app.busy=True
             app.events.put((event,fn()))
         with patch.object(app,'work',synchronous),patch.object(sorter,'scan',local_scan), \
@@ -314,7 +314,7 @@ class Desktop(unittest.TestCase):
         scan=sorter.scan
         def local_scan(pairs,*args,**kwargs):
             return scan([(src,root)],*args,**kwargs)
-        def synchronous(fn,event='done'):
+        def synchronous(fn,event='done',**options):
             app.busy=True
             app.events.put((event,fn()))
         with patch.object(app,'work',synchronous),patch.object(sorter,'scan',local_scan), \
@@ -425,6 +425,101 @@ class Desktop(unittest.TestCase):
         view.toggle_filters()
         view.more.configure.assert_called_with(text='More filters • active')
 
+    def test_background_duplicates_cancel_while_paused(self):
+        import duplicate_view, threading
+        app=self.app
+        manager=app.operations
+        ready=threading.Event()
+        done=threading.Event()
+        def scan(directory,fs,progress,event,**options):
+            progress('300,000 hashed')
+            ready.set()
+            try:
+                while not event.stop.wait(.005):
+                    duplicate_view.ud.duplicates.checkpoint(event)
+                raise duplicate_view.Cancelled()
+            finally:
+                done.set()
+        with patch.object(duplicate_view.ud,'scan',scan):
+            v=duplicate_view.View(app)
+            v.start()
+            self.addCleanup(v.event.set)
+            self.assertTrue(ready.wait(2))
+            v.close()
+            v.w.grab_release.assert_called_once()
+            self.assertIs(manager.hidden,v)
+            app.navigate('Duplicates')
+            self.assertEqual(app.page,'Duplicates')
+            manager.open()
+            v.toggle()
+            self.assertTrue(v.event.waiting.wait(2))
+            manager.tick()
+            self.assertEqual(manager.jobs['analysis'].state(),'Paused')
+            with patch.object(sorter.messagebox,'showinfo') as warn:
+                app.close()
+                warn.assert_called_once()
+                app.w.destroy.assert_not_called()
+            with patch.object(app,'work') as work:
+                app.start_transfer(lambda control:None)
+                app.start_bin([])
+                app.preview(True)
+                app.whole_pc=True
+                app.index_drives()
+                work.assert_not_called()
+            manager.jobs['analysis'].cancel()
+            self.assertTrue(done.wait(2))
+            deadline=time.monotonic()+2
+            while v.running and time.monotonic()<deadline:
+                v.w.after.call_args.args[1]()
+                time.sleep(.005)
+            self.assertFalse(v.running)
+            self.assertFalse(manager.blocked())
+            self.assertEqual(manager.history[0][1],'Cancelled')
+            manager.restore()
+            self.assertIsNone(manager.hidden)
+            v.w.deiconify.assert_called_once()
+            v.close()
+
+    def test_operations_resume_and_session_history(self):
+        import operations, threading
+        manager=self.app.operations
+        control=operations.ScanControl()
+        control.toggle()
+        worker=threading.Thread(target=control.is_set,daemon=True)
+        worker.start()
+        self.addCleanup(control.set)
+        self.assertTrue(control.waiting.wait(2))
+        control.toggle()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        self.assertFalse(control.is_set())
+        for n in range(12):
+            manager.start('main',str(n))
+            manager.progress('main','Checking folders')
+            manager.finish('main','Finished')
+        self.assertEqual(len(manager.history),8)
+        self.assertEqual(manager.history[0][0],'11')
+        manager.open()
+        manager.close()
+        self.assertIsNone(manager.window)
+
+    def test_hidden_deep_analysis_failure_restores_window(self):
+        import deep_view
+        manager=self.app.operations
+        with patch.object(deep_view.deep,'analyze',side_effect=ValueError('No snapshot')):
+            view=deep_view.View(self.app)
+            manager.hide_review(view)
+            deadline=time.monotonic()+2
+            while view.running and time.monotonic()<deadline:
+                view.w.after.call_args.args[1]()
+                time.sleep(.005)
+            self.assertFalse(view.running)
+            self.assertEqual(manager.history[0][1],'Failed')
+            self.assertEqual(manager.history[0][3],'No snapshot')
+            manager.restore()
+            view.w.deiconify.assert_called_once()
+            view.close()
+
     def test_studio_identity(self):
         import berserk_brand as brand
         self.assertEqual(brand.LOGO.read_bytes()[:8],bytes.fromhex('89504e470d0a1a0a'))
@@ -464,7 +559,7 @@ class Desktop(unittest.TestCase):
             view=app.inventory
             self.assertFalse(view.records)
             self.assertIsNone(view.planner)
-            def sync(fn,event):
+            def sync(fn,event,**options):
                 app.events.put((event,fn()))
             with patch.object(app,'work',sync):
                 app.index_drives()
@@ -822,6 +917,9 @@ class NativeSmoke(unittest.TestCase):
             errors=[]
             root.report_callback_exception=lambda *args:errors.append(args)
             wait_visible(root,root,errors)
+            app.operations.open()
+            wait_visible(root,app.operations.window,errors)
+            app.operations.close()
             with patch.object(app,'storage_overview'):
                 for name in desktop.PAGES:
                     app.navigate(name)
@@ -864,7 +962,7 @@ class NativeSmoke(unittest.TestCase):
             scan=sorter.scan
             def local_scan(pairs,*args,**kwargs):
                 return scan([(src,target)],*args,**kwargs)
-            def sync(fn,event='done'):
+            def sync(fn,event='done',**options):
                 app.busy=True
                 app.events.put((event,fn()))
             with patch.object(app,'work',sync),patch.object(sorter,'scan',local_scan), \

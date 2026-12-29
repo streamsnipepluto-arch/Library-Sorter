@@ -154,7 +154,7 @@ class View:
         self.action.pack(side='bottom',anchor='e',pady=6)
         self.detail=ttk.Label(f,wraplength=730,justify='left')
         self.detail.pack(side='bottom',anchor='w',pady=5)
-        self.canvas=tk.Canvas(f,height=82,bg='#101925',highlightthickness=0)
+        self.canvas=tk.Canvas(f,height=82,bg='#181818',highlightthickness=0)
         self.canvas.pack(side='bottom',fill='x',pady=6)
         self.canvas.bind('<Configure>',self.paint)
         self.current=None
@@ -221,7 +221,7 @@ class View:
         w=c.winfo_width()
         def label(a,b,msg,color):
             c.create_text(a,b,text=msg,fill=color,anchor='w',font=('Segoe UI',-13,'bold'))
-        cyan,gold='#65dfc1','#ffbf79'
+        cyan,gold='#c1c1c1','#ffffff'
         if not x.target:
             label(18,40,size_text(x.size)+(' extra across reported copies' if x.kind=='Duplicates' else
                 ' required   +   1 GiB reserve   /   No other measured drive fits'),gold)
@@ -231,8 +231,8 @@ class View:
         label(max(280,w-310),20,f'{size_text(disk.free-x.size)} free after transfer',gold)
         start=18+(w-36)*(1-disk.free/disk.total)
         end=start+(w-36)*x.size/disk.total
-        for a,b,color in ((18,start,'#476986'),(start,end,gold),(end,w-18,'#1a494a')):
+        for a,b,color in ((18,start,'#646464'),(start,end,gold),(end,w-18,'#3f3f3f')):
             c.create_rectangle(a,38,b,46,fill=color,outline='')
-        label(18,63,'Destination    /    Used', '#99bcde')
+        label(18,63,'Destination    /    Used', '#b7b7b7')
         label(196,63,'Proposed',gold)
         label(300,63,'Remaining   ·   Includes 1 GiB reserve',cyan)

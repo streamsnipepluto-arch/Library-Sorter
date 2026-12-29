@@ -112,9 +112,9 @@ def draw(canvas, items, selected, width, height):
         text(width/2,height/2,'No recorded drives. Connect a local volume and refresh.',DIM)
         return [],[]
     for x in range(width//2%32,width,32):
-        canvas.create_line(x,0,x,height,fill='#0e2332')
+        canvas.create_line(x,0,x,height,fill='#202020')
     for y in range(height//2%32,height,32):
-        canvas.create_line(0,y,width,y,fill='#0e2332')
+        canvas.create_line(0,y,width,y,fill='#202020')
 
     cells = layout(items,width,height)
     markers,hits = [],[]
@@ -125,16 +125,16 @@ def draw(canvas, items, selected, width, height):
         for x,y in online:
             if (x,y)==center:
                 continue
-            canvas.create_line(x,y,*center,fill='#1c5268',width=4)
-            canvas.create_line(x,y,*center,fill='#4598ae')
+            canvas.create_line(x,y,*center,fill='#484848',width=4)
+            canvas.create_line(x,y,*center,fill='#888888')
             marker = canvas.create_oval(x-2,y-2,x+2,y+2,fill=CYAN,outline='')
             markers.append((marker,(x,y),center))
 
     for core,x,y,r in cells:
         chosen = core.uid==selected
-        color = GOLD if chosen else CYAN if core.online else '#7995ac'
-        shade = '#704727' if chosen else '#155673' if core.online else '#263747'
-        body = '#34291f' if chosen else '#0c2c3e' if core.online else '#142130'
+        color = GOLD if chosen else CYAN if core.online else '#919191'
+        shade = '#727272' if chosen else '#4a4a4a' if core.online else '#353535'
+        body = '#3d3d3d' if chosen else '#272727' if core.online else '#1f1f1f'
         def ellipse(scale,z,fill,outline):
             canvas.create_oval(x-scale*r,y+(z-.36*scale)*r,x+scale*r,y+(z+.36*scale)*r,
                                fill=fill,outline=outline)
@@ -151,7 +151,7 @@ def draw(canvas, items, selected, width, height):
         ellipse(.72,-.29,body,shade)
         ellipse(.61,-.29,BG,shade)
         fraction = core.usage
-        arc(.86,-.29,0,tau,'#243d50',max(3,int(r*.085)))
+        arc(.86,-.29,0,tau,'#393939',max(3,int(r*.085)))
         if fraction:
             arc(.86,-.29,-1.57,tau*fraction-1.57,color,max(3,int(r*.085)))
         for j in range(40):

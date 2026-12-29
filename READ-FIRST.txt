@@ -23,7 +23,14 @@ with Tkinter (Tcl/Tk). No pip installs or admin access. If needed, install
 Python from https://www.python.org/downloads/windows/ with the launcher
 and Tcl/Tk selected. This program runs locally and sends no data.
 
-03.15 DESKTOP
+03.16 BACKGROUND OPERATIONS
+Choose Background during a Whole PC duplicate scan or Deep analysis.
+Use Operations or Ctrl+J in the workspace to see progress and reopen it.
+Pause and resume a duplicate scan while the app stays open.
+Cancel ends the scan. Keep the app open until it finishes stopping.
+Finish analysis before file changes or a new Whole PC index.
+
+DUPLICATE REVIEW
 For one project use Storage > Deep analysis > Largest folders.
 Select the folder and choose Find copies > Compare folder.
 For all indexed online drives use Duplicates > Whole PC > Start scan.

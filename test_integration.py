@@ -68,7 +68,7 @@ class WeeklyIntegration(unittest.TestCase):
 
     def execute(self,rows):
         app=SimpleNamespace(rows=rows,query=MagicMock(),mode=MagicMock(),plan_settings=self.settings,
-                            progress=lambda _:None,work=lambda fn:fn())
+                            progress=lambda _:None,operations=SimpleNamespace(blocked=lambda:False),work=lambda fn,**options:fn())
         fs.App.run(app,None)
 
     def test_discovery_cleanup_phone_duplicate_and_undo(self):

@@ -20,6 +20,7 @@ class Controls:
         self.notify=notify
         self.go=threading.Event()
         self.go.set()
+        self.waiting=threading.Event()
         self.cancelled=threading.Event()
 
     def pause(self):
@@ -39,7 +40,9 @@ class Controls:
                 self.meter.phase='Paused'
                 self.meter.emit(True)
             self.notify('Paused at a safe boundary. Resume or stop and save.')
+            self.waiting.set()
             self.go.wait()
+            self.waiting.clear()
             if self.meter:
                 self.meter.phase=previous
                 self.meter.emit(True)

@@ -7,7 +7,7 @@ from tkinter import ttk,messagebox
 
 import deep_storage as deep
 import review_export
-from duplicates import size_text
+from duplicates import size_text,Cancelled
 
 
 def when(stamp):
@@ -19,6 +19,7 @@ class View:
         self.app=app
         self.directory=app.fs.logdir()
         self.cancel=threading.Event()
+        self.running=False
         self.out=None
         self.stack=[]
         self.items=[]
@@ -52,6 +53,8 @@ class View:
         footer=band('bottom')
         self.finish=ttk.Button(footer,text='Cancel',command=self.close)
         self.finish.pack(side='right')
+        self.background=ttk.Button(footer,text='Background',command=lambda:app.operations.hide_review(self))
+        self.background.pack(side='right',padx=5)
         self.compare=ttk.Button(footer,text='Find copies…',state='disabled',command=self.compare_folder)
         self.compare.pack(side='right')
         self.copy=ttk.Button(footer,text='Copy saved path',state='disabled',command=self.copy_path)
@@ -75,9 +78,16 @@ class View:
 
     def close(self):
         self.cancel.set()
+        if self.running:
+            self.app.operations.jobs['analysis'].stopping=True
+            self.app.operations.render()
+            self.status.configure(text='Stopping analysis…')
+            return
         self.w.destroy()
 
     def load(self):
+        self.running=True
+        self.app.operations.start('analysis','Deep storage',cancel=self.close)
         q=Queue()
         def run():
             try: q.put(deep.analyze(self.directory,self.cancel,q.put))
@@ -91,11 +101,17 @@ class View:
                     self.w.after(125,poll)
                     return
                 if isinstance(result,str):
+                    self.app.operations.progress("analysis",result)
                     message=result
                     continue
+                self.running=False
+                self.background.pack_forget()
+                self.app.operations.finish('analysis','Cancelled' if isinstance(result,Cancelled) else
+                                           'Failed' if isinstance(result,Exception) else 'Finished',
+                                           result if isinstance(result,Exception) else 'Storage review ready')
                 self.finish.configure(text='Close')
                 if isinstance(result,Exception):
-                    self.status.configure(text=str(result))
+                    self.status.configure(text='Analysis cancelled.' if isinstance(result,Cancelled) else str(result))
                     return
                 self.ready(result)
                 return

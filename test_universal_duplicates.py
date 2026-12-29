@@ -41,6 +41,32 @@ class WholeDuplicates(unittest.TestCase):
     def scan(self,**kwargs):
         return ud.scan(self.logs,sorter,**kwargs)
 
+    def test_real_scan_pauses_resumes_and_cancels_without_replacing_results(self):
+        from operations import ScanControl
+        from concurrent.futures import ThreadPoolExecutor
+        self.make(self.a,'first/file')
+        self.make(self.b,'second/file')
+        self.index()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            for cancel in (False,True):
+                gate=ScanControl()
+                gate.toggle()
+                future=pool.submit(self.scan,cancel=gate,fresh=True)
+                try:
+                    self.assertTrue(gate.waiting.wait(3))
+                    self.assertFalse(future.done())
+                    if cancel:
+                        gate.set()
+                        with self.assertRaises(duplicates.Cancelled):
+                            future.result(timeout=5)
+                        self.assertEqual(ud.summary(self.logs),saved)
+                    else:
+                        gate.toggle()
+                        saved=future.result(timeout=5)
+                        self.assertEqual(saved['verified'],5)
+                finally:
+                    gate.set()
+
     def test_cross_volume_cache_and_rehash(self):
         self.make(self.a,'secretOne/file.mov')
         self.make(self.b,'secretTwo/file.mov')

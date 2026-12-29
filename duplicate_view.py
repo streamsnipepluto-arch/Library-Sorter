@@ -9,11 +9,13 @@ import sqlite3
 from duplicates import Cancelled,size_text
 import universal_duplicates as ud
 import review_export
+from operations import ScanControl
 
 
 class View:
     def __init__(self,app,focus=None,parent=None):
         self.directory=app.fs.logdir()
+        self.manager=app.operations
         self.fs=app.fs
         self.focus=focus
         self.running=False
@@ -52,8 +54,11 @@ class View:
         self.stop.pack(side='left')
         self.export=ttk.Button(bar,text='Export…',state='disabled',command=self.preview)
         self.export.pack(side='right')
-        self.status=ttk.Label(band(),text='Run Whole PC first. A completed scan replaces the last review. Cached results are provisional.',wraplength=890)
-        self.status.pack(anchor='w')
+        status_row=band()
+        self.status=ttk.Label(status_row,text='Run Whole PC first. A completed scan replaces the last review. Cached results are provisional.',wraplength=890)
+        self.status.pack(side='left')
+        self.background=ttk.Button(status_row,text='Background',command=lambda:self.manager.hide_review(self))
+        self.pause=ttk.Button(status_row,text='Pause',command=self.toggle)
         self.details=ttk.Label(band(),text='',wraplength=890)
         self.details.pack(anchor='w')
         tools=band()
@@ -89,19 +94,36 @@ class View:
 
     def close(self):
         if self.running:
-            self.cancel()
+            self.manager.hide_review(self)
             return
         self.w.destroy()
         if self.parent: self.parent.grab_set()
 
+    def toggle(self):
+        if self.running and not self.event.stop.is_set():
+            self.event.toggle()
+            paused=not self.event.go.is_set()
+            self.pause.configure(text='Resume' if paused else 'Pause')
+            self.status.configure(text='Pausing at next checkpoint…' if paused else 'Resuming…')
+            self.manager.render()
+
     def cancel(self):
         if self.running:
             self.event.set()
+            self.manager.jobs['analysis'].stopping=True
+            self.manager.render()
+            self.pause.configure(state='disabled')
             self.status.configure(text='Stopping scan…')
 
     def start(self):
         if self.running: return
-        self.event=threading.Event()
+        self.event=ScanControl()
+        self.manager.start('analysis','Folder comparison' if self.focus else 'Whole PC duplicates',
+                           cancel=self.cancel,pause=self.toggle,control=self.event)
+        self.background.pack(side='right')
+        self.pause.configure(text='Pause',state='normal')
+        self.pause.pack(side='right',padx=6)
+        self.status.configure(wraplength=640)
         self.running=True
         self.status.configure(text='Preparing indexed candidates…')
         self.details.configure(text='Any groups below are from the previous completed scan.')
@@ -117,15 +139,28 @@ class View:
             try: q.put(ud.scan(self.directory,self.fs,q.put,self.event,**options))
             except Exception as ex: q.put(ex)
         def poll():
+            if self.event.waiting.is_set() and not self.event.stop.is_set():
+                self.status.configure(text='Paused · Resume to continue this scan.')
             while True:
                 try: value=q.get_nowait()
                 except Empty:
                     self.w.after(120,poll)
                     return
                 if isinstance(value,str):
-                    self.status.configure(text=value)
+                    self.manager.progress('analysis',value)
+                    if self.event.go.is_set() and not self.event.stop.is_set():
+                        self.status.configure(text=value)
                     continue
                 self.running=False
+                self.background.pack_forget()
+                self.pause.pack_forget()
+                self.status.configure(wraplength=890)
+                if isinstance(value,Exception):
+                    self.manager.finish('analysis','Cancelled' if isinstance(value,Cancelled) else 'Failed',value)
+                else:
+                    counts=value['counts']
+                    self.manager.finish('analysis','Finished',
+                        f"{counts.get('hashed',0):,} hashed · {size_text(counts.get('read',0))} read · {counts.get('cached',0):,} cached")
                 self.go.configure(state='normal')
                 self.stop.configure(state='disabled')
                 self.check.configure(state='normal')

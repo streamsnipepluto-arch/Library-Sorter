@@ -137,8 +137,8 @@ def draw(c,width,route,move):
         c.create_text(x,y,text=msg,fill=color,font=('Segoe UI',-size,'bold'),anchor='center')
     def core(x,caption,usage,after,color):
         for y in [78,71,64,57]:
-            c.create_oval(x-66,y-19,x+66,y+19,fill='#102537',outline='#336078')
-        c.create_oval(x-66,38,x+66,76,fill='#0a1624',outline=color)
+            c.create_oval(x-66,y-19,x+66,y+19,fill='#222222',outline='#585858')
+        c.create_oval(x-66,38,x+66,76,fill='#141414',outline=color)
         fraction = min(1,max(0,1-after/usage.total))
         if fraction:
             c.create_line(*[(x+57*cos(tau*fraction*i/90-1.57),57+14*sin(tau*fraction*i/90-1.57))
@@ -153,7 +153,7 @@ def draw(c,width,route,move):
     first = route.items[0]
     core(a,'SOURCE   /   '+(first.source.drive or first.source_uid[-8:]),route.source,left,CYAN)
     core(b,'DESTINATION   /   '+(first.target.drive or first.target_uid[-8:]),route.dest,right,
-         GOLD if route.allowed else '#ff8a87')
+         GOLD if route.allowed else '#a2a2a2')
     c.create_line(a+80,68,b-80,68,width=2,fill=CYAN)
     for x in (w*.5-16,w*.5,w*.5+16):
         c.create_line(x-5,62,x,68,x-5,74,width=2,fill=CYAN)

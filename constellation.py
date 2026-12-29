@@ -11,9 +11,9 @@ import storage
 import sqlite3
 import spatial
 
-COLORS = {'Video':'#5ce4f6', 'Photos':'#82aaff', 'Audio':'#ffba76',
-          '3D models':'#be9bff', '3D printing':'#72e7ae', 'Design':'#ff94c9',
-          'Documents':'#e7d98b', 'Other':'#9eb7cc', 'Mixed':'#c8d9e8'}
+COLORS = {'Video':'#c9c9c9', 'Photos':'#a8a8a8', 'Audio':'#c4c4c4',
+          '3D models':'#a9a9a9', '3D printing':'#cacaca', 'Design':'#aeaeae',
+          'Documents':'#d6d6d6', 'Other':'#b3b3b3', 'Mixed':'#d6d6d6'}
 
 
 def dominant(totals):
@@ -116,10 +116,10 @@ def draw(c,nav,width,height,space,camera,progress=1):
                                 for k in range(-6,7)],fill=GOLD,width=2)
     for scale in (.62,1,1.27):
         rx,ry = 280*zoom*scale,215*zoom*scale
-        c.create_oval(cx-rx,cy-ry,cx+rx,cy+ry,fill='',outline='#163043')
+        c.create_oval(cx-rx,cy-ry,cx+rx,cy+ry,fill='',outline='#2c2c2c')
     for j in range(84):
         x,y = (j*149+13)%width,(j*71+17)%height
-        circle(x,y,1 if j%4 else 1.4,'#275065')
+        circle(x,y,1 if j%4 else 1.4,'#494949')
     hits = []
     labels = []
     for i,point,count in space.visible(camera,width,height):
@@ -127,7 +127,7 @@ def draw(c,nav,width,height,space,camera,progress=1):
         if not (-130<x<width+130 and -130<y<height+130):
             continue
         if i is None:
-            circle(x,y,13,'#14374c','#347f98')
+            circle(x,y,13,'#313131','#717171')
             text(x,y,str(count) if count<1000 else f'{count//1000}k',CYAN,11)
             hits.append((x,y,14,None))
             continue
@@ -149,7 +149,7 @@ def draw(c,nav,width,height,space,camera,progress=1):
             circle(x,y,r,color,GOLD if i==nav.index else '')
         if progress==1 and zoom>=.68:
             limit = min(22,int(10*zoom))
-            text(x,y+r*1.32+10,short(node.label,limit),GOLD if i==nav.index else '#e0f2fc')
+            text(x,y+r*1.32+10,short(node.label,limit),GOLD if i==nav.index else '#efefef')
             text(x,y+r*1.32+26,size_text(node.size),color)
     if -140<cx<width+140 and -140<cy<height+140:
         if detail:
@@ -177,7 +177,7 @@ def draw(c,nav,width,height,space,camera,progress=1):
                 if any(l<right and h>left and t<bottom and k>top for l,t,h,k in boxes): continue
                 boxes.append((left,top,right,bottom))
                 c.create_rectangle(left,top,right,bottom,fill=BG,outline='')
-                text(a,b-7,name,GOLD if i==nav.index else '#e0f2fc',11)
+                text(a,b-7,name,GOLD if i==nav.index else '#efefef',11)
                 text(a,b+7,size,COLORS[nodes[i].kind],10)
                 placed+=1
                 break

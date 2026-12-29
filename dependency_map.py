@@ -13,7 +13,7 @@ from urllib.parse import unquote
 import creative
 from hologram import BG,CYAN,DIM,GOLD
 
-COLORS={'Missing':'#ff8598','External':GOLD,'Unchecked':'#c2a2ff','Included':CYAN}
+COLORS={'Missing':'#ffffff','External':GOLD,'Unchecked':'#9e9e9e','Included':CYAN}
 FORMATS={'gltf','obj','mtl','rpp','blend','fcpxml'}
 LIMIT=8*1024**2
 
@@ -159,26 +159,27 @@ def draw(c,w,node,index):
         c.create_text(x,y,text=s if len(s)<=23 else s[:11]+'…'+s[-11:],fill=color,font=('Segoe UI',-12,'bold'))
     for k in (0.68,1):
         a,b=k*w*.33,k*80
-        c.create_oval(cx-a,cy-b,cx+a,cy+b,outline='#24425a',dash=(4,5))
+        c.create_oval(cx-a,cy-b,cx+a,cy+b,outline='#3d3d3d',dash=(4,5))
     start=index//8*8
     hits=[]
     for j,link in enumerate(node.links[start:start+8]):
         angle=j*math.pi/4
         x,y=cx+w*.33*math.cos(angle),cy+80*math.sin(angle)
         color=COLORS[link.state]
-        c.create_line(cx,cy,x,y,fill=color if j+start==index else '#436279',width=2)
+        c.create_line(cx,cy,x,y,fill=color if j+start==index else '#5d5d5d',width=2)
         hits.append((x,y,start+j))
     for r in (36,29,21):
-        c.create_oval(cx-r,cy-r,cx+r,cy+r,outline=CYAN if r==29 else '#29718a',fill=BG)
+        c.create_oval(cx-r,cy-r,cx+r,cy+r,outline=CYAN if r==29 else '#646464',fill=BG)
     label(cx,cy,node.source.suffix[1:].upper(),CYAN)
     label(cx,cy+47,node.source.name,DIM)
     for x,y,i in hits:
         link=node.links[i]
         color=COLORS[link.state]
         if i==index:
-            c.create_oval(x-11,y-11,x+11,y+11,outline=color)
+            c.create_oval(x-11,y-11,x+11,y+11,outline=color,width=2)
         c.create_oval(x-6,y-6,x+6,y+6,fill=color,outline='')
         label(x,y-19 if y<cy else y+19,PureWindowsPath(link.reference).name,color)
+        label(x,y+18 if y<cy else y-18,link.state,color)
     return hits
 
 

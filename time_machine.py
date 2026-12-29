@@ -9,11 +9,11 @@ import zlib
 
 from duplicates import size_text
 
-MINT='#65dfc1'
-GOLD='#ffc17c'
-DIM='#9cb2c9'
-INK='#edf6ff'
-BG='#101925'
+MINT='#c1c1c1'
+GOLD='#ffffff'
+DIM='#afafaf'
+INK='#f5f5f5'
+BG='#181818'
 
 
 def ordinal(point):
@@ -86,10 +86,10 @@ def draw(c,width,series,index,online):
     ys=[151-80*min(1,max(0,q.used/q.total)) for q in series]
     for pct in (0,25,50,75,100):
         y=151-.8*pct
-        c.create_line(68,y,width-28,y,fill='#253b50')
+        c.create_line(68,y,width-28,y,fill='#383838')
         if pct%50==0: text(55,y,f'{pct}%',DIM,11,'e')
     for i,(x,y) in enumerate(zip(xs,ys)):
-        color=MINT if i<=index else '#607995'
+        color=MINT if i<=index else '#767676'
         if i:
             c.create_line(xs[i-1],ys[i-1],x,y,fill=color,width=2)
         if len(xs)<65:

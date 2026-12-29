@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 import berserk_brand
+import operations
 import live_transfer
 import archive_browser
 import duplicates
@@ -14,16 +15,16 @@ import rule_editor
 import transfer_recovery
 import volumes
 
-BG='#10151d'
-RAIL='#0b1017'
-PANEL='#19222f'
-LINE='#2b394b'
-TEXT='#edf3fb'
-SUB='#a0b1c7'
-MINT='#65dfc1'
-BLUE='#88baff'
-AMBER='#ffbf79'
-ACTIVE='#173831'
+BG='#101010'
+RAIL='#060606'
+PANEL='#1b1b1b'
+LINE='#393939'
+TEXT='#f5f5f5'
+SUB='#bbbbbb'
+MINT='#ffffff'
+BLUE='#d0d0d0'
+AMBER='#a5a5a5'
+ACTIVE='#292929'
 PAGES={
     'Organize':'Choose sources. Organize my files prepares a verified copy plan for your approval.',
     'Storage':'Click a drive. Scroll to zoom, drag the background to pan or drag a node to arrange it.',
@@ -46,7 +47,7 @@ ICONS={
 
 def theme(w):
     w.configure(bg=BG)
-    for prop,color in [('background',BG),('foreground',TEXT),('selectBackground','#305087'),
+    for prop,color in [('background',BG),('foreground',TEXT),('selectBackground','#484848'),
                        ('selectForeground',TEXT),('insertBackground',TEXT),('highlightBackground',LINE),
                        ('highlightColor',MINT),('activeBackground',LINE),('activeForeground',TEXT)]:
         w.option_add('*'+prop,color)
@@ -57,13 +58,13 @@ def theme(w):
     style.theme_use('clam')
     style.configure('.',font=('Segoe UI',-13),background=BG,foreground=TEXT,
                     fieldbackground=PANEL,bordercolor=LINE,lightcolor=LINE,darkcolor=LINE,
-                    selectbackground='#244867',selectforeground=TEXT,insertcolor=TEXT,arrowcolor=SUB)
+                    selectbackground='#494949',selectforeground=TEXT,insertcolor=TEXT,arrowcolor=SUB)
     style.configure('TButton',width=0,background=PANEL,padding=(11,7),borderwidth=1,focuscolor=MINT)
-    style.map('TButton',background=[('disabled',BG),('pressed','#344862'),('active','#26374b')],
-              foreground=[('disabled','#8090a5'),('active',TEXT)])
+    style.map('TButton',background=[('disabled',BG),('pressed','#424242'),('active','#303030')],
+              foreground=[('disabled','#909090'),('active',TEXT)])
     style.configure('Accent.TButton',background=MINT,foreground=RAIL,font=('Segoe UI',-13,'bold'),
                     bordercolor=MINT,lightcolor=MINT,darkcolor=MINT,focuscolor=RAIL)
-    style.map('Accent.TButton',background=[('disabled',LINE),('pressed','#45b79a'),('active','#97f7dc')],
+    style.map('Accent.TButton',background=[('disabled',LINE),('pressed','#bcbcbc'),('active','#e1e1e1')],
               foreground=[('disabled',SUB),('active',RAIL)])
     style.configure('TEntry',padding=6)
     style.configure('TCombobox',padding=5,background=PANEL)
@@ -73,8 +74,8 @@ def theme(w):
     for direction in ['Horizontal','Vertical']:
         style.configure(direction+'.TScrollbar',background=LINE,troughcolor=BG,arrowcolor=SUB)
     style.configure('Treeview',background=PANEL,fieldbackground=PANEL,foreground=TEXT,rowheight=31)
-    style.map('Treeview',background=[('selected','#264b66')],foreground=[('selected','white')])
-    style.configure('Treeview.Heading',font=('Segoe UI',-12,'bold'),background='#212d3d',foreground=SUB,padding=7)
+    style.map('Treeview',background=[('selected','#434343')],foreground=[('selected','white')])
+    style.configure('Treeview.Heading',font=('Segoe UI',-12,'bold'),background='#242424',foreground=SUB,padding=7)
     style.map('Treeview.Heading',background=[('active',LINE)])
     style.configure('Horizontal.TProgressbar',background=MINT,troughcolor=LINE,borderwidth=0)
 
@@ -154,6 +155,7 @@ class Workspace:
         self.subtitle=tk.StringVar()
         head=row(outer,2)
         label(head,size=26,fg=TEXT,bold=True,textvariable=self.heading).pack(side='left')
+        self.operations=operations.Manager(self,head)
         self.indicator=ttk.Progressbar(head,mode='indeterminate',length=115)
         label(outer,textvariable=self.subtitle).pack(anchor='w',pady=(0,11))
         label(outer,textvariable=self.status,size=12,fg=MINT,wraplength=810).pack(side='bottom',fill='x',pady=(7,0))
@@ -188,7 +190,7 @@ class Workspace:
         for name,c in self.tabs.items(): draw_tab(c,name,name==page)
         if page=='Archives':
             if self.browser is None:
-                self.browser=archive_browser.Browser(self.w,self.fs.logdir(),self.fs,host=self.pages[page])
+                self.browser=archive_browser.Browser(self.w,self.fs.logdir(),self.fs,host=self.pages[page],operations=self.operations)
             else: self.browser.refresh()
         if page=='Rules':
             if self.editor is None: self.open_editor()
@@ -402,8 +404,8 @@ class Workspace:
             if self.storage_body.winfo_children():
                 self.storage_body.open_timeline()
         import app_cleanup,deep_view
-        self.action(f,'Deep analysis…',lambda:deep_view.View(self))
-        self.action(f,'App cleanup…',lambda:app_cleanup.Review(self))
+        self.action(f,'Deep analysis…',lambda:self.operations.review(lambda:deep_view.View(self)))
+        self.action(f,'App cleanup…',lambda:None if self.operations.blocked() else app_cleanup.Review(self))
         self.time_button=self.action(f,'Time Machine',timeline)
         self.scope_hint=label(f,'Source map · Eligible files only',12)
         self.scope_hint.pack(side='left',padx=5)
@@ -417,7 +419,7 @@ class Workspace:
         host=self.pages['Duplicates']
         f=row(host)
         import duplicate_view
-        self.action(f,'Whole PC…',lambda:duplicate_view.View(self))
+        self.action(f,'Whole PC…',lambda:self.operations.review(lambda:duplicate_view.View(self)))
         self.duplicate_button=self.action(f,'Find duplicates…',self.find_duplicates,True)
         label(f,'Whole PC is read-only. Find duplicates reviews selected sources.').pack(side='left',padx=8)
         self.dupe_body=ttk.Frame(host)
@@ -530,13 +532,15 @@ class Workspace:
         if '-manual-bin-' in batch:
             if not messagebox.askyesno('Restore from Library Sorter bin?',batch+'\nRestore files to their original folders? Changed files, missing folders and occupied paths are skipped.',default='no'): return
         elif not messagebox.askyesno('Undo receipt?',batch+'\nRestore moves and relocate verified copies to .LibrarySorter-Recovery. Keep both drives connected. Changed files and occupied paths are skipped. Retained copies still use space.',default='no'): return
+        if self.operations.blocked(): return
         self.rows=[]
         def task():
             done,skip=receipts.undo(directory,batch,self.fs.restore_entry)
             return f'{done} undone, {skip} skipped. See the receipt for recovery paths.'
-        self.work(task)
+        self.work(task,name="Undo receipt")
 
     def resume_job(self,job):
+        if self.operations.blocked(): return
         move=job['kind']=='drive_move'
         if move and not messagebox.askyesno('Resume verified move?',
                 f"{job['batch']}\n{job['source']}\n→ {job['target']}\nResume and remove remaining originals after verification? Check your backup first.",default='no'): return
@@ -545,6 +549,7 @@ class Workspace:
             self.fs.logdir(),job['batch'],self.fs,progress,confirm_move=move))
 
     def start_transfer(self,operation):
+        if self.operations.blocked() or self.busy: return
         self.navigate('Transfers')
         box=self.transfer_window=self.job_area
         for child in self.pages['Transfers'].winfo_children():
@@ -567,8 +572,12 @@ class Workspace:
                 control.resume()
                 pause.configure(text='Pause')
                 self.status.set('Transfer in progress.')
+            self.operations.render()
         def stop():
             control.cancel()
+            if 'main' in self.operations.jobs:
+                self.operations.jobs['main'].stopping=True
+                self.operations.render()
             pause.configure(state='disabled')
             cancel.configure(state='disabled')
             self.status.set('Stopping at the next safe boundary…')
@@ -577,5 +586,5 @@ class Workspace:
         cancel=ttk.Button(bar,text='Stop and save',command=stop)
         cancel.pack(side='left')
         label(bar,'Keep both drives connected through final verification and cleanup.',12).pack(side='left',padx=10)
-        self.work(lambda:operation(control))
+        self.work(lambda:operation(control),name='Verified transfer',cancel=stop,pause=toggle,control=control)
         self.status.set('Transfer in progress. Pause and stop take effect at safe boundaries.')

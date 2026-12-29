@@ -180,8 +180,8 @@ def draw(c,w,frame,now):
     copying=frame.phase=='Copying' and fresh
     def core(x,title,free,color):
         for y in (107,98,89,80):
-            c.create_oval(x-73,y-21,x+73,y+21,fill='#102537',outline='#2f6178')
-        c.create_oval(x-73,50,x+73,92,fill='#0a1624',outline=color)
+            c.create_oval(x-73,y-21,x+73,y+21,fill='#222222',outline='#585858')
+        c.create_oval(x-73,50,x+73,92,fill='#141414',outline=color)
         for start in (0,tau/2):
             c.create_line(*[(x+63*cos(start+j*.1),71+16*sin(start+j*.1)) for j in range(29)],
                           fill=color,width=2)
@@ -195,8 +195,8 @@ def draw(c,w,frame,now):
     text(w/2,22,frame.operation)
     text(w/2,55,frame.phase if fresh or frame.phase!='Copying' else 'Awaiting copy progress',CYAN,17)
     left,right=a+86,b-86
-    c.create_line(left,92,right,92,width=5,fill='#163c53')
-    c.create_line(left,92,right,92,width=1,fill='#459cb7')
+    c.create_line(left,92,right,92,width=5,fill='#363636')
+    c.create_line(left,92,right,92,width=1,fill='#8c8c8c')
     dots=[]
     if copying and frame.copied:
         for n in range(6):
@@ -208,7 +208,7 @@ def draw(c,w,frame,now):
     percent='<100%' if fraction<1 and fraction>.999 else f'{fraction:.1%}'
     text(w/2,170,f'{size_text(done)} of {size_text(frame.total)} copied or reused   ·   {percent}' if frame.total
          else 'No file bytes to copy',CYAN,14)
-    c.create_line(36,192,w-36,192,fill='#263e51',width=7)
+    c.create_line(36,192,w-36,192,fill='#3a3a3a',width=7)
     if fraction:
         c.create_line(36,192,36+(w-72)*fraction,192,fill=CYAN,width=7)
     text(w/2,217,'Staging checks passed   '+size_text(frame.staged)+'     /     Reused   '+size_text(frame.reused),GOLD)

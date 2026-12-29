@@ -19,7 +19,8 @@ def stamp(ts):
 
 
 class Browser:
-    def __init__(self,parent,directory,fs,host=None):
+    def __init__(self,parent,directory,fs,host=None,operations=None):
+        self.operations=operations
         self.directory=directory
         self.fs=fs
         self.tasks=queue.Queue()
@@ -85,7 +86,7 @@ class Browser:
         self.expanded=False
         self.advanced.pack_forget()
         self.dates.pack_forget()
-        ttk.Label(self.note_bar,textvariable=self.note,foreground='#65dfc1',wraplength=880).pack(side='left')
+        ttk.Label(self.note_bar,textvariable=self.note,foreground='#c1c1c1',wraplength=880).pack(side='left')
         self.detail=tk.StringVar()
         footer=ttk.Frame(box)
         footer.pack(side='bottom',fill='x',padx=14,pady=10)
@@ -104,8 +105,8 @@ class Browser:
                                   (300,140,90,115,155,95)):
             t.heading(col,text=title,anchor='w')
             t.column(col,width=width,stretch=col=='name',minwidth=65)
-        t.tag_configure('Offline',foreground='#ffbf79')
-        t.tag_configure('Missing',foreground='#ffa0af')
+        t.tag_configure('Offline',foreground='#ffffff')
+        t.tag_configure('Missing',foreground='#b5b5b5')
         for axis in ('x','y'):
             bar=ttk.Scrollbar(body,orient='horizontal' if axis=='x' else 'vertical',command=getattr(t,axis+'view'))
             t.configure(**{axis+'scrollcommand':bar.set})
@@ -130,6 +131,8 @@ class Browser:
     def run(self,fn,done,cancellable=False):
         self.busy=True
         self.cancel=threading.Event()
+        if cancellable and self.operations:
+            self.operations.start('archive','Archive indexing',cancel=self.cancel.set)
         if cancellable: self.stop.configure(state='normal')
         def work():
             try: self.tasks.put((done,fn()))
@@ -141,8 +144,12 @@ class Browser:
         while not self.tasks.empty():
             done,result=self.tasks.get()
             if done=='progress':
+                if self.operations: self.operations.progress("archive",result)
                 self.note.set(result)
                 continue
+            if self.operations:
+                self.operations.finish('archive','Finished' if done else 'Cancelled' if self.cancel.is_set() else 'Failed',
+                                       '' if done else result)
             self.busy=False
             self.stop.configure(state='disabled')
             if done: done(result)

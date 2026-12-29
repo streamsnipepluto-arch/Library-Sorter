@@ -10,12 +10,12 @@ import drive_map
 import constellation
 from duplicates import size_text
 
-INK='#edf3fb'
-MUTED='#a0b1c7'
-GREEN='#65dfc1'
-BG='#10151d'
-CARD='#19222f'
-PALETTE=['#65dfc1','#88baff','#ffbf79','#c5a2fa','#ff97b3','#79c8db','#dad685','#a8b7e3']
+INK='#f2f2f2'
+MUTED='#afafaf'
+GREEN='#c1c1c1'
+BG='#101010'
+CARD='#1b1b1b'
+PALETTE=['#c1c1c1','#b4b4b4','#ffffff','#b0b0b0','#afafaf','#b9b9b9','#d1d1d1','#b7b7b7']
 
 
 def when(seconds):
@@ -32,19 +32,19 @@ def draw(c,width,series,live,online,stats,report,months):
         c.create_text(x,y,text=value,font=('Segoe UI',-size,'bold' if bold else 'normal'),
                       fill=color,anchor=anchor)
     def bar(x,y,length,fraction,color):
-        box(x,y,x+length,y+9,'#304355')
+        box(x,y,x+length,y+9,'#404040')
         if fraction>0: box(x,y,x+length*min(fraction,1),y+9,color)
     box(0,0,w,380,BG)
     edges=[0,int(w*.37),int(w*.69),w+12]
     for i in range(3):
-        box(edges[i],0,edges[i+1]-12,124,'#153932' if i==0 else CARD)
+        box(edges[i],0,edges[i+1]-12,124,'#313131' if i==0 else CARD)
     point=series[-1] if series else None
     title='DRIVE CAPACITY' if live else ('LAST KNOWN CAPACITY' if point else 'CAPACITY UNAVAILABLE')
-    text(18,21,title,12,'#abdad6',True)
+    text(18,21,title,12,'#d0d0d0',True)
     if point:
         fraction=point.used/point.total
         text(18,50,size_text(point.free)+' free',23,'white',True)
-        bar(18,77,edges[1]-48,fraction,'#e5a163' if fraction>=.9 else '#35c8ad')
+        bar(18,77,edges[1]-48,fraction,'#ababab' if fraction>=.9 else '#a7a7a7')
         text(18,104,f'{fraction:.1%} used  /  {size_text(point.total)} total',13,'white')
     else:
         text(18,58,'No reading',20,'white',True)
@@ -98,7 +98,7 @@ def draw(c,width,series,live,online,stats,report,months):
         value=high-round(i*spread/2) if high>low else high
         if high==low and i!=1: continue
         text(x,y,size_text(value),11,MUTED)
-        c.create_line(left,y,right,y,fill='#304355')
+        c.create_line(left,y,right,y,fill='#404040')
     for v in series:
         px=left+(right-left)*(date.fromisoformat(v.day)-start).days/span
         py=325-88*(v.used-low)/spread if high>low else 281

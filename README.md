@@ -2,7 +2,7 @@
 
 # Berserk Studios · Library Sorter
 
-Version 03.15.1 adds the [Berserk Studios identity](BRANDING.md) across the desktop, audit and shared reports.
+Version 03.16 adds a background operations manager and a monochrome [Berserk Studios interface](BRANDING.md).
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. The app runs on demand and sends no data over the network.
 
@@ -35,6 +35,16 @@ if ($LASTEXITCODE -eq 0) {
     if ($LASTEXITCODE -eq 0) { git -C "$app" log -1 --oneline }
 }
 ```
+
+## 03.16 · Background operations manager
+
+Start **Duplicates → Whole PC → Start scan** and choose **Background**. Closing the active duplicate window with X also hides it. Open **Operations** in the main header or press **Ctrl+J** from the workspace. The panel shows elapsed time including pauses, the latest progress and up to eight recent operations for this session. Use **Return to scan** or **Open review** to bring back the original window. **Hide** closes only the panel.
+
+- **Pause** waits for the next checkpoint. **Resume** continues that scan while the app stays open. **Cancel** ends the scan and keeps the last completed review. A new scan may reuse saved fingerprints. Quitting and restarting does not resume the exact position.
+- **Storage → Deep analysis** also has a Background button. Only one analysis runs at a time. You can browse pages, inspect the index and search archives. Finish or cancel analysis before weekly organization, moving files, restoring a receipt or rebuilding the Whole PC index.
+- Operations also tracks archive indexing, source scans, storage refreshes, cleanup and verified transfers. Controls appear only when supported. File transfers retain their existing workspace lock and safe stopping points. Check Recovery and receipts for durable transfer status.
+
+**Windows check.** With disposable duplicate folders, send a comparison to the background, change pages and open Operations. Pause, resume, then return to the same review. Repeat and cancel while paused. Confirm that the last completed result remains available and the header returns to idle.
 
 ## 03.15 · Universal Duplicate Intelligence
 
@@ -392,13 +402,13 @@ Open **Transfers → Dependency map** and select a complete project folder. No d
 
 The reader checks glTF JSON image and buffer URIs, simple OBJ material and MTL texture directives, REAPER FILE entries and Final Cut Pro XML asset and media URLs. Embedded glTF data URIs are skipped. Uncompressed Blender files get a limited search for relative path strings. Treat those as hints, including any apparent missing files. Recognized unsupported formats, compressed Blender files, changed files and read failures get source notes. Nearby assets alone do not establish links.
 
-**Before copying**, review the source notes as well as the colored links. Copy project opens the viewer for recognized files before asking for confirmation. In the cross-drive planner, preview the route and open **Dependency map**. Each source folder is checked separately. A link between two selected folders still counts as external. Project protections remain copy-only. The map cannot prove that a project is self-contained. Verify the copy in its editor before relying on it.
+**Before copying**, review the source notes as well as the link states. Copy project opens the viewer for recognized files before asking for confirmation. In the cross-drive planner, preview the route and open **Dependency map**. Each source folder is checked separately. A link between two selected folders still counts as external. Project protections remain copy-only. The map cannot prove that a project is self-contained. Verify the copy in its editor before relying on it.
 
 The scan uses the existing local project inventory safeguards and reads only inventoried project sources. It never follows external references, loads URLs, executes project code or rewrites paths. Limits are 8 MiB per source, 64 MiB of source bytes per folder scan and 1,000 distinct references per source. No dependency database is created.
 
 ## 02.08 · Storage Time Machine
 
-Open **Storage → Refresh storage → Time Machine**. Choose a drive and a 30, 90 or 365 day window. Drag across the chart or use **Earlier**, **Later** and **Latest**. The amber marker snaps to a recorded day. The dim line shows later readings. Gaps between points have no measurements.
+Open **Storage → Refresh storage → Time Machine**. Choose a drive and a 30, 90 or 365 day window. Drag across the chart or use **Earlier**, **Later** and **Latest**. The white marker snaps to a recorded day. The dim line shows later readings. Gaps between points have no measurements.
 
 ![Sample drive history with a November snapshot selected](time-machine-example.svg)
 
@@ -492,7 +502,7 @@ Open **Storage** with **Ctrl+2** and click an online drive core with scanned fil
 
 ## 02.02 · Multi-Drive Holographic Explorer
 
-Press **Ctrl+2** to open Storage. Select a drive core or use the **Volume** list. The amber core is selected. Each arc shows the fraction of that whole volume in use. Core sizes are identical regardless of capacity. The map shows up to six volumes per page with arrows for additional pages.
+Press **Ctrl+2** to open Storage. Select a drive core or use the **Volume** list. The bright white core is selected. Each arc shows the fraction of that whole volume in use. Core sizes are identical regardless of capacity. The map shows up to six volumes per page with arrows for additional pages.
 
 ![Illustration of the multi-drive map and expandable folder tree](drive-map-example.svg)
 
@@ -506,7 +516,7 @@ Press **Ctrl+2** to open Storage. Select a drive core or use the **Volume** list
 
 ## 02.01 · Holographic Storage Engine
 
-Open **Storage** with **Ctrl+2** and choose a volume, then **Inspect rings**. Drag horizontally to rotate the rings and vertically to tilt them. Adjust **Layer spacing** to reveal overlapping surfaces. Select a ring or its numbered button to highlight it in amber. **Reset view** restores the initial camera and selection.
+Open **Storage** with **Ctrl+2** and choose a volume, then **Inspect rings**. Drag horizontally to rotate the rings and vertically to tilt them. Adjust **Layer spacing** to reveal overlapping surfaces. Select a ring or its numbered button to highlight it in white. **Reset view** restores the initial camera and selection.
 
 ![Storage explorer illustration with sample data](hologram-example.svg)
 
