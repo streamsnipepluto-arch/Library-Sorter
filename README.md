@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.09 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.10 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.09 · Qt desktop
+## 04.00–04.10 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -24,6 +24,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.07 · Performance | The preview displays up to 200 rows at a time. Storage reports unchanged entries, and duplicate scans show grouping, rechecking and saving progress. |
 | 04.08 · Persistent background operations | Start **Storage → Scan all drives** or **Duplicates → Compare indexed**. Browse the previous results while the scan runs. After a stop or restart, open **Command center → Resume scan**. |
 | 04.09 · Scan scheduling | Open **Scan schedule** in the sidebar to set a daily or weekly inventory. Optional file comparisons reuse matching fingerprints. |
+| 04.10 · Windows system tray | Choose **System tray → Hide in tray**. Right-click the studio skull in the Windows notification area for controls, or open **Start.cmd** again to restore the window. |
+
+### Running in the Windows tray
+
+1. Run **Start.cmd** and finish Qt setup. From Command center open **System tray** in the top right. **Hide in tray** keeps this session running. Turn on **Close to tray** if you want the X button to do the same. The default X behavior exits or asks you to stop a running scan.
+2. Choose **Start in tray at Windows sign-in** for an optional personal startup entry. It launches the installed Qt environment on your next sign-in. Sign-in skips Git updates and package setup. No Windows service is installed. Sign-out, shutdown and sleep can interrupt scans.
+3. Leave **Command center**, **Storage** or **Duplicates** open before hiding. Scheduled work waits on other pages to preserve edits. If you launch at sign-in, the hidden window starts on Command center. A saved checkpoint still needs a manual resume or discard.
+4. Right-click the skull for pause, resume, stop and schedule controls. **Scan notifications** starts on and reports outcomes for background inventories and indexed comparisons without paths. Windows notification settings may suppress them. Click the icon to reopen or check **Operations** for details.
+5. Select **Quit Library Sorter** before updating or opening Classic. If a scan is running, confirm **Save and close** and wait for the icon to disappear. A transfer must finish or be stopped using its own controls. Running **Start.cmd** while the app is already open requests a restore instead of an update.
+
+**Windows check** — Try hiding, restoring and starting a second time. Verify you see one window. With a disposable scan, pause in the tray, then quit and verify the checkpoint on relaunch. Test sign-in separately. If the tray is unavailable the window stays visible. After moving the checkout or changing Python, run **Start.cmd** to check Qt setup.
+
+**Removing startup** — Turn off **Start in tray at Windows sign-in** before moving or uninstalling. The installer preserves the checkout and per-user settings. The optional startup entry is named `BerserkStudios.LibrarySorter` under the current user's Windows Run key. Tray preferences are in `%LOCALAPPDATA%\LibrarySorter\tray.ini`.
 
 ### Scheduling a scan in Qt
 
@@ -31,7 +44,7 @@ Scheduling starts off. Open **Scan schedule**, check **Enable automatic inventor
 
 For a media workstation, start with Sunday at 02:00, low CPU priority and a five-minute idle requirement. Select **Check duplicate files after inventory** and try 100 MiB to focus on large footage. Lower the threshold to include smaller files. Use manual comparisons for folder matches or a full rehash.
 
-- Keep Library Sorter open on Command center, Storage or Duplicates. It can be minimized. Qt checks every 30 seconds. No Windows service is installed and the app cannot wake your PC. When reopened, one run covers all missed intervals.
+- Keep Library Sorter open on Command center, Storage or Duplicates. It can be minimized or hidden in the tray. Qt checks every 30 seconds. No Windows service is installed and the app cannot wake your PC. When reopened, one run covers all missed intervals.
 - A job, open dialog, weekly preview or saved scan delays the next start. Resume or discard pending work first. Idle mode waits for five minutes without Windows input before starting. Returning to the keyboard does not pause an active scan. Low CPU priority does not cap disk reads.
 - The inventory walks connected drives again, reusing unchanged records. Disconnected drives retain their previous snapshots. If the inventory reports skipped drives, the optional comparison is skipped. A scheduled comparison replaces the previous duplicate report with file matches in the chosen size range. It never approves cleanup or organization.
 - Pause or stop using the footer. A stopped attempt consumes its scheduled slot. **Resume scan** continues the interrupted stage only. If you stopped during inventory, run **Compare indexed** manually afterward if needed. Settings and the latest scheduled status are stored in `scan-schedule.json` in Reports.
@@ -42,7 +55,7 @@ For a media workstation, start with Sunday at 02:00, low CPU priority and a five
 
 Use **Pause** for a short break. You can switch pages in the sidebar and browse saved Storage and Duplicates results. Other workspaces are view-only during the scan. **Operations** shows the current session. Only one scan checkpoint is saved at a time.
 
-Choose **Stop scan** or confirm **Save and close** when closing the window. Wait for the current checkpoint. Scanning stops when the app exits. On the next launch, choose **Resume scan** to continue or **Discard scan** to remove the checkpoint and private inventory copy. Discarding keeps published results, fingerprints and your files. No cleanup, transfer or weekly plan starts automatically.
+Choose **Stop scan** or confirm **Save and close** when quitting from the tray or closing the window with Close to tray off. Wait for the current checkpoint. Scanning stops when the app exits. On the next launch, choose **Resume scan** to continue or **Discard scan** to remove the checkpoint and private inventory copy. Discarding keeps published results, fingerprints and your files. No cleanup, transfer or weekly plan starts automatically.
 
 - **Inventory** keeps completed drives at their scan times and restarts the unfinished drive. Allow space for a second copy of the index and SQLite temporary files. The previous inventory remains visible until the replacement is ready. Start over for a new reading of all drives.
 - **Duplicate comparison** restores the scope and minimum size, checks candidates again and rebuilds groups. Counts start over. Completed fingerprints with matching file signatures can save hours of reads. Reused hashes count as cached evidence. **Rehash** repeats all reads. A forced exit can lose the last uncommitted batch of hashes. An interrupted file starts over.
@@ -50,7 +63,7 @@ Choose **Stop scan** or confirm **Save and close** when closing the window. Wait
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.09
+### Reviewing a weekly plan in 04.10
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -77,7 +90,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.09
+### Finding tools in 04.10
 
 | Workspace | How to use it |
 |---|---|
@@ -121,7 +134,7 @@ if ($LASTEXITCODE -eq 0) { explorer.exe "$app" }
 If GitHub asks, sign in with the account that can access this repository. A Git clone contains a hidden `.git` folder. A downloaded ZIP cannot update itself.
 
 - Use **Start.cmd** for normal launches. Pin the installation folder to Quick access.
-- For updates, close the app and tests. Use the PowerShell commands below from a clean main branch. Run **Test.cmd** to audit the new version.
+- For updates, choose **System tray → Quit Library Sorter** and close tests. Use the PowerShell commands below from a clean main branch. Run **Test.cmd** to audit the new version.
 - If an older updater or Git pull reports multiple branches, close the app and use the recovery commands below from the clean main checkout. They select one remote branch explicitly, even when FETCH_HEAD has multiple entries.
 - Use your usual Windows account. Settings, receipts and the index stay in `%LOCALAPPDATA%\LibrarySorter\Reports`. Keep that directory and the recovery bins. Once you confirm the new installation sees your history, check older ZIP folders for personal files or edits before removing them.
 
