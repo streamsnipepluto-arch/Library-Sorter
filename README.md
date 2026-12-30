@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.79 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.80 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.79 · Qt desktop
+## 04.00–04.80 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -94,6 +94,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.77 · Persistent Transcript Library & Dialogue Search | Find dialogue across saved cuts, label speakers and restore earlier captions offline. |
 | 04.78 · Intelligent Speaker Diarization & Voice Profiles | Group lines by voice, review speaker labels and optionally save local voice profiles. |
 | 04.79 · Intelligent Dialogue-Based Editing | Select spoken lines, reorder them and preview or export a separate sequence. |
+| 04.80 · Intelligent Silence & Filler Word Removal | Compare quiet gaps, fillers and repeated speech before cutting checked intervals from a saved rough cut. |
+
+### Clean up dialogue
+
+Open a saved rough cut revision and choose **Preview cut → Transcript → Clean up dialogue…**. This starts with the whole saved timeline, including the original lead-in, uncaptioned footage and tail. Use **Edit by text…** separately to rearrange lines.
+
+1. Select a suggestion and choose **Original**. Enable sound and press Play. Playback starts about one second before the proposed cut. The brackets indicate the speech that would be removed.
+2. Check individual cuts or use **Check silence** to add just the quiet gaps to your selection. Nothing starts checked. **Clear checks** resets the selection. The header shows the combined time to be removed.
+3. Choose **Preview cleanup** to review the same spot with all checked cuts applied. Listen for clipped syllables and watch for jump cuts. Uncheck anything that weakens the performance. Use the preview to export retimed SRT, VTT or a separate master WAV when configured.
+4. **Save cleanup…** adds a named plan without altering media, the rough cut or captions. Use **Saved cleanups…** on the same cut, mix and matching transcript to reopen it. After changing text or speakers, restore the corresponding transcript from **History…** first. Save before closing. **Export XML…** or **Export FCPXML…** writes an editor timeline using the saved revision’s settings. For a mixed WAV, align it at zero and mute the timeline’s camera audio.
+
+**Detection limits.** Quiet gaps must fall between captions and stay below −42 dBFS RMS on both channels for at least 800 ms, measured in 20 ms blocks. Cleanup keeps 160 ms on each side. Speech suggestions use recognized word timestamps for English fillers such as “um” and “uh”, immediate repeats of one to five words, and interrupted prefixes such as “ca- cast”. They require matching caption text and timing. Recognition may omit hesitations or misplace a boundary. Intentional repetition can be flagged. Cuts are hard edits with no automatic fades.
+
+**Local data.** New transcriptions store original recognized words, timings and quiet intervals in rough-cuts.sqlite3, even if you later correct the displayed captions. Keep the database private. Older transcripts can run a local analysis after confirmation. Saving a cleanup stores those timings with the plan. If transcription reported missing audio, reconnect the recordings and transcribe again.
 
 ### Build a dialogue edit
 
@@ -1008,7 +1022,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.79
+### Reviewing a weekly plan in 04.80
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1035,7 +1049,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.79
+### Finding tools in 04.80
 
 | Workspace | How to use it |
 |---|---|
