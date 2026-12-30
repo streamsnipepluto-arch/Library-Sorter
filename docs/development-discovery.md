@@ -25,3 +25,27 @@ Run the following in the repository with the Qt environment active.
     python -B -m unittest -v test_development_discovery test_qt_development
 
 For Windows validation, try a disposable folder with a Git marker, nested package, loose script and sample ZIP. Confirm the archive toggle, language filter, pause, resume and cancellation. Check a local directory junction is skipped and confirm no change to the source tree.
+
+## 05.02 · GitHub reconciliation
+
+From **Storage → Code projects**, choose **Reconcile GitHub** after discovery. The comparison covers the full result set even when a search is active. Choose a trusted workspace first. This step requires Git on PATH and can read source files for Git status. Configured Git filters can execute during status, and linked checkouts can use metadata outside the scan root. Skip this step for untrusted downloads.
+
+- **Offline** compares local branches against cached origin refs. The cache can be missing or stale. Library Sorter disables optional Git writes and Git transport for these commands.
+- **Live** also requires GitHub CLI on PATH. Sign in separately with `gh auth login` and confirm the active github.com account with `gh auth status`. The app asks gh for the owned repositories visible to that account and for branch tips on matching origins. Private repositories require existing access. No token goes into the app's UI. A failed account listing stops the comparison. A failed branch lookup flags just that repository.
+
+Only github.com origins with recognized HTTPS or SSH URLs are matched, using the full owner and repository name. The report omits raw remote URLs. No project files are uploaded. There is no fetch, push, checkout, staging or cleanup action. Closing the report discards the comparison.
+
+| Finding | What to review |
+| --- | --- |
+| Changes | Git saw staged, modified or untracked content. Inspect it even if every branch tip matches. Ignored files and submodule changes are excluded. |
+| Ahead or diverged | At least one local branch has commits outside the corresponding same-name branch. Select the row for counts. Another branch or remote might contain those commits. |
+| Branch absent or no cached ref | No same-name branch appeared in the live results or local cache, respectively. Check alternate tracking names. |
+| Different tip | History was shallow or insufficient for a reliable direction. |
+| Shared origins | Several paths reference one repository. Worktrees, branches and files can differ. |
+| Outside inventory | The origin was absent from the owned list. Check account access, organization ownership and renames. |
+| No checkout seen | No matching origin was observed in this scan. Skips, failed checks and other folders can hide checkouts. |
+| No Git marker or no remotes | Investigate local work manually. This cannot establish that it was never uploaded. |
+
+A row summarizes one checkout. Select it for individual branch results. Detached or unborn HEAD requires manual review. Tags, stashes, Git LFS objects, ignored files and alternate remotes are outside this check. No result authorizes deletion.
+
+Run `python -B -m unittest -v test_github_reconciliation test_qt_development` for synthetic checks. On Windows, compare a trusted scratch checkout with a known account, check live and offline results, and confirm that changes and additional worktrees appear. Pause and cancellation take effect between commands. Each command has a 30-second timeout.
