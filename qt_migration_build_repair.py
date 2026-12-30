@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QInputDialog,
                                QPlainTextEdit, QVBoxLayout)
 
 import migration_build_repair as engine
+import migration_build_history as history
 from qt_project_backup import destination
 from qt_tools import label, panel, row, table, fill
 
@@ -84,7 +85,7 @@ def show(w,trial,result=None):
                         'No commands will run. The original stays in place.'):
                     return
                 box.accept()
-                w.job('Recreate verified inputs',lambda p,c:engine.accept(result,parent,p,c,approved=True),
+                w.job('Recreate verified inputs',lambda p,c:history.accept(w.directory,result,parent,p,c,approved=True),
                       lambda path:w.report('Working copy created',str(path)),True)
             w.button(actions,'Keep clean copy',keep,'primary')
     else:
@@ -103,6 +104,17 @@ def show(w,trial,result=None):
         trust = QCheckBox('I reviewed and trust the proposed change, project and tools.')
         layout.addWidget(run)
         layout.addWidget(trust)
+        directory = getattr(w,'directory',None)
+        key = history.tracked(directory,review.report)
+        record = QCheckBox('Track trial results, fingerprints, relative names and saved copy path in local history')
+        record.setChecked(bool(key))
+        if directory:
+            layout.addWidget(record)
+        if key:
+            from qt_migration_build_history import hints
+            suggestion = hints(directory,key,history.signature(original))
+            if suggestion:
+                label(layout,'Previous success for this failure · '+suggestion)
         actions = row(layout)
         def start():
             launch = run.isChecked()
@@ -110,8 +122,13 @@ def show(w,trial,result=None):
                 return
             if not w.confirm('Run this repair trial?',WARNING+'\n\n'+'\n'.join(commands if launch else commands[:-1])):
                 return
+            tracking = directory if record.isChecked() else None
+            if tracking and not key:
+                if not w.confirm('Track this migration?',f'Save the ZIP and project paths, trial evidence and kept copy locations in local migration history?\n\n{review.report.root}'):
+                    return
+                history.history.record(tracking,review.report,'Tracked',track=True)
             box.accept()
-            w.job('Apply trial and revalidate',lambda p,c:engine.execute(trial,p,c,approved=True,launch=launch),
+            w.job('Apply trial and revalidate',lambda p,c:history.execute(tracking,trial,p,c,approved=True,launch=launch),
                   lambda comparison:show(w,trial,comparison),True)
         button = w.button(actions,'Apply and recheck',start,'primary')
         def enable():
