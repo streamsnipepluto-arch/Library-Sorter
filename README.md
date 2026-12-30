@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.75 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.76 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.75 · Qt desktop
+## 04.00–04.76 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -90,6 +90,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.73 · Continuous Master Audio & Audio Mixing | Keep one WAV running through camera changes, save its alignment and export a stereo mix. |
 | 04.74 · Intelligent Master Audio Synchronization | Match camera sound to an external WAV and review a proposed offset and linear clock correction. |
 | 04.75 · Audio Enhancement & Dialogue Processing | Reduce rumble and steady noise, level the master and compare it with the original mix. |
+| 04.76 · Speech Recognition & Automatic Transcription | Search a local transcript, jump to dialogue and export timestamped SRT or WebVTT captions. |
+
+### Transcribe a rough cut
+
+1. Open **Rough cut assembly → Preview cut… → Transcript**. For a saved project, start in **Command center → Rough cuts → Open revision**.
+2. Choose the spoken language or leave **Auto detect** selected. Choose **Transcribe**. On first use, approve any missing media dependencies, the optional faster-whisper package from PyPI and Whisper Base model from Hugging Face (about 150 MB plus dependencies). Launch with Start.cmd to use the app environment. Model files stay under `speech-models/whisper-base` in the local reports folder.
+3. The app runs recognition on the CPU in a separate process. It reads the entire current cut from time zero, including camera switches, gaps and timing corrections. With a master, it uses the export mix. Otherwise it uses camera audio. Listening, mute monitoring and preview bypass do not change transcription. The download step receives no cut audio. Subsequent recognition uses the local model offline. Cancel stops the worker.
+4. Search for words in a caption. Click a result to pause and seek to its start. Clear the search to see everything. The list shows **cut time**. Review names, numbers, timing, language and any missing audio before delivery. Recognition can miss speech or invent words, especially over music or noise. Selecting a language explicitly can improve consistency.
+5. **Export SRT** or **Export VTT** saves all captions as a new UTF-8 file, including cues hidden by search. Existing files are never overwritten. Use a subtitle editor for corrections.
+
+**Export before changing the mix or closing the preview.** The transcript is kept in memory for this preview. It is cleared when mix settings change and is not stored in saved revisions. A cancelled run leaves the previous result intact. Source recordings stay untouched.
 
 ### Clean up dialogue
 
@@ -961,7 +972,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.75
+### Reviewing a weekly plan in 04.76
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -988,7 +999,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.75
+### Finding tools in 04.76
 
 | Workspace | How to use it |
 |---|---|
