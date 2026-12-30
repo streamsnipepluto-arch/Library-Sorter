@@ -575,3 +575,17 @@ Exit 0 means all selected checks passed. Exit 1 indicates a failure or error. Ex
 **CI.** The Windows migration verification workflow runs the full local exercise on separate Windows Server 2022 jobs with Python 3.10 and 3.14. Only the synthetic ZIP and handoff JSON cross via a one-day artifact. The receiving job checks the fingerprint from the source job output, verifies restored bytes and generates a matching receipt. The cross-job step ends there. Source acceptance runs in each single-host audit.
 
 **Physical PC check.** Before relying on the workflow with real projects, use the 05.26 procedure above with disposable files on two PCs. Compare both fingerprints independently, test build and launch manually, return the receipt, confirm the source shows Reported, and compare original files. Record both Windows versions, commit, transfer medium and any failures. A CI pass does not exercise a physical drive, desktop dialogs or a real project's dependencies.
+
+## 05.28 · Intelligent development environment reconstruction
+
+In **Post-migration validation**, choose **Environment setup**. For an offline handoff, verify the restored copy and select **Open validation** first. Opening the plan rechecks the ZIP fingerprint, destination identity, files and local dependency metadata. A replaced folder or ZIP requires a new validation.
+
+- **Hold** identifies file differences, interrupted repairs, incomplete discovery, incompatible checked tools or conflicting manager evidence. Protect edits and resolve these findings before setup.
+- **Unchecked** means the local version has not been queried. **Check this PC** shows the executable paths for approval before running supported version probes. Declining leaves the plan open. Tools absent from the search path and unsupported version expressions require review.
+- **Prepare** describes a suggested setup step. **Matched** applies to a version check only. **Review** and **Manual** identify decisions such as editor selection, external sources and launch tests.
+
+Search by folder, package, version or status. A dot denotes the project root or a project-wide check. Node.js and Python manager suggestions use adjacent manifests and lockfile names. The plan compares supported Node packageManager pins with those filenames. Check workspace inheritance yourself. A lockfile name does not establish that its contents are current. The planner also identifies Cargo, NuGet, Unity, Docker and CMake setup work when their markers are present.
+
+Runtime constraints are checked against the same PC, with declaring folders shown for context. Use isolated environments when components require different versions. Dependency detection covers root Python environment and node_modules metadata. Nested package installations, external environments, compiler workloads and editor installations need separate checks.
+
+**Save plan** writes a private JSON checklist outside the project and backup vault. It includes the ZIP fingerprint, timestamp, relative folders, package names, constraints and findings. Reopen the plan after changes. The planner never installs dependencies, runs project scripts, writes project files or signs off a migration. Build and launch a separate working copy before accepting a handoff.

@@ -142,10 +142,11 @@ def copy_member(archive, name, digest, cancel, output=None):
         raise ValueError('Package integrity check failed.')
 
 
-def process(path, progress, cancel, stage=None, pinned=None, *, selected=None):
+def process(path, progress, cancel, stage=None, pinned=None, *, selected=None, inventory=None):
     backup.directory(path.parent)
     info = backup.checked(path, False)
-    inventory = portability.Inventory()
+    if inventory is None:
+        inventory = portability.Inventory()
     files = []
     with path.open('rb') as stream:
         if not os.path.samestat(info,os.fstat(stream.fileno())):
