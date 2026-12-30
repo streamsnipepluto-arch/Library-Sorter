@@ -2,7 +2,7 @@ name: Windows migration verification
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/windows-migration-0527, feature/environment-reconstruction-0528, feature/migration-provisioning-0529]
+    branches: [main, feature/windows-migration-0527, feature/environment-reconstruction-0528, feature/migration-provisioning-0529, feature/migration-multi-0530]
     paths:
       - '*migration*.py'
       - 'project_backup.py'
@@ -57,6 +57,8 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -I -B audit.py --windows-migration --ci
+      - name: Verify Node, NuGet and Cargo fixtures with native tools
+        run: python -B -m unittest -v migration_consumers
       - uses: actions/download-artifact@v6
         with:
           name: synthetic-transfer
