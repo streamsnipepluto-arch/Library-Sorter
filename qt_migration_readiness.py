@@ -112,7 +112,7 @@ def show(w,review,result=None):
         if directory and knowledge.engine.history.tracked(directory,review.report):
             layout.addWidget(remember)
         actions = row(layout)
-        summary = prevention.button(w,actions,review.forecast)
+        summary = prevention.button(w,actions,review.forecast,review,box)
         def start():
             execute = run.isChecked()
             if not trust.isChecked() or not w.confirm('Run trusted project code?',

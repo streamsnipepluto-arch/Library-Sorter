@@ -5,15 +5,15 @@ import qt_migration_preventative as planner
 from qt_tools import fill, label, panel, row, table
 
 
-def button(w,layout,forecast):
+def button(w,layout,forecast,source=None,parent=None):
     if not forecast:
         return ''
-    w.button(layout,'Build risks · '+str(len(forecast.rows)),lambda:show(w,forecast))
+    w.button(layout,'Build risks · '+str(len(forecast.rows)),lambda:show(w,forecast,source,parent))
     return 'Build risks · '+forecast.summary+'\n\n'
 
 
-def show(w,forecast):
-    box = QDialog(w)
+def show(w,forecast,source=None,parent=None):
+    box = QDialog(parent or w)
     box.setWindowTitle('Build risks')
     box.resize(min(w.width(),1150),min(w.height(),670))
     layout = QVBoxLayout(box)
@@ -52,6 +52,6 @@ def show(w,forecast):
     actions = row(layout)
     label(actions,'Advisory only. These checks cannot guarantee a successful build or launch.')
     actions.addStretch()
-    w.button(actions,'Plan repairs',lambda:planner.show(w,forecast),'primary')
+    w.button(actions,'Plan repairs',lambda:planner.show(w,forecast,source,box),'primary')
     w.button(actions,'Back to review',box.accept)
     box.exec()

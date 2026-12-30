@@ -2,6 +2,7 @@
 from PySide6.QtWidgets import QDialog, QPlainTextEdit, QVBoxLayout
 
 import migration_preventative as engine
+import qt_migration_preventative_execution as execution
 from qt_project_backup import destination
 from qt_tools import fill, label, panel, row, table
 
@@ -15,9 +16,9 @@ def describe(step):
     return '\n'.join(lines)
 
 
-def show(w,forecast):
+def show(w,forecast,source=None,parent=None):
     plan = engine.build(forecast)
-    box = QDialog(w)
+    box = QDialog(parent or w)
     box.setWindowTitle('Preventative repair plan')
     box.resize(min(w.width(),1190),min(w.height(),755))
     layout = QVBoxLayout(box)
@@ -46,10 +47,9 @@ def show(w,forecast):
         i = view.currentRow()
         detail.setPlainText(describe(plan.steps[i]) if i>=0 else '')
 
-    view.itemSelectionChanged.connect(select)
-    view.selectRow(0)
-    select()
-    message = label(layout,'Planning only. Refresh after changes. The private export includes project-relative names.')
+        trial.setEnabled(source is not None and i>=0 and execution.engine.eligible(plan.steps[i]))
+
+    message = label(layout,'Trials support independent Python pin and npm lock conflicts. Other steps require manual review.')
     actions = row(layout)
 
     def save():
@@ -57,7 +57,11 @@ def show(w,forecast):
         if folder:
             message.setText('Saved '+engine.save(plan,folder).name)
 
-    w.button(actions,'Save private plan',save,'primary')
+    trial = w.button(actions,'Review repair',lambda:execution.choose(w,box,source,plan.steps[view.currentRow()]),'primary')
+    view.itemSelectionChanged.connect(select)
+    view.selectRow(0)
+    select()
+    w.button(actions,'Save private plan',save)
     actions.addStretch()
     w.button(actions,'Back to risks',box.accept)
     box.exec()
