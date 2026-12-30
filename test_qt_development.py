@@ -911,3 +911,41 @@ class DesktopDiscovery(unittest.TestCase):
             w.job.call_args.args[1](None,None)
             self.assertEqual(check.call_args.kwargs['fingerprint'],'digest')
         w.close()
+
+    def test_migration_plan_approval_and_navigation(self):
+        import qt_migration_repair as ui
+        import qt_migration_import as importer
+        import qt_migration_validation as validation
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QPlainTextEdit
+        from unittest.mock import Mock
+        from project_portability import Report
+        from destination_compatibility import Check
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        info = Report('a.zip','Migration ZIP',('Python >=3.11',),(),(),(),(),(),(),4)
+        report = ui.engine.Report(Path('a.zip'),Path('restored'),'digest','UTC',1,1,(),(),info)
+        result = Mock(checks=(Check('Storage','4','8','Matched',''),
+                              Check('Python','>=3.11','3.10.0','Blocked','')))
+        with patch.object(validation,'run') as run:
+            importer.validate_copy(w,Mock(archive=report.archive),report.root,result)
+        tools = run.call_args.kwargs['tools']
+        self.assertEqual(len(tools),1)
+        seen = []
+
+        def inspect(dialog):
+            seen.append(dialog.findChild(QPlainTextEdit).toPlainText())
+            next(b for b in dialog.findChildren(QPushButton) if b.text()=='Check tools').click()
+            return ui.QDialog.Rejected
+
+        with patch.object(ui.QDialog,'exec',inspect), patch.object(ui.engine.compatibility,'resolve',
+                return_value={'Python':(Path('python'),None)}):
+            ui.show(w,ui.engine.build(report,tools))
+        self.assertIn('3.10.0',seen[0])
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()
