@@ -263,6 +263,9 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                 scene_tags.schema(db)
                 db.execute("""CREATE TABLE IF NOT EXISTS video_failures(
                     uid TEXT,pathkey TEXT,signature TEXT,reason TEXT,PRIMARY KEY(uid,pathkey))""")
+                if job.get('watch'):
+                    import incoming_shoots
+                    incoming_shoots.capture(db,query,args,progress,cancel,watch_pass and changes is None)
                 total,reused = db.execute('SELECT count(*),count(s.uid)'+query,args).fetchone()
                 job.update(total=total,reused=reused,skipped=skipped,stage='scanning',note='Checking clips')
                 save()

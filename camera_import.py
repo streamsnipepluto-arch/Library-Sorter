@@ -52,6 +52,7 @@ class Request:
     name: str
     template: production_templates.Template
     exclusions: tuple = ()
+    suggestion: object = None
 
 
 @dataclass(frozen=True)
@@ -82,7 +83,7 @@ class Plan:
         return '\n'.join(lines)
 
 
-def inventory(source,notes,cancel):
+def inventory(source,notes,cancel,branches=None):
     stack = [source.path]
     while stack:
         duplicates.checkpoint(cancel)
@@ -101,7 +102,7 @@ def inventory(source,notes,cancel):
                 notes.append(f'Protected or linked · {path}')
                 continue
             if stat.S_ISDIR(info.st_mode):
-                stack.append(path)
+                if branches is None or path in branches: stack.append(path)
                 continue
             ext = path.suffix[1:].lower()
             if ext in SIDECARS or creative.MEDIA.get(ext) in pipelines.TYPES:
@@ -149,6 +150,12 @@ def prepare(directory,request,progress,cancel=None):
             raise ValueError(f'Protected folder or card changed · {s.path}')
         if sum(s.path.is_relative_to(other.path) for other in sources)!=1:
             raise ValueError('Choose non-overlapping camera folders.')
+    selected = branches = None
+    if request.suggestion is not None:
+        import incoming_shoots
+        selected = incoming_shoots.scope(directory,request.suggestion,sources,parents,title)
+        if not selected or request.exclusions: raise ValueError('Refresh incoming shoots.')
+        branches = {p for path in selected for p in path.parents}
     owned,verified = history(directory)
     folders,space,drives = {},{},set()
     for parent in parents:
@@ -177,7 +184,18 @@ def prepare(directory,request,progress,cancel=None):
     exclusions = {x.src:x for x in request.exclusions}
     for s in sources:
         progress(f'Reading {s.label}…')
-        for paths,media in inventory(s,notes,cancel):
+        for paths,media in inventory(s,notes,cancel,branches):
+            if selected is not None:
+                import video_events
+                chosen = [p for p in media if p in selected]
+                if not chosen: continue
+                if any(p not in chosen and pipelines.TYPES[creative.MEDIA[p.suffix[1:].lower()]]=='Video' for p in media):
+                    raise ValueError('Another video shares this name. Review the folder manually.')
+                for path in chosen:
+                    if fs.existing_signature(path)!=selected.pop(path):
+                        raise ValueError('Selected footage changed. Refresh incoming shoots.')
+                if any(not video_events.available(p) for p in paths):
+                    raise ValueError('File still in use. Wait for the import to finish.')
             excluded = next((p for p in paths if p in exclusions),None)
             if excluded:
                 import media_identity
@@ -222,6 +240,7 @@ def prepare(directory,request,progress,cancel=None):
                             raise ValueError(f'Previously imported under another path. Check the label, template and clock correction. {path}')
                         copies.append(file)
                         space[parent] += sig[2]
+    if selected: raise ValueError('Footage unavailable or inside a protected project. Review the source.')
     if exclusions: raise ValueError('Skipped media disappeared. Compare again.')
     for parent,total in space.items():
         if total:

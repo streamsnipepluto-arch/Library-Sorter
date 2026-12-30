@@ -1034,6 +1034,35 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_incoming_shoot_preview_and_decline(self):
+        import test_incoming_shoots as fixture
+        from PySide6.QtWidgets import QTableWidget
+        sample = fixture.Incoming()
+        sample.setUp()
+        self.addCleanup(sample.doCleanups)
+        with patch.object(self.w,'directory',sample.f.root):
+            self.button('Incoming shoots…').click()
+            self.wait()
+            self.app.processEvents()
+            box = self.app.activeModalWidget()
+            self.assertEqual(box.objectName(),'incomingShoots')
+            view = box.findChildren(QTableWidget)[0]
+            self.assertEqual(view.rowCount(),4)
+            view.selectRow(sample.groups.index(sample.group))
+            self.button('Plan selected shoot…',box).click()
+            self.app.processEvents()
+            desk = self.app.activeModalWidget()
+            self.assertEqual(desk.name.text(),sample.group.title)
+            self.assertEqual(desk.recipe.currentData().layout,'Convention')
+            self.assertEqual(len(desk.sources),1)
+            desk.set_target(0,sample.f.parents[0])
+            desk.preview()
+            self.wait()
+            self.assertEqual(len(desk.plan.ingest.copies),2)
+            with patch.object(self.w,'review_text',return_value=False): desk.review()
+            self.assertFalse(any(sample.f.parents[0].iterdir()))
+            desk.reject()
+
     def test_ingest_approval_and_verified_progress(self):
         import test_camera_import
         f = test_camera_import.Camera()

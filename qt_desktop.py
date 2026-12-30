@@ -798,6 +798,8 @@ class Studio(Tools,QMainWindow):
         side.addSpacing(12)
         label(side,'NEXT ACTIONS','eyebrow')
         if pending: self.button(side,'Review interrupted transfers',lambda:self.page(6),'primary')
+        import qt_incoming
+        self.button(side,'Incoming shoots…',lambda:qt_incoming.show(self))
         self.button(side,'Batch index…',lambda:qt_batch.show(self))
         self.button(side,'Review storage savings',lambda:self.page(9))
         self.button(side,'Check quarantine',lambda:self.page(8))

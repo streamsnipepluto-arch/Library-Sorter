@@ -29,12 +29,13 @@ def show(window):
 
 
 class Center(QDialog):
-    def __init__(self,window):
+    def __init__(self,window,suggestion=None):
         super().__init__(window)
         self.setWindowTitle('Berserk Studios   /   Ingest command center')
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.resize(min(window.width()-30,1050),min(window.height()-40,740))
         self.window = window
+        self.suggestion = suggestion
         self.directory = window.directory
         self.saved = camera_devices.profiles(self.directory)
         self.layouts = {x.name:x for x in production_templates.load(self.directory)}
@@ -53,10 +54,14 @@ class Center(QDialog):
         self.devices = label(head,'')
         self.devices.setWordWrap(False)
         head.addStretch()
-        window.button(head,'Refresh cards',window.devices.wake.set)
-        window.button(head,'Add folder…',self.browse)
-        window.button(head,'Recent shoots',self.history)
-        qt_identity.controls(self,head)
+        if suggestion:
+            self.devices.setText('Incoming shoot · '+suggestion.window)
+            window.button(head,'Recent shoots',self.history)
+        else:
+            window.button(head,'Refresh cards',window.devices.wake.set)
+            window.button(head,'Add folder…',self.browse)
+            window.button(head,'Recent shoots',self.history)
+            qt_identity.controls(self,head)
         cards = row(layout)
         self.metrics = []
         for title in ('CAMERAS SELECTED','NEW COPIES','COPY SIZE','TO RECHECK'):
@@ -73,7 +78,13 @@ class Center(QDialog):
         self.name.textChanged.connect(self.invalidate)
         self.recipe = QComboBox()
         self.recipe.addItem('Standard · copies only',flow.Recipe('Standard import','Standard',False,0))
-        for r in flow.load(self.directory): self.recipe.addItem(r.name,r)
+        if suggestion:
+            for name in self.layouts:
+                if name!='Standard':
+                    self.recipe.addItem(name+' · copies only',flow.Recipe('Incoming shoot',name,False,0))
+            self.recipe.setCurrentText(suggestion.layout+' · copies only')
+        else:
+            for r in flow.load(self.directory): self.recipe.addItem(r.name,r)
         shoot.addWidget(self.recipe)
         self.recipe.currentIndexChanged.connect(self.changed)
         self.policy = label(layout,'','guide')
@@ -111,6 +122,13 @@ class Center(QDialog):
         for b in (self.review_button,self.preview_button,self.stop,self.now,self.pause):
             b.setAutoDefault(False)
         self.close_button.setDefault(True)
+        if suggestion:
+            self.name.setText(suggestion.title)
+            self.add(camera.Source(suggestion.root,suggestion.uid,suggestion.camera),
+                     f'{len(suggestion.clips)} selected clips',True)
+            cell = self.view.item(0,0)
+            cell.setFlags(cell.flags() & ~Qt.ItemIsUserCheckable)
+            self.view.setHorizontalHeaderItem(3,QTableWidgetItem('Scope'))
         self.busy(False)
         self.changed()
         self.tick()
@@ -224,7 +242,8 @@ class Center(QDialog):
         self.metrics[0].setText(str(count))
         for metric in self.metrics[1:]: metric.setText('—')
         self.review_button.setEnabled(False)
-        self.summary.setText('Preview calculates new copies for each destination. Cards stay untouched.')
+        self.summary.setText('Preview includes matching companions. Check every source and destination before approval.'
+                             if self.suggestion else 'Preview calculates new copies for each destination. Cards stay untouched.')
         self.status.setText('Ready for preview.')
         for i,(_,path,capacity,_) in enumerate(self.lines):
             if not path.text():
@@ -236,7 +255,7 @@ class Center(QDialog):
 
     def busy(self,state):
         self.editor.setEnabled(not state)
-        self.check_button.setVisible(not state)
+        self.check_button.setVisible(not state and not self.suggestion)
         self.close_button.setEnabled(not state)
         self.preview_button.setEnabled(not state)
         self.review_button.setEnabled(not state and self.plan is not None)
@@ -280,6 +299,7 @@ class Center(QDialog):
             self.busy(False)
             self.invalidate()
             self.status.setText(self.window.status.text())
+        if self.suggestion: return
         monitor = self.window.devices
         self.devices.setText(monitor.status[:40])
         if self.snapshot==monitor.latest: return
@@ -313,7 +333,7 @@ class Center(QDialog):
         args = self.directory,sources,self.name.text().strip(),self.layouts[recipe.layout],recipe,tuple(self.targets)
         self.invalidate()
         self.meter = None
-        self.start('Planning ingest',lambda p,c:ingest.prepare(*args,p,c,exclusions),self.prepared)
+        self.start('Planning ingest',lambda p,c:ingest.prepare(*args,p,c,exclusions,self.suggestion),self.prepared)
 
     def prepared(self,result):
         self.plan,rows = result
@@ -347,4 +367,5 @@ class Center(QDialog):
         for i in range(2):
             if self.targets[i]: self.lines[i][2].setText("Copies verified")
         self.status.setText(result)
-        self.summary.setText('Workflow complete. Choose Check cards to verify coverage. See Recovery for receipts.')
+        self.summary.setText('Workflow complete. See Recovery for receipts.' if self.suggestion else
+                             'Workflow complete. Choose Check cards to verify coverage. See Recovery for receipts.')
