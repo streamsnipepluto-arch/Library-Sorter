@@ -28,6 +28,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.10 · [Intelligent backup management dashboard](docs/development-discovery.md#0510--intelligent-backup-management-dashboard)** — Open **Storage → Project registry → Backup dashboard** to review snapshot history, storage and age, verify file contents and restore a separate copy.
 
+**05.11 · [Intelligent automated backup scheduling](docs/development-discovery.md#0511--intelligent-automated-backup-scheduling)** — Opt in under **Storage → Project registry → Backup schedules** for recurring verified local backups while the desktop app runs.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.

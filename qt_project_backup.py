@@ -106,9 +106,12 @@ def review(w, plan):
     previous = w.button(footer, 'Previous', lambda: render(offset-250))
     following = w.button(footer, 'Next', lambda: render(offset+250))
     w.button(footer, 'Cancel', box.reject)
+    import qt_project_schedule
+    recurring = w.button(footer, 'Schedule…', lambda: qt_project_schedule.enroll(w, box, plan))
     create = w.button(footer, 'Create snapshot', approve, 'primary')
     if plan.free < plan.additional + len(engine.manifest(plan)):
         create.setEnabled(False)
+        recurring.setEnabled(False)
         label(layout, 'Insufficient space. Select another destination.', 'guide')
     render(0)
     box.exec()

@@ -31,6 +31,7 @@ import live_sources
 import qt_tray
 import scan_jobs, scan_schedule as schedule
 import manual_bin
+import project_schedule
 import sorter as fs
 import weekly, volumes, pipelines, receipts, filing_rules, archive_index
 import universal_index as index
@@ -85,6 +86,7 @@ class Worker(QThread):
         self.meter = live_transfer.Meter()
         self.work = WorkMeter()
         self.batch_snapshot = None
+        self.scheduled_backup = False
         self.fn = fn
         self.stop = ScanControl()
         self.transfer = transfer_recovery.Controls(self.notify,self.meter) if transfer else None
@@ -102,7 +104,9 @@ class Worker(QThread):
             progress.meter = self.meter
             progress.work = self.work
             progress.batch = lambda snapshot:setattr(self,"batch_snapshot",snapshot)
-            if self.stop.gate and not isinstance(self.stop.gate,media_batch.WatchGate) and self.stop.is_set(): raise Cancelled()
+            if (not self.scheduled_backup and self.stop.gate
+                    and not isinstance(self.stop.gate,media_batch.WatchGate) and self.stop.is_set()):
+                raise Cancelled()
             self.result = self.fn(self.transfer or progress,self.stop)
         except Exception as exc:
             self.error = exc
@@ -441,6 +445,8 @@ class Studio(Tools,QMainWindow):
             self.status.setText('Scheduling paused · '+str(exc))
             return
         if started is None:
+            import qt_project_schedule
+            if qt_project_schedule.dispatch(self): return
             qt_batch.watch_if_ready(self)
             return
         self.scheduled = started
@@ -574,7 +580,7 @@ class Studio(Tools,QMainWindow):
         else:
             self.content.setEnabled(False)
 
-    def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False,watch_pass=False):
+    def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False,watch_pass=False,backup_idle=False):
         if self.worker: return
         self.project_monitor.interrupt()
         self.background = background
@@ -598,12 +604,14 @@ class Studio(Tools,QMainWindow):
         self.pause.setText('Pause')
         self.cancel.setVisible(cancellable or transfer)
         self.worker = Worker(fn,transfer)
+        self.worker.scheduled_backup = name == project_schedule.TASK
+        if self.worker.scheduled_backup: self.cancel.setText('Stop backup')
         if background or verification:
             control = self.worker.stop
             if verification: self.cancel.setText('Stop check')
             if watch_pass:
                 control.gate = media_batch.WatchGate()
-            elif self.idle_only or (self.scheduled and self.scheduled.idle):
+            elif backup_idle or self.idle_only or (self.scheduled and self.scheduled.idle):
                 control.gate = IdleGate()
                 self.run_now.show()
             control.pacer = performance.Manager(self.mode,wait=control.stop.wait)
@@ -672,13 +680,16 @@ class Studio(Tools,QMainWindow):
             self.background = False
             self.safe(lambda:self.page(self.current_page))
             saved = scan_jobs.read(self.directory) is not None or batch_active
-            self.status.setText(('Scan saved · Resume in Command center' if saved else 'Scan stopped') if w.error
+            if w.scheduled_backup:
+                self.status.setText('Backup stopped · review Backup schedules' if w.error else 'Backup complete')
+            else:
+                self.status.setText(('Scan saved · Resume in Command center' if saved else 'Scan stopped') if w.error
                                 else self.task_name+' complete')
             if batch_active and w.error:
                 self.status.setText('Video indexing stopped. Check Batch index in Command center.')
             if self.exit_after_scan:
                 self.exit_after_scan = False
-                if not w.error or (saved and isinstance(w.error,Cancelled)):
+                if not w.error or ((saved or w.scheduled_backup) and isinstance(w.error,Cancelled)):
                     if self.tray: self.tray.quit()
                     else: self.close()
                     return
@@ -706,8 +717,9 @@ class Studio(Tools,QMainWindow):
             event.ignore()
             if self.background:
                 worker = self.worker
-                if not self.exit_after_scan and self.confirm('Save and close?',
-                        'Stop at a safe checkpoint and close? Resume later in Command center.'):
+                prompt = ('Stop the current backup and close? The schedule will retry next interval.'
+                          if worker.scheduled_backup else 'Stop at a safe checkpoint and close? Resume later in Command center.')
+                if not self.exit_after_scan and self.confirm('Save and close?', prompt):
                     if self.worker is worker:
                         self.exit_after_scan = True
                         self.request_stop()

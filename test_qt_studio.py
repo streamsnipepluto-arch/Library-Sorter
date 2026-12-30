@@ -82,6 +82,27 @@ class StudioTests(unittest.TestCase):
             self.assertTrue(self.button('Compare indexed').isEnabled())
             self.assertIsNone(q.scan_jobs.read(self.folder))
 
+    def test_scheduled_project_dispatch(self):
+        import project_backup as b
+        import project_schedule as jobs
+        src, dest = self.root/'project', self.root/'vault'
+        src.mkdir()
+        dest.mkdir()
+        (src/'main.py').write_text('test')
+        jobs.enroll(self.folder, b.preview(src, dest), 1, False)
+        jobs.change(self.folder, jobs.records(self.folder)[0], 'Queue check')
+        self.w.page(7)
+        self.w.check_schedule()
+        self.assertIsNone(self.w.worker)
+        self.w.page(0)
+        self.w.check_schedule()
+        self.assertEqual(self.w.task_name, jobs.TASK)
+        self.w.check_schedule()
+        self.wait()
+        self.assertEqual(jobs.records(self.folder)[0]['status'], 'Unchanged · verified')
+        self.w.check_schedule()
+        self.assertIsNone(self.w.worker)
+
     def test_scheduling_dialog_and_dispatch(self):
         from datetime import datetime
         def enable(dialog):
