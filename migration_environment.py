@@ -51,6 +51,7 @@ class Inventory(portability.Inventory):
         self.folders = {}
         self.managers = {}
         self.locations = {}
+        self.requirements = None
 
     def inspect(self,relative,folder,size,load):
         parent,_,leaf = relative.rpartition('/')
@@ -75,6 +76,8 @@ class Inventory(portability.Inventory):
             self.runtime = combined
 
     def parse(self,name,text):
+        if self.requirements is not None and name.endswith('/requirements.txt'):
+            self.requirements[name[1:]] = text
         if name.endswith('/package.json'):
             obj = json.loads(text)
             if isinstance(obj,dict) and 'packageManager' in obj and len(self.managers)<LIMIT:
@@ -133,8 +136,9 @@ def components(inventory,cancel):
                 yield Step(title,folder,'Prepare' if lock in names else 'Review',action,evidence)
 
 
-def build(previous,progress=lambda msg:None,cancel=None,*,approved=None):
-    inventory = Inventory()
+def build(previous,progress=lambda msg:None,cancel=None,*,approved=None,inventory=None):
+    if inventory is None:
+        inventory = Inventory()
     report = validation.validate(previous.archive,previous.root,progress,cancel,
                                  fingerprint=previous.digest,inventory=inventory)
     if report.identity!=previous.identity:
