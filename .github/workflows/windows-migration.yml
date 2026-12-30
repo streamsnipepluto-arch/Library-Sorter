@@ -57,7 +57,7 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -I -B audit.py --windows-migration --ci
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v6
         with:
           name: synthetic-transfer
           path: transfer
