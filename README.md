@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.55 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.56 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.55 · Qt desktop
+## 04.00–04.56 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -70,6 +70,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.53 · Persistent Media Identity & Global Deduplication | **Ingest center → Media identity** compares incoming media by content and offers optional skips for verified standalone files. |
 | 04.54 · Unified Media Asset Library | Open **Asset library** from Command center or Archives to search media, inspect saved revisions and verify copies. |
 | 04.55 · Intelligent Media Search & Smart Collections | Combine metadata filters, exclude matches and save reusable searches in **Asset library**. |
+| 04.56 · Visual Media Intelligence & Automatic Tagging | Run local recognition on cached previews and search or hide the suggestions. |
+
+### Find footage by what is in the frame
+
+1. In **Command center → Asset library**, select **Index media** and allow offline previews. If you already have previews, skip this step. Audio and items without a cached image cannot be classified.
+2. Select **Auto-tag**. This opt-in action covers **all** eligible cached previews across drives, including offline drives, regardless of the current filters. Start with **Start.cmd** to allow installation into the app environment. First use requires internet access for missing packages from PyPI and roughly 156 MB of verified [CLIP model files](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/6b7c523703ae26e39be4b03774966f8571c7f523) from Hugging Face. After setup, classification runs locally on the CPU. Damaged or missing model files require another download. Images and filenames stay local.
+3. Select **With visual tags**, **Helmet shots** or **Workshop shots**. Try **Add filter → Visual suggestion** or type `visual:cosplay camera:R50`, `visual:"3D printing"` or `visual:outdoors -visual:crowd`. Use **Save as** for a recurring search. General search includes visible suggestions. The `tag:` filter still searches only manual tags.
+4. Pick a tile and location, then **Review tags**. Uncheck a suggestion to hide it from search for that version. Recheck it to restore. Copies in other locations can still match. Automatic suggestions never change embedded metadata, manual annotations, file placement or cleanup decisions.
+5. Run **Auto-tag** again after indexing more media. Completed previews are saved incrementally, including previews with no strong match. Unreadable previews can be retried. Stopping leaves completed results in place. Clearing thumbnails does not erase the saved suggestions.
+
+**What the model can see.** The model ranks a fixed set of labels against one thumbnail per file version. Up to three labels can appear. A video thumbnail represents one frame and can miss most of the action. A suggestion is a search aid and may be wrong. Confirm important matches visually.
+
+Supported labels include helmet, cosplay, workshop, painting, 3D printing, convention, stage, crowd, portrait, camera, vehicle, outdoors, forest, beach, city, flowers, architecture, animal, food, document and screen. The app stores predictions and hidden choices in the local history database. See `visual_tags.py` for the prompts, thresholds and pinned model checksums.
 
 ### Build a smart collection
 
@@ -255,7 +268,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.55. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.56. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -720,7 +733,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.55
+### Reviewing a weekly plan in 04.56
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -747,7 +760,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.55
+### Finding tools in 04.56
 
 | Workspace | How to use it |
 |---|---|
