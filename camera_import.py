@@ -221,7 +221,7 @@ def prepare(directory,request,progress,cancel=None):
     return Plan(request,tuple(folders.items()),tuple(copies),tuple(matches),tuple(notes),tuple(sorted(timeline)))
 
 
-def execute(directory,plan,progress,*,cancel=None,on_batch=None):
+def execute(directory,plan,progress,*,cancel=None,on_batch=None,on_verified=None):
     with transfer_recovery.exclusive(directory):
         if not plan.copies or prepare(directory,plan.request,progress,cancel)!=plan:
             raise ValueError('Import changed. Preview the cards again.')
@@ -249,4 +249,5 @@ def execute(directory,plan,progress,*,cancel=None,on_batch=None):
                 source = next(s for s in plan.request.sources if item.src.is_relative_to(s.path))
                 if volumes.key(item.src)[0]!=source.uid or fs.transfer(item,False,journal,project=True)!='Verified copy':
                     raise ValueError('Card changed or destination conflict. Check Recovery.')
+                if on_verified: on_verified(item)
     return f'Verified {len(plan.copies):,} new copies · {len(plan.matches):,} unchanged. Keep your cards until reviewed.'

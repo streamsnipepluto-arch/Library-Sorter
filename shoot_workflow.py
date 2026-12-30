@@ -117,7 +117,7 @@ def recheck(directory,matches,progress,cancel):
             raise ValueError('Existing copy no longer matches the source. Inspect '+str(item.dst))
 
 
-def run(directory,plan,progress,cancel):
+def run(directory,plan,progress,cancel,*,on_verified=None):
     report = 'workflow-'+uuid.uuid4().hex+'.json'
     record = dict(recipe=asdict(plan.recipe),shoot=plan.ingest.request.name,
                   destinations=list(map(str,plan.ingest.request.parents)),proxy_root=str(plan.cache or ''),
@@ -134,7 +134,7 @@ def run(directory,plan,progress,cancel):
         checkpoint(cancel)
         if plan.ingest.copies:
             camera.execute(directory,plan.ingest,progress,cancel=cancel,
-                           on_batch=lambda batch:save('Importing',camera_batch=batch))
+                           on_verified=on_verified,on_batch=lambda batch:save('Importing',camera_batch=batch))
         save('Copies verified')
         checkpoint(cancel)
         complete = camera.prepare(directory,plan.ingest.request,progress,cancel)

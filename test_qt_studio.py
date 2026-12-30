@@ -843,6 +843,35 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
             self.assertTrue((src/'shot.jpg').exists())
 
+    def test_ingest_approval_and_verified_progress(self):
+        import test_camera_import
+        f = test_camera_import.Camera()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        self.w.devices.poll()
+        desk = q.qt_ingest.Center(self.w)
+        self.addCleanup(desk.reject)
+        desk.show()
+        desk.name.setText('LA COMIC CON')
+        desk.view.item(0,0).setCheckState(q.Qt.Checked)
+        self.assertEqual(desk.recipe.currentText(),'Photography')
+        for i,parent in enumerate(f.parents): desk.set_target(i,parent)
+        desk.preview()
+        self.wait()
+        self.assertTrue(desk.review_button.isEnabled())
+        desk.name.setText('Shoot')
+        self.assertFalse(desk.review_button.isEnabled())
+        desk.preview()
+        self.wait()
+        with patch.object(self.w,'review_text',return_value=False): desk.review()
+        self.assertFalse(any(f.parents[0].iterdir()))
+        with patch.object(self.w,'review_text',return_value=True): desk.review()
+        self.wait()
+        self.assertEqual(desk.meter.done,(2,2*len(f.jpg)))
+        self.assertIn('Workflow complete',desk.summary.text())
+        self.assertTrue(all(any(p.iterdir()) for p in f.parents))
+        self.assertEqual(f.photo.read_bytes(),f.jpg)
+
     def test_device_review_prefills_without_import(self):
         import test_camera_import
         from PySide6.QtWidgets import QSpinBox

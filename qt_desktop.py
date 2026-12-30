@@ -24,6 +24,7 @@ import adaptive_performance as performance
 from workload_schedule import IdleGate
 import import_sessions
 import qt_camera
+import qt_ingest
 import camera_devices, qt_devices
 import live_sources
 import qt_tray
@@ -720,6 +721,7 @@ class Studio(Tools,QMainWindow):
         top = row(visual)
         label(top,'STORAGE   /   LIVE CAPACITY','eyebrow')
         top.addStretch()
+        self.button(top,'Ingest center',lambda:qt_ingest.show(self),'primary')
         self.button(top,'Explore drives  →',lambda:self.page(2))
         graph = qt_space.explorer()
         visual.addWidget(graph,1)
@@ -804,6 +806,7 @@ class Studio(Tools,QMainWindow):
         bar = row(self.body)
         label(bar,f'01   /   SOURCE FOLDERS      {count} online   ·   {len(self.sources)-count} offline','eyebrow').setWordWrap(False)
         bar.addStretch()
+        self.button(bar,'Ingest center',lambda:qt_ingest.show(self),'primary')
         self.button(bar,'Camera import…',lambda:qt_camera.open_center(self))
         self.button(bar,'Add folder',self.add,'' if self.sources else 'primary')
         if self.staged: self.button(bar,'Continue preview',self.preview,'primary')
