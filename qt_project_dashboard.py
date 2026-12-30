@@ -70,6 +70,7 @@ def details(entry):
 
 
 def show(w, dashboard):
+    import qt_project_portability as mobility
     box = QDialog(w)
     box.setWindowTitle('Development project dashboard')
     box.resize(min(w.width(), 1160), min(w.height(), 800))
@@ -120,6 +121,8 @@ def show(w, dashboard):
 
     def selection():
         i = view.currentRow()
+        project = page[i].project if 0 <= i < len(page) and view.selectionModel().isRowSelected(i) else None
+        portability.setEnabled(bool(project and project.kind != 'ZIP candidate'))
         evidence.setPlainText(details(page[i]) if 0 <= i < len(page) else '')
 
     def render(start):
@@ -175,6 +178,7 @@ def show(w, dashboard):
         refresh()
         qt_project_risk.dashboard_review(w, box, dashboard, filtered)
 
+    portability = w.button(heading, 'Portability', lambda: mobility.launch(w, box, page[view.currentRow()].project.path))
     w.button(heading, 'Risk assessment', risk_review, 'primary')
     w.button(footer, 'Track folder', track)
     previous = w.button(footer, 'Previous', lambda: render(offset - PAGE))

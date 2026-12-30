@@ -753,3 +753,22 @@ class DesktopDiscovery(unittest.TestCase):
             self.assertEqual(seen, ['Not tested', 0, 1, 'Failed', False, 1])
             self.assertFalse(list(scratch.iterdir()))
         w.close()
+
+    def test_portability_package_filter(self):
+        import qt_project_portability as ui
+        from PySide6.QtWidgets import QApplication, QWidget
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.button = lambda *args: None
+        data = ui.engine.Report('workspace', 'Local project', ('Python',), ('abc','xyz'), (), (), (), (), ())
+        seen = []
+
+        def inspect(dialog):
+            dialog.findChild(ui.QLineEdit).setText('Y')
+            seen.append(dialog.findChildren(ui.QPlainTextEdit)[1].toPlainText())
+            return ui.QDialog.Rejected
+
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,data)
+        self.assertEqual(seen,['xyz'])
+        w.close()

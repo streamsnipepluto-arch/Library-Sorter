@@ -18,6 +18,7 @@ def launch(w, parent, vault):
 
 
 def show(w, review, focus=None):
+    import qt_project_portability as mobility
     box = QDialog(w)
     box.setWindowTitle('Recovery readiness')
     box.resize(min(w.width(), 1160), min(w.height(), 830))
@@ -33,6 +34,7 @@ def show(w, review, focus=None):
         box.accept()
         qt_backup_dashboard.load(w, review.vault)
 
+    portability = w.button(heading, 'Portability', lambda: mobility.launch(w, box, current().snapshot, True))
     w.button(heading, 'Backup dashboard', back)
     w.button(heading, 'Refresh', lambda: launch(w, box, review.vault))
     label(layout, f'{review.vault}    ·    Checked {review.observed:%Y-%m-%d %H:%M} UTC')
@@ -86,6 +88,7 @@ def show(w, review, focus=None):
     def selection():
         p = current()
         test.setEnabled(bool(p and p.snapshot))
+        portability.setEnabled(bool(p and p.snapshot))
         restore.setEnabled(bool(p and p.snapshot and p.status != 'Failed'))
         if not p:
             info.clear()

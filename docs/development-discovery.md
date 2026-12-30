@@ -203,3 +203,46 @@ Open **Storage → Project registry → Backup dashboard → Recovery readiness*
 2. The app uses the real restore engine. It reconstructs one temporary project at a time and then independently enumerates directories, including empty ones, and checks paths, sizes and SHA-256 file contents against the index. Permission mode and modification time differences are flagged separately. A Git pointer file warrants a check for external data.
 3. Temporary copies may contain secrets. The app adds no encryption. It cleans up its private test directory on completion, failure or normal cancellation. A crash or cleanup error can leave temporary files. Individual restore failures do not stop other projects. Changed vault or scratch folder identities stop the batch. Check the failure details before retrying.
 4. A pass applies to the tested snapshot and filesystem at that time. It cannot prove that recent source edits, external Git history, dependencies or a working build are present. Results last until refresh or close. Use **Restore copy** for a separate, persistent recovery after confirmation. For other versions return to the backup dashboard. Keep originals and independent backups until you validate the recovered project.
+
+## 05.14 · Intelligent project migration and portability
+
+Select a local folder in **Project dashboard → Portability**, or select a project in
+**Backup dashboard → Recovery readiness → Portability**. Confirm the read. The second route
+uses the selected verified snapshot, which can be an older fallback. Check its date first.
+The source PC can be offline. The review checks the index again and hashes the configuration
+objects it reads. Run a fresh recovery trial to validate all other objects.
+
+| Result | Next step |
+| --- | --- |
+| Incomplete | Review missing or unreadable evidence and any listed blockers. |
+| Resolve first | Preserve external Git storage or fix incompatible paths before transfer. |
+| Review required | Check the listed dependencies, private settings or tool requirements. |
+| Ready for trial | Restore separately and test on the destination. |
+
+Search the package list by ecosystem or name. **Save checklist** writes a new UTF-8 text file
+in a chosen folder outside the project and backup vault. Keep the checklist with the transfer
+records. It omits source paths, remote URLs, scripts and raw configuration. Private package
+names may still identify internal work. Keep credentials in protected storage. The review
+does not sanitize backups.
+
+### Scope
+
+- Reads common Node, Python, Cargo, Unity and .NET declarations. CMake and Dockerfile
+  markers indicate tools only. Counts represent distinct declarations or lockfile names.
+  Versions are simple numeric constraints when available. Lockfile contents, transitive
+  dependencies, installed tools, interpreter discovery and build success are outside this check.
+- Flags Git worktrees, alternates, submodules, LFS rules, local configuration concerns,
+  long paths and Windows naming conflicts. Remote presence cannot establish reachability,
+  unpushed history or authorization. Private settings files such as .env are flagged by name.
+- Skips common output and virtual environment trees, embedded vaults and most Git internals.
+  Review custom sources under these directories manually. Local scans reject linked entries.
+  Limits are 100,000 entries, 256 KiB per declaration, 16 MiB total declaration data and
+  250 distinct package entries. Unsupported build conventions may escape detection.
+- The review runs no commands from the project, contacts no remotes and moves no project files.
+
+### Migration rehearsal
+
+Keep the original. Make a current backup, verify its integrity and run **Test selected**.
+Use **Restore copy** in a separate location, install matching tools, restore protected settings
+and inspect scripts before building. Confirm Git history, external assets, tests and a normal
+launch on the destination before considering retirement of the original.
