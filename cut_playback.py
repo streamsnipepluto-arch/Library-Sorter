@@ -1,0 +1,111 @@
+"""Read-only rough cut transport and isolated video / PCM decoders."""
+from bisect import bisect_right
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import sys
+
+if sys.flags.isolated:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+
+import audio_review
+import rough_cut
+
+
+class Sequence:
+    def __init__(self,bundle,parts):
+        self.rows = []
+        self.starts = []
+        self.origin = parts[0].start
+        self.duration = parts[-1].end-self.origin
+        sources = {c.path:(g,c) for g in bundle.groups for c in g.clips}
+        for p in rough_cut.shots(parts):
+            row = dict(start=p.start-self.origin,end=p.end-self.origin,item=None,label=p.reason)
+            if p.clip:
+                g,c = sources[p.clip.path]
+                item = dict(uid=g.uid,rel=str(c.path.relative_to(c.path.anchor)),
+                            signature=json.dumps(c.sig),root=str(g.root.relative_to(g.root.anchor)),
+                            identity=list(g.identity))
+                row.update(item=item,label=g.camera,name=c.path.name,trim=p.start-p.clip.start)
+            self.starts.append(row['start'])
+            self.rows.append(row)
+
+    def locate(self,ms):
+        at = max(0,min(self.duration-1,ms))
+        i = bisect_right(self.starts,at)-1
+        row = self.rows[i]
+        return i,row,row.get('trim',0)+at-row['start']
+
+
+def open_source(item,stack):
+    from footage_worker import Reader
+    import sorter
+    reader = Reader(item,stack)
+    root = Path(reader.path.anchor)/item['root']
+    if not reader.path.is_relative_to(root) or sorter.folder_id(root)!=tuple(item['identity']):
+        raise ValueError('Source folder changed')
+    return reader
+
+
+def soundtrack(rows,start,warning):
+    """Every millisecond has exactly 48 stereo frames, including holes."""
+    stride = audio_review.RATE*4//1000
+    for row in rows:
+        at = max(start,row['start'])
+        if at>=row['end']: continue
+        remaining = (row['end']-at)*stride
+        if row['item']:
+            try:
+                with ExitStack() as stack:
+                    reader = open_source(row['item'],stack)
+                    if reader.audio:
+                        begin = row['trim']+at-row['start']
+                        for block in audio_review.pcm(reader,begin,begin+row['end']-at,audio_review.RATE,'stereo'):
+                            reader.verify()
+                            chunk = block[:remaining]
+                            remaining -= len(chunk)
+                            if chunk: yield chunk
+                            if not remaining: break
+                    if remaining: warning(row['start'])
+            except Exception:
+                warning(row['start'])
+        while remaining:
+            n = min(remaining,100*stride)
+            yield bytes(n)
+            remaining -= n
+
+
+def respond(**data):
+    print(json.dumps(data,allow_nan=False),flush=True)
+
+
+def serve():
+    current = None
+    with ExitStack() as stack:
+        for line in sys.stdin.buffer:
+            req = json.loads(line)
+            if 'rows' in req:
+                rows = req['rows']
+                chunks = soundtrack(rows,req['start'],lambda at:respond(silent=at))
+                audio_review.play(chunks,req['start'],rows[-1]['end'],lambda ms:respond(position=ms))
+                respond(done=True)
+                return
+            try:
+                if current!=req['item']:
+                    stack.close()
+                    reader = open_source(req['item'],stack)
+                    current = req['item']
+                if reader.duration and req['ms']>=round(reader.duration*1000):
+                    raise ValueError('Outside source duration')
+                frame = reader.render(req['ms']/1000,960)
+                respond(jpeg=frame['jpeg'],at=round(frame['at']*1000))
+            except Exception:
+                current = None
+                stack.close()
+                respond(unavailable=True)
+
+
+if __name__=='__main__':
+    try: serve()
+    except Exception:
+        respond(error='Playback unavailable. Check the output device or try muted playback.')

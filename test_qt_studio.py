@@ -1034,6 +1034,55 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_cut_playback_preview(self):
+        import qt_cut_playback,test_cut_playback
+        temp = tempfile.TemporaryDirectory(dir=Path.home() if os.name=='nt' else None)
+        self.addCleanup(temp.cleanup)
+        bundle,parts = test_cut_playback.example(Path(temp.name))
+        box = qt_cut_playback.Preview(self.w,self.w,bundle,parts,1)
+        box.open()
+        def wait_frame():
+            deadline = time.monotonic()+15
+            while box.sent is not None and time.monotonic()<deadline:
+                self.app.processEvents()
+                time.sleep(.01)
+            self.assertIsNone(box.sent)
+        try:
+            self.assertEqual(box.pos,200)
+            box.seek(510)
+            box.seek(10)
+            box.seek(610)
+            wait_frame()
+            self.assertEqual(box.shot,2)
+            self.assertFalse(box.image.isNull(),box.status.text())
+            box.slider.setValue(420)
+            self.assertEqual(box.canvas.text(),'Manual gap')
+            box.next.click()
+            self.assertEqual(box.pos,500)
+            box.play.click()
+            self.assertTrue(box.timer.isActive())
+            box.play.click()
+            self.assertFalse(box.timer.isActive())
+            box.seek(999)
+            self.assertIn('angle',box.canvas.text())
+            box.seek(0)
+            wait_frame()
+            self.assertFalse(box.image.isNull())
+            box.seek(390)
+            box.toggle()
+            deadline = time.monotonic()+4
+            while box.timer.isActive() and time.monotonic()<deadline:
+                self.app.processEvents()
+                time.sleep(.01)
+            self.assertEqual(box.pos,1000)
+            self.assertFalse(box.timer.isActive())
+            box.toggle()
+            self.assertEqual(box.pos,0)
+        finally:
+            box.reject()
+        self.assertIsNone(box.decoder)
+        self.assertIsNone(box.player)
+
     def test_angle_choices(self):
         import qt_shoot_alignment,test_camera_angles
         from PySide6.QtWidgets import QTableWidget

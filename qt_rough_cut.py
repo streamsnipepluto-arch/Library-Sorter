@@ -119,6 +119,12 @@ def show(w,parent,bundle,data,cache,state=None,revision=None):
     minimum.setSuffix(' s')
     minimum.setValue(state.minimum if state else 3)
     controls.addWidget(minimum)
+    def preview():
+        import qt_cut_playback
+        for package in ('av','Pillow'):
+            if not qt_audio_review.install(w,box,note,package,'cut playback',qt_media.PACKAGES[package]): return
+        qt_cut_playback.Preview(w,box,bundle,strip.parts,strip.active).open()
+    w.button(controls,'Preview cut…',preview)
     controls.addStretch()
     prev = w.button(controls,'Previous',lambda:display((page-1)*PAGE))
     count = label(controls,'')

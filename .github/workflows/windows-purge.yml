@@ -2,7 +2,7 @@ name: Windows purge audit
 on:
   workflow_dispatch:
   push:
-    branches: [main, audit/windows-purge-0471]
+    branches: [main, audit/windows-purge-0472]
     paths:
       - '*.py'
       - '.github/workflows/windows-purge.yml'
