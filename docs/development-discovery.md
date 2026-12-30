@@ -663,3 +663,15 @@ Other diagnoses remain manual. Run only trusted code. A disposable copy does not
 **Keep clean copy** requires separate confirmation. It recreates the project from the verified ZIP, stages the reviewed packages and applies the correction in a fresh Repaired- folder. It never promotes the executed directory, overwrites the restored project or reruns code. Python checks use the copied _packages folder via the 05.31 runner. Configure the equivalent import path in your editor. For .NET an empty local NuGet.Config is created when no feed is supplied. Preserve the original until you have tested the new working copy.
 
 Run python -B -m unittest test_migration_build_repair and, with Node installed, python -B -m unittest migration_launch_checks.Launch.test_node_package_repair.
+
+## 05.34 · Intelligent build repair history and recovery management
+
+Choose tracking on the repair approval screen. It defaults on for previously tracked migrations and off for others. First-time tracking asks to store the original project and ZIP locations. The local migration database also stores trial timestamps, failure signals, before and after stages, exit codes, relative source names, input fingerprints and any kept copy path. It excludes raw logs, corrected source contents and diffs. **Forget** on the migration removes its linked history and leaves files in place. Previously unrecorded trials cannot be reconstructed.
+
+From **Migration history & recovery**, select the original copy and open **Build history**. Search by entry, failure, outcome or action. Suggestions require the same tracked copy, migration fingerprint, entry, tool and tool hash, initial dependency fingerprint, failure stage, category and signal. A full launch pass ranks above a build-only pass for each action. These are historical observations, not proof of causation or permission to apply a change.
+
+* **Unfinished** means the trial began without a recorded result. Check whether a job is active before restarting. Cancelled checks and stopped checks remain distinct from failed builds.
+* **Check publication** means the output location and expected contents were recorded before the final rename but confirmation is missing. Choose **Verify copy** to hash the folder. Only a full match confirms publication. Missing or changed files are left alone. Checks cover names, directory structure and file bytes, not timestamps, permissions or application health.
+* **Restart review** checks the original tracked restore and ZIP again, asks for any previously used baseline package folder and discovers the current tool. Review the inputs before approving execution. Select the repair again if the failure recurs. Historical data never replays a command or stores a source patch.
+
+Run python -B -m unittest test_migration_build_history for persistence, interruption, cancellation, matching and isolation checks.

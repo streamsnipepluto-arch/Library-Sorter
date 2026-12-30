@@ -1373,3 +1373,39 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_build_history_filter_and_review(self):
+        import qt_migration_build_history as ui
+        import qt_desktop as q
+        import test_migration_build_history as fixtures
+        from PySide6.QtWidgets import QApplication, QWidget, QLineEdit, QPushButton, QTableWidget, QPlainTextEdit
+        from unittest.mock import Mock
+        app = QApplication.instance() or QApplication([])
+        f = fixtures.BuildHistory('test_rank_and_scope')
+        self.addCleanup(f.doCleanups)
+        f.setUp()
+        f.track()
+        f.run_trial()
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.directory = f.folder
+        def inspect(dialog):
+            view = dialog.findChild(QTableWidget)
+            search = dialog.findChild(QLineEdit)
+            buttons = {b.text():b for b in dialog.findChildren(QPushButton)}
+            self.assertIn('Successful trials',dialog.findChild(QPlainTextEdit).toPlainText())
+            self.assertFalse(buttons['Verify copy'].isEnabled())
+            search.setText('absent')
+            self.assertEqual(view.rowCount(),0)
+            self.assertFalse(buttons['Restart review'].isEnabled())
+            search.setText('main.py')
+            self.assertEqual(view.rowCount(),1)
+            buttons['Restart review'].click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,f.entry,f.rows())
+        w.job.assert_called_once()
+        self.assertEqual(w.job.call_args.args[0],'Revalidate original inputs')
+        w.close()

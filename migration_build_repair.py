@@ -123,6 +123,7 @@ def compare(before,after):
 class Comparison:
     trial: Trial
     after: checks.Result
+    attempt: str | None = None
 
     @property
     def report(self):
@@ -153,7 +154,7 @@ def execute(trial,progress=lambda msg:None,cancel=None,*,approved=False,launch=F
     return Comparison(trial,after)
 
 
-def accept(comparison,parent,progress=lambda msg:None,cancel=None,*,approved=False):
+def accept(comparison,parent,progress=lambda msg:None,cancel=None,*,approved=False,on_ready=None):
     if approved is not True or not comparison.passed:
         raise ValueError('Only an approved passing trial can be kept.')
     trial = comparison.trial
@@ -170,6 +171,9 @@ def accept(comparison,parent,progress=lambda msg:None,cancel=None,*,approved=Fal
         checkpoint(cancel)
         stage = checks.stage_copy(review,Path(temp),progress,cancel,trial.correction)
         checkpoint(cancel)
+        if on_ready:
+            on_ready(stage,target)
+            checkpoint(cancel)
         if backup.directory(parent)!=identity or importer.conflict(target,cancel):
             raise ValueError('Destination changed. Choose another folder.')
         importer.publish(stage,target)

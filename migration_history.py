@@ -72,6 +72,12 @@ def database(directory):
                 minutes INTEGER NOT NULL DEFAULT 0, generation INTEGER NOT NULL,
                 checked INTEGER DEFAULT 0, due INTEGER DEFAULT 0, status TEXT DEFAULT 'Unchecked',
                 detail TEXT DEFAULT '', signature TEXT DEFAULT '', alert INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS build_trials(
+                id TEXT PRIMARY KEY, copy INTEGER NOT NULL REFERENCES copies ON DELETE CASCADE,
+                started TEXT NOT NULL, finished TEXT, signature TEXT NOT NULL, outcome TEXT NOT NULL,
+                evidence TEXT NOT NULL, target TEXT, fingerprint TEXT, published TEXT);
+            CREATE INDEX IF NOT EXISTS build_timeline ON build_trials(copy,started DESC);
+            CREATE INDEX IF NOT EXISTS build_match ON build_trials(copy,signature,outcome);
             CREATE INDEX IF NOT EXISTS timeline ON events(copy,id);
         """)
         with db:

@@ -142,7 +142,7 @@ def show(w,entries,states=None,*,focus=None):
 
     def forget():
         entry = current()
-        if entry and w.confirm('Forget migration?',f'{entry.root}\n\nRemove its local timeline and any linked lifecycle records? Their snapshot pins will be released. '
+        if entry and w.confirm('Forget migration?',f'{entry.root}\n\nRemove its local timeline, build repair history and linked lifecycle records? Their snapshot pins will be released. '
                               'Project files, ZIP, receipts and backups will remain.'):
             engine.forget(w.directory,entry.key)
             refresh()
@@ -169,6 +169,8 @@ def show(w,entries,states=None,*,focus=None):
         w.job('Verify rollback availability',lambda p,c:engine.rollback(entry,receipt,p,c),
               lambda plan:execution.show(w,plan),True)
 
+    import qt_migration_build_history as builds
+    attempts = w.button(footer,'Build history',lambda:builds.launch(w,box,current()))
     remove = w.button(footer,'Forget',forget)
     footer.addStretch()
     cleanup = w.button(footer,'Evidence retention',lambda:retention.options(w,box,current()))
@@ -191,6 +193,7 @@ def show(w,entries,states=None,*,focus=None):
         interval.setCurrentText(next(k for k,v in health.INTERVALS.items() if v==state.minutes))
         schedule.setText(('Next '+timestamp(state.due) if state.due else 'Due when free')
                          if state.minutes else 'Manual only')
+        attempts.setEnabled(bool(entry))
         remove.setEnabled(bool(entry))
         cleanup.setEnabled(bool(entry and entry.status=='Available' and entry.receipts
                                 and not entry.pending and not entry.warnings))
