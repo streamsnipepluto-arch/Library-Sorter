@@ -89,7 +89,7 @@ Run `python -B -m unittest -v test_project_dashboard test_qt_development`. On Wi
 
 ## 05.05 · Persistent development project registry
 
-Open **Storage → Project registry → Track folder** or choose **Track folder** in the project dashboard. Confirm the folder to start a metadata scan. Add separate, non-overlapping folders on any supported local drive. Opening the registry displays the saved snapshot without rescanning. Choose **Refresh all** or select a folder and choose **Refresh folder** to compare with the last observations. There is no background watcher.
+Open **Storage → Project registry → Track folder** or choose **Track folder** in the project dashboard. Confirm the folder to start a metadata scan. Add separate, non-overlapping folders on any supported local drive. Opening the registry displays the saved snapshot without rescanning. Choose **Refresh all** or select a folder and choose **Refresh folder** to compare with the last observations. Automatic checks are off until you enable monitoring for a folder.
 
 Filter by tracked folder, state, language or path. The cards summarize the filtered records. Select a project for its path, first observation and change history, newest first. The last state is separate from drive availability.
 
@@ -108,3 +108,21 @@ The local SQLite file is stored in `%LOCALAPPDATA%/LibrarySorter/Reports/project
 Volume identity and relative paths allow remapping after a drive letter changes. Offline, ambiguous, replaced and inaccessible roots keep previous evidence. A partial scan updates unaffected observations but never marks paths missing. Entry-limit scans retain prior observations. Refresh commits each folder independently. Stopping a scan rolls back the in-progress folder while previously committed folders remain saved.
 
 Run `python -B -m unittest -v test_project_registry test_qt_development`. On Windows, test with disposable workspaces on two drives, restart the app, disconnect a drive between scans, reconnect it and inspect history. Verify that forgetting the test folders leaves the workspaces intact.
+
+## 05.06 · Intelligent project monitoring
+
+In **Storage → Project registry**, select a tracked folder with a saved scan. Choose 1, 5 or 15 minutes and click **Start monitoring**. Close the dialog. To change the interval, stop monitoring and start again with the new value. Each folder has its own setting. Saved settings resume on the next desktop launch.
+
+The desktop checks one due folder at a time while open, including while hidden in the tray. Monitoring yields to other app jobs, menus and modal dialogs. The first check is due immediately. Subsequent checks are scheduled from completion. Incomplete scans and unavailable volumes retry with increasing delays up to 30 minutes. Stopping a watch invalidates its outstanding scan. Registry transactions and drive checks still apply.
+
+Each pass compares local metadata for the whole tracked folder. Short-lived changes between passes and edits that preserve size and timestamps may go undetected. Monitoring never runs Git, queries GitHub, reads source contents, or moves project files.
+
+### Review changes
+
+The Storage tab displays the global pending count. Tray alerts follow the existing notification setting and omit project names and paths. **To review** clears the text search and shows pending projects in the chosen scope. The Review column preserves the latest unreviewed change even after an unchanged scan. The Last state column and cards describe the latest registry observation.
+
+- New, modified, missing and returned events queue one item per project, including changes found by manual refresh while watching. History retains all recorded changes.
+- A missing Git marker is a prompt to check backups manually. Missing projects may have moved. Neither signal proves data loss.
+- **Mark reviewed** acknowledges the selected event without clearing history or a newer event. Stopping a watch keeps pending reviews. Forgetting a folder removes its watch, records and reviews.
+
+Run `python -B -m unittest -v test_project_monitor test_project_registry test_qt_development`. On Windows, use a disposable workspace, enable a one-minute watch, close the registry, edit a script and verify the Storage count and tray behavior. Restart the app, review the change, then test disconnection and reconnection with a removable drive.

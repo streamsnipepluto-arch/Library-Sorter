@@ -214,11 +214,25 @@ class Studio(Tools,QMainWindow):
         self.scheduler.start(30000)
         self.schedule_caption()
 
+        import project_monitor
+        self.project_monitor = project_monitor.Monitor(self.directory)
         self.monitor = None
         self.live_timer = QTimer(self)
         self.live_timer.timeout.connect(self.live_update)
+        self.live_timer.timeout.connect(self.check_projects)
         self.live_timer.start(2000)
         self.restart_live()
+
+    def check_projects(self):
+        monitor = self.project_monitor
+        busy = bool(self.worker or QApplication.activeModalWidget() or QApplication.activePopupWidget())
+        notice = monitor.tick(busy)
+        if notice and self.tray:
+            self.tray.notify('Project registry', notice)
+        tab = self.tabs[2]
+        tab.setText('02    Storage' + (f' · {monitor.pending:,}' if monitor.pending else ''))
+        tab.setToolTip(monitor.error or f'{len(monitor.rules)} monitored folders · '
+                       f'{monitor.pending} projects to review')
 
     def restart_live(self):
         if self.monitor: self.monitor.stop.set()
@@ -562,6 +576,7 @@ class Studio(Tools,QMainWindow):
 
     def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False,watch_pass=False):
         if self.worker: return
+        self.project_monitor.interrupt()
         self.background = background
         self.sidebar.setEnabled(background)
         self.production_button.setEnabled(False)
@@ -705,6 +720,7 @@ class Studio(Tools,QMainWindow):
     def shutdown(self,event):
         self.devices.close()
         self.live_timer.stop()
+        self.project_monitor.interrupt()
         if self.monitor: self.monitor.stop.set()
         self.scheduler.stop()
         if self.tray: self.tray.shutdown()
