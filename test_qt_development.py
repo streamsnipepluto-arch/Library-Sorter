@@ -1249,3 +1249,32 @@ class DesktopDiscovery(unittest.TestCase):
         self.assertEqual(w.confirm.call_count,2)
         w.job.assert_not_called()
         w.close()
+
+    def test_locked_packages_decline(self):
+        import qt_migration_multi as ui
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QCheckBox
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        plan = ui.engine.Plan(SimpleNamespace(root=Path('copy')),'package-lock.json','npm',
+                              (ui.engine.locks.Package('demo','1.2.3','0'*128),),Path('target'),(),None)
+        def inspect(dialog):
+            button = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Download and prepare')
+            self.assertFalse(button.isEnabled())
+            trust = dialog.findChild(QCheckBox)
+            self.assertIn('registry.npmjs.org',trust.text())
+            trust.setChecked(True)
+            self.assertTrue(button.isEnabled())
+            button.click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,plan)
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()

@@ -601,3 +601,19 @@ Open **Post-migration validation → Environment setup → Set up Python**. Choo
 5. Select the returned interpreter in your editor. The environment contains a private provision.json receipt. Use the interpreter in place because virtual environments contain absolute paths. Build and test a separate working copy. The external environment does not change root dependency metadata, handoff approval or migration sign-off.
 
 Cancellation or a handled error triggers cleanup of the new environment. Existing environments are never updated. After a hard interruption treat any incomplete folder as unverified and start a new review. Local wheels and the original project remain untouched.
+
+## 05.30 · Intelligent multi-ecosystem environment provisioning
+
+From **Environment setup → Locked packages**, select a prepared component, private output location outside the project and vault, and a source. Resolve holds first. Review each version, expected digest and destination before approving. The source project and its lockfile must already be trusted. A matching hash establishes that the bytes match the lockfile. It cannot establish that the code is safe to execute.
+
+| Lockfile | Local archive example | Output for a disposable working copy |
+| --- | --- | --- |
+| npm v2/v3, Yarn Classic or pnpm v9 | demo-1.2.3.tgz or scope-demo-1.2.3.tgz | Flat node_modules tree. No command shims, install scripts or native compilation. |
+| packages.lock.json beside one .csproj | sample.1.2.3.nupkg | Local feed and NuGet.Config. Use dotnet restore --locked-mode --configfile with the generated config path after reviewing the project. |
+| Cargo.lock beside Cargo.toml | sample-1.2.3.crate | vendor and .cargo/config.toml. Keep both together alongside a working copy and check with cargo metadata --locked --offline. Requires Python 3.11+ for parsing. |
+
+Local mode needs all archives in one folder. Public mode sends package names and versions to registry.npmjs.org, api.nuget.org or static.crates.io after approval. Avoid public mode for private names. URLs from projects are not followed. No SDKs, global package stores or restored files are changed. Builds, restore commands and launches remain manual.
+
+Support is deliberately limited to simple, checksum-backed registry layouts. Use the original package manager in a separate trusted environment for complex workspaces, nested Node versions, custom sources and build steps. Manifest and lockfile limits are 256 KiB each and at most 500 packages. The engine checks package identities and SHA-512 (Cargo uses SHA-256), stages output, revalidates migration evidence and publishes a fresh folder with provision.json. Treat this as dependency preparation. Confirm the application works separately.
+
+Run python -B -m unittest test_migration_multi for offline fixtures. With Python 3.11+, Node, the .NET SDK and Cargo installed, python -B -m unittest -v migration_consumers exercises the generated outputs using disposable packages.

@@ -83,6 +83,10 @@ def show(w,plan):
     w.button(controls,'Validation',back)
     controls.addStretch()
     import qt_migration_provision as provision
+    import qt_migration_multi as multi
+    locked = w.button(controls,'Locked packages',lambda:multi.launch(w,box,plan))
+    locked.setEnabled(not plan.holds and bool(multi.engine.choices(plan)))
+    locked.setToolTip('Requires a clean copy and a supported Node, Cargo or NuGet lockfile.')
     setup = w.button(controls,'Set up Python',lambda:provision.launch(w,box,plan))
     setup.setEnabled(not plan.holds and bool(provision.engine.manifests(plan)))
     setup.setToolTip('Requires a clean copy and a pip requirements.txt with exact versions.')
