@@ -116,15 +116,16 @@ def inventory(source,notes,cancel):
             yield paths,media
 
 
-def history(directory):
+def history(directory,hashes=None):
     owned,verified = {},defaultdict(set)
     if not (directory/'history.sqlite3').exists(): return owned,verified
     with closing(receipts.connect(directory)) as db:
-        for r in db.execute("""SELECT e.kind,e.signature,l.* FROM entries e JOIN locations l ON l.entry=e.id
+        for r in db.execute("""SELECT e.kind,e.signature,e.sha256,l.* FROM entries e JOIN locations l ON l.entry=e.id
                                WHERE e.batch LIKE '%-CAMERA-%' AND e.state='done' ORDER BY e.id"""):
             key = r['dst_vol'],r['dst_rel']
             if r['kind']=='mkdir': owned[key] = tuple(json.loads(r['signature']))
             elif r['kind']=='copy':
+                if hashes is not None: hashes[key] = r['sha256']
                 verified[r['src_vol'],r['src_rel'],r['dst_vol']].add((r['original'],r['dst_rel'],r['signature']))
     return owned,verified
 
@@ -220,16 +221,18 @@ def prepare(directory,request,progress,cancel=None):
     return Plan(request,tuple(folders.items()),tuple(copies),tuple(matches),tuple(notes),tuple(sorted(timeline)))
 
 
-def execute(directory,plan,progress):
+def execute(directory,plan,progress,*,cancel=None,on_batch=None):
     with transfer_recovery.exclusive(directory):
-        if not plan.copies or prepare(directory,plan.request,progress)!=plan:
+        if not plan.copies or prepare(directory,plan.request,progress,cancel)!=plan:
             raise ValueError('Import changed. Preview the cards again.')
         with receipts.Receipt(directory,'CAMERA') as journal:
+            if on_batch: on_batch(journal.batch)
             folders = dict(plan.folders)
             def check(folder):
                 if shoot.identity(folder)!=folders[folder]:
                     raise ValueError('Destination changed. Check Recovery.')
             for folder,identity in plan.folders:
+                duplicates.checkpoint(cancel)
                 if identity is not None:
                     check(folder)
                     continue
@@ -239,6 +242,7 @@ def execute(directory,plan,progress):
                 folders[folder] = shoot.identity(folder)
                 journal.finish(key,folders[folder][1])
             for i,item in enumerate(plan.copies,1):
+                duplicates.checkpoint(cancel)
                 progress(f'Verifying copy {i:,} of {len(plan.copies):,} · {item.src.name}')
                 check(item.parent)
                 check(item.dst.parent)

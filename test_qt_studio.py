@@ -812,6 +812,37 @@ class StudioTests(unittest.TestCase):
         self.button('← Archives').click()
         self.assertEqual(self.w.title.text(),'Archives')
 
+    def test_shoot_workflow_single_approval(self):
+        import qt_camera
+        import shoot_workflow as flow
+        src,dest = self.root/'Camera',self.root/'Studio'
+        src.mkdir()
+        dest.mkdir()
+        (src/'shot.jpg').write_bytes(b'photo')
+        flow.change(self.folder,flow.Recipe('Photo day','Photography',False,0))
+        def select_workflow():
+            dlg = self.app.activeModalWidget()
+            dlg.findChildren(q.QComboBox)[0].setCurrentText('Photo day')
+            self.button('Use workflow',dlg).click()
+        def preview():
+            dialog = self.app.activeModalWidget()
+            self.button('Add camera folder…',dialog).click()
+            title = next(e for e in dialog.findChildren(q.QLineEdit) if e.placeholderText().startswith('Shoot name'))
+            title.setText('Demo')
+            self.button('Primary folder…',dialog).click()
+            q.QTimer.singleShot(0,select_workflow)
+            self.button('Workflow…',dialog).click()
+            self.button('Preview workflow',dialog).click()
+            if dialog.isVisible(): dialog.reject()
+        with patch.object(qt_camera.QFileDialog,'getExistingDirectory',side_effect=[str(src),str(dest)]),patch.object(self.w,'review_text',return_value=True) as review,patch.object(self.w,'report'):
+            q.QTimer.singleShot(0,preview)
+            qt_camera.configure(self.w,[])
+            self.wait()
+            review.assert_called_once()
+            self.assertIn('Photo day',review.call_args.args[1])
+            self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
+            self.assertTrue((src/'shot.jpg').exists())
+
     def test_camera_import_requires_confirmation(self):
         import qt_camera
         import camera_import

@@ -637,7 +637,8 @@ class Studio(Tools,QMainWindow):
             else: self.safe(lambda:done(w.result))
             return
         if w.error:
-            self.status.setText('Queue stopped. Open Operations to resume.' if self.task_name=='Workload queue'
+            self.status.setText('Workflow stopped. Check Recovery and the workflow report.' if self.task_name=='Shoot workflow'
+                                else 'Queue stopped. Open Operations to resume.' if self.task_name=='Workload queue'
                                 else 'Stopped. Check Recovery if any transfers started.')
             if not isinstance(w.error,(Cancelled,InterruptedError)): self.warn(str(w.error))
             return

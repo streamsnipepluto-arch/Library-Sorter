@@ -156,32 +156,8 @@ def execute(directory,job,progress,cancel):
             raise ValueError(f'{count} of {len(copies)} verified. Review Projects → Backups.')
         return f'{count} backups verified'
     if kind=='Proxies':
-        from queue_proxy import render
-        items,limit = data['items'],data['limit']
-        if not items or limit not in (960,1280,1920): raise ValueError('Invalid proxy batch.')
-        reused = 0
-        for i,item in enumerate(items,1):
-            checkpoint(cancel)
-            parent = resolve(data['folder'])
-            source = archive_index.locate(item,fs)
-            prefix = f'{i}/{len(items)} · {source.name}'
-            progress(prefix)
-            checkpoint(cancel)
-            import media_cache
-            root = parent/proxies.FOLDER/'Proxies'
-            key = proxies.key(item,limit)
-            if (root/(media_cache.HOLD+key)).exists():
-                raise ValueError('Proxy on hold. Restore it in Media cache.')
-            path = root/key/(source.stem[:70]+'_Proxy.mov')
-            if path.exists() and proxies.resolve(item,proxies.location(path))==path:
-                reused += 1
-            else:
-                def report(text): progress(prefix+' · '+text)
-                report.work = getattr(progress,'work',None)
-                if report.work: report.work.latest = None
-                render(directory,data['folder'],item,limit,report,cancel)
-            update(directory,job,'Running',prefix)
-        return f'{len(items)} proxies ready · {reused} reused'
+        reused = proxy_batch(directory,data,progress,cancel,lambda prefix:update(directory,job,'Running',prefix))
+        return f"{len(data['items'])} proxies ready · {reused} reused"
     raise ValueError('Unsupported queue entry.')
 
 
@@ -210,3 +186,32 @@ def drain(directory,progress,cancel):
                 update(directory,job,'Done',note)
                 done += 1
     return f'{done} completed · {failed} failed. See Operations for details.'
+
+
+def proxy_batch(directory,data,progress,cancel,record):
+    from queue_proxy import render
+    items,limit = data['items'],data['limit']
+    if not items or limit not in (960,1280,1920): raise ValueError('Invalid proxy batch.')
+    reused = 0
+    for i,item in enumerate(items,1):
+        checkpoint(cancel)
+        parent = resolve(data['folder'])
+        source = archive_index.locate(item,fs)
+        prefix = f'{i}/{len(items)} · {source.name}'
+        progress(prefix)
+        checkpoint(cancel)
+        import media_cache
+        root = parent/proxies.FOLDER/'Proxies'
+        key = proxies.key(item,limit)
+        if (root/(media_cache.HOLD+key)).exists():
+            raise ValueError('Proxy on hold. Restore it in Media cache.')
+        path = root/key/(source.stem[:70]+'_Proxy.mov')
+        if path.exists() and proxies.resolve(item,proxies.location(path))==path:
+            reused += 1
+        else:
+            def report(text): progress(prefix+' · '+text)
+            report.work = getattr(progress,'work',None)
+            if report.work: report.work.latest = None
+            render(directory,data['folder'],item,limit,report,cancel)
+        record(prefix)
+    return reused
