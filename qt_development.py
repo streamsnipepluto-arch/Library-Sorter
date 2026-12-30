@@ -95,6 +95,14 @@ def show(w, result):
                       and term in f'{p.path} {p.languages} {p.evidence}'.casefold()]
         render(0)
 
+    def compare():
+        import qt_reconciliation
+        live = qt_reconciliation.options(box)
+        if live is not None:
+            box.accept()
+            qt_reconciliation.launch(w, result, live)
+
+    w.button(footer, 'Reconcile GitHub', compare)
     previous = w.button(footer, 'Previous', lambda: render(offset - PAGE))
     following = w.button(footer, 'Next', lambda: render(offset + PAGE))
     w.button(footer, 'Close', box.reject)

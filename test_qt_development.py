@@ -22,7 +22,7 @@ class DesktopDiscovery(unittest.TestCase):
         from PySide6.QtWidgets import QTableWidget, QPushButton
 
         app = q.QApplication.instance() or q.QApplication([])
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as temp:
             root = Path(temp).resolve()
             for name in ['one.py', 'two.ts']:
                 folder = root/name.split('.')[0]
@@ -67,3 +67,53 @@ class DesktopDiscovery(unittest.TestCase):
                     self.assertEqual(shown, ['one', 'two', 'one', 0])
                 finally:
                     w.close()
+
+    def test_compare_from_results(self):
+        import qt_desktop as q
+        import qt_development as ui
+        import qt_reconciliation as review
+        from PySide6.QtWidgets import QTableWidget, QPushButton, QWidget, QComboBox
+        from development_discovery import discover
+        from github_reconciliation import Finding
+
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+            def job(self, name, fn, done, cancellable):
+                seen.append(name)
+                done(fn(lambda message: None, None))
+
+        def inspect(dialog):
+            if dialog.windowTitle() == 'Development projects':
+                next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Reconcile GitHub').click()
+            elif dialog.findChild(QTableWidget) is None:
+                ok = dialog.findChild(review.QDialogButtonBox).button(review.QDialogButtonBox.Ok)
+                seen.append(ok.isEnabled())
+                dialog.findChildren(ui.QCheckBox)[0].click()
+                seen.append(ok.isEnabled())
+                return ui.QDialog.Accepted
+            else:
+                view = dialog.findChild(QTableWidget)
+                seen.append(view.rowCount())
+                dialog.findChild(QComboBox).setCurrentText('Working changes')
+                seen.append(view.rowCount())
+                seen.append(view.item(0, 1).text())
+            return ui.QDialog.Rejected
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as temp:
+            root = Path(temp).resolve()
+            inventory = discover(root)
+            rows = [Finding(root/'alpha', 'org/alpha', 'Ahead', 'Changes'),
+                    Finding(root/'beta', 'org/beta', 'Same tip', 'No changes seen')]
+            w = Window()
+            with patch.object(ui.QDialog, 'exec', inspect), patch.object(review, 'reconcile', return_value=rows) as run:
+                ui.show(w, inventory)
+                self.assertFalse(run.call_args.kwargs['live'])
+            self.assertEqual(seen, [False, True, 'GitHub reconciliation', 2, 1, 'org/alpha'])
+            w.close()
