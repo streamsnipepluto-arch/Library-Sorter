@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.52 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.53 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.52 · Qt desktop
+## 04.00–04.53 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -67,6 +67,24 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.50 · Intelligent Ingest Command Center | Open **Ingest center** from Command center or Organize to plan a multi-camera shoot, check each destination and follow verification. |
 | 04.51 · Intelligent media offloading and card readiness | Use **Ingest center → Check cards** after copying. Review coverage across all card folders and inspect the evidence for each file. |
 | 04.52 · Intelligent Backup Repair | From **Check cards**, preview missing copies, review space per volume and restore approved files from the original card. |
+| 04.53 · Persistent Media Identity & Global Deduplication | **Ingest center → Media identity** compares incoming media by content and offers optional skips for verified standalone files. |
+
+### Compare media before ingest
+
+1. If you moved files outside Library Sorter or have a separate archive, choose **Media identity → Index archive folder**. Select a data folder below the drive root. This refreshes archive metadata and reads supported photos, video, audio and sidecars to store SHA-256 identities locally. Reindex after moves or edits. Large libraries can take hours. An interrupted fingerprint pass keeps the previous fingerprints even if the metadata catalog has already refreshed.
+2. Check the incoming camera folders, enter the shoot name and choose the workflow and destination folders. **Media identity → Compare selected media** reads the eligible incoming files. It searches available saved fingerprints from indexed folders, completed copy and move receipts, whole-folder transfers, production recovery and Whole PC duplicate scans. It does not automatically crawl all connected drives.
+3. Select a row for the full content hash and matching locations. Search by incoming path or hash. A renamed clip or a clip on a different card can match. Editing metadata or re-encoding changes the bytes and creates a different identity.
+4. Leave all skips unchecked to keep the usual import. To omit individual standalone files, check **Skip** and inspect **Selected skips** across all pages. **Preview with skips** applies those choices only to this preview. Review the omitted paths in the scan notes before approving. A normal **Preview shoot** starts over without skips.
+
+| Status | What it means |
+|---|---|
+| Verified | At least one existing file was read again and matched. Skipping also requires a matching file under every chosen destination folder on volumes separate from the input sources. |
+| Offline history | A stored identity points to an offline or ambiguous volume. Reconnect and compare again. |
+| Unverified | Recorded locations could not be confirmed. Check the paths or reindex. |
+| Incoming repeat | Multiple incoming paths contain identical bytes without a known external match. Each keeps its place in the shoot. |
+| New | No matching location was found in the available records. Unindexed copies may exist. |
+
+A skipped file is omitted from this shoot and proxy generation. Library Sorter rechecks the source and supporting matches during planning and workflow execution. Keep intentional variants and assets needed in another project even when the bytes match. Grouped companions and empty files cannot be skipped. No files are deleted, merged or relinked. An identity match creates no new copy receipt and grants no card readiness credit. Continue to use **Check cards** for backup verification.
 
 ### Repair missing camera copies
 
@@ -206,7 +224,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.52. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.53. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -671,7 +689,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.52
+### Reviewing a weekly plan in 04.53
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -698,7 +716,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.52
+### Finding tools in 04.53
 
 | Workspace | How to use it |
 |---|---|
