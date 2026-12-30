@@ -137,3 +137,13 @@ Open **Risk assessment** from the project dashboard or **Storage → Project reg
 - **Tips aligned** requires matching same-name branch tips from a live comparison and a checked worktree with no higher-priority finding. Ignored assets, other branches and external files may still need separate backups.
 
 The dialog reads the existing snapshot. It does not scan folders, contact GitHub, modify files or acknowledge alerts. Refresh the underlying dashboard or registry and reopen the assessment to see new evidence.
+
+## 05.08 · Intelligent project protection planning
+
+Open **Risk assessment** from the project dashboard or registry, select a row and choose **Protection plan**. Previous and Next follow the filtered queue across pages. Each checklist uses the existing snapshot. Reopen the assessment after refreshing the underlying evidence.
+
+- For a local project, preserve the files and Git data before changing branches. Uncommitted edits, detached work and branch differences add specific steps. A matching branch still needs a restore test.
+- For a missing project or an unseen checkout, locate other copies and recover to a separate folder. When a registry scan is incomplete, resolve access and refresh before relying on historical observations.
+- For a ZIP candidate, keep the original intact and inspect a separate copy. For a nested project, check the parent workspace and external dependencies.
+
+Checks are temporary reminders for each row. Closing the plan clears them. The planner never copies files, runs Git, verifies a restore, dismisses alerts or authorizes cleanup. Keep the originals until you independently verify the restored files and history.

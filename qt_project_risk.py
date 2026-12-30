@@ -5,6 +5,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QDialog, QLineEdit, QPlainTextEdit, QVBoxLayout
 from qt_tools import combo, fill, label, panel, row, search_shortcut, table
 import project_risk as risk
+import qt_project_protection as protection
 
 PAGE = 100
 
@@ -61,6 +62,7 @@ def show(w, parent, rows, source, warning=''):
 
     def selection():
         i = view.currentRow()
+        planner.setEnabled(0 <= i < len(page))
         if not 0 <= i < len(page):
             detail.clear()
             return
@@ -95,6 +97,12 @@ def show(w, parent, rows, source, warning=''):
             metric.setText(f'{counts[i]:,}')
         render(0)
 
+    def open_plan():
+        i = view.currentRow()
+        if 0 <= i < len(page):
+            protection.show(w, box, tuple(filtered), offset+i, source)
+
+    planner = w.button(footer, 'Protection plan', open_plan)
     previous = w.button(footer, 'Previous', lambda: render(offset-PAGE))
     following = w.button(footer, 'Next', lambda: render(offset+PAGE))
     w.button(footer, 'Close', box.reject)

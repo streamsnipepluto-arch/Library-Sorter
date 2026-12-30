@@ -437,9 +437,16 @@ class DesktopDiscovery(unittest.TestCase):
         def inspect(dialog):
             if dialog.windowTitle() == 'Development project registry':
                 next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Risk assessment').click()
+            elif dialog.windowTitle() == 'Project protection plan':
+                from PySide6.QtWidgets import QListWidget
+                from PySide6.QtCore import Qt
+                tasks = dialog.findChild(QListWidget)
+                tasks.item(0).setCheckState(Qt.Checked)
+                seen.append('Recover' in tasks.item(1).text())
             else:
                 view = dialog.findChild(QTableWidget)
                 seen.append(view.item(0, 2).text())
+                next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Protection plan').click()
             return ui.QDialog.Rejected
 
         with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
@@ -457,7 +464,51 @@ class DesktopDiscovery(unittest.TestCase):
             before = monitor.snapshot(w.directory)[1]
             with patch.object(ui.QDialog, 'exec', inspect):
                 ui.show(w, registry.roots(w.directory), registry.records(w.directory), ui.volumes.online())
-            self.assertEqual(seen, ['Missing at last scan'])
+            self.assertEqual(seen, ['Missing at last scan', True])
             self.assertTrue(before)
             self.assertEqual(before, monitor.snapshot(w.directory)[1])
             w.close()
+
+    def test_protection_plan_pages_and_temporary_checks(self):
+        import qt_desktop as q
+        import qt_project_risk as ui
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QWidget, QListWidget, QComboBox, QPushButton, QLabel
+        from test_project_risk import entry
+
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        def inspect(dialog):
+            def button(name):
+                return next(b for b in dialog.findChildren(QPushButton) if b.text() == name)
+
+            if dialog.windowTitle() == 'Project protection plan':
+                tasks = dialog.findChild(QListWidget)
+                seen.append(any('app100' in l.text() for l in dialog.findChildren(QLabel)))
+                seen.append(tasks.item(0).checkState())
+                tasks.item(0).setCheckState(Qt.Checked)
+                button('Previous project').click()
+                seen.append(tasks.item(0).checkState())
+                button('Next project').click()
+                seen.append(tasks.item(0).checkState())
+            else:
+                button('Next').click()
+                button('Protection plan').click()
+                button('Protection plan').click()
+                dialog.findChild(QComboBox).setCurrentText('Verify')
+                seen.append(button('Protection plan').isEnabled())
+            return ui.QDialog.Rejected
+
+        w = Window()
+        rows = [ui.risk.assess(entry(f'app{i}'), True) for i in range(101)]
+        with patch.object(ui.QDialog, 'exec', inspect):
+            ui.show(w, w, rows, 'Snapshot')
+        self.assertEqual(seen, [True, Qt.Unchecked, Qt.Unchecked, Qt.Checked]*2+[False])
+        w.close()
