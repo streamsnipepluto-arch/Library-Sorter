@@ -37,6 +37,8 @@ def show(w,entries=None,selection=None,query='',mode='All revisions',tab=0):
     label(title,'BERSERK STUDIOS   /   LIBRARY SORTER','eyebrow')
     label(title,'Production dashboard','title')
     header.addStretch()
+    import qt_cut_projects
+    w.button(header,'Rough cuts…',lambda:(box.accept(),qt_cut_projects.show(w)))
     w.button(header,'Media cache',lambda:(box.accept(),w.media_cache()))
     w.button(header,'Refresh',lambda:refresh())
     w.button(header,'Close',box.reject)

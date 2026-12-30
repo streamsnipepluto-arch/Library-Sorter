@@ -1,15 +1,16 @@
-"""Session-local edit decisions and sequential editor interchange."""
+"""Versioned edit decisions and sequential editor interchange."""
 from bisect import bisect_right
 from pathlib import Path
 
 from PySide6.QtCore import Qt,QRectF
-from PySide6.QtGui import QColor,QPainter,QPixmap
-from PySide6.QtWidgets import QComboBox,QDialog,QFileDialog,QLabel,QSpinBox,QVBoxLayout,QWidget
+from PySide6.QtGui import QColor,QPainter,QPixmap,QShortcut
+from PySide6.QtWidgets import QComboBox,QDialog,QFileDialog,QLabel,QSpinBox,QVBoxLayout,QWidget,QInputDialog,QMessageBox
 
 import berserk_brand as brand
 import camera_angles
 import nle_export
 import rough_cut
+import cut_projects as projects
 from qt_shoot_alignment import elapsed,stamp
 from qt_tools import label,row,table,fill
 
@@ -49,13 +50,24 @@ class Strip(QWidget):
         finally: p.end()
 
 
-def show(w,parent,bundle,data,cache):
+def show(w,parent,bundle,data,cache,state=None,revision=None):
     from qt_camera_angles import background
     import qt_audio_review,qt_media
     windows = list(camera_angles.windows(data,include_all=True))
     if not windows: raise ValueError('No footage with known durations.')
-    edits = {}
-    box = QDialog(parent)
+    edits = dict(state.edits) if state else {}
+    dirty = False
+    class Editor(QDialog):
+        def reject(self):
+            if dirty:
+                answer = QMessageBox.question(self,'Unsaved rough cut','Save your changes before closing?',
+                          QMessageBox.Save|QMessageBox.Discard|QMessageBox.Cancel,QMessageBox.Cancel)
+                if answer==QMessageBox.Cancel: return
+                if answer==QMessageBox.Save:
+                    w.safe(store)
+                    if dirty: return
+            super().reject()
+    box = Editor(parent)
     box.setWindowTitle('Berserk Studios   /   Rough cut assembly')
     box.setObjectName('roughCut')
     box.finished.connect(box.deleteLater)
@@ -72,12 +84,40 @@ def show(w,parent,bundle,data,cache):
     label(head,'Rough cut assembly','title')
     head.addStretch()
     label(head,data.basis,'eyebrow').setWordWrap(False)
+    project_line = row(body)
+    badge = label(project_line,'','brand')
+    def status():
+        text = f'{revision.name}    /    Revision {revision.number}' if revision else 'New project'
+        badge.setText(text+('    ·    Unsaved changes' if dirty else ''))
+    def modified():
+        nonlocal dirty
+        dirty = True
+        status()
+    def store(copy=False):
+        nonlocal revision,dirty
+        name = revision.name if revision else bundle.title
+        if copy or not revision:
+            name,ok = QInputDialog.getText(box,'Save rough cut','Project name',text=name+(' copy' if copy else ''))
+            if not ok: return
+        snapshot = projects.State(bundle,data,cache,edits,minimum.value(),rate.currentText(),
+                                  target.currentData(),strip.active)
+        revision = projects.save(w.directory,name,snapshot,None if copy else revision)
+        dirty = False
+        status()
+        copy_button.setEnabled(True)
+    project_line.addStretch()
+    copy_button = w.button(project_line,'Save as new project…',lambda:store(True))
+    copy_button.setEnabled(revision is not None)
+    w.button(project_line,'Save revision',store,'primary')
+    shortcut = QShortcut('Ctrl+S',box)
+    shortcut.activated.connect(lambda:w.safe(store))
+    status()
     controls = row(body)
     label(controls,'Minimum shot')
     minimum = QSpinBox()
     minimum.setRange(0,30)
     minimum.setSuffix(' s')
-    minimum.setValue(3)
+    minimum.setValue(state.minimum if state else 3)
     controls.addWidget(minimum)
     controls.addStretch()
     prev = w.button(controls,'Previous',lambda:display((page-1)*PAGE))
@@ -101,14 +141,15 @@ def show(w,parent,bundle,data,cache):
         if i<0: return
         if reset: edits.pop(windows[i].start,None)
         else: edits[windows[i].start] = choice.currentData()
+        modified()
         rebuild()
     apply = w.button(line,'Apply choice',change)
     reset = w.button(line,'Reset window',lambda:change(True))
     note = label(body,'','guide')
     warning = 'Unknown lengths excluded. ' if any(c.end==c.start for c in data.clips) else ''
-    label(body,warning+'Manual choices and source boundaries can shorten shots. Audio follows the picture. Export includes local paths. Closing this view clears rough-cut changes.')
+    label(body,warning+'Manual choices and source boundaries can shorten shots. Audio follows the picture. Export includes local paths. Save revisions locally with Ctrl+S.')
     actions = row(body)
-    w.button(actions,'Back to angles',box.reject)
+    w.button(actions,'Back to projects' if state else 'Back to angles',box.reject)
     actions.addStretch()
     target = QComboBox()
     target.addItem('Premiere / Resolve XML','.xml')
@@ -116,7 +157,8 @@ def show(w,parent,bundle,data,cache):
     actions.addWidget(target)
     rate = QComboBox()
     rate.addItems(list(nle_export.RATES))
-    rate.setCurrentText('30')
+    rate.setCurrentText(state.fps if state else '30')
+    if state: target.setCurrentIndex(target.findData(state.suffix))
     actions.addWidget(rate)
     label(actions,'fps').setWordWrap(False)
     def export():
@@ -185,6 +227,11 @@ def show(w,parent,bundle,data,cache):
     strip.pick = display
     choice.currentIndexChanged.connect(lambda i:apply.setEnabled(i>=0))
     view.itemSelectionChanged.connect(select)
+    if state: strip.active = state.selected
+    minimum.valueChanged.connect(modified)
+    rate.currentIndexChanged.connect(modified)
+    target.currentIndexChanged.connect(modified)
     minimum.valueChanged.connect(rebuild)
     rebuild()
     box.open()
+    return box

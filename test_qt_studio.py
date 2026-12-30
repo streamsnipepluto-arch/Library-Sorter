@@ -1074,9 +1074,34 @@ class StudioTests(unittest.TestCase):
         with patch('qt_audio_review.install',return_value=True),patch('qt_rough_cut.QFileDialog.getSaveFileName',return_value=(str(out),'')):
             self.button('Export rough cut…',rough).click()
         self.assertTrue(out.exists(),self.errors)
-        rough.reject()
+        from PySide6.QtWidgets import QMessageBox,QSpinBox
+        import cut_projects as cuts
+        with patch.object(QMessageBox,'question',return_value=QMessageBox.Cancel):
+            rough.reject()
+            self.assertTrue(rough.isVisible())
+        with patch('qt_rough_cut.QInputDialog.getText',return_value=('Intro',True)):
+            self.button('Save revision',rough).click()
+        self.assertEqual(len(cuts.history(self.w.directory)),1,self.errors)
+        rough.findChild(QSpinBox).setValue(8)
+        with patch.object(QMessageBox,'question',return_value=QMessageBox.Save):
+            rough.reject()
         box.reject()
         timeline.reject()
+        self.app.processEvents()
+        self.button('Rough cuts…').click()
+        self.app.processEvents()
+        browser = self.app.activeModalWidget()
+        history = browser.findChildren(QTableWidget)[1]
+        self.assertEqual(history.rowCount(),2,self.errors)
+        history.selectRow(1)
+        with patch.object(self.w,'confirm',return_value=True):
+            self.button('Restore as new revision…',browser).click()
+        self.app.processEvents()
+        editor = self.app.activeModalWidget()
+        self.assertEqual(editor.findChild(QSpinBox).value(),3)
+        self.assertEqual([r.parent for r in cuts.history(self.w.directory)],[1,1,0])
+        editor.reject()
+        browser.reject()
 
     def test_shoot_drift_review(self):
         import camera_clock,qt_calibration,cross_camera
