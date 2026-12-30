@@ -1,0 +1,73 @@
+name: Windows migration verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/windows-migration-0527]
+    paths:
+      - '*migration*.py'
+      - 'project_backup.py'
+      - 'audit.py'
+      - 'Migration-Audit.cmd'
+      - '.github/workflows/windows-migration.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    outputs:
+      fingerprint: ${{ steps.export.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - run: python -I -B audit.py --windows-migration --ci
+      - name: Export disposable fixture
+        id: export
+        shell: python
+        run: |
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0,os.getcwd())
+          from test_migration_native import exchange
+          digest = exchange('send',Path.cwd()/'transfer')
+          with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as output:
+              print('fingerprint='+digest,file=output)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: synthetic-transfer
+          path: |
+            transfer/project.zip
+            transfer/handoff.json
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+  destination:
+    needs: source
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: python -I -B audit.py --windows-migration --ci
+      - uses: actions/download-artifact@v5
+        with:
+          name: synthetic-transfer
+          path: transfer
+      - name: Check sender fingerprint, restore, compare bytes and verify receipt
+        shell: python
+        env:
+          EXPECTED: ${{ needs.source.outputs.fingerprint }}
+        run: |
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0,os.getcwd())
+          from test_migration_native import exchange
+          print('Receipt fingerprint',exchange('receive',Path.cwd()/'transfer',os.environ['EXPECTED']))

@@ -35,7 +35,13 @@ class TimedResult(unittest.TextTestResult):
 
 def main():
     native = sys.argv[1:2]==['--windows-purge']
+    migration = '--windows-migration' in sys.argv[1:]
+    if migration and (os.name!='nt' or sys.platform!='win32'):
+        print('INCOMPLETE - Migration verification requires native Windows.')
+        return 2
     production = '--production' in sys.argv[1:]
+    if migration and (production or '--windows-purge' in sys.argv):
+        raise SystemExit('Run migration verification separately.')
     if production and native:
         raise SystemExit('Run the production and purge checks separately.')
     if native and os.name!='nt':
@@ -49,7 +55,9 @@ def main():
     if native:
         token = sys.argv[2] if len(sys.argv)>2 else uuid.uuid4().hex
         purge_audit.write(reports,token)
-    if production:
+    if migration:
+        print('Running disposable Windows migration checks.',flush=True)
+    elif production:
         from importlib.util import find_spec
         missing = [name for name in ('av','PIL','numpy') if find_spec(name) is None]
         if missing:
@@ -61,14 +69,19 @@ def main():
         print('Running Library Sorter checks. A test window may appear briefly.',flush=True)
     # Windows TEMP normally lives under AppData, which production scanning excludes.
     with tempfile.TemporaryDirectory(prefix='SorterTest-',dir=Path.home() if os.name=='nt' else None) as folder, tempfile.NamedTemporaryFile(
-            mode='w',encoding='utf-8',dir=reports,prefix='production-audit-' if production else 'audit-',suffix='.txt',delete=False) as report:
+            mode='w',encoding='utf-8',dir=reports,prefix='migration-audit-' if migration else 'production-audit-' if production else 'audit-',suffix='.txt',delete=False) as report:
         print('Report:',report.name,flush=True)
         print(TITLE,datetime.now().isoformat(timespec='seconds'),
               sys.platform,sys.version.split()[0],file=report)
-        print('Drive transfers use temporary fixtures and simulated volume identities. Physical drives and visual quality require manual checks.',file=report)
+        if not migration:
+            print('Drive transfers use temporary fixtures and simulated volume identities. Physical drives and visual quality require manual checks.',file=report)
         tempfile.tempdir=folder
         os.environ['LOCALAPPDATA']=folder
-        if production:
+        if migration:
+            names = ['test_migration_native','test_migration_handoff','test_migration_lifecycle']
+            print('Windows',sys.getwindowsversion().build,'- single host, separate local databases.',file=report)
+            print('Synthetic data only. Manual approvals simulated. No transferred code executed.',file=report)
+        elif production:
             names = ['test_'+name for name in PRODUCTION]
             print('Production workflow · synthetic clips, simulated drives, exports, backups and offline restore.',file=report)
             print('Load cases · 8 cameras, 500 revisions, 256 assets and a 32 MiB payload.',file=report)
@@ -84,12 +97,21 @@ def main():
         for seconds,name in sorted(result.times,reverse=True)[:5]:
             print(f'{seconds:8.3f} s   {name}',file=report)
         print('\nDesktop and storage follow-up',file=report)
-        if production:
+        if migration:
+            print('Verify a disposable handoff on two physical PCs before migrating real projects.',file=report)
+        elif production:
             print('Open both exports in your editor and test a disposable restore from a separate physical drive.',file=report)
         else:
             print('Confirm the weekly buttons, counts and destination paths fit your screen at normal scaling.',file=report)
         print('Use only disposable files to check real external transfers and Recovery.',file=report)
         incomplete = native and result.testsRun!=purge_audit.EXPECTED
+        if migration and result.wasSuccessful():
+            # Require both native file handling and the complete fixture path.
+            ran = {name for _,name in result.times}
+            if not {'test_migration_native.WindowsFiles.test_exclusive_zip_lock_then_retry',
+                    'test_migration_native.RoundTrip.test_repair_rollback_repair_and_signoff'} <= ran:
+                print('INCOMPLETE - Required migration checks missing.',file=report)
+                incomplete = True
         label='FAILED' if not result.wasSuccessful() or not result.testsRun else 'INCOMPLETE' if result.skipped or incomplete else 'PASSED'
         summary=(f'{label}   {result.testsRun} tests   {len(result.failures)} failures   '
                  f'{len(result.errors)} errors   {len(result.skipped)} skipped')
