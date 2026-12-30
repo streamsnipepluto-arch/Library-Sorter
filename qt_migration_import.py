@@ -11,7 +11,7 @@ from qt_tools import label, panel, row, table, fill, search_shortcut
 PAGE = 100
 
 
-def launch(w, parent=None, archive=None, *, case=None, packet=None):
+def launch(w, parent=None, archive=None, *, case=None, packet=None, expected=None):
     owner = parent or w
     if archive is None:
         filename, _ = QFileDialog.getOpenFileName(owner, 'Inspect a Library Sorter package', '',
@@ -28,7 +28,12 @@ def launch(w, parent=None, archive=None, *, case=None, packet=None):
         return
     if parent:
         parent.accept()
-    w.job('Inspect migration ZIP', lambda p,c: engine.preview(archive, folder, name, p, c, directory=w.directory),
+    def preview(p,c):
+        plan = engine.preview(archive, folder, name, p, c, directory=w.directory)
+        if expected is not None and plan.digest!=expected:
+            raise ValueError('ZIP fingerprint changed since the receipt. Check files again.')
+        return plan
+    w.job('Inspect migration ZIP', preview,
           lambda plan: show(w, plan, case=case,packet=packet), True)
 
 

@@ -76,6 +76,12 @@ def database(directory):
                 id TEXT PRIMARY KEY, copy INTEGER NOT NULL REFERENCES copies ON DELETE CASCADE,
                 started TEXT NOT NULL, finished TEXT, signature TEXT NOT NULL, outcome TEXT NOT NULL,
                 evidence TEXT NOT NULL, target TEXT, fingerprint TEXT, published TEXT);
+            CREATE TABLE IF NOT EXISTS preventative_receipts(
+                id TEXT PRIMARY KEY, started TEXT NOT NULL, finished TEXT, operation TEXT NOT NULL,
+                state TEXT NOT NULL, original TEXT NOT NULL, source_hash TEXT NOT NULL,
+                declaration TEXT NOT NULL, old_hash TEXT NOT NULL, new_hash TEXT NOT NULL,
+                before_count INTEGER NOT NULL, after_count INTEGER, cleared INTEGER, added INTEGER,
+                target TEXT, output_hash TEXT, trial_id TEXT, checked TEXT, source_status TEXT, output_status TEXT);
             CREATE TABLE IF NOT EXISTS build_signals(
                 copy INTEGER NOT NULL REFERENCES copies ON DELETE CASCADE,
                 tool TEXT NOT NULL, stage TEXT NOT NULL, category TEXT NOT NULL, signal TEXT NOT NULL,

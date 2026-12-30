@@ -82,7 +82,9 @@ def show(w,entries,states=None,*,focus=None):
         card = panel(cards)
         label(card,title,'eyebrow')
         label(card,f'{n:,}','metric')
+    import qt_migration_preventative_history as preventative
     filters = row(layout)
+    w.button(filters,'Preventative history',lambda:preventative.launch(w,box))
     search = QLineEdit()
     search.setPlaceholderText('Search project, ZIP or fingerprint')
     search_shortcut(search)

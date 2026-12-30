@@ -1544,3 +1544,43 @@ class DesktopDiscovery(unittest.TestCase):
         self.assertEqual(w.confirm.call_count,2)
         w.job.assert_not_called()
         w.close()
+
+    def test_preventative_receipts(self):
+        import qt_migration_preventative_history as ui
+        import qt_migration_import as importer
+        import test_migration_preventative_history as fixtures
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QTableWidget, QComboBox, QPushButton
+        from unittest.mock import Mock
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        f = fixtures.Receipts('test_link_and_forget')
+        self.addCleanup(f.doCleanups)
+        f.setUp()
+        w.directory = f.folder
+        result = f.save(f.run_trial())
+        saved,trial = ui.engine.timeline(f.folder)
+        checked = ui.engine.reconcile(f.folder,saved)
+        def inspect(box):
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            self.assertTrue(buttons['Review corrected'].isEnabled())
+            buttons['Forget receipt'].click()
+            box.findChild(QComboBox).setCurrentText('Trials')
+            self.assertEqual(box.findChild(QTableWidget).rowCount(),1)
+            self.assertFalse(buttons['Review corrected'].isEnabled())
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,(checked,trial))
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        with patch.object(importer,'destination',return_value=str(f.workspace)), \
+                patch.object(importer.QInputDialog,'getText',return_value=('new',True)):
+            importer.launch(w,archive=result.saved,expected=checked.output_hash)
+        result.saved.write_bytes(f.zip.read_bytes())
+        with self.assertRaisesRegex(ValueError,'fingerprint'):
+            w.job.call_args.args[1](lambda msg:None,None)
+        w.close()

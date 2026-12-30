@@ -146,6 +146,7 @@ class Result:
     after: tuple
     digest: str
     saved: Path | None = None
+    receipt: str | None = None
 
     @property
     def removed(self):
@@ -160,7 +161,7 @@ class Result:
         return not self.added and all(f in self.removed for f in self.trial.item.step.findings)
 
 
-def execute(trial,progress=lambda msg:None,cancel=None,*,approved=False,parent=None,passed=None):
+def execute(trial,progress=lambda msg:None,cancel=None,*,approved=False,parent=None,passed=None,on_ready=None):
     item,change = trial.item,trial.change
     if approved is not True or not eligible(item.step) or change.relative!=item.name:
         raise ValueError('Approve a reviewed change first.')
@@ -208,6 +209,11 @@ def execute(trial,progress=lambda msg:None,cancel=None,*,approved=False,parent=N
             if backup.stream(path,cancel)!=digest:
                 raise ValueError('Output changed during verification.')
             checkpoint(cancel)
+            if on_ready:
+                on_ready(target,result)
+                checkpoint(cancel)
+                if backup.directory(parent)!=identity:
+                    raise ValueError('Destination changed during publication.')
             backup.publish(path,target)
             return replace(result,saved=target)
         return result
