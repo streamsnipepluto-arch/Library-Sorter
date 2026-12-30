@@ -843,6 +843,41 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
             self.assertTrue((src/'shot.jpg').exists())
 
+    def test_readiness_decline_then_review(self):
+        import test_camera_import
+        from PySide6.QtWidgets import QComboBox,QTableWidget,QPlainTextEdit
+        f = test_camera_import.Camera()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        self.w.devices.poll()
+        desk = q.qt_ingest.Center(self.w)
+        self.addCleanup(desk.reject)
+        desk.show()
+        desk.view.item(0,0).setCheckState(q.Qt.Checked)
+        with patch.object(self.w,'confirm',return_value=False): desk.check_cards()
+        self.assertIsNone(self.w.worker)
+        state = []
+        def inspect():
+            box = self.app.activeModalWidget()
+            if not box or 'Card readiness' not in box.windowTitle():
+                if self.w.worker: q.QTimer.singleShot(10,inspect)
+                return
+            try:
+                state.append(box.findChild(QTableWidget).item(0,1).text())
+                state.append(box.findChild(QPlainTextEdit).toPlainText())
+                box.findChild(QComboBox).setCurrentIndex(2)
+                state.append(box.findChild(QTableWidget).rowCount())
+            finally:
+                box.reject()
+        with patch.object(self.w,'confirm',return_value=True),patch('card_readiness.disks',return_value={}):
+            desk.check_cards()
+            q.QTimer.singleShot(10,inspect)
+            self.wait()
+        self.assertEqual(state[0],'No camera receipt')
+        self.assertIn(f.photo.name,state[1])
+        self.assertEqual(state[2],0)
+        self.assertEqual(f.photo.read_bytes(),f.jpg)
+
     def test_ingest_approval_and_verified_progress(self):
         import test_camera_import
         f = test_camera_import.Camera()

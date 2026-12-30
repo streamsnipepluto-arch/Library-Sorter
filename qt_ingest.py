@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QComboBox,QDialog,QFileDialog,QLineEdit,QProgress
                                QSpinBox,QTableWidgetItem,QVBoxLayout,QWidget)
 from PySide6.QtGui import QPixmap
 import berserk_brand as brand
+import card_readiness
+import qt_readiness
 import camera_devices
 import camera_import as camera
 from duplicates import size_text
@@ -97,6 +99,8 @@ class Center(QDialog):
         self.stop = window.button(footer,'Stop',window.request_stop)
         self.pause = window.button(footer,'Pause',window.toggle_pause)
         self.now = window.button(footer,'Run now',window.override_idle)
+        self.check_button = window.button(footer,'Check cards…',self.check_cards)
+        self.check_button.setAutoDefault(False)
         footer.addStretch()
         self.close_button = window.button(footer,'Close',self.reject)
         self.preview_button = window.button(footer,'Preview shoot',self.preview)
@@ -113,6 +117,30 @@ class Center(QDialog):
 
     def reject(self):
         if not self.running: super().reject()
+
+    def check_cards(self):
+        sources = tuple(s for i,s in enumerate(self.sources) if self.view.item(i,0).checkState()==Qt.Checked)
+        roots = []
+        mounts = volumes.online()
+        for s in sources:
+            root = mounts.get(s.uid)
+            if not root or s.path!=root/'DCIM':
+                raise ValueError('Check only mounted DCIM cards. Uncheck manual folders.')
+            roots.append(str(root))
+        if not roots: raise ValueError('Check at least one camera card.')
+        if not self.window.confirm('Check entire cards?',
+                'Inventory every folder on '+', '.join(roots)+
+                ' including files outside DCIM. Read imported files and their recorded copies to verify them. '
+                'This can take hours. Paths and hashes stay in local Reports. Nothing is erased.'): return
+        self.invalidate()
+        self.meter = None
+        self.start('Card readiness',lambda p,c:card_readiness.audit(self.directory,sources,p,c),self.checked)
+
+    def checked(self,report):
+        self.status.setText('Last check · '+report.checked+' · '+report.filename)
+        self.summary.setText('Two separate copies verified per file at last check. Rerun after changes.'
+                             if report.covered else 'Keep your originals. Resolve review items and check again.')
+        qt_readiness.show(self,report)
 
     def history(self):
         rows = ingest.recent(self.directory,25)
@@ -185,6 +213,7 @@ class Center(QDialog):
 
     def busy(self,state):
         self.editor.setEnabled(not state)
+        self.check_button.setVisible(not state)
         self.close_button.setEnabled(not state)
         self.preview_button.setEnabled(not state)
         self.review_button.setEnabled(not state and self.plan is not None)
@@ -200,7 +229,7 @@ class Center(QDialog):
             self.running = None
             self.busy(False)
             done(result)
-        self.window.job(title,fn,complete,True,verification=title=='Shoot workflow')
+        self.window.job(title,fn,complete,True,verification=title in ('Shoot workflow','Card readiness'))
         self.refresh_progress()
 
     def refresh_progress(self):
@@ -217,7 +246,7 @@ class Center(QDialog):
                 self.progress.setValue(int(1000*(size/self.meter.total if self.meter.total else count/self.meter.files)))
                 self.progress.setFormat(f'{count:,} / {self.meter.files:,} new copies verified · {size_text(size)} / {size_text(self.meter.total)}')
             else: self.progress.setFormat('Rechecking or preparing proxies')
-        else: self.progress.setFormat('Reading camera folders')
+        else: self.progress.setFormat(self.running)
 
     def tick(self):
         if self.running:
@@ -294,4 +323,4 @@ class Center(QDialog):
         for i in range(2):
             if self.targets[i]: self.lines[i][2].setText("Copies verified")
         self.status.setText(result)
-        self.summary.setText('Workflow complete. Review copies before clearing cards. See Recovery for receipts.')
+        self.summary.setText('Workflow complete. Choose Check cards to verify coverage. See Recovery for receipts.')
