@@ -772,3 +772,38 @@ class DesktopDiscovery(unittest.TestCase):
             ui.show(w,data)
         self.assertEqual(seen,['xyz'])
         w.close()
+
+    def test_destination_review_and_consent(self):
+        import qt_destination_compatibility as ui
+        from project_portability import Report
+        from PySide6.QtWidgets import QApplication, QWidget, QTableWidget
+        from unittest.mock import Mock
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.button = Mock()
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        parent = Mock()
+        report = Report('offline', 'Verified snapshot', ('Python >=3.11',), (), (), (), (), (), (), 100)
+        seen = []
+
+        def inspect(dialog):
+            view = dialog.findChild(QTableWidget)
+            seen.append((view.item(0,0).text(),view.item(0,3).text()))
+            return ui.QDialog.Rejected
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
+            folder = Path(tmp).resolve()
+            with patch.object(ui,'destination',return_value=str(folder)), \
+                    patch.object(ui.engine,'resolve',return_value={'Python':(folder/'tool',None)}):
+                ui.launch(w,parent,report)
+                w.confirm.assert_called_once()
+                w.job.assert_not_called()
+                parent.accept.assert_not_called()
+                w.confirm.return_value = True
+                ui.launch(w,parent,report)
+                work, done = w.job.call_args.args[1:3]
+                with patch.object(ui.engine,'probe',return_value='3.10.1'), patch.object(ui.QDialog,'exec',inspect):
+                    done(work(lambda msg:None,None))
+        self.assertEqual(seen,[('Python','Blocked')])
+        w.close()

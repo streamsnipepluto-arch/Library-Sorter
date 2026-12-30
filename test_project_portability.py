@@ -113,7 +113,9 @@ class Portability(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.snapshot(backup_dashboard.scan(self.dst).snapshots[0])
         item = backup_dashboard.scan(self.dst,verify=True).snapshots[0]
-        self.assertIn('Python · foo ==1',p.snapshot(item).dependencies)
+        report = p.snapshot(item)
+        self.assertEqual(report.snapshot_bytes,6)
+        self.assertIn('Python · foo ==1',report.dependencies)
         f = p.backup.read_index(index)[2][0]
         obj = p.backup.object_path(index.parent.parent,f.digest)
         obj.write_bytes(b'bar==1')
