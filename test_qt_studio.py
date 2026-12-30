@@ -1034,6 +1034,50 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_hook_versions(self):
+        import qt_dialogue_edit,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
+        from PySide6.QtWidgets import QSpinBox,QTableWidget
+        f = test_cut_projects.CutProjects()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        state = f.state
+        rev = cuts.save(self.w.directory,'Story',state)
+        parts = lib.assembly(state)
+        source = lib.key(lib.Sequence(state.bundle,parts).rows,None)
+        cues = [[0,1600,'Why silicone?'],[1650,3700,'Because it bends.'],[4000,7600,'The finished helmet.']]
+        lib.save(self.w.directory,rev,source,'en',0,cues,['Host']*3,None)
+        p = qt_cut_playback.Preview(self.w,self.w,state.bundle,parts,0)
+        p.transcript.bind(rev)
+        p.open()
+        editor = qt_dialogue_edit.editor(p.transcript)
+        import dialogue_edit
+        self.button('Create shorts…',editor).click()
+        self.app.processEvents()
+        box = self.app.activeModalWidget()
+        from PySide6.QtCore import Qt
+        box.findChild(QSpinBox).setValue(1)
+        self.button('Compare openings…',box).click()
+        self.app.processEvents()
+        hooks = self.app.activeModalWidget()
+        view = hooks.findChild(QTableWidget)
+        self.assertEqual(view.rowCount(),2)
+        for i in range(2): view.item(i,4).setCheckState(Qt.Checked)
+        self.button('Save versions',hooks).click()
+        self.assertEqual(len(dialogue_edit.history(self.w.directory,rev.project,source)),2)
+        self.button('Preview version',hooks).click()
+        self.app.processEvents()
+        viewer = self.app.activeModalWidget()
+        self.assertEqual([t for _,_,t in viewer.transcript.cues],[cues[i][2] for i in (2,0,1)])
+        viewer.reject()
+        self.button('Use opening',hooks).click()
+        self.app.processEvents()
+        sequence = editor.findChildren(QTableWidget)[1]
+        self.assertEqual(sequence.rowCount(),3)
+        self.button('Undo',editor).click()
+        self.assertEqual(sequence.rowCount(),0)
+        editor.reject()
+        p.reject()
+
     def test_shorts_editor(self):
         import qt_dialogue_edit,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
         from PySide6.QtWidgets import QSpinBox,QTableWidget

@@ -56,7 +56,7 @@ def review(w,parent,state,parts,record,key,apply):
         total.setText(f'{len(drafts)} DRAFTS    /    {len(selected)} CHECKED')
         save_button.setEnabled(bool(selected))
         valid = 0<=view.currentRow()<len(drafts)
-        for btn in (preview_button,use_button,pace_button): btn.setEnabled(valid)
+        for btn in (preview_button,use_button,pace_button,hook_button): btn.setEnabled(valid)
         if not valid:
             fill(lines,[])
             return
@@ -107,6 +107,10 @@ def review(w,parent,state,parts,record,key,apply):
             update()
             status.setText('Draft updated. Save checked to keep it. Changing maximum length or draft count rebuilds all drafts.')
         return qt_pacing.review(w,box,state,parts,record,originals[i],current(),framing.currentText(),apply_pacing)
+    def hooks():
+        import qt_hooks
+        return qt_hooks.review(w,box,state,parts,record,key,current(),framing.currentText(),apply)
+    hook_button = w.button(actions,'Compare openings…',hooks)
     pace_button = w.button(actions,'Review pacing…',pace)
     preview_button = w.button(actions,'Preview short',preview)
     use_button = w.button(actions,'Use selected',use)
