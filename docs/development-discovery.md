@@ -528,3 +528,24 @@ The default review protects the newest operation and all receipts modified withi
 Inspect each row for eligible file paths. No operations are selected initially. Selecting an operation includes every eligible file listed for that row. The estimated total uses logical sizes. Actual disk space released can differ. **Remove selected** asks for confirmation and permanently unlinks those files. Displaced originals can have unique timestamps, access rules, alternate streams or other filesystem metadata outside the recorded version. Keep them if any of that matters.
 
 The app rebuilds the preview under the project writer lock, checks receipt and file identities and verifies retained copies again. Other programs do not share this lock. Cancellation ends at the final verification boundary. Interruption may leave some redundant payloads removed. Reopen the preview to check what remains. Cleanup is manual and never triggered by scheduled health checks.
+
+## 05.25 · Intelligent migration lifecycle management
+
+Open **Storage → Migrations → Lifecycle**. Choose the source project folder for a new migration or resume a saved case. This workflow requires the source, backup vault, ZIP and destination to be accessible locally on the reviewing machine. Keep editors, sync tools and builds idle during verification. Opening a lifecycle can involve hashing the entire source, backup, package and destination.
+
+| Stage | Completion criteria |
+| --- | --- |
+| Discovery | Identify a project marker or source files at the chosen root. Remember its folder identity. |
+| Protection | Create a full snapshot or select a trusted snapshot index. Match the source tree, metadata and hashes and check stored objects. |
+| Package | Review exclusions and build a private ZIP from the verified snapshot. Alternatively link a tracked copy. Each packaged file must match a path and digest in the snapshot. |
+| Migration | Import into a separate folder or link an existing tracked destination for the matching ZIP. The guided import saves local validation history. |
+| Validation | Read the package and compare the tracked copy. The next two stages address unresolved findings. |
+| Recovery | Resolve interrupted operations and review missing or damaged repair evidence. |
+| Repair | Resolve all file findings, including additions, and portability gaps or blockers. Open validation to access the existing repair and recovery reviews. |
+| Retirement | Review omissions, confirm the independent backup and restore test, verify private settings and external assets, then confirm dependencies, build, tests and launch. Final verification runs again before sign-off. |
+
+**Record sign-off** saves a timestamp for the three manual confirmations. The app does not run project code, prove that a build succeeded or delete any source files. A snapshot or ZIP can contain sensitive material. Keep them private. Review omitted files even when package verification succeeds. The omission list covers files in the source snapshot, so check external resources separately. Run builds that generate new files in a separate test copy to keep the validated copy clean.
+
+After repairs, reopen **Lifecycle** to refresh progress. If import completed but validation stopped, use **Validate copy**, track the destination and choose **Link tracked copy**. Reopening recomputes the stages. A prior sign-off is historical and cannot override current failures. If the source changes, protect a fresh snapshot and rebuild or relink the package. Replacing a snapshot resets downstream links in the case and leaves existing files alone.
+
+Cases are stored in the local unencrypted migration history database. Each linked snapshot is protected from Library Sorter backup retention on this installation, including after sign-off. **Forget lifecycle** releases that case's pin and preserves the tracked copy. Forgetting the tracked copy removes linked cases and releases their pins. Neither action removes project files, snapshots or ZIPs. External cleanup tools and other installations do not observe these pins.

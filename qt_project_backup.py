@@ -47,7 +47,7 @@ def receipt(w, title, path):
     msg.exec()
 
 
-def review(w, plan):
+def review(w, plan, *, completed=None):
     box = QDialog(w)
     box.setWindowTitle('Project backup preview')
     box.resize(min(w.width(), 960), min(w.height(), 720))
@@ -101,7 +101,7 @@ def review(w, plan):
                      'This includes private files without added encryption. Keep the originals.'):
             box.accept()
             w.job('Create project snapshot', lambda p, c: engine.create(plan, p, c),
-                  lambda path: receipt(w, 'Snapshot verified', path), True)
+                  lambda path: completed(path) if completed else receipt(w, 'Snapshot verified', path), True)
 
     previous = w.button(footer, 'Previous', lambda: render(offset-250))
     following = w.button(footer, 'Next', lambda: render(offset+250))

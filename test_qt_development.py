@@ -1127,3 +1127,35 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_migration_lifecycle_sign_off(self):
+        import qt_migration_lifecycle as ui
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QCheckBox
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        w.directory = Path('local')
+        case = Mock(key=7,source=Path('project'),closed=None)
+        steps = tuple(ui.engine.Stage(str(i),'Verified' if i<7 else 'Waiting','Review') for i in range(8))
+        result = ui.engine.Review(case,steps,Mock(),('private.txt',))
+        seen = []
+
+        def inspect(dialog):
+            btn = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Record sign-off')
+            seen.append(btn.isEnabled())
+            for check in dialog.findChildren(QCheckBox):
+                check.setChecked(True)
+                seen.append(btn.isEnabled())
+            btn.click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,result)
+        self.assertEqual(seen,[False,False,False,True])
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()

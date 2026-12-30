@@ -77,9 +77,19 @@ def inventory(vault, now):
     return result
 
 
+def lifecycle_pins(directory):
+    # Preserve linked source snapshots even after newer backups exist.
+    protected = set()
+    if (directory/'migration-history.sqlite3').is_file():
+        import migration_history
+        with migration_history.database(directory) as db:
+            protected.update(Path(path).name for path, in db.execute(
+                'SELECT snapshot FROM migration_lifecycle WHERE snapshot IS NOT NULL'))
+    return protected
+
+
 def pins(directory):
-    # A schedule can remember an older baseline even after a newer manual backup.
-    return {r['filename'] for r in project_schedule.records(directory)}
+    return lifecycle_pins(directory) | {r['filename'] for r in project_schedule.records(directory)}
 
 
 def preview(directory, vault, source, policy, progress=lambda msg: None, cancel=None, *, now=None):
@@ -89,7 +99,8 @@ def preview(directory, vault, source, policy, progress=lambda msg: None, cancel=
     now = now or datetime.now(timezone.utc)
     ids = identities(vault)
     indexes = inventory(vault, now)
-    pinned = pins(directory)
+    linked = lifecycle_pins(directory)
+    pinned = linked | {r['filename'] for r in project_schedule.records(directory)}
     kept, candidates, objects, rows = set(), set(), {}, []
     seen = set()
     cutoff = now-timedelta(days=policy.days)
@@ -106,7 +117,7 @@ def preview(directory, vault, source, policy, progress=lambda msg: None, cancel=
             duplicate = signature in seen
             seen.add(signature)
             if index.name in pinned:
-                reason = 'Schedule baseline'
+                reason = 'Migration lifecycle' if index.name in linked else 'Schedule baseline'
             elif len(rows) < policy.newest:
                 reason = 'Newest snapshots'
             elif date >= cutoff:

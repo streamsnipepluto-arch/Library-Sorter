@@ -27,7 +27,7 @@ def receipt(w, path):
     msg.exec()
 
 
-def show(w, plan):
+def show(w, plan, *, completed=None):
     box = QDialog(w)
     box.setWindowTitle('Migration package')
     box.resize(min(w.width(), 1100), min(w.height(), 790))
@@ -120,7 +120,7 @@ def show(w, plan):
         exclusions = frozenset(omitted)
         box.accept()
         w.job('Build and verify migration ZIP', lambda p,c: engine.build(plan, folder, exclusions, p, c),
-              lambda path: receipt(w, path), True)
+              lambda path: completed(path) if completed else receipt(w, path), True)
 
     previous = w.button(controls, 'Previous', lambda: render(offset-PAGE))
     following = w.button(controls, 'Next', lambda: render(offset+PAGE))
