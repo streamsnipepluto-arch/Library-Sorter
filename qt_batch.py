@@ -17,7 +17,7 @@ import visual_tags
 import volumes
 
 
-def launch(w,job,previous,automatic=False,managed=False):
+def launch(w,job,previous,automatic=False,managed=False,changes=None):
     if w.worker: return
     packages = []
     for name,version in {**qt_media.PACKAGES,**visual_tags.PACKAGES}.items():
@@ -46,8 +46,10 @@ def launch(w,job,previous,automatic=False,managed=False):
         return visual_tags.Classifier(folder)
     def work(progress,cancel):
         return batch.run(directory,job,previous,progress,cancel,setup,qt_video.clip,
-                         closing_app=lambda:w.exit_after_scan,watch_pass=watch_pass,managed=managed)
+                         closing_app=lambda:w.exit_after_scan,watch_pass=watch_pass,managed=managed,changes=changes)
     def finish(result):
+        if changes and result['state']=='complete':
+            w.video_monitor.acknowledge(job['id'],changes)
         text = result['note']+' · '+batch.summary(result)
         w.status.setText(text)
         w.activity.append('Video batch · '+text)
@@ -68,13 +70,23 @@ def watch_if_ready(w):
     try:
         jobs = batch.watches(w.directory)
         now = time.time()
-        if not any(batch.due(j,now) for j in jobs) or not scan_schedule.idle_enough(): return False
-        job = batch.next_watch(jobs,volumes.online(),now)
+        if not jobs or not scan_schedule.idle_enough(): return False
+        mounts = volumes.online()
+        job = batch.next_watch(jobs,mounts,now)
+        changes = None
+        if not job:
+            info = w.video_monitor.snapshot()
+            ready = [j for j in jobs if j['state']=='complete' and not j.get('paused')
+                     and j['uid'] in mounts and info.get(j['id'],('',0,0))[2]]
+            if not ready: return False
+            job = min(ready,key=lambda j:(j.get('last_event',0),batch.PRIORITIES.index(j.get('priority','Normal'))))
+            changes = w.video_monitor.take(job['id'])
+            if not changes: return False
     except (ValueError,OSError,AttributeError) as exc:
         w.status.setText('Check watched folders · '+str(exc))
         return False
     if not job: return False
-    launch(w,job,job,True,managed=True)
+    launch(w,job,job,True,managed=True,changes=changes)
     return True
 
 

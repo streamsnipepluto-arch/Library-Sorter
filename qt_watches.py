@@ -3,7 +3,7 @@ from datetime import datetime
 from pathlib import Path
 import time
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt,QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QFileDialog,QLabel
 
@@ -39,8 +39,21 @@ def show(w):
     count = label(head,'','eyebrow')
     count.setWordWrap(False)
     label(body,'Each folder includes its subfolders. Checks run one at a time after five minutes without input. Close this window to allow idle checks.')
-    view = table(body,['Folder','Status','Priority','Interval','Last pass','New','Review'],
+    view = table(body,['Folder','Status','Monitor','Priority','Interval','Last pass','New','Review'],
                  'Add a folder to index new footage while the PC is idle.')
+    live = label(body,'')
+    def update_live():
+        snapshot = w.video_monitor.snapshot()
+        pending = ready = 0
+        for i,j in enumerate(jobs):
+            mode,n,r = snapshot.get(j['id'],('—',0,0))
+            pending += n
+            ready += r
+            cell = view.item(i,2)
+            if cell:
+                cell.setText(mode+(f' · {n}' if n else ''))
+                cell.setToolTip(f'{n-r} settling · {r} queued for idle indexing')
+        live.setText(f'{pending-ready} settling    /    {ready} queued    ·    Live checks wait for 20 seconds of stability and a closed writer.')
     detail = label(body,'')
     detail.setTextFormat(Qt.PlainText)
     detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -111,11 +124,15 @@ def show(w):
         now = time.time()
         count.setText(f'{len(jobs)} WATCHED   /   {sum(j["uid"] in mounts for j in jobs)} ONLINE')
         fill(view,[(str(volumes.resolve(j['uid'],j['rel'],mounts)) if j['uid'] in mounts else j['path'],
-                    status(j,mounts,now),j.get('priority','Normal'),interval.itemText(batch.INTERVALS.index(j.get('minutes',15))),
+                    status(j,mounts,now),'—',j.get('priority','Normal'),interval.itemText(batch.INTERVALS.index(j.get('minutes',15))),
                     datetime.fromtimestamp(j['last']).strftime('%b %d  %H:%M') if j.get('last') else '—',
                     j['new'],j['failed']) for j in jobs])
         if jobs: view.selectRow(next((i for i,j in enumerate(jobs) if j['id']==keep),0))
         select()
+        update_live()
+    timer = QTimer(box)
+    timer.timeout.connect(update_live)
+    timer.start(1500)
     view.itemSelectionChanged.connect(select)
     refresh()
     box.open()

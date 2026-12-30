@@ -15,6 +15,7 @@ import scene_tags
 import sorter as fs
 import transfer_recovery
 import video_analysis
+import video_events
 import volumes
 from workload_schedule import IdleGate
 
@@ -67,7 +68,7 @@ def validate(data):
     try:
         if type(data.get('minutes',15))!=int or data.get('minutes',15) not in INTERVALS: return {}
         if data.get('priority','Normal') not in PRIORITIES or type(data.get('paused',False))!=bool: return {}
-        if any(type(data.get(k,0))!=int or not 0<=data.get(k,0)<10**11 for k in ('last','queued')): return {}
+        if any(type(data.get(k,0))!=int or not 0<=data.get(k,0)<10**11 for k in ('last','queued','last_event')): return {}
         if not isinstance(data,dict) or data.get('version')!=1 or data['state'] not in STATES: return {}
         if not all(isinstance(data[k],str) for k in ('id','uid','rel','path','note')): return {}
         if type(data.get('deferred',0))!=int or data.get('deferred',0)<0: return {}
@@ -204,18 +205,18 @@ def summary(job):
             f" · {job['skipped']:,} skipped entries")
 
 
-def clips(db,args,cancel):
+def clips(db,args,cancel,query=FILTER):
     after = ''
     while True:
         checkpoint(cancel)
-        rows = db.execute('SELECT c.uid,c.rel,c.pathkey,c.signature,c.ext,c.modified'+FILTER+
+        rows = db.execute('SELECT c.uid,c.rel,c.pathkey,c.signature,c.ext,c.modified'+query+
             ' AND s.uid IS NULL AND c.pathkey>? ORDER BY c.pathkey LIMIT 100',(*args,after)).fetchall()
         if not rows: break
         after = rows[-1]['pathkey']
         yield from rows
 
 
-def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda:False,watch_pass=False,managed=False):
+def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda:False,watch_pass=False,managed=False,changes=None):
     """Refresh inventory on every restart. Committed scene versions are the durable checkpoints."""
     with transfer_recovery.exclusive(directory):
         primary,extras = load(directory)
@@ -227,9 +228,13 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
         if extra: slot = extras.index(previous)
         elif primary and primary.get('watch') and primary['id']!=job['id']:
             extras.append(primary)
+        if changes is not None and not (managed and watch_pass and job['state']=='complete'):
+            raise ValueError('A live pass requires a completed watched folder.')
+        next_full = job.get('due',0)
         pace = Pace()
         job = dict(job,state='running',due=0,watch_pass=watch_pass,deferred=0,note='Refreshing folder inventory',stage='inventory',
                    new=0,reused=0,total=0,failed=0,skipped=0,issues=[],**pace.metrics())
+        if changes is not None: job['note'] = 'Checking incoming footage'
         def publish(started=None):
             job.update(pace.metrics())
             if hasattr(progress,'batch'): progress.batch(dict(job,issues=list(job['issues']),started=started))
@@ -243,21 +248,27 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
             folder = locate(job)
             job['path'] = str(folder)
             progress(job['note'])
-            _,skipped = archive_index.index_folder(directory,folder,fs,progress,cancel,
-                (job['uid'],job['rel']),expected_folder=tuple(job['identity']))
+            query = FILTER
+            if changes is None:
+                _,skipped = archive_index.index_folder(directory,folder,fs,progress,cancel,
+                    (job['uid'],job['rel']),expected_folder=tuple(job['identity']))
             prefix = archive_index.key(job['rel'])
             # Slash and zero are adjacent in the BINARY ordering used for path keys.
             args = (job['uid'],prefix+'/',prefix+'0',*VIDEO)
             with closing(receipts.connect(directory)) as db:
+                if changes is not None:
+                    skipped = video_events.apply(db,folder,directory,job,changes,VIDEO,cancel)
+                    query = FILTER+' AND c.pathkey IN (SELECT pathkey FROM arrived)'
+                    if locate(job)!=folder: raise ValueError('Watch changed during event indexing.')
                 scene_tags.schema(db)
                 db.execute("""CREATE TABLE IF NOT EXISTS video_failures(
                     uid TEXT,pathkey TEXT,signature TEXT,reason TEXT,PRIMARY KEY(uid,pathkey))""")
-                total,reused = db.execute('SELECT count(*),count(s.uid)'+FILTER,args).fetchone()
+                total,reused = db.execute('SELECT count(*),count(s.uid)'+query,args).fetchone()
                 job.update(total=total,reused=reused,skipped=skipped,stage='scanning',note='Checking clips')
                 save()
                 engine = None
                 last = 0
-                for row in clips(db,args,cancel):
+                for row in clips(db,args,cancel,query):
                     checkpoint(cancel)
                     ordinal = job['deferred']+reused+job['new']+job['failed']+1
                     name = Path(row['rel']).name
@@ -273,7 +284,12 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                     supported = '.'+row['ext'] in video_analysis.VIDEO
                     key = row['uid'],row['pathkey'],row['signature']
                     if watch_pass:
-                        if row['modified']>time.time()-120:
+                        try:
+                            candidate = archive_index.locate(row,fs)
+                            readable = video_events.available(candidate)
+                        except (ValueError,OSError):
+                            readable = False
+                        if not readable or (changes is None and row['modified']>time.time()-120):
                             job['deferred'] += 1
                             continue
                         failure = db.execute('SELECT reason FROM video_failures WHERE uid=? AND pathkey=? AND signature=?',key).fetchone()
@@ -311,7 +327,11 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                 if locate(job)!=folder: raise ValueError('Drive mount changed. Resume the batch.')
                 if total and hasattr(progress,'work'): progress.work.sample('Video indexing',1)
                 job.update(state='complete',note='Finished with issues' if job['failed'] else 'Finished')
-                if job.get('watch'):
+                if changes is not None:
+                    job['due'] = next_full
+                    job['note'] = 'Live update · '+job['note']
+                    job['last_event'] = int(time.time())
+                elif job.get('watch'):
                     job['last'] = int(time.time())
                     job['due'] = job['last']+job.get('minutes',15)*60
                     if job['deferred']: job['note'] += f" · {job['deferred']} recent clips deferred"

@@ -214,6 +214,8 @@ class Studio(Tools,QMainWindow):
         self.scheduler.start(30000)
         self.schedule_caption()
 
+        import video_events
+        self.video_monitor = video_events.Monitor(self.directory)
         self.monitor = None
         self.live_timer = QTimer(self)
         self.live_timer.timeout.connect(self.live_update)
@@ -230,6 +232,10 @@ class Studio(Tools,QMainWindow):
         self.live_update()
 
     def live_update(self):
+        events = self.video_monitor.snapshot()
+        queued = sum(item[1] for item in events.values())
+        self.index_button.setText('Indexing dashboard'+(f' · {queued:,}' if queued else ''))
+        self.index_button.setToolTip(f'{queued:,} file changes detected · {sum(i[2] for i in events.values()):,} ready for idle indexing')
         qt_devices.update(self)
         if not self.monitor:
             self.live_button.setText('Smart Inbox · Off')
@@ -705,6 +711,7 @@ class Studio(Tools,QMainWindow):
     def shutdown(self,event):
         self.devices.close()
         self.live_timer.stop()
+        self.video_monitor.stop.set()
         if self.monitor: self.monitor.stop.set()
         self.scheduler.stop()
         if self.tray: self.tray.shutdown()
