@@ -1085,7 +1085,7 @@ class Studio(Tools,QMainWindow):
         self.status.setText(str(text))
 
     def storage(self):
-        import qt_development, qt_project_registry, qt_migration_import, qt_migration_validation
+        import qt_development, qt_project_registry, qt_migration_import, qt_migration_validation, qt_migration_history
         bar = row(self.body)
         self.button(bar,'Scan all drives',lambda:self.scan_job('index'),'primary')
         self.button(bar,'Code projects',lambda:qt_development.launch(self))
@@ -1171,6 +1171,7 @@ class Studio(Tools,QMainWindow):
             self.page(5)
         self.button(tools,'Plan current folder',transfer)
         self.button(tools,'Validate copy',lambda:qt_migration_validation.launch(self))
+        self.button(tools,'Migrations',lambda:qt_migration_history.launch(self))
         address = label(self.body,'No saved index. Scan all drives for a read-only inventory.')
         inventory = label(self.body,'','eyebrow')
         split = QSplitter()

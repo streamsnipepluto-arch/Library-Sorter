@@ -10,7 +10,7 @@ import project_backup as backup
 PREFIX = 'Migration-repair-'
 
 
-def read(path):
+def read(path, *, closed=False):
     backup.directory(path.parent)
     info = backup.checked(path,False)
     if info.st_nlink != 1 or info.st_size > backup.MAX_MANIFEST:
@@ -20,7 +20,9 @@ def read(path):
     if len(raw)>backup.MAX_MANIFEST:
         raise ValueError('Oversized journal.')
     digest = sha256(raw).hexdigest()
-    if path.name not in ('pending.json',f'pending-{digest}.json'):
+    accepted = ((f'completed-{digest}.json',f'reverted-{digest}.json') if closed
+                else ('pending.json',f'pending-{digest}.json'))
+    if path.name not in accepted:
         raise ValueError('Repair journal checksum mismatch.')
     data = json.loads(raw)
     if not isinstance(data,dict) or not isinstance(data.get('root'),str):

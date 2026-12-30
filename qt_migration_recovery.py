@@ -76,7 +76,7 @@ def show(w,plan):
             return
         box.accept()
         w.job('Recover interrupted '+operation,lambda p,c:engine.recover(plan,direction,p,c),
-              lambda result:execution.complete(w,result),True)
+              lambda result:execution.complete(w,result,recovered=True),True)
 
     def back():
         box.accept()
