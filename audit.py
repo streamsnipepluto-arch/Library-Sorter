@@ -11,7 +11,7 @@ import uuid
 ROOT=Path(__file__).resolve().parent
 MODULES="""archive_index constellation dependency_map desktop drive_map drive_transfer
 duplicates filing_rules hologram live_transfer recommendations recovery selection
-sorter spatial storage time_machine transfer_recovery weekly pipelines development_discovery github_reconciliation project_intelligence project_dashboard project_registry project_monitor project_risk project_protection project_backup project_schedule backup_dashboard backup_retention recovery_readiness project_portability destination_compatibility migration_package migration_import migration_validation migration_repair migration_execution migration_recovery migration_history migration_health migration_retention migration_lifecycle migration_handoff migration_environment migration_provision migration_multi media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup purge_audit reclamation scan_schedule live_sources import_sessions media_ratings shoot camera_import media_catalog visual_stacks photo_quality editor_handoff""".split()
+sorter spatial storage time_machine transfer_recovery weekly pipelines development_discovery github_reconciliation project_intelligence project_dashboard project_registry project_monitor project_risk project_protection project_backup project_schedule backup_dashboard backup_retention recovery_readiness project_portability destination_compatibility migration_package migration_import migration_validation migration_repair migration_execution migration_recovery migration_history migration_health migration_retention migration_lifecycle migration_handoff migration_environment migration_provision migration_multi migration_readiness media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup purge_audit reclamation scan_schedule live_sources import_sessions media_ratings shoot camera_import media_catalog visual_stacks photo_quality editor_handoff""".split()
 
 
 PRODUCTION = """camera_import shoot audio_review audio_sync multicam production_projects
@@ -78,7 +78,7 @@ def main():
         tempfile.tempdir=folder
         os.environ['LOCALAPPDATA']=folder
         if migration:
-            names = ['test_migration_native','test_migration_multi','test_migration_provision','test_migration_environment','test_migration_handoff','test_migration_lifecycle']
+            names = ['test_migration_native','test_migration_multi','test_migration_readiness','test_migration_provision','test_migration_environment','test_migration_handoff','test_migration_lifecycle']
             print('Windows',sys.getwindowsversion().build,'- single host, separate local databases.',file=report)
             print('Synthetic data only. Manual approvals simulated. No transferred code executed.',file=report)
         elif production:

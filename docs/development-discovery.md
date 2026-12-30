@@ -617,3 +617,22 @@ Local mode needs all archives in one folder. Public mode sends package names and
 Support is deliberately limited to simple, checksum-backed registry layouts. Use the original package manager in a separate trusted environment for complex workspaces, nested Node versions, custom sources and build steps. Manifest and lockfile limits are 256 KiB each and at most 500 packages. The engine checks package identities and SHA-512 (Cargo uses SHA-256), stages output, revalidates migration evidence and publishes a fresh folder with provision.json. Treat this as dependency preparation. Confirm the application works separately.
 
 Run python -B -m unittest test_migration_multi for offline fixtures. With Python 3.11+, Node, the .NET SDK and Cargo installed, python -B -m unittest -v migration_consumers exercises the generated outputs using disposable packages.
+
+## 05.31 · Intelligent environment build and launch readiness verification
+
+Choose **Environment setup → Build checks** on a validated restore. Select one entry, optionally point to a trusted 05.29 or 05.30 environment containing provision.json in its root, and review the tool and arguments. The receipt must match the migration fingerprint and component. A fresh hash pins package files between review and staging. Receipts do not authenticate their authors or detect tampering predating review.
+
+Only approve trusted projects, dependencies and tools. A temporary working directory is not a sandbox. Builds alone can execute arbitrary code with your user permissions, write outside the copy, access the network or spawn background processes. Use a disposable VM for unfamiliar projects. No project runs during discovery or review. Launch requires an additional opt-in. Each command runs in the entry's folder with no interactive input, inherited PATH and limited environment variables.
+
+| Entry | Check | Optional one-shot launch |
+| --- | --- | --- |
+| .py | Compile the selected file using the current Python | Run the file with local modules and optional copied site-packages, without site hooks |
+| .js, .mjs, .cjs | Node syntax check | Execute the file directly, without npm scripts |
+| Cargo.toml | Locked offline Cargo build | Locked offline cargo run |
+| .csproj | Restore with a private package cache and local or empty feed, then build | Run without rebuilding or using launch profiles |
+
+Use adjacent manifests, a single default binary and a clean destination for dependency folders. Complex workspaces, custom scripts, arguments and services require manual verification. Choose the provisioned folder for projects that need prepared packages. Allow space for the full migration, dependencies and build output on the temporary drive.
+
+A nonzero exit or timeout stops later stages. Checks have 180 seconds each and launch has 30 seconds. Process cleanup is best effort. Timeouts do not prove failure or health. A zero exit only confirms that command completed. Review functionality separately before retiring the source. **Save receipt** writes a private JSON record with relative entry, hashes, times and exit codes. Child output is discarded.
+
+Run python -B -m unittest test_migration_readiness for Python coverage and python -B -m unittest migration_launch_checks for disposable Node, .NET SDK and Cargo fixtures.
