@@ -170,3 +170,64 @@ class DesktopDiscovery(unittest.TestCase):
                 ui.show(w, discover(root))
             self.assertEqual(seen, [3, 2, True, 0])
             w.close()
+
+    def test_dashboard_options_and_filtered_paging(self):
+        import qt_desktop as q
+        import qt_development as ui
+        import qt_project_dashboard as dashboard
+        from PySide6.QtWidgets import QTableWidget, QPushButton, QWidget, QComboBox
+
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+            def job(self, name, fn, done, cancellable):
+                done(fn(lambda message: None, None))
+
+        def click(dialog, name):
+            next(b for b in dialog.findChildren(QPushButton) if b.text() == name).click()
+
+        def inspect(dialog):
+            if dialog.windowTitle() == 'Development projects':
+                click(dialog, 'Project dashboard')
+                return ui.QDialog.Rejected
+            if dialog.windowTitle() == 'Dashboard checks':
+                content, git, live = dialog.findChildren(ui.QCheckBox)
+                seen.append(live.isEnabled())
+                git.click()
+                live.click()
+                seen.append(live.isChecked())
+                git.click()
+                seen.append(live.isChecked())
+                content.click()
+                return ui.QDialog.Accepted
+            view = dialog.findChild(QTableWidget)
+            seen.append(view.item(0, 0).text())
+            click(dialog, 'Next')
+            seen.append(view.item(0, 0).text())
+            group, language = dialog.findChildren(QComboBox)
+            language.setCurrentText('Python')
+            seen.append(view.item(0, 0).text())
+            seen.append('requests' in dialog.findChild(dashboard.QPlainTextEdit).toPlainText())
+            group.setCurrentText('Local edits')
+            seen.append(view.rowCount())
+            return ui.QDialog.Rejected
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as temp:
+            root = Path(temp).resolve()
+            for name in ['a', 'b']:
+                (root/name).mkdir()
+            (root/'a'/'main.py').write_text('pass')
+            (root/'a'/'requirements.txt').write_text('requests')
+            (root/'b'/'main.ts').write_text('let a=1')
+            w = Window()
+            with patch.object(ui.QFileDialog, 'getExistingDirectory', return_value=str(root)), \
+                    patch.object(dashboard, 'PAGE', 1), patch.object(ui.QDialog, 'exec', inspect):
+                ui.launch(w)
+            self.assertEqual(seen, [False, True, False, 'a', 'b', 'a', True, 0])
+            w.close()

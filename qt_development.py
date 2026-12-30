@@ -23,6 +23,14 @@ def launch(w):
     layout.addWidget(archives)
     buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
     buttons.button(QDialogButtonBox.Ok).setText('Discover projects')
+    def dashboard():
+        import qt_project_dashboard
+        settings = qt_project_dashboard.options(box, root, archives.isChecked())
+        if settings is not None:
+            box.reject()
+            qt_project_dashboard.launch(w, root, settings)
+
+    buttons.addButton('Project dashboard', QDialogButtonBox.ActionRole).clicked.connect(dashboard)
     buttons.accepted.connect(box.accept)
     buttons.rejected.connect(box.reject)
     layout.addWidget(buttons)
