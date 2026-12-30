@@ -84,6 +84,7 @@ class Worker(QThread):
         super().__init__()
         self.meter = live_transfer.Meter()
         self.work = WorkMeter()
+        self.batch_snapshot = None
         self.fn = fn
         self.stop = ScanControl()
         self.transfer = transfer_recovery.Controls(self.notify,self.meter) if transfer else None
@@ -100,6 +101,7 @@ class Worker(QThread):
             def progress(message): self.notify(message)
             progress.meter = self.meter
             progress.work = self.work
+            progress.batch = lambda snapshot:setattr(self,"batch_snapshot",snapshot)
             if self.stop.gate and self.stop.is_set(): raise Cancelled()
             self.result = self.fn(self.transfer or progress,self.stop)
         except Exception as exc:
@@ -174,6 +176,8 @@ class Studio(Tools,QMainWindow):
         self.title = label(header,'','title')
         header.addStretch()
         import qt_projects
+        import qt_index_dashboard
+        self.index_button = self.button(header,'Indexing dashboard',lambda:qt_index_dashboard.show(self))
         self.production_button = self.button(header,'Production dashboard',lambda:qt_projects.launch(self))
         self.live_button = self.button(header,'Smart Inbox',self.live_dialog)
         self.tray_button = QPushButton('System tray')

@@ -11,6 +11,7 @@ class ScanControl:
     """Event-compatible cancellation with a cooperative pause at scan checkpoints."""
     def __init__(self):
         self.stop = threading.Event()
+        self.pause_generation = 0
         self.go = threading.Event()
         self.go.set()
         self.waiting = threading.Event()
@@ -41,6 +42,7 @@ class ScanControl:
     def toggle(self):
         if not self.stop.is_set():
             if self.go.is_set():
+                self.pause_generation += 1
                 self.go.clear()
             else:
                 self.go.set()

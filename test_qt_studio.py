@@ -1637,6 +1637,57 @@ class StudioTests(unittest.TestCase):
         updated = dict(item,signature=json.dumps(q.fs.stamp(path)))
         self.assertEqual(footage.ranges(self.folder,updated,1000),[])
 
+    def test_index_dashboard_live(self):
+        from PySide6.QtWidgets import QLabel,QTableWidget
+        import threading
+        import media_batch,visual_tags,qt_video,test_semantic_video,test_scene_tags
+        folder = self.root/'Takes'
+        folder.mkdir()
+        for i in range(5): (folder/f'clip{i}.mp4').write_bytes(b'test')
+        job = media_batch.choose(folder)
+        hold = threading.Event()
+        entered = threading.Event()
+        def decode(item,progress,cancel,**kwargs):
+            if item['rel'].endswith('clip3.mp4'):
+                entered.set()
+                hold.wait(8)
+            return test_scene_tags.decode(item,progress,cancel,**kwargs)
+        def until(condition):
+            end = time.monotonic()+7
+            while not condition():
+                self.app.processEvents()
+                time.sleep(.02)
+                self.assertLess(time.monotonic(),end)
+        class Timed(media_batch.Pace):
+            def finish(self,control):
+                self.samples.append(10.0)
+        with patch.object(media_batch,'Pace',Timed), \
+             patch.object(self.w,'confirm',return_value=True),patch.object(visual_tags,'PACKAGES',{}), \
+             patch.object(visual_tags,'prepare'),patch.object(qt_video,'clip',side_effect=decode), \
+             patch.object(visual_tags,'Classifier',return_value=test_semantic_video.Model()):
+            q.qt_batch.launch(self.w,job,None)
+            try:
+                until(entered.is_set)
+                self.w.index_button.click()
+                box = self.w.index_view
+                table = box.findChild(QTableWidget)
+                until(lambda:table.rowCount()==1)
+                self.assertEqual(table.item(0,2).text(),'3 / 5')
+                self.assertNotEqual(box.findChild(QLabel,'batchETA').text(),'—')
+                self.button('Pause',box).click()
+                until(lambda:box.findChild(QLabel,'batchState').text()=='Paused')
+                self.assertEqual(box.findChild(QLabel,'batchETA').text(),'—')
+                self.button('Resume',box).click()
+            finally:
+                hold.set()
+                if self.w.worker and not self.w.worker.stop.go.is_set(): self.w.toggle_pause()
+                self.wait()
+            until(lambda:box.findChild(QLabel,'searchable').text()=='5')
+            self.assertEqual(table.item(0,2).text(),'5 / 5')
+            self.assertEqual(box.findChild(QLabel,'batchState').text(),'Finished')
+            self.button('Close',box).click()
+            self.assertIsNone(self.w.index_view)
+
     def test_batch_index_and_automatic_resume(self):
         import media_batch as batch,qt_batch,qt_video,visual_tags,scan_jobs
         import test_scene_tags

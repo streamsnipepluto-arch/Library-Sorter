@@ -8,6 +8,7 @@ import uuid
 import archive_index
 from duplicates import Cancelled,checkpoint
 import media_catalog
+from index_dashboard import Pace
 import receipts
 import scan_jobs
 import scene_tags
@@ -81,8 +82,14 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
     """Refresh inventory on every restart. Committed scene versions are the durable checkpoints."""
     with transfer_recovery.exclusive(directory):
         if read(directory)!=previous: raise ValueError('Batch changed. Reopen Batch index.')
-        job = dict(job,state='running',note='Refreshing folder inventory')
+        pace = Pace()
+        job = dict(job,state='running',note='Refreshing folder inventory',stage='inventory',
+                   new=0,reused=0,total=0,failed=0,skipped=0,issues=[],**pace.metrics())
+        def publish(started=None):
+            job.update(pace.metrics())
+            if hasattr(progress,'batch'): progress.batch(dict(job,issues=list(job['issues']),started=started))
         def save():
+            publish()
             scan_jobs.write(directory,job,MARK)
         save()
         try:
@@ -98,7 +105,7 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
             with closing(receipts.connect(directory)) as db:
                 scene_tags.schema(db)
                 total,reused = db.execute('SELECT count(*),count(s.uid)'+FILTER,args).fetchone()
-                job.update(total=total,new=0,reused=reused,failed=0,skipped=skipped,issues=[],note='Checking clips')
+                job.update(total=total,reused=reused,skipped=skipped,stage='scanning',note='Checking clips')
                 save()
                 engine = None
                 last = 0
@@ -111,24 +118,33 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                     if hasattr(progress,'work'): progress.work.sample('Video indexing',(ordinal-1)/total)
                     if locate(job)!=folder: raise ValueError('Drive mount changed. Resume the batch.')
                     job['note'] = f'{ordinal:,} / {total:,} · {name}'
+                    publish()
                     if time.monotonic()-last>=2:
                         save()
                         last = time.monotonic()
                     supported = '.'+row['ext'] in video_analysis.VIDEO
                     if engine is None and supported:
+                        job['stage'] = 'setup'
+                        publish()
                         engine = setup(report,cancel)
+                        job['stage'] = 'scanning'
+                        publish()
                     try:
                         if not supported: raise ValueError('Unsupported video format')
                         mounts = volumes.online()
                         path = volumes.resolve(job['uid'],row['rel'],mounts)
                         item = dict(row,kind='Video',historic=False,mount=mounts[job['uid']])
                         if not path.is_relative_to(folder): raise ValueError('Outside selected folder')
+                        pace.start(cancel)
+                        publish((pace.start_time,pace.pause))
                         scene_tags.scan(directory,item,decode,engine,report,cancel)
+                        pace.finish(cancel)
                         job['new'] += 1
                     except (ValueError,OSError) as exc:
                         if locate(job)!=folder: raise ValueError('Drive mount changed. Resume the batch.') from exc
                         job['failed'] += 1
                         if len(job['issues'])<50: job['issues'].append(f"{row['rel']} · {str(exc)[:250]}")
+                    publish()
                 checkpoint(cancel)
                 if locate(job)!=folder: raise ValueError('Drive mount changed. Resume the batch.')
                 if total and hasattr(progress,'work'): progress.work.sample('Video indexing',1)
