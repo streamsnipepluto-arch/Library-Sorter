@@ -50,9 +50,11 @@ def open_clip(w,item,query,refresh):
     w.job('Scanning video scenes',work,lambda _:review(w,item,query,refresh),True)
 
 
-def review(w,item,query,refresh):
+def review(w,item,query,refresh,*,frame_index=None):
     directory = w.directory
     revision,data,images = scene_tags.load(directory,item)
+    if frame_index is not None and revision!=item['revision']:
+        raise ValueError('Scene scan changed. Search again.')
     frames = data['frames']
     box,body = w.dialog('Berserk Studios   /   Scene recognition')
     box.setObjectName('sceneReview')
@@ -115,7 +117,7 @@ def review(w,item,query,refresh):
     view.itemSelectionChanged.connect(select)
     wanted = requested(query)
     first = next((i for i,f in enumerate(frames) if wanted.intersection(set(f['tags'])-set(f['hidden']))),0)
-    view.selectRow(first)
+    view.selectRow(first if frame_index is None else frame_index)
     select()
     label(body,'Times are approximate. Uncheck a suggestion to hide it for this frame. '
           'Preview tags and manual tags stay separate.')

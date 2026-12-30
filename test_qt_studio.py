@@ -1637,6 +1637,35 @@ class StudioTests(unittest.TestCase):
         updated = dict(item,signature=json.dumps(q.fs.stamp(path)))
         self.assertEqual(footage.ranges(self.folder,updated,1000),[])
 
+    def test_find_footage(self):
+        import media_catalog,scene_tags,asset_library,visual_tags
+        import test_semantic_video,test_scene_tags
+        from PySide6.QtWidgets import QTableWidget
+        folder = self.root/'Shoot'
+        folder.mkdir()
+        (folder/'Neutral.mp4').write_bytes(b'video')
+        media_catalog.cache_folder(self.folder,folder,None,str)
+        item = asset_library.search(self.folder,kind='Video')[-1][0]['locations'][0]
+        model = test_semantic_video.Model()
+        scene_tags.scan(self.folder,item,test_scene_tags.decode,model,str,None)
+        self.button('Asset library').click()
+        self.wait()
+        self.button('Find footage…').click()
+        self.app.processEvents()
+        box = self.app.activeModalWidget()
+        box.findChild(q.QLineEdit).setText('a tall tower')
+        with patch.object(visual_tags,'prepare'),patch.object(visual_tags,'Encoder',return_value=model):
+            self.button('Find shots',box).click()
+            self.wait()
+        self.app.processEvents()
+        self.assertEqual(box.findChild(QTableWidget).item(0,2).text(),'00:00.500')
+        self.button('View scene',box).click()
+        self.app.processEvents()
+        review = self.app.activeModalWidget()
+        self.assertEqual(review.findChild(QTableWidget).currentRow(),1)
+        review.reject()
+        self.wait()
+
     def test_scene_recognition(self):
         import qt_media,qt_catalog,visual_tags,asset_library
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')

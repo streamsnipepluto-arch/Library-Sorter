@@ -19,6 +19,20 @@ def schema(db):
     db.execute("""CREATE TABLE IF NOT EXISTS scene_tags(
         uid TEXT,pathkey TEXT,signature TEXT,model TEXT,revision TEXT,labels TEXT,
         timeline TEXT,previews BLOB,PRIMARY KEY(uid,pathkey,signature))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS scene_vectors(
+        uid TEXT,pathkey TEXT,signature TEXT,encoder TEXT,vectors BLOB,
+        PRIMARY KEY(uid,pathkey,signature))""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS forget_scene_vectors AFTER DELETE ON scene_tags
+        BEGIN DELETE FROM scene_vectors WHERE uid=OLD.uid AND pathkey=OLD.pathkey
+        AND signature=OLD.signature; END""")
+
+
+def pack(vector):
+    import numpy as np
+    v = np.asarray(vector,dtype='<f4')
+    if v.shape!=(512,) or not np.isfinite(v).all() or abs(float(np.linalg.norm(v))-1)>.001:
+        raise ValueError('Invalid frame representation.')
+    return v.tobytes()
 
 
 def labels(result):
@@ -35,12 +49,17 @@ def scan(directory,item,decode,engine,progress,cancel):
     if result.get('warning'): raise ValueError(result['warning'])
     frames = result['frames']
     if not 1<=len(frames)<=48: raise ValueError('No usable video samples.')
-    pictures = []
+    pictures,vectors = [],[]
     for i,frame in enumerate(frames,1):
         checkpoint(cancel)
         progress(f'Recognizing frame {i} of {len(frames)}')
         jpeg = frame.pop('jpeg')
-        tags = engine(base64.b64decode(jpeg,validate=True))
+        raw = base64.b64decode(jpeg,validate=True)
+        if hasattr(engine,'classify'):
+            tags,vector = engine.classify(raw)
+            if vector is not None: vectors.append(pack(vector))
+        else:
+            tags = engine(raw)
         if tags is None: raise ValueError('Unreadable sample. No results saved.')
         pictures.append(jpeg)
         frame.update(tags=tags,hidden=[])
@@ -58,6 +77,9 @@ def scan(directory,item,decode,engine,progress,cancel):
                 (*key,VERSION,uuid.uuid4().hex,labels(result),json.dumps(result),
                  payload if used+len(payload)<=CACHE_LIMIT else None)).rowcount:
             raise ValueError('Saved analysis already exists. Reopen the clip.')
+        if len(vectors)==len(frames):
+            db.execute('INSERT INTO scene_vectors VALUES(?,?,?,?,?)',(*key,visual_tags.REV,b''.join(vectors)))
+        checkpoint(cancel)
     return len(frames)
 
 

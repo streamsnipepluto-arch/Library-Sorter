@@ -35,13 +35,14 @@ PROMPTS = {
 }
 
 
-def prepare(folder,progress,cancel):
+def prepare(folder,progress,cancel,*,download=True):
     folder.mkdir(parents=True,exist_ok=True)
     for name,(size,digest) in FILES.items():
         checkpoint(cancel)
         dest = folder/Path(name).name
         if dest.is_file() and dest.stat().st_size==size and sha256(dest.read_bytes()).hexdigest()==digest:
             continue
+        if not download: raise ValueError('Run Scan scenes to install or repair the local model.')
         progress('Downloading '+dest.name)
         with NamedTemporaryFile(dir=folder,delete=False) as tmp:
             path = Path(tmp.name)
@@ -63,24 +64,30 @@ def prepare(folder,progress,cancel):
             path.unlink(missing_ok=True)
 
 
-class Classifier:
+class Encoder:
     def __init__(self,folder):
-        import numpy as np
+        self.folder = folder
+        self.vision = self.language = None
+
+    def session(self,name):
         import onnxruntime as ort
-        from tokenizers import Tokenizer
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
-        def session(name):
-            return ort.InferenceSession(str(folder/(name+'_model_quantized.onnx')),
-                                        options,providers=['CPUExecutionProvider'])
-        tokenizer = Tokenizer.from_file(str(folder/'tokenizer.json'))
-        tokenizer.enable_padding(pad_id=49407,pad_token='<|endoftext|>')
-        ids = [x.ids for x in tokenizer.encode_batch(['a photo of '+p for p in PROMPTS.values()])]
-        text = session('text').run(['text_embeds'],{'input_ids':np.asarray(ids,dtype=np.int64)})[0]
-        self.text = text/np.linalg.norm(text,axis=1,keepdims=True)
-        self.vision = session('vision')
+        return ort.InferenceSession(str(self.folder/(name+'_model_quantized.onnx')),
+                                    options,providers=['CPUExecutionProvider'])
 
-    def __call__(self,jpeg):
+    def encode(self,phrases):
+        import numpy as np
+        from tokenizers import Tokenizer
+        tokenizer = Tokenizer.from_file(str(self.folder/'tokenizer.json'))
+        tokenizer.enable_padding(pad_id=49407,pad_token='<|endoftext|>')
+        ids = [x.ids for x in tokenizer.encode_batch(phrases)]
+        if len(ids[0])>77: raise ValueError('Use a shorter description (up to 77 model tokens).')
+        if self.language is None: self.language = self.session('text')
+        text = self.language.run(['text_embeds'],{'input_ids':np.asarray(ids,dtype=np.int64)})[0]
+        return text/np.linalg.norm(text,axis=1,keepdims=True)
+
+    def image(self,jpeg):
         import numpy as np
         from PIL import Image,ImageOps
         try:
@@ -91,9 +98,24 @@ class Classifier:
         pixels = np.asarray(rgb)/255.
         pixels = (pixels-[.48145466,.4578275,.40821073])/[.26862954,.26130258,.27577711]
         data = pixels.transpose(2,0,1)[None].astype(np.float32)
+        if self.vision is None: self.vision = self.session('vision')
         vector = self.vision.run(['image_embeds'],{'pixel_values':data})[0][0]
-        scores = self.text@(vector/np.linalg.norm(vector))
-        return choose(dict(zip(PROMPTS,scores)))
+        return vector/np.linalg.norm(vector)
+
+
+class Classifier(Encoder):
+    def __init__(self,folder):
+        super().__init__(folder)
+        self.text = self.encode(['a photo of '+p for p in PROMPTS.values()])
+        self.language = None
+
+    def classify(self,jpeg):
+        vector = self.image(jpeg)
+        if vector is None: return None,None
+        return choose(dict(zip(PROMPTS,self.text@vector))),vector
+
+    def __call__(self,jpeg):
+        return self.classify(jpeg)[0]
 
 
 def choose(scores):
