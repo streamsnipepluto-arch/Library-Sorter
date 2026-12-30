@@ -2,7 +2,7 @@ name: Windows migration verification
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/windows-migration-0527, feature/environment-reconstruction-0528, feature/migration-provisioning-0529, feature/migration-multi-0530, feature/migration-readiness-0531, feature/migration-diagnostics-0532, feature/migration-build-repair-0533, feature/build-repair-history-0534, feature/repair-knowledge-0535, feature/build-prevention-0536]
+    branches: [main, feature/windows-migration-0527, feature/environment-reconstruction-0528, feature/migration-provisioning-0529, feature/migration-multi-0530, feature/migration-readiness-0531, feature/migration-diagnostics-0532, feature/migration-build-repair-0533, feature/build-repair-history-0534, feature/repair-knowledge-0535, feature/build-prevention-0536, feature/preventative-plans-0537]
     paths:
       - '*migration*.py'
       - 'project_backup.py'
