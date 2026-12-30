@@ -51,6 +51,7 @@ class Request:
     parents: tuple
     name: str
     template: production_templates.Template
+    exclusions: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -173,9 +174,17 @@ def prepare(directory,request,progress,cancel=None):
 
     copies,matches,notes,timeline = [],[],[],[]
     seen = set()
+    exclusions = {x.src:x for x in request.exclusions}
     for s in sources:
         progress(f'Reading {s.label}…')
         for paths,media in inventory(s,notes,cancel):
+            excluded = next((p for p in paths if p in exclusions),None)
+            if excluded:
+                import media_identity
+                choice = exclusions.pop(excluded)
+                media_identity.recheck(choice,s,parents,paths,cancel)
+                notes.append(f'Skipped by choice · {excluded} · '+', '.join(str(p) for p,_ in choice.witnesses))
+                continue
             signatures = {p:fs.existing_signature(p) for p in paths}
             when = None
             for main in media:
@@ -213,6 +222,7 @@ def prepare(directory,request,progress,cancel=None):
                             raise ValueError(f'Previously imported under another path. Check the label, template and clock correction. {path}')
                         copies.append(file)
                         space[parent] += sig[2]
+    if exclusions: raise ValueError('Skipped media disappeared. Compare again.')
     for parent,total in space.items():
         if total:
             for extra in layout.extras: include(parent/title/extra)

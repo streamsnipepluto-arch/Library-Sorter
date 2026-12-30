@@ -843,6 +843,49 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
             self.assertTrue((src/'shot.jpg').exists())
 
+    def test_media_identity_opt_in_preview(self):
+        import test_camera_import
+        import media_identity
+        import qt_identity
+        f = test_camera_import.Camera()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        dest = f.parents[0]/'Archive'
+        dest.mkdir()
+        (dest/'renamed.jpg').write_bytes(f.jpg)
+        (f.folder/'extra.jpg').write_bytes(f.jpg+b'extra')
+        media_identity.index(self.folder,dest,q.volumes.key(dest),str,None)
+        self.w.devices.poll()
+        desk = q.qt_ingest.Center(self.w)
+        self.addCleanup(desk.reject)
+        desk.show()
+        desk.view.item(0,0).setCheckState(q.Qt.Checked)
+        desk.name.setText('Second shoot')
+        desk.recipe.setCurrentIndex(0)
+        desk.set_target(0,f.parents[0])
+        state = []
+        def inspect():
+            box = self.app.activeModalWidget()
+            if not box or 'Media identity' not in box.windowTitle():
+                if self.w.worker: q.QTimer.singleShot(10,inspect)
+                return
+            try:
+                table = box.findChild(q.QTableWidget)
+                i = next(i for i in range(table.rowCount()) if table.item(i,1).text()=='Verified')
+                cell = table.item(i,3)
+                state.append(cell.checkState())
+                cell.setCheckState(q.Qt.Checked)
+                self.button('Preview with 1 skips',box).click()
+            except Exception as exc:
+                self.errors.append(str(exc))
+                box.reject()
+        qt_identity.compare(desk)
+        q.QTimer.singleShot(10,inspect)
+        self.wait()
+        self.assertEqual(state,[q.Qt.Unchecked])
+        self.assertEqual([x.src.name for x in desk.plan.ingest.copies],['extra.jpg'])
+        self.assertFalse(desk.plan.ingest.copies[0].dst.exists())
+
     def test_backup_repair_review_and_followup(self):
         import test_camera_import
         import camera_import

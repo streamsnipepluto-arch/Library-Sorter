@@ -39,7 +39,7 @@ def readiness(plan):
     return tuple(rows)
 
 
-def prepare(directory,sources,name,layout,recipe,targets,progress,stop):
+def prepare(directory,sources,name,layout,recipe,targets,progress,stop,exclusions=()):
     primary,backup,cache = targets
     if not primary or not sources: raise ValueError('Choose a camera and a primary folder.')
     if backup and backup['uid']==primary['uid']:
@@ -49,7 +49,7 @@ def prepare(directory,sources,name,layout,recipe,targets,progress,stop):
         if source.uid not in mounts or not source.path.is_relative_to(mounts[source.uid]):
             raise ValueError('Camera disconnected or remounted. Select the source again.')
     parents = tuple(jobs.resolve(t) for t in (primary,backup) if t)
-    request = camera.Request(sources,parents,name,layout)
+    request = camera.Request(sources,parents,name,layout,exclusions)
     plan = flow.prepare(directory,request,recipe,jobs.resolve(cache) if cache and recipe.limit else None,
                         progress,stop)
     return plan,readiness(plan)

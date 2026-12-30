@@ -10,6 +10,7 @@ import berserk_brand as brand
 import backup_repair
 import card_readiness
 import qt_readiness
+import qt_identity
 import camera_devices
 import camera_import as camera
 from duplicates import size_text
@@ -55,6 +56,7 @@ class Center(QDialog):
         window.button(head,'Refresh cards',window.devices.wake.set)
         window.button(head,'Add folder…',self.browse)
         window.button(head,'Recent shoots',self.history)
+        qt_identity.controls(self,head)
         cards = row(layout)
         self.metrics = []
         for title in ('CAMERAS SELECTED','NEW COPIES','COPY SIZE','TO RECHECK'):
@@ -250,7 +252,7 @@ class Center(QDialog):
             self.running = None
             self.busy(False)
             done(result)
-        self.window.job(title,fn,complete,True,verification=title in ('Shoot workflow','Card readiness','Planning backup repair','Backup repair'))
+        self.window.job(title,fn,complete,True,verification=title in ('Shoot workflow','Card readiness','Planning backup repair','Backup repair','Comparing media','Indexing media'))
         self.refresh_progress()
 
     def refresh_progress(self):
@@ -301,7 +303,7 @@ class Center(QDialog):
             if s.path.name.lower()=='dcim' and not any(d.uid==s.uid and d.root/'DCIM'==s.path for d in cards):
                 self.view.item(i,3).setText('Check connection')
 
-    def preview(self):
+    def preview(self,exclusions=()):
         sources = tuple(camera.Source(s.path,s.uid,self.view.cellWidget(i,1).text().strip(),
                                       self.view.cellWidget(i,2).value())
                         for i,s in enumerate(self.sources) if self.view.item(i,0).checkState()==Qt.Checked)
@@ -311,7 +313,7 @@ class Center(QDialog):
         args = self.directory,sources,self.name.text().strip(),self.layouts[recipe.layout],recipe,tuple(self.targets)
         self.invalidate()
         self.meter = None
-        self.start('Planning ingest',lambda p,c:ingest.prepare(*args,p,c),self.prepared)
+        self.start('Planning ingest',lambda p,c:ingest.prepare(*args,p,c,exclusions),self.prepared)
 
     def prepared(self,result):
         self.plan,rows = result
@@ -324,7 +326,8 @@ class Center(QDialog):
         dates = ' · '.join(days[:3])+(' …' if len(days)>3 else '')
         self.summary.setText(f'Capture groups · {len(plan.timeline):,}   /   {dates} · {len(plan.notes):,} scan notes · '+
                              ('Separate backup volume selected' if len(rows)==2 else 'Primary only · no backup'))
-        self.status.setText('Check paths and scan notes in Review & approve.')
+        skipped = len(plan.request.exclusions)
+        self.status.setText((f'{skipped:,} excluded by choice · ' if skipped else '')+'Check paths and scan notes in Review & approve.')
         self.review_button.setEnabled(True)
 
     def review(self):

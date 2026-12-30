@@ -87,6 +87,8 @@ def prepare(directory,request,recipe,cache,progress,cancel=None):
     if recipe.backup and len(request.parents)!=2: raise ValueError('This workflow requires a separate backup volume.')
     plan = camera.prepare(directory,request,progress,cancel)
     files = plan.copies+plan.matches
+    if not files and request.exclusions:
+        raise ValueError('No eligible files remain after exclusions. Nothing will be copied. Review the scan notes.\n'+'\n'.join(plan.notes[:10]))
     if not files: raise ValueError('No eligible camera files. Check the selected folders.\n'+'\n'.join(plan.notes[:10]))
     videos = tuple(f.dst for f in files if f.parent==request.parents[0] and f.dst.suffix.lower() in VIDEO)
     if not recipe.limit or not videos: return Plan(recipe,plan,None,None,())
