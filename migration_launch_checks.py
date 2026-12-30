@@ -1,7 +1,6 @@
 """Real one-shot launches with synthetic projects only. Requires installed SDKs."""
 import subprocess
 import unittest
-from unittest.mock import patch
 import migration_readiness as engine
 from test_migration_multi import Fixture
 
@@ -9,13 +8,7 @@ from test_migration_multi import Fixture
 class Launch(Fixture,unittest.TestCase):
     def check(self,plan,entry,folder=None):
         review = engine.preview(plan,entry,folder)
-        # Only these generated fixtures may send child output to the CI log.
-        popen = subprocess.Popen
-        def diagnostic(*args,**kwargs):
-            kwargs.update(stdout=None,stderr=None)
-            return popen(*args,**kwargs)
-        with patch.object(engine,'Popen',diagnostic):
-            result = engine.verify(review,approved=True,launch=True)
+        result = engine.verify(review,approved=True,launch=True)
         self.assertTrue(all(s.state=='Passed' for s in result.steps),result.steps)
         self.assertFalse(self.validate().issues)
 
@@ -41,3 +34,25 @@ class Launch(Fixture,unittest.TestCase):
                                'Cargo.lock':'version = 3\n[[package]]\nname = "demo"\nversion = "0.1.0"\n',
                                'src/main.rs':'fn main(){ println!("hello"); }'})
         self.check(engine.setup.Plan(report,()),'Cargo.toml')
+
+    def failure(self,files,entry,expected):
+        report = self.project(files)
+        review = engine.preview(engine.setup.Plan(report,()),entry)
+        result = engine.verify(review,approved=True,launch=True)
+        self.assertIsNotNone(result.repair)
+        self.assertEqual(result.repair.category,expected,result)
+        self.assertFalse(self.validate().issues)
+
+    def test_node_diagnostic(self):
+        self.failure({'app.js':'require("./missing-module-demo");'},'app.js','packages')
+
+    def test_cargo_diagnostic(self):
+        self.failure({'Cargo.toml':'[package]\nname="demo"\nversion="0.1.0"\nedition="2021"',
+                      'Cargo.lock':'version = 3\n[[package]]\nname = "demo"\nversion = "0.1.0"\n',
+                      'src/main.rs':'fn main(){ missing_demo(); }'},'Cargo.toml','compiler')
+
+    def test_dotnet_diagnostic(self):
+        major = int(subprocess.check_output(['dotnet','--version'],text=True).strip().splitlines()[-1].split('.')[0])
+        self.failure({'demo.csproj':f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
+                      f'<TargetFramework>net{major}.0</TargetFramework><OutputType>Exe</OutputType>'
+                      '</PropertyGroup></Project>','Program.cs':'MissingDemo();'},'demo.csproj','compiler')

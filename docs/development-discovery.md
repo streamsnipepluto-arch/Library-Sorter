@@ -636,3 +636,15 @@ Use adjacent manifests, a single default binary and a clean destination for depe
 A nonzero exit or timeout stops later stages. Checks have 180 seconds each and launch has 30 seconds. Process cleanup is best effort. Timeouts do not prove failure or health. A zero exit only confirms that command completed. Review functionality separately before retiring the source. **Save receipt** writes a private JSON record with relative entry, hashes, times and exit codes. Child output is discarded.
 
 Run python -B -m unittest test_migration_readiness for Python coverage and python -B -m unittest migration_launch_checks for disposable Node, .NET SDK and Cargo fixtures.
+
+## 05.32 · Intelligent build failure diagnostics and repair planning
+
+Open **Environment setup → Build checks** and review the trusted command sequence as in 05.31. A failed command or timeout opens **Repair plan**. Check **Commands and inputs** for the selected entry, package location and executable. No repair, package installation or retry runs automatically.
+
+The runner drains combined standard output and error, keeping at most the first and last 32 KiB per command for classification in memory. A truncated sample is flagged. Only predefined signals, explanations and steps enter the receipt alongside the existing relative entry, hashes, times and statuses. Child output, module names from errors and suggested shell commands are never copied into a plan. Keep receipts private.
+
+Python and Node patterns cover syntax, import and missing file errors. Cargo and .NET checks include locked dependency resolution, linker, SDK and compiler issues. This is a heuristic. Output may be misleading, localized or incomplete. A timeout takes precedence over text, and an unknown failure calls for private reproduction. Success and skipped stages do not generate repairs. Failures before a command runs, including stale migration evidence, remain separate validation errors.
+
+Apply any reviewed changes in a separate working copy. If source files changed, create and validate a new migration before repeating checks. Do not discard the original based on a suggested fix.
+
+Run python -B -m unittest test_migration_diagnostics for classification and privacy coverage. The migration_launch_checks suite also exercises deliberately failing Node, Rust and .NET fixtures on Windows.

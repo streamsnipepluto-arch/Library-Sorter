@@ -3,7 +3,7 @@ import shlex
 import subprocess
 import os
 
-from PySide6.QtWidgets import QCheckBox, QDialog, QInputDialog, QPlainTextEdit, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QDialog, QInputDialog, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget
 
 import migration_readiness as engine
 from qt_project_backup import destination
@@ -42,7 +42,7 @@ def show(w,review,result=None):
     box.resize(min(w.width(),1020),min(w.height(),650))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(24,20,24,20)
-    label(layout,'STORAGE   /   MIGRATIONS   /   05.31','eyebrow')
+    label(layout,'STORAGE   /   MIGRATIONS   /   05.32','eyebrow')
     label(layout,'Build and launch readiness','title')
     label(layout,f'{review.kind}    /    {review.entry}')
     cards = row(layout)
@@ -59,7 +59,26 @@ def show(w,review,result=None):
     commands = [render([str(review.tool),*args]) for _,*args in review.steps]
     details.setPlainText(f'Project    {review.report.root}\nPackages    {review.folder or "None supplied"}'
                          f'\nTool SHA-256    {review.tool_hash}\n\n'+'\n\n'.join(commands))
-    layout.addWidget(details)
+    if result and result.repair:
+        repair = result.repair
+        tabs = QTabWidget()
+        page = QWidget()
+        body = QVBoxLayout(page)
+        body.setContentsMargins(16,16,16,16)
+        body.setSpacing(12)
+        label(body,f'{repair.stage.upper()}    /    {repair.signal}','eyebrow')
+        label(body,repair.explanation,'metric')
+        label(body,'SUGGESTED STEPS','eyebrow')
+        for number,action in enumerate(repair.actions,1):
+            label(body,f'{number:02}     {action}')
+        body.addStretch()
+        note = 'Only the beginning and end of the output were sampled. ' if repair.truncated else ''
+        label(body,note+'Confirm the cause privately before making changes. No repairs applied.')
+        tabs.addTab(page,'Repair plan')
+        tabs.addTab(details,'Commands and inputs')
+        layout.addWidget(tabs)
+    else:
+        layout.addWidget(details)
     actions = row(layout)
     if result:
         last = next((s for s in result.steps if s.state!='Passed'),None)
@@ -68,7 +87,7 @@ def show(w,review,result=None):
             summary = {'Not run':'Launch was not requested. Runtime behavior remains unchecked.',
                        'Timed out':'Time limit reached. Check long-running applications manually.',
                        'Failed':f'{last.name} failed. Check the toolchain and dependencies in a separate copy.'}[last.state]
-        label(actions,summary)
+        label(actions,'The receipt includes this plan. Raw command output is discarded.' if result.repair else summary)
         actions.addStretch()
         def save():
             folder = destination(box,'Save a private verification receipt')
