@@ -14,6 +14,7 @@ import tempfile
 import time
 
 from duplicates import checkpoint
+import migration_diagnostics as diagnostics
 import migration_environment as setup
 import migration_import as importer
 import migration_multi as multi
@@ -171,6 +172,7 @@ class Result:
     review: Review
     checked: str
     steps: tuple
+    repair: diagnostics.Repair | None = None
 
     @property
     def report(self):
@@ -180,10 +182,12 @@ class Result:
         r = self.review
         return dict(schema=1,checked_utc=self.checked,package_sha256=r.report.digest,entry=r.entry,
                     tool=r.kind,tool_sha256=r.tool_hash,environment_sha256=r.fingerprint,
-                    steps=[asdict(s) for s in self.steps])
+                    steps=[asdict(s) for s in self.steps],repair_plan=asdict(self.repair) if self.repair else None)
 
 
-def invoke(tool,args,cwd,work,cancel,timeout):
+def invoke(tool,args,cwd,work,cancel,timeout,sample=None):
+    if sample is None:
+        sample = diagnostics.Sample()
     env = {k:v for k,v in os.environ.items() if k.upper() in
            ('SYSTEMROOT','WINDIR','PATH','PROGRAMFILES','PROGRAMFILES(X86)','SYSTEMDRIVE',
             'USERPROFILE','HOME','RUSTUP_HOME','DOTNET_ROOT','COMSPEC','PATHEXT')}
@@ -198,14 +202,19 @@ def invoke(tool,args,cwd,work,cancel,timeout):
             env[key] = str(folder)
     start = time.monotonic()
     with Popen([str(tool),*args],cwd=cwd,env=env,stdin=subprocess.DEVNULL,
-                          stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=os.name!='nt',
+                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,bufsize=0,start_new_session=os.name!='nt',
                           creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as proc:
         try:
             while proc.poll() is None:
                 checkpoint(cancel)
                 if time.monotonic()-start>=timeout:
                     return None
-                time.sleep(.05)
+                if not diagnostics.drain(proc.stdout,sample):
+                    time.sleep(.01)
+            # The parent has exited. Drain remaining pipe capacity without waiting for descendants.
+            for _ in range(4):
+                if not diagnostics.drain(proc.stdout,sample):
+                    break
             return proc.returncode
         finally:
             if os.name!='nt':
@@ -232,6 +241,7 @@ def verify(review,progress=lambda msg:None,cancel=None,*,approved=False,launch=F
             review.tool,review.tool_hash,review.fingerprint,review.steps,review.kind):
         raise ValueError('Tool or package evidence changed. Review again.')
     results = []
+    repair = None
     with tempfile.TemporaryDirectory(prefix='ls-check-') as temp:
         work = Path(temp).resolve()
         if work.is_relative_to(review.report.root) or shutil.disk_usage(work).free<fresh.size+64*1024**2:
@@ -257,10 +267,13 @@ def verify(review,progress=lambda msg:None,cancel=None,*,approved=False,launch=F
                 raise ValueError('Approved executable changed.')
             progress(f'{name} · {review.entry}')
             start = time.monotonic()
-            code = invoke(review.tool,args,cwd,work,cancel,30 if name=='Launch' else 180)
+            sample = diagnostics.Sample()
+            code = invoke(review.tool,args,cwd,work,cancel,30 if name=='Launch' else 180,sample)
             state = 'Timed out' if code is None else 'Passed' if code==0 else 'Failed'
             results.append(Step(name,state,code,round(time.monotonic()-start,2)))
+            repair = diagnostics.diagnose(review,results[-1],sample)
+            del sample
     checkpoint(cancel)
     if setup.build(review.report,progress,cancel).holds:
         raise ValueError('Restored project changed. Validate it again.')
-    return Result(review,datetime.now(timezone.utc).isoformat(),tuple(results))
+    return Result(review,datetime.now(timezone.utc).isoformat(),tuple(results),repair)

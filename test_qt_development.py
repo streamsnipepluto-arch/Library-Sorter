@@ -1309,3 +1309,32 @@ class DesktopDiscovery(unittest.TestCase):
             ui.show(w,review)
         w.job.assert_not_called()
         w.close()
+
+    def test_repair_plan_review_only(self):
+        import qt_migration_readiness as ui
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QTabWidget, QLabel
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        review = ui.engine.Review(SimpleNamespace(root=Path('project')),'main.js','Node',Path('node'),
+                                  'a'*64,None,None,1,ui.engine.commands('Node','main.js',False))
+        steps = (ui.engine.Step('Syntax','Passed',0),ui.engine.Step('Launch','Failed',1))
+        sample = ui.engine.diagnostics.Sample()
+        sample.add(b'Error: Cannot find module private_credential')
+        result = ui.engine.Result(review,'now',steps,ui.engine.diagnostics.diagnose(review,steps[-1],sample))
+        def inspect(dialog):
+            self.assertEqual(dialog.findChild(QTabWidget).tabText(0),'Repair plan')
+            labels = ' '.join(x.text() for x in dialog.findChildren(QLabel))
+            self.assertIn('node_modules',labels)
+            self.assertNotIn('private_credential',labels)
+            self.assertEqual({b.text() for b in dialog.findChildren(QPushButton)},{'Save receipt','Close'})
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,review,result)
+        w.job.assert_not_called()
+        w.close()
