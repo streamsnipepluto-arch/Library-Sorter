@@ -118,12 +118,13 @@ class Panel(QWidget):
                 'Download Whisper Base (about 150 MB) from Hugging Face? The engine installs separately. '
                 'Audio stays on this computer. Export subtitles before closing preview or changing the mix.'):
             return
+        if not qt_audio_review.install(p.w,p,self.note,'pillow-heif','media decoding',qt_media.PACKAGES['pillow-heif']): return
         if not qt_audio_review.install(p.w,p,self.note,'faster-whisper','local transcription',speech.VERSION): return
         if needed and not worker(p,dict(folder=str(folder),download=True)): return
         result = worker(p,dict(folder=str(folder),rows=p.seq.rows,mix=p.mix,language=self.language.currentData()))
         if result is None: return
         if not result['cues']:
-            self.note.setText('No speech detected. Check the mix and language.'+
+            self.note.setText(('Audio unavailable in one or more shots.' if result['missing'] else 'No speech detected. Check the mix and language.')+
                               (' Previous transcript kept.' if self.cues else ''))
             return
         self.replace(result['cues'],result['missing'])

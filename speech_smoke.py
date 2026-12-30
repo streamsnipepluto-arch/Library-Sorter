@@ -26,6 +26,7 @@ if __name__=='__main__':
         assert invoke(dict(download=True,folder=folder)).get('ready')
         rows = [dict(start=0,end=duration,item=cut_mix.source(path),trim=0)]
         result = invoke(dict(folder=folder,language='en',rows=rows,mix=None))
+        assert result.get("missing")==0, result
         words = ' '.join(c[2] for c in result['cues']).casefold()
         print('Decoded speech',words)
         assert any(word in words for word in ('studio','camera','recording'))
