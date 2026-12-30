@@ -214,6 +214,11 @@ def show(w,parent,bundle,plan):
     populate()
     actions = row(body)
     w.button(actions,'Back to comparison',box.reject)
+    cache = {}
+    def angles():
+        import qt_camera_angles
+        qt_camera_angles.show(w,box,bundle,data,chart.selected,cache)
+    w.button(actions,'Compare angles…',angles).setEnabled(any(x.kind=='Overlap' for x in data.intervals))
     actions.addStretch()
     label(actions,'All selected groups enter the plan.').setWordWrap(False)
     def proceed():

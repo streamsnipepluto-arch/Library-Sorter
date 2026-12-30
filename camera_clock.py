@@ -64,17 +64,23 @@ def item(group,clip):
 
 def compare(a,x,b,y,cancel):
     request = dict(reference=item(a,x),item=item(b,y),calibrate=True)
+    reply = run_decoder('audio_review.py',request,cancel)
+    if 'error' in reply: raise ValueError(reply['error'].replace(' Set B manually.',''))
+    return reply['sync']
+
+
+def run_decoder(script,request,cancel):
     exe = Path(sys.executable)
     if exe.name.lower()=='pythonw.exe': exe = exe.with_name('python.exe')
     payload = json.dumps(request).encode()+b'\n'
-    with subprocess.Popen([str(exe),'-I','-B',str(Path(__file__).with_name('audio_review.py'))],
+    with subprocess.Popen([str(exe),'-I','-B',str(Path(__file__).with_name(script))],
             stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as proc:
         deadline = time.monotonic()+35
         try:
             while True:
                 duplicates.checkpoint(cancel)
-                if time.monotonic()>deadline: raise ValueError('Audio read timed out.')
+                if time.monotonic()>deadline: raise ValueError('Media read timed out.')
                 try:
                     output,_ = proc.communicate(payload,timeout=.25)
                     break
@@ -84,10 +90,8 @@ def compare(a,x,b,y,cancel):
             if proc.poll() is None:
                 proc.kill()
                 proc.communicate()
-    if not output: raise ValueError('Audio decoder unavailable.')
-    reply = json.loads(output)
-    if 'error' in reply: raise ValueError(reply['error'].replace(' Set B manually.',''))
-    return reply['sync']
+    if not output: raise ValueError('Media decoder unavailable.')
+    return json.loads(output)
 
 
 @dataclass(frozen=True)

@@ -1034,6 +1034,31 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_angle_choices(self):
+        import qt_shoot_alignment,test_camera_angles
+        from PySide6.QtWidgets import QTableWidget
+        temp = tempfile.TemporaryDirectory(dir=Path.home() if os.name=='nt' else None)
+        self.addCleanup(temp.cleanup)
+        bundle,data = test_camera_angles.fixture(Path(temp.name))
+        qt_shoot_alignment.show(self.w,self.w,bundle,lambda:None)
+        self.app.processEvents()
+        timeline = self.app.activeModalWidget()
+        self.button('Compare angles…',timeline).click()
+        self.app.processEvents()
+        box = self.app.activeModalWidget()
+        with patch('qt_audio_review.install',return_value=True):
+            self.button('Analyze page',box).click()
+        self.app.processEvents()
+        view,scores = box.findChildren(QTableWidget)
+        self.assertEqual(view.item(0,0).text(),'Canon')
+        scores.selectRow(1)
+        self.button('Use selected angle',box).click()
+        self.assertIn('DJI',view.item(0,3).text())
+        self.button('Reset choice',box).click()
+        self.assertEqual(view.item(0,3).text(),'Suggested')
+        box.reject()
+        timeline.reject()
+
     def test_shoot_drift_review(self):
         import camera_clock,qt_calibration,cross_camera
         import test_incoming_shoots as fixture
