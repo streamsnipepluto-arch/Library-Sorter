@@ -117,3 +117,56 @@ class DesktopDiscovery(unittest.TestCase):
                 self.assertFalse(run.call_args.kwargs['live'])
             self.assertEqual(seen, [False, True, 'GitHub reconciliation', 2, 1, 'org/alpha'])
             w.close()
+
+    def test_intelligence_consent_search_and_details(self):
+        import qt_desktop as q
+        import qt_development as ui
+        import qt_intelligence as review
+        from PySide6.QtWidgets import QTableWidget, QPushButton, QWidget, QComboBox
+        from development_discovery import discover
+
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+            consent = False
+
+            def confirm(self, title, message):
+                return self.consent
+
+            def safe(self, fn):
+                fn()
+
+            def job(self, name, fn, done, cancellable):
+                done(fn(lambda message: None, None))
+
+        def inspect(dialog):
+            if dialog.windowTitle() == 'Development projects':
+                next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Project intelligence').click()
+            else:
+                view = dialog.findChild(QTableWidget)
+                seen.append(view.rowCount())
+                dialog.findChild(QComboBox).setCurrentText('Matching trees')
+                seen.append(view.rowCount())
+                dialog.findChild(ui.QLineEdit).setText('express')
+                seen.append('npm · express' in dialog.findChild(review.QPlainTextEdit).toPlainText())
+                dialog.findChild(ui.QLineEdit).setText('absent')
+                seen.append(view.rowCount())
+            return ui.QDialog.Rejected
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as temp:
+            root = Path(temp).resolve()
+            for folder in ['a', 'b']:
+                (root/folder).mkdir()
+                (root/folder/'package.json').write_text('{"dependencies":{"express":"1"}}')
+                (root/folder/'code.js').write_text('let x = 1')
+            (root/'script.py').write_text('pass')
+            w = Window()
+            with patch.object(ui.QDialog, 'exec', inspect):
+                ui.show(w, discover(root))
+                self.assertFalse(seen)
+                w.consent = True
+                ui.show(w, discover(root))
+            self.assertEqual(seen, [3, 2, True, 0])
+            w.close()

@@ -100,7 +100,7 @@ def inspect_zip(path, parent, cancel):
 
 
 def discover(root, progress=lambda message: None, cancel=None, *, archives=False,
-             max_entries=MAX_ENTRIES):
+             max_entries=MAX_ENTRIES, observe=None, on_gap=None):
     """Return candidates for one local folder, with explicit coverage limits."""
     root = Path(os.path.abspath(root))
     if str(root).startswith(('\\\\', '//')):
@@ -112,18 +112,24 @@ def discover(root, progress=lambda message: None, cancel=None, *, archives=False
     records = {}
     results = []
     skipped = Counter()
+    def gap(reason, directory):
+        skipped[reason] += 1
+        if on_gap is not None:
+            on_gap(directory)
+
     visited = entries = 0
     truncated = False
     while stack:
         checkpoint(cancel)
         folder, parent = stack.pop()
         children, packages = [], []
+        inputs = []
         counts = Counter()
         markers = set()
         git = ''
         try:
             if fs.unsafe(folder.lstat()):
-                skipped['Unsafe folder'] += 1
+                gap('Unsafe folder', folder)
                 continue
             with os.scandir(folder) as items:
                 visited += 1
@@ -142,19 +148,19 @@ def discover(root, progress=lambda message: None, cancel=None, *, archives=False
                     try:
                         info = entry.stat(follow_symlinks=False)
                     except OSError:
-                        skipped['Unreadable entry'] += 1
+                        gap('Unreadable entry', folder)
                         continue
                     if name == '.git':
                         # Git for Windows commonly hides this directory. Never open it.
                         if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
-                            skipped['Unsafe marker'] += 1
+                            gap('Unsafe marker', folder)
                         elif stat.S_ISDIR(info.st_mode):
                             git = '.git directory'
                         elif stat.S_ISREG(info.st_mode):
                             git = '.git file'
                         continue
                     if fs.unsafe(info):
-                        skipped['Unsafe entry'] += 1
+                        gap('Unsafe entry', folder)
                         continue
                     if stat.S_ISDIR(info.st_mode):
                         children.append(Path(entry.path))
@@ -162,6 +168,8 @@ def discover(root, progress=lambda message: None, cancel=None, *, archives=False
                         if manifest(name):
                             markers.add(name)
                         lang = language(name)
+                        if observe is not None and (lang or manifest(name)):
+                            inputs.append((Path(entry.path), info, bool(lang)))
                         if lang:
                             counts[lang] += 1
                         if name.endswith('.zip') and archives:
@@ -170,7 +178,7 @@ def discover(root, progress=lambda message: None, cancel=None, *, archives=False
                             else:
                                 skipped['Large ZIP'] += 1
         except OSError:
-            skipped['Unreadable folder'] += 1
+            gap('Unreadable folder', folder)
             continue
         names = {child.name.casefold() for child in children}
         unity = {'assets', 'projectsettings'} <= names
@@ -188,6 +196,8 @@ def discover(root, progress=lambda message: None, cancel=None, *, archives=False
             records[parent][2].update(counts)
         elif counts:
             results.append(project(folder, 'Loose source', {'Source extensions'}, counts, None))
+        if inputs:
+            observe(parent or folder, inputs)
         for path in packages:
             checkpoint(cancel)
             try:
