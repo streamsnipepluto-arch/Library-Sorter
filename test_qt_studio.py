@@ -1034,6 +1034,44 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_story_editor(self):
+        import qt_dialogue_edit,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
+        from PySide6.QtWidgets import QSpinBox,QTableWidget
+        f = test_cut_projects.CutProjects()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        state = f.state
+        rev = cuts.save(self.w.directory,'Story',state)
+        parts = lib.assembly(state)
+        source = lib.key(lib.Sequence(state.bundle,parts).rows,None)
+        cues = [[0,600,'Take two.'],[800,2000,'Mix the resin.'],[2300,3500,'Welcome back.']]
+        lib.save(self.w.directory,rev,source,'en',0,cues,['Host']*3,None)
+        p = qt_cut_playback.Preview(self.w,self.w,state.bundle,parts,0)
+        p.transcript.bind(rev)
+        p.open()
+        editor = qt_dialogue_edit.editor(p.transcript)
+        self.button('Add line',editor).click()
+        sequence = editor.findChildren(QTableWidget)[1]
+        self.button('Assemble story…',editor).click()
+        self.app.processEvents()
+        box = self.app.activeModalWidget()
+        box.findChild(QSpinBox).setValue(3)
+        self.assertFalse(self.button('Use draft',box).isEnabled())
+        self.button('Rebuild draft',box).click()
+        self.button('Preview story',box).click()
+        self.app.processEvents()
+        preview = self.app.activeModalWidget()
+        self.assertEqual(preview.seq.duration,2400,self.errors)
+        self.assertEqual(preview.transcript.cues[0][-1],'Welcome back.')
+        preview.reject()
+        self.button('Use draft',box).click()
+        self.assertEqual(sequence.rowCount(),2)
+        self.button('Undo',editor).click()
+        self.assertEqual(sequence.item(0,0).text(),'Take two.')
+        editor.reject()
+        p.reject()
+        self.app.processEvents()
+
     def test_dialogue_broll(self):
         import qt_broll,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
         import test_cut_broll

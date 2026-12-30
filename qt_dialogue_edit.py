@@ -7,6 +7,7 @@ from cut_speech import stamp
 import dialogue_edit
 import nle_export
 import qt_speakers
+import qt_story
 import qt_transitions
 import qt_broll
 import cut_broll
@@ -53,9 +54,12 @@ def editor(panel):
                           for i in visible])
         if visible: source_view.selectRow(0)
         bulk.setText(f'Add results ({len(visible)})')
-    def change(new,index):
-        if new==order: return
-        undo.append(order.copy())
+    def change(new,index,options=None):
+        if new==order and (options is None or options==prefs): return
+        undo.append((order.copy(),prefs.copy()))
+        if options is not None:
+            prefs.clear()
+            prefs.update(options)
         del undo[:-50]
         order[:] = new
         refresh(index)
@@ -84,8 +88,14 @@ def editor(panel):
         change(new,i+(step or 0))
     def revert():
         if undo:
-            order[:] = undo.pop()
+            prior,options = undo.pop()
+            order[:] = prior
+            prefs.clear()
+            prefs.update(options)
             refresh(0)
+    def story():
+        return qt_story.review(w,box,state,parts,record,order,prefs,lambda new:change(new,0,{}))
+    w.button(tools,'Assemble story…',story,'primary')
     w.button(tools,'Move up',lambda:move(-1))
     w.button(tools,'Move down',lambda:move(1))
     w.button(tools,'Remove line',lambda:move(None))
@@ -110,7 +120,9 @@ def editor(panel):
         if not versions: return note.setText('No saved dialogue edits for this cut and mix.')
         choices = {f'#{n}   {name}   ·   {date}   ·   Transcript {t}':n for n,name,t,date in versions}
         name,ok = QInputDialog.getItem(box,'Saved edits','Load line order with current wording',list(choices),0,False)
-        if ok: change(dialogue_edit.load(*key,choices[name],record,prefs),0)
+        if ok:
+            options = {}
+            change(dialogue_edit.load(*key,choices[name],record,options),0,options)
     preview,export = outputs(w,box,state,build,note)
     w.button(actions,'Close',box.reject)
     w.button(actions,'Saved edits…',restore)
