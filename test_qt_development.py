@@ -1409,3 +1409,45 @@ class DesktopDiscovery(unittest.TestCase):
         w.job.assert_called_once()
         self.assertEqual(w.job.call_args.args[0],'Revalidate original inputs')
         w.close()
+
+    def test_knowledge_filters(self):
+        import qt_migration_knowledge as ui
+        import qt_desktop as q
+        import test_migration_knowledge as fixtures
+        from PySide6.QtWidgets import QApplication, QWidget, QLineEdit, QPushButton, QTableWidget, QPlainTextEdit, QComboBox
+        from unittest.mock import Mock
+        app = QApplication.instance() or QApplication([])
+        f = fixtures.Knowledge('test_different_context')
+        self.addCleanup(f.doCleanups)
+        f.setUp()
+        f.run_trial()
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.directory = f.folder
+        def inspect(dialog):
+            view = dialog.findChild(QTableWidget)
+            search = dialog.findChild(QLineEdit)
+            tool,scope = dialog.findChildren(QComboBox)
+            detail = dialog.findChild(QPlainTextEdit)
+            self.assertIn('Launch passed on 1',detail.toPlainText())
+            self.assertNotIn('private-marker',detail.toPlainText())
+            self.assertEqual([b.text() for b in dialog.findChildren(QPushButton)],['Close'])
+            search.setText('not here')
+            self.assertEqual(view.rowCount(),0)
+            self.assertEqual(detail.toPlainText(),'')
+            search.setText('Syntax')
+            self.assertEqual(view.rowCount(),1)
+            tool.setCurrentText('Node')
+            self.assertEqual(view.rowCount(),0)
+            tool.setCurrentText('Python')
+            scope.setCurrentText('Multiple ZIPs')
+            self.assertEqual(view.rowCount(),0)
+            scope.setCurrentText('Launch passed')
+            self.assertEqual(view.rowCount(),1)
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,ui.engine.catalog(w.directory,f.other()))
+        w.job.assert_not_called()
+        w.close()

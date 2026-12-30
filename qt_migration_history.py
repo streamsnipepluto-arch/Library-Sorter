@@ -55,7 +55,7 @@ def show(w,entries,states=None,*,focus=None):
     box.resize(min(w.width(),1160),min(w.height(),825))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(20,16,20,16)
-    label(layout,'STORAGE   /   DEVELOPMENT   /   05.23','eyebrow')
+    label(layout,'STORAGE   /   DEVELOPMENT   /   05.35','eyebrow')
     heading = row(layout)
     label(heading,'Migration history & recovery','title').setWordWrap(False)
     heading.addStretch()
@@ -69,6 +69,8 @@ def show(w,entries,states=None,*,focus=None):
         box.accept()
         validation.launch(w)
 
+    import qt_migration_knowledge as knowledge
+    w.button(heading,'Repair knowledge',lambda:knowledge.launch(w))
     w.button(heading,'Receive handoff',lambda:handoff.receive(w,box))
     w.button(heading,'Lifecycle',lambda:lifecycle.launch(w,box))
     w.button(heading,'Refresh',refresh)

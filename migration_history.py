@@ -76,6 +76,11 @@ def database(directory):
                 id TEXT PRIMARY KEY, copy INTEGER NOT NULL REFERENCES copies ON DELETE CASCADE,
                 started TEXT NOT NULL, finished TEXT, signature TEXT NOT NULL, outcome TEXT NOT NULL,
                 evidence TEXT NOT NULL, target TEXT, fingerprint TEXT, published TEXT);
+            CREATE TABLE IF NOT EXISTS build_signals(
+                copy INTEGER NOT NULL REFERENCES copies ON DELETE CASCADE,
+                tool TEXT NOT NULL, stage TEXT NOT NULL, category TEXT NOT NULL, signal TEXT NOT NULL,
+                executable TEXT NOT NULL, prepared INTEGER NOT NULL, seen TEXT NOT NULL,
+                PRIMARY KEY(copy,tool,stage,category,signal,executable,prepared));
             CREATE INDEX IF NOT EXISTS build_timeline ON build_trials(copy,started DESC);
             CREATE INDEX IF NOT EXISTS build_match ON build_trials(copy,signature,outcome);
             CREATE INDEX IF NOT EXISTS timeline ON events(copy,id);
