@@ -50,7 +50,7 @@ class Review:
 
     @property
     def next_step(self):
-        return next((i for i,s in enumerate(self.stages) if s.state!='Verified'),len(self.stages)-1)
+        return next((i for i,s in enumerate(self.stages) if s.state not in ('Verified','Reported')),len(self.stages)-1)
 
 
 def cases(directory):
@@ -196,6 +196,17 @@ def review(directory,case,progress=lambda msg:None,cancel=None):
         _,omitted = compare_package(case,files,progress,cancel)
         done(i,f'{case.archive}\n{len(omitted):,} source files omitted. Review before retirement.')
         if not case.copy:
+            from migration_handoff import active
+            request,receipt = active(directory,case)
+            if receipt and case.closed:
+                for j in range(3,7):
+                    steps[j] = Stage(steps[j].title,'Reported',
+                        f'Destination reported {request["files"]:,} matching files and no unresolved findings '
+                        f'at {receipt["checked"]}. This is historical evidence. The remote folder is offline.')
+                done(7,f'Cross-device sign-off recorded {case.closed}. Source retained.')
+            elif request:
+                steps[3] = Stage('Migration','Waiting',f'Awaiting completion receipt for {request["transfer"]}. '
+                                 'Return the destination JSON to this machine.')
             return result()
         i = 3
         entry = destination(directory,case,progress,cancel)

@@ -48,6 +48,7 @@ def show(w,entries,states=None,*,focus=None):
     import qt_migration_execution as execution
     import qt_migration_retention as retention
     import qt_migration_lifecycle as lifecycle
+    import qt_migration_handoff as handoff
     import qt_migration_validation as validation
     box = QDialog(w)
     box.setWindowTitle('Migration history & recovery')
@@ -68,6 +69,7 @@ def show(w,entries,states=None,*,focus=None):
         box.accept()
         validation.launch(w)
 
+    w.button(heading,'Receive handoff',lambda:handoff.receive(w,box))
     w.button(heading,'Lifecycle',lambda:lifecycle.launch(w,box))
     w.button(heading,'Refresh',refresh)
     w.button(heading,'Validate copy',add,'primary')

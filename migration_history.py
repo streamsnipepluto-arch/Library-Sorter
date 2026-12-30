@@ -64,6 +64,9 @@ def database(directory):
                 id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, identity TEXT NOT NULL,
                 kind TEXT NOT NULL, snapshot TEXT, archive TEXT, digest TEXT,
                 copy INTEGER REFERENCES copies ON DELETE CASCADE, closed TEXT, revision INTEGER DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS migration_handoff(
+                lifecycle INTEGER PRIMARY KEY REFERENCES migration_lifecycle ON DELETE CASCADE,
+                revision INTEGER NOT NULL, request TEXT NOT NULL, receipt TEXT);
             CREATE TABLE IF NOT EXISTS migration_health(
                 copy INTEGER PRIMARY KEY REFERENCES copies ON DELETE CASCADE,
                 minutes INTEGER NOT NULL DEFAULT 0, generation INTEGER NOT NULL,
