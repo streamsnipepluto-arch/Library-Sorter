@@ -1034,6 +1034,41 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_shoot_drift_review(self):
+        import camera_clock,qt_calibration,cross_camera
+        import test_incoming_shoots as fixture
+        from PySide6.QtWidgets import QTableWidget
+        sample = fixture.Incoming()
+        sample.setUp()
+        self.addCleanup(sample.doCleanups)
+        target = next(g for g in sample.groups if g.camera.startswith('DJI'))
+        start = cross_camera.spans(cross_camera.times(target),True)[0][0]
+        pairs = tuple((start+600*i,-60-i*.3) for i in range(5))
+        model = camera_clock.fit_drift(pairs,True)
+        result = camera_clock.Result(None,'High',(),model,pairs)
+        with patch.object(self.w,'directory',sample.f.root):
+            qt_calibration.show(self.w,sample.group,sample.groups,0,False,result=result)
+            self.app.processEvents()
+            box = self.app.activeModalWidget()
+            self.assertFalse(self.button('Save correction…',box).isEnabled())
+            self.button('Apply to this shoot',box).click()
+            self.wait()
+            self.app.processEvents()
+            box = self.app.activeModalWidget()
+            view = box.findChild(QTableWidget)
+            self.assertIn(model.caption,view.item(0,4).text())
+            view.item(0,0).setCheckState(q.Qt.Checked)
+            self.button('Plan combined shoot…',box).click()
+            self.app.processEvents()
+            desk = self.app.activeModalWidget()
+            self.assertFalse(desk.view.cellWidget(1,2).isEnabled())
+            desk.set_target(0,sample.f.parents[0])
+            desk.preview()
+            self.wait()
+            self.assertIn('drift -60.000 s',desk.plan.ingest.review())
+            self.assertFalse(camera_clock.load(sample.f.root))
+            desk.reject()
+
     def test_cross_camera_approval(self):
         import test_incoming_shoots as fixture
         from PySide6.QtWidgets import QTableWidget

@@ -95,6 +95,27 @@ class Result:
     seconds: int | None
     confidence: str
     rows: tuple
+    drift: cross.Drift | None = None
+    samples: tuple = ()
+
+
+def fit_drift(samples,utc):
+    """Median pairwise slope with conservative coverage and residual gates."""
+    if len(samples)<5: return None
+    points = sorted(samples)
+    start,end = points[0][0],points[-1][0]
+    span = end-start
+    if span<1800 or len({t for t,_ in points})<5: return None
+    if any(t-s>.4*span for (s,_),(t,_) in zip(points,points[1:])): return None
+    rate = median((b-a)/(t-s) for i,(s,a) in enumerate(points)
+                  for t,b in points[i+1:] if t-s>=span*.2)
+    change = abs(rate)*span
+    if change<.5 or abs(rate)>.001: return None
+    initial = median(v-rate*(t-start) for t,v in points)
+    error = max(abs(v-initial-rate*(t-start)) for t,v in points)
+    if error>min(.2,change*.15) or max(abs(initial),abs(initial+rate*span))>LIMIT:
+        return None
+    return cross.Drift(start,end,initial,rate,error,len(points),utc)
 
 
 def calibrate(a,b,progress=None,cancel=None):
@@ -104,6 +125,7 @@ def calibrate(a,b,progress=None,cancel=None):
                        for (t,off,_),clip in zip(cross.times(group),group.clips)),key=lambda p:p[0])
     left,right = ordered(a),ordered(b)
     starts = [t for t,_ in right]
+    samples = []
     used,seen,values,rows = set(),set(),[],[]
     # Sample across the session. A first match predicts which clips to try next.
     for fraction in (0,1,.5,.25,.75,.125,.875,.375):
@@ -134,9 +156,15 @@ def calibrate(a,b,progress=None,cancel=None):
                 continue
             rows.append((x.path.name,y.path.name,f'{span:g} s',f'{score:.3f}',f'{lag:+} ms',f'{correction:+.3f} s'))
             used.update(pair)
+            samples.append((u,correction))
             values.append(correction)
             break
     duplicates.checkpoint(cancel)
     if not values: return Result(None,'No reliable match',tuple(rows))
-    if max(values)-min(values)>1: return Result(None,'Conflicting measurements',tuple(rows))
+    drift = fit_drift(samples,utc)
+    if drift:
+        return Result(None,'High',tuple(rows),drift,tuple(sorted(samples)))
+    spread = max(values)-min(values)
+    if spread>1 or (len(values)>=5 and spread>=.5):
+        return Result(None,'Conflicting measurements',tuple(rows))
     return Result(round(median(values)),'High' if len(values)>1 else 'Medium',tuple(rows))

@@ -21,9 +21,8 @@ class Tracks(QWidget):
 
     def compare(self,reference,match):
         utc = match.clock=='UTC'
-        self.lines = [(g.camera,cross.spans(cross.times(g),utc)) for g in (reference,match.group)]
-        name,values = self.lines[1]
-        self.lines[1] = name,[(a+match.correction,b+match.correction) for a,b in values]
+        self.lines = [(reference.camera,cross.spans(cross.times(reference),utc)),
+                      (match.group.camera,cross.spans(cross.times(match.group),utc,match.correction))]
         self.clock = 'UTC' if utc else 'Recorded local times'
         self.update()
 
@@ -85,7 +84,7 @@ def review(w,reference,matches,groups,offline=0,include=False,overrides=None):
     view = table(body,['Camera','Shoot','Clips','Timing evidence','Clock','Folder'],
                  'No matching cameras. Try a different group with a known model and capture date.')
     view.setMinimumHeight(100)
-    fill(view,[(m.group.camera,m.group.title,len(m.group.clips),m.evidence,m.clock+(f' {m.correction:+} s' if m.correction else ''),
+    fill(view,[(m.group.camera,m.group.title,len(m.group.clips),m.evidence,m.clock+(' '+cross.describe(m.correction) if m.correction else ''),
                 'Name matches' if m.common_name else 'Check path') for m in matches])
     for i,m in enumerate(matches):
         cell = view.item(i,0)

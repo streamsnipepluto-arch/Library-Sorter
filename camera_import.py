@@ -73,8 +73,12 @@ class Plan:
         for i,parent in enumerate(self.request.parents):
             lines.append(('Backup · ' if i else 'Primary · ')+str(parent/title))
         if len(self.request.parents)==1: lines.append('No second copy requested.')
-        for s in self.request.sources:
-            lines.append(f'{s.label}  {s.seconds:+d} s  ·  {s.path}')
+        from cross_camera import Drift
+        offsets = getattr(self.request.suggestion,'corrections',())
+        for i,s in enumerate(self.request.sources):
+            value = offsets[i] if offsets else None
+            detail = 'Drift '+value.caption if isinstance(value,Drift) else f'{s.seconds:+d} s'
+            lines.append(f'{s.label}  {detail}  ·  {s.path}')
         lines.extend(['','Capture order',*self.timeline,'','New copies'])
         lines.extend(f'{f.src} → {f.dst}' for f in self.copies)
         lines.extend('Create folder · '+str(path) for path,identity in self.folders if identity is None)
@@ -152,7 +156,17 @@ def prepare(directory,request,progress,cancel=None):
                and (request.suggestion is None or other.path!=s.path)):
             raise ValueError('Choose non-overlapping camera folders.')
     selected = branches = None
+    drift_clips = {}
     if request.suggestion is not None:
+        import cross_camera
+        for source,group,model in zip(sources,cross_camera.members(request.suggestion),
+                                      getattr(request.suggestion,'corrections',())):
+            if not isinstance(model,cross_camera.Drift): continue
+            records = cross_camera.times(group)
+            if source.seconds or not records:
+                raise ValueError('Refresh the drift calibration.')
+            for clip,(wall,zone,_) in zip(group.clips,records):
+                drift_clips[clip.path] = (clip.stamp,model.at(wall-zone if model.utc else wall))
         import incoming_shoots
         selected = incoming_shoots.scope(directory,request.suggestion,sources,parents,title)
         if not selected or request.exclusions: raise ValueError('Refresh incoming shoots.')
@@ -213,15 +227,23 @@ def prepare(directory,request,progress,cancel=None):
                 continue
             signatures = {p:fs.existing_signature(p) for p in paths}
             when = None
-            for main in media:
+            anchor = next((p for p in media if p in drift_clips),None)
+            detail = ''
+            for main in ([anchor] if anchor else media):
                 capture = media_metadata.extract(main,signatures[main][2])
+                seconds = s.seconds
+                if anchor:
+                    stamp,seconds = drift_clips[anchor]
+                    if capture.date!=stamp or pipelines.shooting_day(capture)=='Undated':
+                        raise ValueError('Capture time changed. Refresh the drift calibration.')
+                    detail = f' · drift {seconds:+.3f} s'
                 if pipelines.shooting_day(capture)!='Undated':
-                    when = datetime.fromisoformat(capture.date).replace(tzinfo=None)+timedelta(seconds=s.seconds)
+                    when = datetime.fromisoformat(capture.date).replace(tzinfo=None)+timedelta(seconds=seconds)
                     break
             day = when.date().isoformat() if when else 'Undated'
             time = when.strftime('%H%M%S') if when else 'Undated'
             kind = pipelines.TYPES[creative.MEDIA[media[0].suffix[1:].lower()]]
-            timeline.append(f'{day} {time} · {s.label} · {media[0].name}')
+            timeline.append(f'{day} {time} · {s.label} · {media[0].name}{detail}')
             if len(timeline)%100==0: progress(f'Reading capture times · {len(timeline):,} groups')
             for path,sig in signatures.items():
                 if volumes.key(path)[0]!=s.uid or fs.stamp(path)!=sig:

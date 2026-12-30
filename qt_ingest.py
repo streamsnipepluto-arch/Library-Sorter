@@ -124,10 +124,18 @@ class Center(QDialog):
         self.close_button.setDefault(True)
         if suggestion:
             self.name.setText(suggestion.title)
-            from cross_camera import members
+            from cross_camera import members,Drift
             offsets = getattr(suggestion,'corrections',())
             for i,g in enumerate(members(suggestion)):
-                self.add(camera.Source(g.root,g.uid,g.camera,offsets[i] if offsets else 0),f'{len(g.clips)} selected clips',True)
+                offset = offsets[i] if offsets else 0
+                drift = isinstance(offset,Drift)
+                self.add(camera.Source(g.root,g.uid,g.camera,0 if drift else offset),f'{len(g.clips)} selected clips',True)
+                if drift:
+                    clock = self.view.cellWidget(i,2)
+                    clock.setRange(0,0)
+                    clock.setSpecialValueText('Drift')
+                    clock.setEnabled(False)
+                    self.view.item(i,3).setText(f'{len(g.clips)} clips · {offset.caption}')
                 cell = self.view.item(i,0)
                 cell.setFlags(cell.flags() & ~Qt.ItemIsUserCheckable)
             self.view.setHorizontalHeaderItem(3,QTableWidgetItem('Scope'))

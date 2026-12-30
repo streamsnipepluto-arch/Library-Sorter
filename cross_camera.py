@@ -29,13 +29,36 @@ def members(suggestion):
 
 
 @dataclass(frozen=True)
+class Drift:
+    start: float
+    end: float
+    initial: float
+    rate: float
+    error: float
+    count: int
+    utc: bool
+
+    def at(self,t):
+        # Hold the nearest supported value beyond the measured interval.
+        return self.initial+self.rate*(max(self.start,min(self.end,t))-self.start)
+
+    @property
+    def caption(self):
+        return f'{self.initial:+.3f} → {self.at(self.end):+.3f} s'
+
+
+def describe(value):
+    return value.caption if isinstance(value,Drift) else f'{value:+} s'
+
+
+@dataclass(frozen=True)
 class Match:
     group: object
     overlap: float
     nearest: float
     clock: str
     common_name: bool
-    correction: int = 0
+    correction: int | Drift = 0
 
     @property
     def evidence(self):
@@ -73,9 +96,13 @@ def times(group):
     return result
 
 
-def spans(records,utc):
-    return sorted((start,start+duration) for t,off,duration in records
-                  for start in (t-off if utc else t,))
+def spans(records,utc,correction=0):
+    result = []
+    for t,off,duration in records:
+        start = t-off if utc else t
+        start += correction.at(start) if isinstance(correction,Drift) else correction
+        result.append((start,start+duration))
+    return sorted(result)
 
 
 def merged(spans):
@@ -127,9 +154,9 @@ def matches(reference,groups,cancel=None,corrections=None):
         utc = zoned and all(off is not None for _,off,_ in data)
         if not common and not utc: continue
         if utc not in cached: cached[utc] = spans(records,utc)
-        left,right = cached[utc],spans(data,utc)
+        left = cached[utc]
         seconds = corrections.get(id(group),corrections.get(key(reference,group,utc),0)) if corrections else 0
-        if seconds: right = [(a+seconds,b+seconds) for a,b in right]
+        right = spans(data,utc,seconds)
         if left[0][0]>right[-1][0]+max(NEAR,max(d for _,_,d in data)): continue
         if right[0][0]>left[-1][0]+longest: continue
         overlap,nearest = evidence(left,right)
