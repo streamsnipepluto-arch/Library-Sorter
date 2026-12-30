@@ -101,9 +101,9 @@ class Sensors:
             values['RAM'] = mem.load
         if not self.query.value or self.pdh.PdhCollectQueryData(self.query): return values
         for key,handle in self.counters.items():
-            if key=='CPU':
+            if key in ('CPU','Read','Write'):
                 value = Value()
-                if not self.pdh.PdhGetFormattedCounterValue(handle,0x200,None,c.byref(value)):
+                if not self.pdh.PdhGetFormattedCounterValue(handle,0x200 if key=='CPU' else 0x8200,None,c.byref(value)):
                     if value.status in (0,1): values[key] = value.number
                 continue
             rows = self.rows(handle)

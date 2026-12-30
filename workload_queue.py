@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sqlite3
 import uuid
+import time
 
 import archive_index
 from duplicates import checkpoint,Cancelled
@@ -28,7 +29,14 @@ def database(directory):
         db.execute("""CREATE TABLE IF NOT EXISTS jobs(
             id TEXT PRIMARY KEY, priority INTEGER, kind TEXT, payload TEXT,
             state TEXT DEFAULT 'Pending', note TEXT DEFAULT '', created TEXT DEFAULT CURRENT_TIMESTAMP)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS attempts(
+            run INTEGER PRIMARY KEY,job TEXT,kind TEXT,started REAL,ended REAL,state TEXT,note TEXT)""")
         yield db
+
+
+def history(directory):
+    with database(directory) as db:
+        return [dict(r) for r in db.execute('SELECT * FROM attempts ORDER BY run DESC LIMIT 200')]
 
 
 @contextmanager
@@ -38,6 +46,7 @@ def owner(directory):
     with transfer_recovery.exclusive(lock):
         with database(directory) as db:
             db.execute("UPDATE jobs SET state='Interrupted' WHERE state='Running'")
+            db.execute("UPDATE attempts SET state='Interrupted',note='Worker exited' WHERE state='Running'")
         yield
 
 
@@ -86,6 +95,7 @@ def edit(directory,token,action):
             if saved and saved['id']==token:
                 raise ValueError('Resume or discard this scan in Command center first.')
             db.execute('DELETE FROM jobs WHERE id=?',(token,))
+            db.execute('DELETE FROM attempts WHERE job=?',(token,))
         elif action=='Retry' and current['state'] in ('Failed','Interrupted'):
             db.execute("UPDATE jobs SET state='Pending' WHERE id=?",(token,))
         elif action in ('Up','Down') and current['state']!='Done':
@@ -100,6 +110,9 @@ def edit(directory,token,action):
 def update(directory,job,state,note):
     with database(directory) as db:
         db.execute('UPDATE jobs SET state=?,note=? WHERE id=?',(state,str(note)[:500],job['id']))
+        if state!='Running':
+            db.execute("UPDATE attempts SET state=?,ended=?,note=? WHERE job=? AND state='Running'",
+                       (state,time.time(),str(note)[:500],job['id']))
 
 
 def claim(directory):
@@ -107,6 +120,8 @@ def claim(directory):
         row = db.execute("SELECT * FROM jobs WHERE state IN ('Pending','Interrupted') ORDER BY priority LIMIT 1").fetchone()
         if row:
             db.execute("UPDATE jobs SET state='Running' WHERE id=?",(row['id'],))
+            db.execute("INSERT INTO attempts(job,kind,started,state) VALUES (?,?,?,'Running')",
+                       (row['id'],row['kind'],time.time()))
             return dict(row)
 
 
@@ -161,7 +176,10 @@ def execute(directory,job,progress,cancel):
             if path.exists() and proxies.resolve(item,proxies.location(path))==path:
                 reused += 1
             else:
-                render(directory,data['folder'],item,limit,lambda text:progress(prefix+' · '+text),cancel)
+                def report(text): progress(prefix+' · '+text)
+                report.work = getattr(progress,'work',None)
+                if report.work: report.work.latest = None
+                render(directory,data['folder'],item,limit,report,cancel)
             update(directory,job,'Running',prefix)
         return f'{len(items)} proxies ready · {reused} reused'
     raise ValueError('Unsupported queue entry.')
@@ -169,14 +187,19 @@ def execute(directory,job,progress,cancel):
 
 def drain(directory,progress,cancel):
     done = failed = 0
+    meter = getattr(progress,'work',None)
     with owner(directory):
         while True:
+            if meter: meter.batch = (done,failed)
             checkpoint(cancel)
             job = claim(directory)
             if not job: break
             try:
                 name = job['kind']
-                note = execute(directory,job,lambda text:progress(name+' · '+str(text)),cancel)
+                def report(text): progress(name+' · '+str(text))
+                report.work = getattr(progress,'work',None)
+                if report.work: report.work.latest = None
+                note = execute(directory,job,report,cancel)
             except Cancelled:
                 update(directory,job,'Interrupted','Stopped at checkpoint')
                 raise

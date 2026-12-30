@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
     QAbstractItemView,QSplitter,QDialog,QPlainTextEdit)
 
 from operations import ScanControl
+from operation_metrics import WorkMeter
 import adaptive_performance as performance
 from workload_schedule import IdleGate
 import import_sessions
@@ -79,6 +80,7 @@ class Worker(QThread):
     def __init__(self,fn,transfer=False):
         super().__init__()
         self.meter = live_transfer.Meter()
+        self.work = WorkMeter()
         self.fn = fn
         self.stop = ScanControl()
         self.transfer = transfer_recovery.Controls(self.notify,self.meter) if transfer else None
@@ -94,6 +96,7 @@ class Worker(QThread):
         try:
             def progress(message): self.notify(message)
             progress.meter = self.meter
+            progress.work = self.work
             if self.stop.gate and self.stop.is_set(): raise Cancelled()
             self.result = self.fn(self.transfer or progress,self.stop)
         except Exception as exc:

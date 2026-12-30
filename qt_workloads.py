@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QFileDialog,QInputDialog,QListWidget,QPlainTextEdit
+from PySide6.QtWidgets import QFileDialog,QInputDialog,QListWidget,QPlainTextEdit,QProgressBar
 from qt_tools import label,row
 import edit_proxies as px
 import production_archive as archive
@@ -10,6 +10,7 @@ import production_projects as projects
 import qt_media
 import sorter as fs
 import workload_queue as jobs
+import qt_operations
 
 
 def describe(job):
@@ -30,15 +31,38 @@ def show(w):
     directory = w.directory
     jobs.recover(directory)
     box,layout = w.dialog('Berserk Studios   /   Operations')
-    label(layout,'Workload queue','title')
-    label(layout,'Run jobs in order. Interrupted work resumes on the next run. Failed jobs wait for Retry. Removing a job keeps its files.')
+    box.resize(min(1120,w.width()-24),min(740,w.height()-16))
+    box.setStyleSheet("""
+        QPushButton {padding:7px 11px}
+        QListWidget {border:1px solid #303033;border-radius:7px;background:#151516}
+        QListWidget::item {padding:9px;border-bottom:1px solid #252527}
+        QListWidget::item:selected {background:#343437;color:white}
+    """)
+    layout.setContentsMargins(20,14,20,14)
+    layout.setSpacing(9)
+    dashboard = qt_operations.Dashboard(w,box,layout)
+    heading = row(layout)
+    label(heading,'WORKLOAD QUEUE','eyebrow')
+    heading.addStretch()
+    tally = label(heading,'')
+    tally.setWordWrap(False)
+    batch_bar = QProgressBar()
+    batch_bar.setTextVisible(False)
+    batch_bar.setFixedWidth(130)
+    heading.addWidget(batch_bar)
+    summary_line = label(heading,'')
+    summary_line.setWordWrap(False)
     bar = row(layout)
+    body = row(layout)
     listing = QListWidget()
-    layout.addWidget(listing,1)
+    listing.setMinimumHeight(100)
+    body.addWidget(listing,3)
     detail = QPlainTextEdit()
     detail.setReadOnly(True)
-    detail.setMaximumHeight(110)
-    layout.addWidget(detail)
+    detail.setMinimumHeight(100)
+    body.addWidget(detail,2)
+    layout.setStretch(layout.count()-1,1)
+    listing.setAlternatingRowColors(False)
     controls = row(layout)
     actions = row(layout)
     state = []
@@ -54,7 +78,7 @@ def show(w):
             return
         try:
             data = json.loads(entry['payload'])
-            text = describe(entry)
+            text = entry['kind']+'   /   '+entry['id'][:8]+'   /   '+entry['state']+'\n'+describe(entry)
             if 'folder' in data: text += '\nVolume · '+data['folder']['uid']
             text += '\n'+entry['note']
             if 'items' in data: text += '\n'+'\n'.join(item['rel'] for item in data['items'])
@@ -63,8 +87,28 @@ def show(w):
         detail.setPlainText(text)
 
     def refresh(token=None):
+        active = bool(w.worker and w.task_name=='Workload queue')
         run.setEnabled(not w.worker)
+        pause.setVisible(active)
+        pause.setText(w.pause.text())
+        pause.setEnabled(w.pause.isEnabled())
+        stop.setVisible(active)
+        stop.setEnabled(w.cancel.isEnabled())
+        bypass.setVisible(active and not w.run_now.isHidden())
         entries = jobs.rows(directory)
+        counts = [r['state'] for r in entries]
+        waiting = counts.count('Pending')+counts.count('Interrupted')
+        batch = getattr(w.worker.work,'batch',None) if active else None
+        batch_bar.setVisible(bool(batch))
+        tally.setVisible(bool(batch))
+        if batch:
+            finished = sum(batch)
+            total = finished+waiting+counts.count('Running')
+            batch_bar.setRange(0,max(1,total))
+            batch_bar.setValue(finished)
+            tally.setText(f'This run   {finished} / {total}')
+        summary_line.setText(f"{waiting} waiting    /    {counts.count('Running')} running    /    "
+                             f"{counts.count('Done')} done    /    {counts.count('Failed')} failed")
         if entries==state and token is None: return
         if token is None and current(): token = current()['id']
         state[:] = entries
@@ -119,10 +163,10 @@ def show(w):
         if w.worker: return
         if not any(r['state'] in ('Pending','Interrupted') for r in jobs.rows(directory)):
             raise ValueError('Add a job or retry a failed job first.')
-        box.accept()
         w.job('Workload queue',lambda p,c:jobs.drain(directory,p,c),
               lambda summary:w.status.setText(summary),True,verification=True)
         w.cancel.setText('Stop queue')
+        refresh()
 
     listing.currentRowChanged.connect(display)
     for kind in jobs.KINDS:
@@ -130,12 +174,18 @@ def show(w):
     for action in ('Up','Down','Retry','Remove'):
         w.button(controls,action,lambda a=action:edit(a))
     controls.addStretch()
+    w.button(controls,'Queue history',lambda:qt_operations.history(w))
     w.button(controls,'Session history',w.session_history)
+    bypass = w.button(actions,'Run now',w.override_idle)
+    pause = w.button(actions,'Pause',w.toggle_pause)
+    stop = w.button(actions,'Stop queue',w.request_stop)
     actions.addStretch()
     w.button(actions,'Close',box.reject)
     run = w.button(actions,'Run queue',start,'primary')
     refresh()
     timer = QTimer(box)
     timer.timeout.connect(lambda:w.safe(refresh))
-    timer.start(1500)
-    box.exec()
+    timer.start(1000)
+    dashboard.start()
+    try: box.exec()
+    finally: dashboard.close()

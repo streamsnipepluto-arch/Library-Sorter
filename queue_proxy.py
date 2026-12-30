@@ -19,7 +19,7 @@ def child():
     dest = resolve(folder)
 
     def report(phase,value):
-        print(json.dumps(dict(progress=f'{phase} {value:.0%}')),flush=True)
+        print(json.dumps(dict(progress=f'{phase} {value:.0%}',phase=phase,value=value)),flush=True)
         if sys.stdin.buffer.readline()!=b'next\n': raise px.Cancelled()
         if identity(dest)!=folder: raise ValueError('Destination changed during encoding.')
 
@@ -59,6 +59,8 @@ def render(directory,folder,item,limit,progress,cancel):
                 if 'error' in msg: raise ValueError(msg['error'])
                 if 'result' in msg: return msg['result']
                 progress(msg['progress'])
+                meter = getattr(progress,'work',None)
+                if meter: meter.sample(msg['phase'],msg['value'])
                 checkpoint(cancel)
                 proc.stdin.write(b'next\n')
                 proc.stdin.flush()

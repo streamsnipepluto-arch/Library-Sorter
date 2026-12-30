@@ -165,6 +165,11 @@ def process(meta,files,progress,cancel,stage=None):
             checkpoint(cancel)
             fs.ensure((stage/folder).parent)
             (stage/folder).mkdir()
+    meter = getattr(progress,'work',None) if not stage and not creating else None
+    if meter:
+        total = sum(sig[2] for _,sig in files.values())
+        checked = 0
+        meter.sample('Archive check',0)
     for i,(rel,(path,sig)) in enumerate(files.items(),1):
         checkpoint(cancel)
         phase = 'Copying' if stage else 'Verifying'
@@ -174,6 +179,9 @@ def process(meta,files,progress,cancel,stage=None):
             meta['files'][rel] = record
         else:
             require(record==meta['files'][rel],'Checksum mismatch '+rel)
+            if meter and total:
+                checked += sig[2]
+                meter.sample('Archive check',checked/total)
 
 
 def verify(root,progress=lambda msg:None,cancel=None):

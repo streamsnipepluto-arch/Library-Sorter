@@ -147,6 +147,20 @@ class StudioTests(unittest.TestCase):
             self.w.close()
             self.assertFalse(self.w.scheduler.isActive())
 
+    def test_dashboard_charts(self):
+        import qt_operations as ops
+        box,layout = self.w.dialog('Operations')
+        view = ops.Dashboard(self.w,box,layout)
+        now = time.monotonic()
+        view.monitor.samples = ((now-1,{'CPU':20}),(now,{'CPU':0,'Read':2**20}))
+        view.tick()
+        self.assertEqual(view.cards['CPU'][0].text(),'0%')
+        self.assertEqual(view.cards['GPU'][0].text(),'—')
+        self.assertEqual(view.cards['Read'][0].text(),'1.0 MiB/s')
+        self.assertFalse(box.grab().isNull())
+        view.close()
+        box.reject()
+
     def test_operations_queue(self):
         import workload_queue as jobs
         def choose():
@@ -154,6 +168,7 @@ class StudioTests(unittest.TestCase):
             buttons = {b.text():b for b in dlg.findChildren(q.QPushButton)}
             buttons['+ Inventory'].click()
             buttons['Run queue'].click()
+            dlg.reject()
         with patch.object(jobs,'execute',return_value='ok'):
             q.QTimer.singleShot(0,choose)
             self.w.operations()
