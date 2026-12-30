@@ -6,12 +6,12 @@ from qt_project_backup import destination
 from qt_tools import combo, fill, label, panel, row, search_shortcut, table
 
 
-def launch(w,parent,entry):
+def launch(w,parent,entry,focus=None):
     if not entry:
         return
     parent.accept()
     w.job('Load build repair history',lambda p,c:engine.timeline(w.directory,entry.key,c),
-          lambda rows:show(w,entry,rows),True)
+          lambda rows:show(w,entry,rows,focus),True)
 
 
 def hints(directory,key,signature):
@@ -48,7 +48,7 @@ def details(item,directory):
     return '\n'.join(lines)
 
 
-def show(w,entry,rows):
+def show(w,entry,rows,focus=None):
     import qt_migration_readiness as readiness
     import qt_migration_history as history
     box = QDialog(w)
@@ -145,7 +145,7 @@ def show(w,entry,rows):
                 records.append(fields)
         fill(view,records)
         if visible:
-            view.selectRow(0)
+            view.selectRow(next((i for i,r in enumerate(visible) if r.id==focus),0))
         select()
 
     view.itemSelectionChanged.connect(select)

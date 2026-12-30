@@ -729,3 +729,18 @@ Open **Migration history → Preventative history** and choose **Check files**. 
 - **Forget receipt** removes the selected record only. Related records can still reference the same ZIP. Forgetting a tracked migration copy and forgetting a preventative receipt are independent.
 
 A verified ZIP establishes file identity. Review its provenance and run a trusted build separately.
+
+## 05.40 · Intelligent unified project recovery center
+
+Open **Storage → Recovery center**. Select a row to see the recommended next step, the highest priority in each related workflow and the selected record’s evidence. Search by project, path, status or ZIP fingerprint. The filters narrow the queue while the totals cover the full report.
+
+- **Urgent** flags damaged snapshots and unfinished work. A job may still be running. Check its status before retrying.
+- **Review** flags problems such as unavailable vaults, paused schedules, receipt warnings and failed checks.
+- **Unchecked** includes snapshots with only index and object size checks, unverified ZIP receipts and build trials still awaiting launch checks.
+- **Recorded** describes past evidence. Revalidate before relying on a copy.
+
+The report counts each project once at its highest priority. It uses full paths, tracked copy IDs and lifecycle links. A preventative receipt links by ZIP path and fingerprint only when the evidence identifies a single project. Unresolved ZIPs count separately. Build history shows pending attempts and the latest completed result per tracked copy and input signature. Older attempts remain accessible in build history.
+
+**Refresh** rereads local records and performs quick checks of scheduled and lifecycle-linked vaults. Use **Add vault** for other backup locations in this session. **Verify vaults** reads file contents across the included vaults. **Verify snapshot** checks one snapshot in the backup dashboard. A subsequent quick scan reports unchecked snapshots again. Unavailable sources can leave gaps. An empty queue does not establish that a project is protected.
+
+Review opens the corresponding history or schedule. The center does not automatically restore files, retry repairs, publish copies, start builds or launch projects.
