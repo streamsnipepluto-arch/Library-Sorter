@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.69 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.70 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.69 · Qt desktop
+## 04.00–04.70 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -84,6 +84,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.67 · Intelligent Camera Clock Drift Compensation | Review how the time difference changes and apply a correction to each clip start within one shoot. |
 | 04.68 · Intelligent Multi-Camera Timeline Alignment | Arrange checked groups on one timeline and inspect gaps and overlapping angles before ingest. |
 | 04.69 · Intelligent Camera Angle Selection | Compare picture and audio samples, override camera suggestions and export local angle decisions. |
+| 04.70 · Intelligent Rough Cut Assembly | Build a sequential cut from angle decisions, review continuity and export trimmed XML or FCPXML. |
+
+### Assemble a rough cut
+
+1. Choose **Command center → Incoming shoots → Compare cameras → Align timeline → Compare angles**. Check camera clocks and analyze the overlapping windows. **Analyze remaining** covers any pages you skipped. Choose **Rough cut**.
+2. Review the strip and click a shot to select its underlying window. The strip joins adjacent windows from the same recording. The table keeps each decision editable and shows timeline and source positions in minutes and seconds. The sequence starts at the first recording with a known duration. Unknown lengths are excluded. Gaps between usable recordings stay empty.
+3. Set **Minimum shot** from 0 to 30 seconds (default 3). During automatic selection, the current recording stays on screen if the new angle leads by less than eight points, the current shot is shorter than the target or the proposed source ends too soon. These checks apply only while the current source is available. Source boundaries, manual picks and gaps take priority.
+4. Choose **Next review** to find an unresolved window. Choose a recording or **Leave gap**, then **Apply choice**. **Reset window** restores the underlying decision, including a manual choice made in angle review. A single available source is included automatically. Unanalyzed and ambiguous overlaps require a decision before export. Changes in this dialog are temporary. Export before closing it.
+5. Choose the editor and frame rate (default 30 fps), then **Export rough cut**. Select a new filename. The app checks the selected source versions and reads stream metadata before writing. Existing files are protected. A missing or changed source, unsupported audio layout or shot shorter than one frame can block export. Refresh changed media or revise the affected window.
+
+**Editor handoff.** Legacy XML uses one video track and linked source audio channels. FCPXML places the trimmed shots and gaps on the primary storyline. Audio follows the chosen camera, so check for abrupt microphone changes. The first chosen camera determines sequence dimensions. Frame boundaries round to the chosen sequence rate and source trims to native rates. Check mixed rates, variable-rate footage, rotation, sync and relinking in the editor. The local paths in the XML refer to original media. Export creates an edit list without rendering video or moving originals. Use the separate stacked production export when you need all recordings on individual tracks.
 
 ### Choose angles before editing
 
@@ -887,7 +898,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.69
+### Reviewing a weekly plan in 04.70
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -914,7 +925,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.69
+### Finding tools in 04.70
 
 | Workspace | How to use it |
 |---|---|
