@@ -14,6 +14,7 @@ class ScanControl:
         self.go = threading.Event()
         self.go.set()
         self.waiting = threading.Event()
+        self.pacer = None
 
     def set(self):
         self.stop.set()
@@ -24,6 +25,7 @@ class ScanControl:
             self.waiting.set()
             self.go.wait()
             self.waiting.clear()
+        if self.pacer and not self.stop.is_set(): self.pacer.step()
         return self.stop.is_set()
 
     def toggle(self):

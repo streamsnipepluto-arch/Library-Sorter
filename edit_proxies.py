@@ -13,6 +13,7 @@ import time
 if sys.flags.isolated:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 
+import adaptive_performance as performance
 import archive_index
 import sorter as fs
 import volumes
@@ -151,16 +152,16 @@ def encode(reader,stack,path,limit,report):
     return dict(width=dims[0],height=dims[1],frames=count,samples=samples,duration_ms=duration)
 
 
-def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False,*,directory=None):
+def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False,*,directory=None,pacer=None):
     try:
-        return _generate(item,parent,limit,progress,cancel,directory,True)
+        return _generate(item,parent,limit,progress,cancel,directory,True,pacer)
     except DecodeFailure:
         if cancel(): raise Cancelled()
         progress('Restarting on CPU',0)
-        return _generate(item,parent,limit,progress,cancel,directory,False)
+        return _generate(item,parent,limit,progress,cancel,directory,False,pacer)
 
 
-def _generate(item,parent,limit,progress,cancel,directory,accelerate):
+def _generate(item,parent,limit,progress,cancel,directory,accelerate,pacer):
     import media_cache
     from footage_worker import Reader
     if limit not in (0,960,1280,1920): raise ValueError('Unknown proxy size.')
@@ -188,6 +189,7 @@ def _generate(item,parent,limit,progress,cancel,directory,accelerate):
             last = -1
             def report(phase,fraction):
                 nonlocal last
+                if pacer: pacer.step()
                 now = time.monotonic()
                 if now-last<.25: return
                 if cancel(): raise Cancelled()
@@ -224,11 +226,20 @@ def _generate(item,parent,limit,progress,cancel,directory,accelerate):
 def main():
     def emit(**data): print(json.dumps(data),flush=True)
     request = json.loads(sys.stdin.buffer.readline())
+    pacer = performance.Manager(request.get('performance','Auto'))
+    try:
+        batch(request,emit,pacer)
+    finally:
+        pacer.close()
+
+
+def batch(request,emit,pacer):
     cancel = Path(request['cancel']).exists
     for i,item in enumerate(request['items']):
         try:
             status,link = generate(item,Path(request['parent']),request['limit'],
-                lambda phase,value:emit(index=i,phase=phase,value=value),cancel,directory=Path(request['reports']))
+                lambda phase,value:emit(index=i,phase=phase,value=value,load=pacer.status),
+                cancel,directory=Path(request['reports']),pacer=pacer)
             emit(index=i,status=status,link=link)
         except Cancelled:
             emit(done='Cancelled')

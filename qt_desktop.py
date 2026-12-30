@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
     QAbstractItemView,QSplitter,QDialog,QPlainTextEdit)
 
 from operations import ScanControl
+import adaptive_performance as performance
 import import_sessions
 import qt_camera
 import live_sources
@@ -95,6 +96,8 @@ class Worker(QThread):
             self.result = self.fn(self.transfer or progress,self.stop)
         except Exception as exc:
             self.error = exc
+        finally:
+            if self.stop.pacer: self.stop.pacer.close()
 
 
 def commit_week(rows,settings,notify):
@@ -177,6 +180,9 @@ class Studio(Tools,QMainWindow):
         self.status = label(foot,'Ready   /   Local files only')
         foot.addStretch()
         self.activity = []
+        self.mode = performance.load(self.directory)
+        self.speed = self.button(foot,'Performance',self.performance_dialog)
+        self.speed.setToolTip('Background scans and proxies · '+self.mode)
         self.button(foot,'Operations',self.operations)
         self.pause = self.button(foot,'Pause',self.toggle_pause)
         self.pause.hide()
@@ -422,6 +428,40 @@ class Studio(Tools,QMainWindow):
         layout.addWidget(btn)
         return btn
 
+    def set_performance(self,mode):
+        performance.save(self.directory,mode)
+        self.mode = mode
+        self.speed.setToolTip('Background scans and proxies · '+mode)
+        if self.worker and self.worker.stop.pacer: self.worker.stop.pacer.mode = mode
+
+    def performance_dialog(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Berserk Studios   /   Performance')
+        dialog.setFixedWidth(490)
+        layout = QVBoxLayout(dialog)
+        label(layout,'Background performance','title')
+        label(layout,'Auto slows scans and proxy creation when Windows reports high CPU, memory, GPU or disk use. '
+              'Editing keeps them slower. Full speed removes these delays.','guide')
+        modes = QComboBox()
+        modes.addItems(performance.MODES)
+        modes.setCurrentText(self.mode)
+        layout.addWidget(modes)
+        text = label(layout,'')
+        def refresh():
+            pacer = self.worker and self.worker.stop.pacer
+            text.setText('Scan · '+pacer.status if pacer else 'No background scan running.')
+        refresh()
+        timer = QTimer(dialog)
+        timer.timeout.connect(refresh)
+        timer.start(500)
+        label(layout,'Applies to the current scan and future batches. Playback and file transfers are unchanged.')
+        def apply():
+            self.set_performance(modes.currentText())
+            dialog.accept()
+        self.button(layout,'Apply',apply)
+        dialog.exec()
+        dialog.deleteLater()
+
     def operations(self):
         lines = list(reversed(self.activity))
         if self.worker: lines.insert(0,self.task_name+'   '+self.status.text())
@@ -493,6 +533,9 @@ class Studio(Tools,QMainWindow):
         self.pause.setText('Pause')
         self.cancel.setVisible(cancellable or transfer)
         self.worker = Worker(fn,transfer)
+        if background:
+            control = self.worker.stop
+            control.pacer = performance.Manager(self.mode,wait=control.stop.wait)
         self.worker.progress.connect(self.status.setText)
         self.complete = done
         self.worker.finished.connect(self.finish)
@@ -501,6 +544,10 @@ class Studio(Tools,QMainWindow):
         else: self.worker.start()
 
     def meter_update(self):
+        if self.worker and self.worker.stop.pacer:
+            state = self.worker.stop.pacer.status
+            self.speed.setText('Easing off' if state.startswith('Easing off') else 'Performance')
+            self.speed.setToolTip(self.mode+' · '+state)
         frame = self.worker and self.worker.meter.latest
         if self.worker and self.worker.stop.waiting.is_set(): self.status.setText('Paused')
         if not frame: return
@@ -511,6 +558,8 @@ class Studio(Tools,QMainWindow):
     def finish(self):
         self.tick.stop()
         w,self.worker = self.worker,None
+        self.speed.setText('Performance')
+        self.speed.setToolTip('Background scans and proxies · '+self.mode)
         self.sidebar.setEnabled(True)
         self.production_button.setEnabled(True)
         self.live_button.setEnabled(True)

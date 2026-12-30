@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox,QDialog,QFileDialog,QListWidget,
                                QProgressBar,QPushButton,QVBoxLayout)
 
 import edit_proxies
+import adaptive_performance as performance
 import qt_media
 from qt_tools import row,label
 
@@ -32,6 +33,10 @@ class Batch(QDialog):
                             ('Compact · 960 px',960),('Standard · 1280 px',1280),('Detail · 1920 px',1920)]:
             self.profile.addItem(title,value)
         body.addWidget(self.profile)
+        self.mode = QComboBox()
+        for mode in performance.MODES: self.mode.addItem('Batch performance · '+mode,mode)
+        self.mode.setCurrentIndex(self.mode.findData(performance.load(self.reports)))
+        body.addWidget(self.mode)
         self.list = QListWidget()
         body.addWidget(self.list,1)
         self.progress = QProgressBar()
@@ -83,6 +88,7 @@ class Batch(QDialog):
         self.cancel_path = Path(self.temp.name)/'cancel'
         self.reset()
         self.profile.setEnabled(False)
+        self.mode.setEnabled(False)
         self.reveal.setEnabled(False)
         self.action.setText('Cancel')
         self.close_btn.setEnabled(False)
@@ -96,7 +102,7 @@ class Batch(QDialog):
         self.watch.start(90000)
         p.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'edit_proxies.py')])
         p.write(json.dumps(dict(items=self.items,limit=self.profile.currentData(),
-                                parent=folder,reports=str(self.reports),cancel=str(self.cancel_path))).encode()+b'\n')
+                                performance=self.mode.currentData(),parent=folder,reports=str(self.reports),cancel=str(self.cancel_path))).encode()+b'\n')
         p.closeWriteChannel()
 
     def timeout(self):
@@ -115,7 +121,8 @@ class Batch(QDialog):
             title = Path(self.items[i]['rel']).name
             if 'phase' in data:
                 part = (.85+.15*data['value']) if data['phase']=='Verifying' else .85*data['value']
-                if self.action.isEnabled(): self.note.setText(f"{data['phase']} · {i+1} / {len(self.items)} · {title}")
+                self.progress.setToolTip(data.get('load',''))
+                if self.action.isEnabled(): self.note.setText(f"{data['phase']} · {i+1} / {len(self.items)} · {title}"+(' · Easing off' if data.get('load','').startswith('Easing off') else ''))
             else:
                 part = 1
                 self.list.item(i).setText(title+'    /    '+data['status'])
@@ -134,6 +141,7 @@ class Batch(QDialog):
         self.action.setText('Choose folder and start…')
         self.close_btn.setEnabled(True)
         self.profile.setEnabled(True)
+        self.mode.setEnabled(True)
         self.reveal.setEnabled((self.folder/edit_proxies.FOLDER).is_dir())
 
 

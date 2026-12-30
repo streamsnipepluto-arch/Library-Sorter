@@ -147,6 +147,16 @@ class StudioTests(unittest.TestCase):
             self.w.close()
             self.assertFalse(self.w.scheduler.isActive())
 
+    def test_scan_performance_dialog(self):
+        def choose():
+            dlg = q.QApplication.activeModalWidget()
+            dlg.findChild(q.QComboBox).setCurrentText('Editing')
+            dlg.findChild(q.QPushButton).click()
+        q.QTimer.singleShot(0,choose)
+        self.w.speed.click()
+        self.assertEqual(q.performance.load(self.folder),'Editing')
+        self.assertEqual(self.w.mode,'Editing')
+
     def test_tray_quit_paused_scan_saves_checkpoint(self):
         import threading
         entered=threading.Event()

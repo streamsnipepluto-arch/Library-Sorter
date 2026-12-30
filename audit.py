@@ -16,7 +16,7 @@ sorter spatial storage time_machine transfer_recovery weekly pipelines media_met
 
 PRODUCTION = """camera_import shoot audio_review audio_sync multicam production_projects
 nle_export edit_proxies media_cache production_archive production_recovery production_backups
-production_dashboard production_workflow production_pilot video_acceleration""".split()
+production_dashboard production_workflow production_pilot video_acceleration adaptive_performance""".split()
 
 
 class TimedResult(unittest.TextTestResult):
