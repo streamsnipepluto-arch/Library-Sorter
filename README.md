@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.44 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.45 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.44 · Qt desktop
+## 04.00–04.45 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -59,6 +59,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.42 · Real-world production testing | Rehearse a shoot with selected MOV or MP4 files. Use a readable mix when an unsupported audio track precedes it. |
 | 04.43 · Hardware acceleration & performance | Try hardware video decoding in footage review, multicam and proxy creation. Compare with CPU on your own system. |
 | 04.44 · Adaptive performance manager | Adjust background drive scans, duplicate comparison and proxy generation while editing. |
+| 04.45 · Intelligent workload scheduling | Wait for Windows inactivity and spare capacity, pause on input and resume automatically. |
+
+### Save heavy work for idle time
+
+In **Performance**, check **Wait for 5 idle minutes and available resources**, then select **Apply**. This is off by default. Start a drive inventory, indexed duplicate comparison, proxy batch, archive verification or **Verify all** in production backups as usual. The preference applies to new jobs. A proxy batch can override it before starting. The idle option in **Scan schedule** also enables this behavior for that scheduled run.
+
+1. Leave Library Sorter open and keep the selected drives connected. After five minutes without keyboard or mouse input in the Windows session, the worker checks for two readings about two seconds apart with all available CPU, RAM, disk and GPU readings below 85%. Missing counters are ignored. Without counters, Windows inactivity alone qualifies. If Windows cannot confirm inactivity, use **Run now**.
+2. When input returns, work waits at the next eligible checkpoint. It resumes after inactivity and another resource check. Long reads can delay a pause. During processing, the selected performance mode controls speed. High load alone can slow Auto without repeatedly suspending a job because of its own usage.
+3. **Run now** bypasses the idle and resource checks for the current job only. A manual pause still requires **Resume**. **Stop** or **Cancel** remains available while waiting. A stopped proxy batch keeps completed proxies. Run the batch again to reuse verified outputs.
+
+This works in the current session. A waiting job occupies its worker and a paused scan can hold the scan lock. There is no persistent queue for proxies or archive checks. A scan stopped before its first checkpoint may have no saved work. Library Sorter does not schedule file moves, cleanup, archive creation, backup copies or restores through this option. Adding a backup location still verifies it immediately.
+
+**Quick test.** Enable idle waiting on a small proxy batch. Confirm that the dialog shows a wait message, then select **Run now**. Repeat without overriding, leave the PC alone and check that processing starts. On a longer batch, return to the keyboard and watch for the wait message before canceling.
 
 ### Keep editing while Library Sorter works
 
@@ -72,7 +85,7 @@ In the Qt desktop, select **Performance** beside **Operations**, choose a mode a
 
 Auto uses the highest reading across CPU, physical memory in use, busiest physical disk and busiest GPU engine. Some drivers and Windows installations omit counters. Missing readings are ignored. Two consecutive empty samples clear throttling. Readings stay local and include other programs and Library Sorter itself.
 
-Workers yield at checkpoints, so long individual reads and frames can take longer. These modes do not cap memory or reserve hardware. They leave interactive playback, transfers, recovery, cleanup and Classic unchanged. The mode is stored in `performance.json` in the local Reports folder. A missing or invalid preference defaults to Auto.
+Workers yield at checkpoints, so long individual reads and frames can take longer. These modes do not cap memory or reserve hardware. They leave interactive playback, transfers, recovery, cleanup and Classic unchanged. The mode and idle preference are stored in `performance.json` in the local Reports folder. A missing or invalid preference defaults to Auto.
 
 To check on your workstation, create a proxy for the same clip in two separate empty output folders, once in Full speed and once in Editing. Using the same destination can reuse an existing proxy. Compare editing responsiveness as well as elapsed time. For Auto, watch the readings during another workload and after it stops.
 
@@ -85,7 +98,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.44. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.45. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -532,11 +545,11 @@ Scheduling starts off. Open **Scan schedule**, check **Enable automatic inventor
 For a media workstation, start with Sunday at 02:00, low CPU priority and a five-minute idle requirement. Select **Check duplicate files after inventory** and try 100 MiB to focus on large footage. Lower the threshold to include smaller files. Use manual comparisons for folder matches or a full rehash.
 
 - Keep Library Sorter open on Command center, Storage or Duplicates. It can be minimized or hidden in the tray. Qt checks every 30 seconds. No Windows service is installed and the app cannot wake your PC. When reopened, one run covers all missed intervals.
-- A job, open dialog, weekly preview or saved scan delays the next start. Resume or discard pending work first. Idle mode waits for five minutes without Windows input before starting. Returning to the keyboard does not pause an active scan. Low CPU priority does not cap disk reads.
+- A job, open dialog, weekly preview or saved scan delays the next start. Resume or discard pending work first. Idle mode waits for five minutes without Windows input before starting. With idle waiting enabled, returning to the keyboard pauses work at a checkpoint. Low CPU priority does not cap disk reads.
 - The inventory walks connected drives again, reusing unchanged records. Disconnected drives retain their previous snapshots. If the inventory reports skipped drives, the optional comparison is skipped. A scheduled comparison replaces the previous duplicate report with file matches in the chosen size range. It never approves cleanup or organization.
 - Pause or stop using the footer. A stopped attempt consumes its scheduled slot. **Resume scan** continues the interrupted stage only. If you stopped during inventory, run **Compare indexed** manually afterward if needed. Settings and the latest scheduled status are stored in `scan-schedule.json` in Reports.
 
-**Quick check** — On a test installation, set a time two minutes ahead, disable idle waiting, and stay on Command center. Check Operations for one scheduled scan, confirm the next due time advanced and then disable the schedule.
+**Quick check** — On a test installation, set a time two minutes ahead, disable idle waiting both here and under **Performance**, and stay on Command center. Check Operations for one scheduled scan, confirm the next due time advanced and then disable the schedule.
 
 ### Leaving a scan and coming back
 
@@ -550,7 +563,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.44
+### Reviewing a weekly plan in 04.45
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -577,7 +590,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.44
+### Finding tools in 04.45
 
 | Workspace | How to use it |
 |---|---|
