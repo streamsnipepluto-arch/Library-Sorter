@@ -39,6 +39,8 @@ def show(w, report, focus=None):
         box.accept()
         load(w, report.vault, verify, selected)
 
+    import qt_recovery_readiness
+    w.button(heading, 'Recovery readiness', lambda: qt_recovery_readiness.launch(w, box, report.vault))
     w.button(heading, 'Change vault', lambda: launch(w, box))
     w.button(heading, 'Refresh', reload)
     all_button = w.button(heading, 'Verify all', lambda: reload(True), 'primary')
