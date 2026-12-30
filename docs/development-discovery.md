@@ -246,3 +246,39 @@ Keep the original. Make a current backup, verify its integrity and run **Test se
 Use **Restore copy** in a separate location, install matching tools, restore protected settings
 and inspect scripts before building. Confirm Git history, external assets, tests and a normal
 launch on the destination before considering retirement of the original.
+
+## 05.15 · Intelligent destination environment compatibility
+
+On the **destination PC**, open a local project or verified recovery snapshot in
+**Portability → Check destination**. Select an existing local folder outside the project
+and vault. This measures space on the selected volume. Tool versions always come from the
+running computer, even when the selected folder is on an external disk.
+
+Review the executable paths before approving. Decline if any location is unfamiliar.
+The check looks for relevant tools on absolute PATH entries, skips project-local tools
+and shell scripts on Windows, then asks before running the listed version commands.
+It uses a temporary working directory, a reduced environment and a five-second timeout
+per tool. Python uses isolated mode. Trusted tools may still initialize their own settings.
+No installation, project build, restore or remote login is requested.
+
+| Result | What to do |
+|---|---|
+| Blocked | Resolve a version mismatch, space shortage or existing portability blocker. |
+| Review | Check missing or unreadable tools, complex version ranges and incomplete evidence manually. |
+| Matched | The measured value satisfies this individual check. |
+
+Select a row for details. **Check again** repeats discovery and space checks using the
+same portability report. Reopen Portability after changing project declarations or snapshots.
+
+- Checks Python, Node.js, Rust, Cargo, the active .NET SDK, Git, Git LFS, Docker CLI and CMake
+  as applicable. Missing PATH entries do not prove that software is absent. Unity editors,
+  .NET targeting support and compilers require manual checks.
+- Supports numeric comparisons and simple combined ranges. Bare versions match the given
+  components. Rust's declared version is a minimum. Alternative ranges and unsupported
+  expressions need manual review. The active SDK can differ from one selected by a project.
+- Local sizing includes generated files and Git objects. Linked or inaccessible entries,
+  nested vaults or more than 250,000 entries can leave the total unknown. Snapshot sizing
+  sums every indexed file, including duplicate content. Allow extra space for filesystem
+  allocation, build output and dependencies.
+- Ready for trial still requires a separate restore, dependency installation and a real build.
+  The check does not test write access, licenses, packages, service connectivity or drivers.
