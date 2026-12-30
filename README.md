@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.62 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.63 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.62 · Qt desktop
+## 04.00–04.63 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -77,6 +77,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.60 · Intelligent Media Indexing Dashboard | Check search coverage by drive and follow the active batch from any workspace. |
 | 04.61 · Intelligent Background Indexing | Watch a video folder for new and changed clips while the PC is idle. |
 | 04.62 · Multi-Folder Background Indexing | Give each watched folder its own priority, interval and pause control. |
+| 04.63 · Real-Time File System Monitoring | Queue stable video arrivals from Windows notifications between scheduled scans. |
+
+### Follow incoming footage
+
+Existing watched folders start listening automatically while the Windows app is open. Open **Indexing dashboard → Watched folders** to see the Monitor column. Hover over a monitor cell to see how many changes are settling or queued. Close the manager to allow indexing. The dashboard button counts outstanding changes, including previous paths after a rename.
+
+- **Live** means Windows directory notifications are active for this folder and its subfolders. Repeated writes to the same path restart the wait. Pause or remove a watch to stop listening.
+- **Settling** means a new or modified clip needs two matching observations at least 20 seconds apart, a nonzero size and a successful Windows check for open writers. Interruptions between writes can still look like a completed file. For sensitive imports, finish copying outside the watched folder before moving footage in.
+- **Queued** means a change can be checked at the next idle opportunity. After the first inventory, a live pass checks only the reported paths, including removals and renames. It rechecks the drive, folder and file version. Missing paths are marked in the catalog. Originals are never removed by the monitor. The normal folder schedule stays in place.
+- **Scheduled** means live notifications were unavailable or interrupted. The app retries after 30 seconds. **Catch-up** indicates the 4,096-path queue limit was reached. Scheduled inventory covers gaps, including changes during downtime, dropped events and whole directories moved in. Pending events are held in memory. Saved scan results survive restart.
+
+Detection and indexing run separately. The app checks Windows events about once per second and checks the idle queue every 30 seconds. Full scans that are already due take precedence. **Check now** runs a manual inventory if you need a completed import sooner.
 
 ### Watch multiple video folders
 
@@ -93,7 +105,7 @@ Each priority step gives a 15-minute advantage among due folders. A Low folder o
 
 The app checks eligibility every 30 seconds. Scheduled scans take priority. After five minutes without keyboard or mouse input, a low-priority worker checks for two quiet resource samples. A reported load of 85% or more delays startup by two minutes. Missing counters are ignored. The selected Performance mode controls pacing during the scan. Input returns the worker to you at a checkpoint. The next idle pass refreshes inventory and reuses finished clips. An interrupted clip may start over.
 
-Each check reads the folder inventory, even if nothing changed. Only unscanned video versions need decoding. Files modified within two minutes are deferred to a later pass. This delay cannot guarantee that a copy has finished, especially when copying preserves older timestamps. Keep active transfers in a staging folder outside the watch when possible. Original files stay in place. Automatic passes use installed tools and local models only.
+Each scheduled check reads the folder inventory, even if nothing changed. Only unscanned video versions need decoding. Files modified within two minutes are deferred to a later pass. This delay cannot guarantee that a copy has finished, especially when copying preserves older timestamps. Keep active transfers in a staging folder outside the watch when possible. Original files stay in place. Automatic passes use installed tools and local models only.
 
 - **Check now** in Watched folders or **Check again** in Batch index runs a manual pass and retries previously failed versions. Automatic passes keep failures for review until the file changes or a manual retry succeeds.
 - **Stop scan** suspends the watch until you choose **Resume watch** or resume the batch manually. **Stop watching** in the dashboard disables recurring checks when the worker is idle. Both preserve indexed clips.
@@ -337,7 +349,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.62. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.63. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -802,7 +814,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.62
+### Reviewing a weekly plan in 04.63
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -829,7 +841,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.62
+### Finding tools in 04.63
 
 | Workspace | How to use it |
 |---|---|
