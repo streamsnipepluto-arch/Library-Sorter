@@ -377,3 +377,87 @@ class DesktopDiscovery(unittest.TestCase):
                 finally:
                     w.tray = None
                     w.close()
+
+    def test_dashboard_risk_secondary_filter(self):
+        import qt_desktop as q
+        import qt_project_dashboard as dashboard
+        import qt_project_risk as ui
+        from PySide6.QtWidgets import QWidget, QComboBox, QTableWidget, QPushButton
+        from development_discovery import Inventory
+        from project_dashboard import Dashboard, Options
+        from test_project_risk import entry
+
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        def inspect(dialog):
+            if dialog.windowTitle() == 'Development project dashboard':
+                next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Risk assessment').click()
+            else:
+                view = dialog.findChild(QTableWidget)
+                seen.append(view.item(0, 0).text())
+                priority, reason = dialog.findChildren(QComboBox)
+                reason.setCurrentText('Diverged')
+                seen.append(view.rowCount())
+                seen.append('Uncommitted changes' in dialog.findChild(ui.QPlainTextEdit).toPlainText())
+                priority.setCurrentText('Verify')
+                seen.append(view.rowCount())
+            return ui.QDialog.Rejected
+
+        w = Window()
+        rows = (entry('aligned'), entry('edited', 'Diverged', 'Changes'))
+        data = Dashboard(Inventory(Path('workspace'), (), 2, (), False), Options(git=True, live=True), rows)
+        with patch.object(ui.QDialog, 'exec', inspect):
+            dashboard.show(w, data)
+        self.assertEqual(seen, ['edited', 1, True, 0])
+        w.close()
+
+    def test_registry_risk_keeps_pending_review(self):
+        import qt_desktop as q
+        import qt_project_registry as ui
+        import project_monitor as monitor
+        import project_registry as registry
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget
+
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        def inspect(dialog):
+            if dialog.windowTitle() == 'Development project registry':
+                next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Risk assessment').click()
+            else:
+                view = dialog.findChild(QTableWidget)
+                seen.append(view.item(0, 2).text())
+            return ui.QDialog.Rejected
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
+            w = Window()
+            w.directory = Path(tmp).resolve()
+            folder = w.directory/'workspace'
+            folder.mkdir()
+            file = folder/'demo.py'
+            file.write_text('pass')
+            rid = registry.register(w.directory, folder)
+            registry.refresh(w.directory)
+            monitor.configure(w.directory, rid, 5)
+            file.unlink()
+            registry.refresh(w.directory)
+            before = monitor.snapshot(w.directory)[1]
+            with patch.object(ui.QDialog, 'exec', inspect):
+                ui.show(w, registry.roots(w.directory), registry.records(w.directory), ui.volumes.online())
+            self.assertEqual(seen, ['Missing at last scan'])
+            self.assertTrue(before)
+            self.assertEqual(before, monitor.snapshot(w.directory)[1])
+            w.close()

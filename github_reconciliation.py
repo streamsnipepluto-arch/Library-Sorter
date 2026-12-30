@@ -20,6 +20,7 @@ class Finding:
     work: str = 'Unchecked'
     details: tuple[str, ...] = ()
     copies: int = 0
+    issues: tuple[str, ...] = ()
 
 
 def identity(url):
@@ -159,7 +160,8 @@ def inspect(path, names, cache, cancel):
             issues.add(state)
     priority = ['Detached or unborn', 'Diverged', 'Ahead', 'Branch absent', 'No cached ref', 'Different tip', 'Behind']
     state = next((s for s in priority if s in issues), 'Same tip')
-    return Finding(path, repo, state, work, tuple(details))
+    return Finding(path, repo, state, work, tuple(details),
+                   issues=tuple(s for s in priority if s in issues))
 
 
 def reconcile(inventory, progress=lambda message: None, cancel=None, *, live=False):
