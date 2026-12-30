@@ -1,5 +1,7 @@
-"""Search and export the current cut without persisting speech in project history."""
+"""Search and export the current cut with local transcript history."""
 import json
+import transcript_library as library
+from PySide6.QtWidgets import QInputDialog
 from pathlib import Path
 
 from PySide6.QtCore import Qt,QProcess
@@ -53,6 +55,7 @@ class Panel(QWidget):
     def __init__(self,preview):
         super().__init__(preview)
         self.preview = preview
+        self.revision = self.ensure_revision = self.record = self.previous = None
         self.cues = []
         self.setMinimumWidth(310)
         self.setMaximumWidth(410)
@@ -82,13 +85,81 @@ class Panel(QWidget):
         line.addStretch()
         self.exports = [preview.w.button(line,'Export '+ext.upper(),lambda e=ext:self.save(e))
                         for ext in ('srt','vtt')]
+        edit = row(body)
+        self.correct = preview.w.button(edit,'Edit line…',self.edit)
+        self.undo = preview.w.button(edit,'History…',self.restore)
+        self.list.currentRowChanged.connect(lambda i:self.correct.setEnabled(i>=0))
         self.replace([],0)
 
-    def replace(self,cues,missing):
+    def bind(self,revision,ensure=None):
+        self.revision,self.ensure_revision = revision,ensure
+        self.reload()
+
+    def source(self):
+        return library.key(self.preview.seq.rows,self.preview.mix)
+
+    def reload(self):
+        self.replace([],0)
+        if self.revision:
+            record = library.latest(self.preview.w.directory,self.revision.project,self.source())
+            if record: self.show_record(record)
+
+    def show_record(self,record):
+        self.replace(record.cues,record.missing,record.speakers)
+        self.record = record
+        self.previous = library.latest(self.preview.w.directory,self.revision.project,self.source(),record.id)
+        self.undo.setEnabled(bool(self.previous))
+        self.language.setCurrentIndex(max(0,self.language.findData(record.language)))
+        self.start.setText('Transcribe again')
+        if not record.missing: self.note.setText('Saved locally · Select a line to seek or edit.')
+
+    def persist(self,cues,speakers,language,missing):
+        record = library.save(self.preview.w.directory,self.revision,self.source(),language,missing,
+                              cues,speakers,self.record.id if self.record else None)
+        self.show_record(record)
+
+    def restore(self):
+        if not self.previous: return
+        versions = library.versions(self.preview.w.directory,self.revision.project,self.source())
+        choices = [f'Version {n}   ·   Cut #{rev}   ·   {date}' for n,rev,date in versions[1:]]
+        selected,ok = QInputDialog.getItem(self,'Transcript history',
+                    'Restore as a new version. All earlier text will stay available.',choices,0,False)
+        if not ok: return
+        number = versions[1+choices.index(selected)][0]
+        r = library.latest(self.preview.w.directory,self.revision.project,self.source(),number+1)
+        if r and r.id==number: self.persist(r.cues,r.speakers,r.language,r.missing)
+
+    def edit(self):
+        i = self.list.currentRow()
+        if i<0: return
+        self.preview.pause()
+        a,b,text = self.cues[i]
+        text,ok = QInputDialog.getText(self,'Correct caption','Dialogue',text=text)
+        if not ok or not text.strip(): return
+        name,ok = QInputDialog.getText(self,'Speaker label','Speaker (optional)',text=self.speakers[i])
+        if not ok: return
+        cues,names = list(self.cues),list(self.speakers)
+        cues[i] = [a,b,text.strip()]
+        names[i] = name.strip()
+        if self.record: self.persist(cues,names,self.record.language,self.record.missing)
+        else: self.replace(cues,self.missing,names)
+        self.list.setCurrentRow(i)
+
+    def labelled(self):
+        return [(a,b,(name+' — ' if name else '')+text)
+                for (a,b,text),name in zip(self.cues,self.speakers)]
+
+    def replace(self,cues,missing,speakers=None):
+        self.record = self.previous = None
+        self.undo.setEnabled(False)
+        self.correct.setEnabled(False)
+        self.start.setText('Transcribe')
+        self.speakers = speakers or ['']*len(cues)
+        self.missing = missing
         self.cues = cues
         self.list.clear()
         self.search.clear()
-        for i,(a,b,text) in enumerate(cues):
+        for i,(a,b,text) in enumerate(self.labelled()):
             item = QListWidgetItem(speech.stamp(a)+'  –  '+speech.stamp(b)+'\n'+text)
             item.setData(Qt.UserRole,i)
             self.list.addItem(item)
@@ -100,7 +171,7 @@ class Panel(QWidget):
     def filter(self):
         query = self.search.text().casefold().strip()
         found = 0
-        for i,(_,_,text) in enumerate(self.cues):
+        for i,(_,_,text) in enumerate(self.labelled()):
             match = query in text.casefold()
             self.list.item(i).setHidden(not match)
             found += int(match)
@@ -116,25 +187,38 @@ class Panel(QWidget):
         needed = not speech.ready(folder)
         if needed and not p.w.confirm('Set up local speech recognition?',
                 'Download Whisper Base (about 150 MB) from Hugging Face? The engine installs separately. '
-                'Audio stays on this computer. Export subtitles before closing preview or changing the mix.'):
+                'Audio stays on this computer. Transcripts are stored with saved rough cuts.'):
             return
         if not qt_audio_review.install(p.w,p,self.note,'pillow-heif','media decoding',qt_media.PACKAGES['pillow-heif']): return
         if not qt_audio_review.install(p.w,p,self.note,'faster-whisper','local transcription',speech.VERSION): return
         if needed and not worker(p,dict(folder=str(folder),download=True)): return
+        if self.record and not p.w.confirm('Transcribe again?',
+                'This cut has a transcript. Save new recognition as another version?'): return
+        if self.ensure_revision:
+            rev = self.ensure_revision()
+            if not rev: return
+            self.revision = rev
         result = worker(p,dict(folder=str(folder),rows=p.seq.rows,mix=p.mix,language=self.language.currentData()))
         if result is None: return
         if not result['cues']:
             self.note.setText(('Audio unavailable in one or more shots.' if result['missing'] else 'No speech detected. Check the mix and language.')+
                               (' Previous transcript kept.' if self.cues else ''))
             return
-        self.replace(result['cues'],result['missing'])
+        cues = result['cues']
+        if self.revision:
+            try: self.persist(cues,['']*len(cues),self.language.currentData(),result['missing'])
+            except Exception:
+                self.replace(cues,result['missing'])
+                self.note.setText('Save failed · Export before closing.')
+                raise
+        else: self.replace(cues,result['missing'])
 
     def save(self,ext):
         path,_ = QFileDialog.getSaveFileName(self,'Save all captions','Rough-cut.'+ext,
                     f'Subtitles (*.{ext})',options=QFileDialog.DontConfirmOverwrite)
         if not path: return
         if not path.lower().endswith('.'+ext): path += '.'+ext
-        try: speech.export(Path(path),self.cues)
+        try: speech.export(Path(path),self.labelled())
         except FileExistsError:
             self.note.setText('File exists. Choose another name.')
             return

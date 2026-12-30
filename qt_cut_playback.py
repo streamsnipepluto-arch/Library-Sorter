@@ -67,6 +67,7 @@ class Preview(QDialog):
         self.transcript.search.installEventFilter(self)
         captions = w.button(header,"Transcript",lambda:self.transcript.setVisible(self.transcript.isHidden()))
         captions.setCheckable(True)
+        self.captions = captions
         from qt_rough_cut import Strip
         import rough_cut
         self.strip = Strip(tuple(g.camera for g in bundle.groups))
@@ -163,10 +164,9 @@ class Preview(QDialog):
 
     def configure(self,mix,notify=True):
         self.pause()
-        if self.mix!=mix and self.transcript.cues:
-            self.transcript.replace([],0)
-            self.transcript.note.setText("Mix changed. Transcribe again.")
+        changed_mix = self.mix!=mix
         self.mix = cut_mix.validate(mix)
+        if changed_mix: self.transcript.reload()
         self.panel.setVisible(bool(mix))
         self.sync_panel.setVisible(bool(mix))
         self.voice.setVisible(bool(mix))

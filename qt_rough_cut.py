@@ -126,13 +126,23 @@ def show(w,parent,bundle,data,cache,state=None,revision=None):
             mix = value
             audio.setText('Edit mix…' if mix else 'Master audio…')
             modified()
-    def preview():
+    def transcript_revision():
+        if not revision or dirty:
+            if not w.confirm('Save rough cut?', 'Save a revision to link the transcript to this exact edit and audio mix?'):
+                return None
+            store()
+            if not revision or dirty: return None
+        return revision
+
+    def preview(offline=False):
         import qt_cut_playback
-        for package in ('av','Pillow'):
+        for package in (() if offline else ('av','Pillow')):
             if not qt_audio_review.install(w,box,note,package,'cut playback',qt_media.PACKAGES[package]): return
         child = qt_cut_playback.Preview(w,box,bundle,strip.parts,strip.active,mix,change_mix)
+        child.transcript.bind(revision,transcript_revision)
         child.open()
         return child
+    box.preview_cut = preview
     w.button(controls,'Preview cut…',preview)
     def mixer():
         child = preview()

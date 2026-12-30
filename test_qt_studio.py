@@ -1034,6 +1034,37 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_dialogue_library(self):
+        import qt_cut_projects,cut_projects as cuts,transcript_library as lib,test_cut_projects
+        from PySide6.QtWidgets import QLineEdit
+        fixture = test_cut_projects.CutProjects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        state = fixture.state
+        rev = cuts.save(self.w.directory,'Shoot',state)
+        source = lib.key(lib.Sequence(state.bundle,lib.assembly(state)).rows,None)
+        lib.save(self.w.directory,rev,source,'en',0,[[0,600,'Slate'],[750,1500,'Camera two']],['','Guest'],None)
+        box = qt_cut_projects.dialogue(self.w,self.w)
+        box.findChildren(QLineEdit)[0].setText('camera')
+        self.button('Search',box).click()
+        self.button('Open at time',box).click()
+        self.app.processEvents()
+        preview = self.app.activeModalWidget()
+        self.assertEqual(preview.objectName(),'cutPlayback',self.errors)
+        self.assertEqual(preview.pos,750)
+        panel = preview.transcript
+        with patch('qt_transcript.QInputDialog.getText',side_effect=[('Camera three',True),('Logan',True)]):
+            panel.correct.click()
+        self.assertEqual(len(lib.search(self.w.directory,'three','Logan')),1,self.errors)
+        with patch('qt_transcript.QInputDialog.getItem',side_effect=lambda *a:(a[3][0],True)):
+            panel.undo.click()
+        self.assertEqual(len(lib.search(self.w.directory,'two','Guest')),1,self.errors)
+        preview.reject()
+        self.app.processEvents()
+        self.app.activeModalWidget().reject()
+        self.app.processEvents()
+        box.reject()
+
     def test_cut_playback_preview(self):
         import qt_cut_playback,test_cut_playback
         temp = tempfile.TemporaryDirectory(dir=Path.home() if os.name=='nt' else None)
