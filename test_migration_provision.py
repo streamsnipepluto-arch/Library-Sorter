@@ -114,3 +114,16 @@ class Provision(unittest.TestCase):
         self.file.unlink()
         with self.assertRaises(ValueError):
             engine.preview(self.req,self.folder)
+
+    def test_proxy_settings_only_reach_download(self):
+        with patch.dict(engine.os.environ,{'HTTPS_PROXY':'proxy','PIP_INDEX_URL':'ignored',
+                                           'REQUESTS_CA_BUNDLE':'certificates'}), \
+                patch.object(engine.subprocess,'Popen') as spawn:
+            child = spawn.return_value.__enter__.return_value
+            child.wait.return_value = 0
+            for action in ('download','install'):
+                engine.run(engine.pip(engine.sys.executable)+[action],self.workspace,None)
+                env = spawn.call_args.kwargs['env']
+                self.assertNotIn('PIP_INDEX_URL',env)
+                self.assertEqual('HTTPS_PROXY' in env,action=='download')
+                self.assertEqual('REQUESTS_CA_BUNDLE' in env,action=='download')

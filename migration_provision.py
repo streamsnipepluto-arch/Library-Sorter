@@ -99,6 +99,10 @@ def run(args,cwd,cancel):
     checkpoint(cancel)
     env = {k:v for k,v in os.environ.items() if k.upper() in
            ('SYSTEMROOT','WINDIR','TEMP','TMP','PROGRAMFILES','LOCALAPPDATA')}
+    if 'download' in args:
+        # Honor host network policy only for the explicitly approved public download.
+        env.update((k,v) for k,v in os.environ.items() if k.upper() in
+                   ('HTTPS_PROXY','HTTP_PROXY','NO_PROXY','REQUESTS_CA_BUNDLE','SSL_CERT_FILE'))
     env.update(PIP_CONFIG_FILE=os.devnull, PYTHONUTF8='1')
     # Wait for each installer to exit before cleanup. No shell or project working directory.
     with subprocess.Popen(args,cwd=cwd,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
