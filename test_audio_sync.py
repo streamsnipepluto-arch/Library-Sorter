@@ -41,3 +41,29 @@ class SyncTests(unittest.TestCase):
                 result = camera_clock.calibrate(left,right)
                 self.assertEqual(result.seconds,value,result.rows)
                 self.assertIn('375 ms',result.rows[0][4])
+
+    def test_six_pair_drift_decoder(self):
+        from pathlib import Path
+        from datetime import datetime,timedelta
+        import os
+        from tempfile import TemporaryDirectory
+        from test_audio_review import make_clip
+        from incoming_shoots import Clip,Suggestion
+        import camera_clock as clock,sorter,volumes
+        with TemporaryDirectory(dir=Path.home() if os.name=='nt' else None) as d:
+            root=Path(d)
+            a,b=[],[]
+            for i in range(6):
+                data=np.random.default_rng(15+i).normal(0,4000,160000)
+                for cam,clips,shift,delay in [('Canon',a,0,0),('DJI',b,i*2400,17+i*.35)]:
+                    path=root/f'{cam}{i}.mov'
+                    make_clip(path,signal=data[shift:shift+144000])
+                    date=datetime(2026,10,1,10)+timedelta(seconds=600*i+delay)
+                    clips.append(Clip(path,sorter.stamp(path),date.isoformat(),'Local time',False,3))
+            def group(cam,clips):return Suggestion('dev',volumes.key(root)[0],root,sorter.folder_id(root),'Test',cam,'',tuple(clips))
+            r=clock.calibrate(group('Canon',a),group('DJI',b))
+            self.assertIsNotNone(r.drift,r.rows)
+            self.assertEqual(r.drift.count,6)
+            self.assertAlmostEqual(r.drift.rate*3600,-1.799,delta=.002)
+            self.assertAlmostEqual(r.drift.initial,-17,delta=.001)
+            self.assertAlmostEqual(r.drift.at(r.drift.end),-18.5,delta=.001)

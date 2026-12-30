@@ -106,7 +106,7 @@ def fit_drift(samples,utc):
     start,end = points[0][0],points[-1][0]
     span = end-start
     if span<1800 or len({t for t,_ in points})<5: return None
-    if any(t-s>.4*span for (s,_),(t,_) in zip(points,points[1:])): return None
+    if any(t-s>.4*span+.000001 for (s,_),(t,_) in zip(points,points[1:])): return None
     rate = median((b-a)/(t-s) for i,(s,a) in enumerate(points)
                   for t,b in points[i+1:] if t-s>=span*.2)
     change = abs(rate)*span
@@ -128,7 +128,13 @@ def calibrate(a,b,progress=None,cancel=None):
     samples = []
     used,seen,values,rows = set(),set(),[],[]
     # Sample across the session. A first match predicts which clips to try next.
-    for fraction in (0,1,.5,.25,.75,.125,.875,.375):
+    count = min(8,len(left))
+    order = [0] if count==1 else [0,count-1]
+    while len(order)<count:
+        remaining = (i for i in range(count) if i not in order)
+        order.append(max(remaining,key=lambda i:min(abs(i-j) for j in order)))
+    for index in order:
+        fraction = index/max(1,count-1)
         duplicates.checkpoint(cancel)
         t,x = left[round(fraction*(len(left)-1))]
         if x.sig[:2] in used: continue
