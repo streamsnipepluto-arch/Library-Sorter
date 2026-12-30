@@ -15,7 +15,7 @@ def open_center(window):
     window.job('Finding camera cards',lambda p,c:camera.detect(),lambda found:configure(window,found))
 
 
-def configure(window,found):
+def configure(window,found,*,preferred=None,checked=False):
     box,layout = window.dialog('Berserk Studios   /   Camera & SD card import')
     box.resize(min(980,window.width()-30),min(730,window.height()-40))
     top = row(layout)
@@ -41,6 +41,7 @@ def configure(window,found):
         view.setCellWidget(i,1,QLineEdit(s.label))
         offset = QSpinBox()
         offset.setRange(-86400,86400)
+        offset.setValue(s.seconds)
         offset.setSuffix(' s')
         view.setCellWidget(i,2,offset)
     def choose():
@@ -50,7 +51,7 @@ def configure(window,found):
             add(camera.Source(path,volumes.key(path)[0],path.name),True)
     def refresh():
         for s in camera.detect(): add(s,False)
-    for s in found: add(s,False)
+    for s in found: add(s,checked)
     window.button(top,'Find more cards',refresh)
     window.button(top,'Add camera folder…',choose)
     name = field(layout,'Shoot name, e.g. LA COMIC CON')
@@ -69,13 +70,17 @@ def configure(window,found):
     choices = row(layout)
     window.button(choices,'Clear optional backup',backup.clear)
     choices.addStretch()
-    recipe = None
+    recipe = preferred
     def choose_workflow():
         nonlocal recipe
         chosen = configure_workflow(window,box,picker,recipe)
         if chosen is False: return
         recipe = chosen
+        present()
+    def present():
         if recipe:
+            if picker.findText(recipe.layout,Qt.MatchExactly)<0:
+                raise ValueError('Workflow layout unavailable. Choose another workflow.')
             picker.setCurrentIndex(picker.findText(recipe.layout,Qt.MatchExactly))
         workflow.setText('Workflow · '+recipe.name if recipe else 'Workflow…')
         preview_button.setText('Preview workflow' if recipe else 'Preview import')
@@ -106,6 +111,7 @@ def configure(window,found):
         box.accept()
     preview_button = window.button(footer,'Preview import',preview,'primary')
     preview_button.setAutoDefault(False)
+    present()
     if box.exec()==QDialog.Accepted and request:
         if recipe:
             window.job('Planning workflow',lambda p,c:flow.prepare(window.directory,request,recipe,cache,p,c),

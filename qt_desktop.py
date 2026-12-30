@@ -24,6 +24,7 @@ import adaptive_performance as performance
 from workload_schedule import IdleGate
 import import_sessions
 import qt_camera
+import camera_devices, qt_devices
 import live_sources
 import qt_tray
 import scan_jobs, scan_schedule as schedule
@@ -157,6 +158,9 @@ class Studio(Tools,QMainWindow):
             btn.setShortcut('Ctrl+'+str(i))
             self.tabs.append(btn)
         rail.addStretch()
+        self.devices = camera_devices.Monitor(self.directory)
+        self.seen_cards = set()
+        self.devices_button = self.button(rail,'Devices',lambda:qt_devices.show(self))
         self.schedule_button = self.button(rail,'Scan schedule',self.schedule_dialog)
         self.button(rail,'Open reports',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.directory))))
         label(rail,'LIBRARY SORTER   /   '+brand.VERSION,'eyebrow')
@@ -220,6 +224,7 @@ class Studio(Tools,QMainWindow):
         self.live_update()
 
     def live_update(self):
+        qt_devices.update(self)
         if not self.monitor:
             self.live_button.setText('Smart Inbox · Off')
             self.live_button.setToolTip('Monitor weekly source folders')
@@ -321,6 +326,8 @@ class Studio(Tools,QMainWindow):
             self.week(changes=shown)
 
     def launch(self,hidden=False):
+        if os.name=='nt' and self.devices.thread.ident is None:
+            self.devices.thread.start()
         self.tray = qt_tray.Tray(self)
         self.tray_button.setMenu(self.tray.menu)
         self.tray_button.show()
@@ -543,6 +550,7 @@ class Studio(Tools,QMainWindow):
         self.sidebar.setEnabled(background)
         self.production_button.setEnabled(False)
         self.live_button.setEnabled(False)
+        self.devices_button.setEnabled(False)
         self.schedule_button.setEnabled(False)
         if background: self.scan_view()
         else: self.content.setEnabled(False)
@@ -591,6 +599,7 @@ class Studio(Tools,QMainWindow):
         self.status.setText(f'{frame.source} → {frame.target}   {frame.operation}   {frame.phase}   {size_text(frame.staged)} / {size_text(frame.total)}   {size_text(int(frame.speed))}/s   ETA {live_transfer.duration(frame.eta)}')
 
     def finish(self):
+        if self.task_name in ("Importing cameras","Shoot workflow"): self.devices.wake.set()
         self.tick.stop()
         w,self.worker = self.worker,None
         self.run_now.hide()
@@ -600,6 +609,7 @@ class Studio(Tools,QMainWindow):
         self.sidebar.setEnabled(True)
         self.production_button.setEnabled(True)
         self.live_button.setEnabled(True)
+        self.devices_button.setEnabled(True)
         self.schedule_button.setEnabled(True)
         self.content.setEnabled(True)
         self.loader.hide()
@@ -666,6 +676,7 @@ class Studio(Tools,QMainWindow):
             self.shutdown(event)
 
     def shutdown(self,event):
+        self.devices.close()
         self.live_timer.stop()
         if self.monitor: self.monitor.stop.set()
         self.scheduler.stop()

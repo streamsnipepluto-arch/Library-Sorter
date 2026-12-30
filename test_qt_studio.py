@@ -843,6 +843,41 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
             self.assertTrue((src/'shot.jpg').exists())
 
+    def test_device_review_prefills_without_import(self):
+        import test_camera_import
+        from PySide6.QtWidgets import QSpinBox
+        f = test_camera_import.Camera()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        self.w.devices.poll()
+        self.w.live_update()
+        results = []
+        def setup():
+            box = self.app.activeModalWidget()
+            try:
+                box.findChild(q.QLineEdit).setText('R50')
+                box.findChild(QSpinBox).setValue(12)
+                self.button('Remember card',box).click()
+                q.QTimer.singleShot(0,preview)
+                self.button('Review import…',box).click()
+            except Exception as exc:
+                self.errors.append(str(exc))
+                box.reject()
+        def preview():
+            box = self.app.activeModalWidget()
+            try:
+                table = box.findChild(q.QTableWidget)
+                results.append((table.item(0,0).checkState(),table.cellWidget(0,1).text(),
+                                table.cellWidget(0,2).value(),self.button('Workflow · Photography',box).text()))
+            finally:
+                box.reject()
+        q.QTimer.singleShot(0,setup)
+        self.w.devices_button.click()
+        self.assertFalse(self.errors)
+        self.assertEqual(results,[(q.Qt.Checked,'R50',12,'Workflow · Photography')])
+        self.assertIsNone(self.w.worker)
+        self.assertEqual(f.photo.read_bytes(),f.jpg)
+
     def test_camera_import_requires_confirmation(self):
         import qt_camera
         import camera_import
