@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QListWidget, QListWidgetItem, QPlainTextEdit, QVBoxLayout
 
+import qt_project_backup as backup
 from project_protection import plan
 from project_risk import LEVELS
 from qt_tools import label, row
@@ -36,8 +37,8 @@ def show(w, parent, rows, start, source):
                         "QListWidget::indicator:checked { background: #f4f4f5; border: 2px solid #777780; }")
     tasks.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     layout.addWidget(tasks, 1)
-    label(layout, 'Manual checklist only. Checks reset when you close this window. '
-          'No backup is created or verified. Keep the originals until you have tested a restore.', 'guide')
+    label(layout, 'Checks reset when this window closes. Opening a backup preview closes this checklist. '
+          'Keep originals until you have tested a restore.', 'guide')
     footer = row(layout)
     marked = set()
     index = start
@@ -59,6 +60,7 @@ def show(w, parent, rows, start, source):
         index = i
         item = rows[i]
         position.setText(f'{i+1} of {len(rows)} projects')
+        preview.setEnabled(backup.eligible(item))
         name.setText(item.name+'   ·   '+LEVELS[item.level])
         path.setText(item.location)
         evidence.setPlainText('\n'.join(['  ·  '.join(s.reason for s in item.signals), *item.details]))
@@ -76,6 +78,7 @@ def show(w, parent, rows, start, source):
     previous = w.button(footer, 'Previous project', lambda: render(index-1))
     following = w.button(footer, 'Next project', lambda: render(index+1))
     footer.addStretch()
+    preview = w.button(footer, 'Preview backup', lambda: backup.choose(w, box, rows[index]), 'primary')
     w.button(footer, 'Close', box.reject)
     render(start)
     box.exec()
