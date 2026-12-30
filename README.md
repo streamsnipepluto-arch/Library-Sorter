@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.47 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.48 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.47 · Qt desktop
+## 04.00–04.48 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -62,6 +62,27 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.45 · Intelligent workload scheduling | Wait for Windows inactivity and spare capacity, pause on input and resume automatically. |
 | 04.46 · Persistent workload queue | Save and reorder jobs in Operations. Resume interrupted work after reopening the app. |
 | 04.47 · Visual Operations Command Center | Monitor live system load, disk throughput, measured phase progress and queue attempts. |
+| 04.48 · Intelligent workflow automation | Review once to organize camera media, verify primary and backup copies and prepare editing proxies. |
+
+### Automate a shoot
+
+Open **Organize → Camera import → Workflow**. Select a preset or choose a folder template, backup requirement and proxy size. **Save as** stores these choices under a new name in the local Reports folder. The workflow references the template by name. Review its current layout each time. **Use workflow** applies your choices for this shoot. **Import only** returns to the original camera import controls.
+
+| Preset | Template | Backup | ProRes Proxy long edge |
+| --- | --- | --- | --- |
+| Convention video | Convention | Required | 1280 px |
+| Shorts | Shorts | Optional | 960 px |
+| Photography | Photography | Required | Off |
+
+1. Select mounted camera folders or add a local media folder. Name each camera and check any clock corrections. Enter the shoot name, for example **LA COMIC CON**.
+2. Choose the primary parent and any backup parent. A required backup must be on another volume. For independent protection, use a different physical disk. Two partitions can share one disk.
+3. Choose **Preview workflow**. If proxies are enabled, choose storage outside the card and shoot folders. Install optional media tools through Browse footage before a video run. Allow room for ProRes files.
+4. Review the capture order, planned destinations, skipped items and proxy sources. **Run workflow** approves this plan once. Keep the camera and drives connected. Open **Operations** to monitor the work. Stop and pause take effect at checkpoints, which can be between large copies.
+5. The importer checks the plan, verifies new copies against the source with SHA-256 and checks returning matches against their recorded digest. It keeps media companions together. After both requested destinations pass, only primary videos are used for proxy creation. Camera originals stay in place.
+
+**Recovery.** Reports contains a local `workflow-*.json` summary and a separate camera receipt when new copies were made. A failed or stopped workflow keeps verified outputs. Check **Recovery** for uncertain entries before retrying. To continue, preview again with the same cards, labels, offsets, template, shoot name and folders. Matching copies are rechecked and existing valid proxies can be reused. The workflow requires fresh approval after a restart. It does not enqueue unattended file writes.
+
+Use **Recovery** for a camera batch and **Media cache** for generated proxies. Keep originals for undo. A workflow creates organized media copies, including any requested backup. It does not create a production revision or a restore package. To attach proxies in a timeline, use the same size and storage folder in its proxy dialog.
 
 ### Read the Operations dashboard
 
@@ -131,7 +152,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.47. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.48. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -596,7 +617,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.47
+### Reviewing a weekly plan in 04.48
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -623,7 +644,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.47
+### Finding tools in 04.48
 
 | Workspace | How to use it |
 |---|---|
