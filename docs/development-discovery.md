@@ -69,3 +69,20 @@ Direct declarations include npm dependency groups in package.json, simple named 
 The read budget is 50,000 candidate files, 4 MiB per file and 512 MiB overall. Parsing is limited to 256 KiB per manifest, 250 package names per project and 100,000 declarations per scan. Read failures, changed files and hard links suppress matches for the affected project. Discovery exclusions still apply. Assets, unknown extensions, Git history and nested projects can differ even for matching trees. No signal establishes abandonment or authorizes cleanup.
 
 Run `python -B -m unittest -v test_project_intelligence test_development_discovery test_qt_development`. On Windows, use a disposable workspace containing two copies, a modified variant and an unrelated project. Verify the filters, package search, cancellation and that all original files remain unchanged.
+
+## 05.04 · Development project dashboard
+
+Open **Storage → Code projects**, choose a local folder and select **Project dashboard**. Leave all extra checks off for metadata only. Optional ZIP inspection uses the checkbox in the initial picker. The existing **Discover projects** action still opens the standalone inventory.
+
+Enable local analysis to compare source, activity and declared dependencies. Only enable Git on trusted folders because configured filters can run. Live mode additionally requires a signed-in GitHub CLI. The header identifies the evidence source. If the owned repository list fails, the dashboard preserves local discovery and flags Git checks as unavailable. Individual branch lookup failures appear on the affected row.
+
+The dashboard uses a single discovery pass. It joins evidence by full path, keeping similarly named projects separate. File contents and Git refs can change during a run. **Change checks** starts a new scan of the same root with content and Git checks off until reselected. Closing the dashboard discards the snapshot.
+
+- Search by path, marker, language, package, branch or repository. Combine a review filter with a language. A language matches any recognized source language in the project.
+- The cards and top five language counts follow filtered rows across every page. Local counts include loose source folders and nested components. ZIPs and GitHub repositories without observed checkouts are separate rows. Dashes indicate unavailable evidence.
+- **Local edits** shows changed worktrees among successful status checks. **Check commits** includes ahead, diverged and absent branches even when local edits take the main review label. **Coverage gaps** exposes incomplete analysis or parser warnings.
+- **Related** counts projects sharing an origin, matching source tree or partial overlap. **Dormant** uses the 180-day threshold above. Select a row for the underlying evidence.
+
+Matching branches cannot establish full backup coverage. Review skipped folders, assets, ignored files, untracked work, tags, stashes and alternate remotes separately.
+
+Run `python -B -m unittest -v test_project_dashboard test_qt_development`. On Windows, verify resizing, cancellation, cached and live checks against a trusted disposable workspace and confirm the edited-worktree denominator against Git status.

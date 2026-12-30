@@ -46,6 +46,7 @@ class Report:
     partial: bool
     skipped: tuple
     scanned_bytes: int
+    inventory: dev.Inventory | None = None
 
 
 def packages(name, data):
@@ -103,10 +104,10 @@ def read(path, info):
     return data
 
 
-def analyze(root, progress=lambda message: None, cancel=None, *, now=None):
+def analyze(root, progress=lambda message: None, cancel=None, *, now=None, archives=False):
     inputs = defaultdict(list)
     gaps = set()
-    inventory = dev.discover(root, progress, cancel, on_gap=gaps.add,
+    inventory = dev.discover(root, progress, cancel, archives=archives, on_gap=gaps.add,
                              observe=lambda owner, items: inputs[owner].extend(items))
     partial = inventory.truncated or bool(gaps)
     # A skipped entry affects its enclosing project. Independent siblings remain useful.
@@ -125,6 +126,8 @@ def analyze(root, progress=lambda message: None, cancel=None, *, now=None):
     used = attempts = total_names = 0
     for project in inventory.projects:
         checkpoint(cancel)
+        if project.kind == "ZIP candidate":
+            continue
         path = project.path
         item = profiles[path] = Profile(path, project.parent, project.files)
         tree = []
@@ -198,4 +201,4 @@ def analyze(root, progress=lambda message: None, cancel=None, *, now=None):
                  and not (profiles[path].matches and profiles[path].matches is profiles[other].matches)]
         profiles[path].related = tuple(sorted(links, key=lambda pair: (-pair[1], str(pair[0])))[:10])
     checkpoint(cancel)
-    return Report(inventory.root, tuple(profiles.values()), partial, inventory.skipped, used)
+    return Report(inventory.root, tuple(profiles.values()), partial, inventory.skipped, used, inventory)
