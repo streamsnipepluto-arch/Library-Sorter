@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.85 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.86 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.85 · Qt desktop
+## 04.00–04.86 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -100,6 +100,14 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.83 · Intelligent Story Assembly & Narrative Sequencing | Draft a sequence from a saved transcript. Review grouped questions, demonstrations and results before using the draft. |
 | 04.84 · Intelligent Short-Form Content Generation | Find distinct excerpts, save multiple drafts and export a vertical MP4 with the reviewed audio mix. |
 | 04.85 · Intelligent Subject Tracking & Automatic Vertical Reframing | Follow a face or moving subject in a 9:16 crop and review uncertain framing before export. |
+| 04.86 · Intelligent Dynamic Captions & Automated Subtitle Styling | Preview timed monochrome subtitles, highlight the current word or show one word at a time. Burn the selected style into a vertical MP4. |
+
+### Style captions for shorts
+
+1. Open **Create shorts… → Preview short** or **Edit by text… → Preview edit** with dialogue up to 90 seconds long. **Burn into MP4** starts at **Off**. Selecting a style switches Original framing to **9:16 fit**. You can also use center crop or subject tracking.
+2. Choose **Subtitles** for a steady phrase, **Highlight** for a white marker behind the active word, or **One word** for a single large word at a time. The renderer balances up to two lines, starts a fresh page after long pauses and reduces the size of unusually wide words.
+3. Choose **Lower**, **Middle** or **Upper** and check the text against the action. Placement stays fixed. Play with sound and review the timing message. Matching saved word times follow the edited sequence. If times are missing or the words differ, the whole affected line uses estimates based on word length. Correct transcription errors before making the edit. Check long words and languages without spaces especially carefully.
+4. **Export MP4…** permanently draws the visible captions into the new video. The original recording and transcript stay intact. For editable captions, choose **Off** and export **SRT** or **VTT** from the Transcript panel. Those files keep the dialogue lines and timings without visual styling. Style and placement last for the open preview only.
 
 ### Track a subject
 
@@ -1077,7 +1085,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.85
+### Reviewing a weekly plan in 04.86
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1104,7 +1112,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.85
+### Finding tools in 04.86
 
 | Workspace | How to use it |
 |---|---|
