@@ -40,6 +40,7 @@ class Preview(QDialog):
         self.silent = set()
         self.bad = None
         self.image = QPixmap()
+        self.caption_spec = self.overlay = None
         self.paths = None
         self.framing = None
         self.timer = QTimer(self)
@@ -141,6 +142,8 @@ class Preview(QDialog):
         self.bypass = QCheckBox('Bypass in preview')
         self.bypass.toggled.connect(self.compare)
         voice.addWidget(self.bypass)
+        if edit and self.seq.duration<=90000 and edit.cues:
+            self.caption_controls(body,edit)
         actions = row(body)
         w.button(actions,'Back to cut',self.reject)
         actions.addStretch()
@@ -193,6 +196,39 @@ class Preview(QDialog):
             self.captions.click()
             self.status.setText('Enable sound to review transitions. Check picture gaps before export.')
         self.display(parts[index].start-self.seq.origin)
+
+    def caption_controls(self,body,edit):
+        import dynamic_captions as captions
+        line = row(body)
+        label(line,'Burn into MP4','brand')
+        self.caption_style = QComboBox()
+        self.caption_style.addItems(captions.STYLES)
+        line.addWidget(self.caption_style)
+        self.caption_position = QComboBox()
+        self.caption_position.addItems(captions.POSITIONS)
+        self.caption_position.setEnabled(False)
+        line.addWidget(self.caption_position)
+        hint = label(line,'Choose a style for vertical preview and export.')
+        line.addStretch()
+        def update(*_):
+            import dialogue_cleanup
+            style = self.caption_style.currentText()
+            self.caption_position.setEnabled(style!='Off')
+            self.caption_spec = self.overlay = None
+            if style=='Off':
+                hint.setText('Choose a style for vertical preview and export.')
+            else:
+                if not self.framing.currentIndex(): self.framing.setCurrentIndex(1)
+                if not hasattr(self,'caption_plan'):
+                    evidence = dialogue_cleanup.evidence(self.w.directory,edit.transcript_id) if edit.transcript_id else None
+                    self.caption_plan = captions.plan(edit,evidence)
+                words,estimated = self.caption_plan
+                self.caption_spec = dict(words=words,style=style,position=self.caption_position.currentText())
+                self.overlay = captions.Overlay(**self.caption_spec)
+                hint.setText(f'Estimated word timing on {estimated} of {len(edit.cues)} lines.' if estimated else 'Using saved word timing.')
+            if not self.image.isNull(): self.paint_frame()
+        self.caption_style.currentIndexChanged.connect(lambda *_:self.w.safe(update))
+        self.caption_position.currentIndexChanged.connect(lambda *_:self.w.safe(update))
 
     def choose(self):
         self.pause()
@@ -338,15 +374,28 @@ class Preview(QDialog):
                 brush.setRenderHint(QPainter.SmoothPixmapTransform)
                 brush.drawPixmap(QRectF(portrait.rect()),self.image,QRectF(x,y,u-x,v-y))
                 brush.end()
-                self.canvas.setPixmap(portrait)
+                self.show_portrait(portrait)
                 return
             scaled = self.image.scaled(portrait.size(),aspect,Qt.SmoothTransformation)
             brush = QPainter(portrait)
             brush.drawPixmap((portrait.width()-scaled.width())//2,(portrait.height()-scaled.height())//2,scaled)
             brush.end()
-            self.canvas.setPixmap(portrait)
+            self.show_portrait(portrait)
         else:
             self.canvas.setPixmap(self.image.scaled(self.canvas.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
+
+    def show_portrait(self,portrait):
+        from PySide6.QtGui import QPainter
+        from PySide6.QtCore import QRectF
+        result = self.overlay.get(self.frame_time) if self.overlay else None
+        if result:
+            tile,y = result
+            scale = portrait.width()/1080
+            brush = QPainter(portrait)
+            brush.setRenderHint(QPainter.SmoothPixmapTransform)
+            brush.drawImage(QRectF(0,y*scale,portrait.width(),tile.height()*scale),tile)
+            brush.end()
+        self.canvas.setPixmap(portrait)
 
     def slate(self,text):
         self.image = QPixmap()

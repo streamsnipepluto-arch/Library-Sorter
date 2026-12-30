@@ -108,3 +108,54 @@ class Reframing(unittest.TestCase):
             short_render.encode(dest,dict(rows=rows,audio=rows,framing=track.TRACK,paths=paths),lambda _:None)
             with av.open(str(dest)) as result:
                 self.assertEqual(sum(1 for _ in result.decode(video=0)),15)
+
+
+class DynamicCaptions(unittest.TestCase):
+    def test_remap_and_cleanup(self):
+        import dialogue_edit,dynamic_captions
+        edit = dialogue_edit.Edit([],[[0,500,'Finish.'],[500,1150,'We build.']],[],
+                                  [(0,500,2000),(500,800,100),(800,1150,700)])
+        timing = dict(words=[[100,400,' We'],[400,700,' um'],[700,1050,' build.'],[2000,2500,' Finish.']])
+        words,estimated = dynamic_captions.plan(edit,timing)
+        self.assertEqual(estimated,0)
+        self.assertEqual(words,[[0,500,'Finish.',0],[500,800,'We',1],[800,1150,'build.',1]])
+        edit.cues[1][2] = 'New words.'
+        words,estimated = dynamic_captions.plan(edit,timing)
+        self.assertEqual(estimated,1)
+        self.assertEqual(words[-1][1],1150)
+        self.assertEqual(words[-1][2],'words.')
+
+    def test_painted_frames(self):
+        from PySide6.QtGui import QGuiApplication
+        import dynamic_captions as captions
+        from PIL import Image
+        app = QGuiApplication.instance() or QGuiApplication(['test','-platform','offscreen'])
+        for style in captions.STYLES[1:]:
+            overlay = captions.Overlay([[100,300,'The',0],[300,600,'reveal',0]],style,'Lower')
+            self.assertIsNone(overlay.get(99))
+            self.assertIsNone(overlay.get(600))
+            first = Image.new('RGB',(1080,1920))
+            second = first.copy()
+            overlay.burn(first,120)
+            overlay.burn(second,310)
+            x,y,u,v = first.getbbox()
+            self.assertTrue(x>=80 and u<=1000 and y>1000 and v<1650)
+            self.assertEqual(first.tobytes()==second.tobytes(),style=='Subtitles')
+
+    def test_captioned_mp4(self):
+        import av
+        x = test_cut_playback.Playback()
+        x.setUp()
+        self.addCleanup(x.doCleanups)
+        parts = [rough_cut.Part(1050,1550,x.parts[3].clip,'Manual')]
+        rows = cut_playback.Sequence(x.bundle,parts).rows
+        spec = dict(words=[[0,200,'Hello',0]],style='Highlight',position='Upper')
+        with TemporaryDirectory(dir=Path.home()) as tmp:
+            dest = Path(tmp)/'captioned.mp4'
+            short_render.encode(dest,dict(rows=rows,audio=rows,framing=short_render.FIT,captions=spec),lambda _:None)
+            with av.open(str(dest)) as result:
+                peaks = [f.to_image().crop((250,380,830,535)).convert('L').getextrema()[1]
+                         for f in result.decode(video=0)]
+                self.assertEqual(len(peaks),15)
+                self.assertGreater(min(peaks[:6]),220)
+                self.assertLess(max(peaks[6:]),30)

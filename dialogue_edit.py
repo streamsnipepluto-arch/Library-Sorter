@@ -18,6 +18,7 @@ class Edit:
     fades: tuple = ()
     picture_bundle: object = None
     framing: str = "Original"
+    transcript_id: int | None = None
 
 
 def assemble(parts,record,order):
@@ -26,7 +27,7 @@ def assemble(parts,record,order):
         raise ValueError('Invalid dialogue selection.')
     starts = [part.start for part in parts]
     origin = starts[0]
-    out = Edit([],[],[],[])
+    out = Edit([],[],[],[],transcript_id=record.id)
     at = 0
     for i in order:
         a,b,text = record.cues[i]
