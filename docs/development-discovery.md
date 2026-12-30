@@ -510,3 +510,21 @@ The first scheduled check runs when Library Sorter is open and free. Close the d
 The dashboard shows the last health result alongside current path access. **Refresh** reloads summaries. **Check now** reads the ZIP and compares the project, checks pending journals, and checks available completed repair receipts for stale versions and damaged pre-repair copies. Missing evidence can only be flagged if a record of it remains. Health checks do not authenticate receipts, guarantee rollback, install dependencies, run builds, repair files or delete anything.
 
 The Storage badge combines project and migration alerts. Filter **Health alerts** to review findings. **Acknowledge** clears the badge for the current finding while preserving its details. The same finding stays quiet until it changes or clears. A clean check clears the alert. Scheduled tray alerts omit paths. The local unencrypted migration database retains the latest summary, time, schedule and a fingerprint of the findings. Health checks do not append duplicate validation events.
+
+## 05.24 · Intelligent migration evidence retention & cleanup
+
+Select a tracked copy in **Storage → Migrations** and choose **Evidence retention**. Keep the original ZIP available outside the evidence folders. Resolve pending recovery and receipt warnings first. Only review trusted local folders. Close editors and sync tools before starting.
+
+The default review protects the newest operation and all receipts modified within 30 days. Change either limit for this review only. Zero disables that limit. Receipt modification time is a proxy for age. Copying evidence may affect the order. Repeated receipts have the same operation type and journal digest. Even identical receipts are kept because each may identify a separate operation.
+
+| Evidence | Treatment |
+| --- | --- |
+| Completed repair or rollback | The displaced original in `held/` is eligible only when its size, SHA-256 and recorded permission mode match the verified copy in `before/`. |
+| Reversed repair | A staged replacement in `incoming/` is eligible only if it matches the original package entry and recorded mode. |
+| Reversed rollback | Keep staged local versions. |
+| Receipts, rollback copies in `before/`, unknown files and project contents | Keep. No recursive removal. |
+| Pending, conflicting, changed or inaccessible evidence | Stop and review. |
+
+Inspect each row for eligible file paths. No operations are selected initially. Selecting an operation includes every eligible file listed for that row. The estimated total uses logical sizes. Actual disk space released can differ. **Remove selected** asks for confirmation and permanently unlinks those files. Displaced originals can have unique timestamps, access rules, alternate streams or other filesystem metadata outside the recorded version. Keep them if any of that matters.
+
+The app rebuilds the preview under the project writer lock, checks receipt and file identities and verifies retained copies again. Other programs do not share this lock. Cancellation ends at the final verification boundary. Interruption may leave some redundant payloads removed. Reopen the preview to check what remains. Cleanup is manual and never triggered by scheduled health checks.
