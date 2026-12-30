@@ -56,3 +56,19 @@ class Launch(Fixture,unittest.TestCase):
         self.failure({'demo.csproj':f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
                       f'<TargetFramework>net{major}.0</TargetFramework><OutputType>Exe</OutputType>'
                       '</PropertyGroup></Project>','Program.cs':'MissingDemo();'},'demo.csproj','compiler')
+
+    def test_node_package_repair(self):
+        import migration_build_repair as repair
+        (self.source/'web').mkdir()
+        (self.source/'web/main.js').write_text('if(require("demo")!==42)process.exit(2)')
+        folder = engine.multi.install(self.node(),approved=True)
+        before = engine.verify(engine.preview(self.plan,'web/main.js'),approved=True,launch=True)
+        trial = repair.prepare(before,folder=folder)
+        result = repair.execute(trial,approved=True,launch=True)
+        self.assertEqual(result.outcome,'All checks passed')
+        copy = repair.accept(result,self.workspace,approved=True)
+        self.assertTrue((copy/'web/node_modules/demo/index.js').is_file())
+        (folder/'node_modules/demo/index.js').write_text('throw Error()')
+        with self.assertRaises(ValueError):
+            repair.accept(result,self.workspace,approved=True)
+        self.assertFalse(self.validate().issues)

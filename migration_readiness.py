@@ -232,7 +232,25 @@ def invoke(tool,args,cwd,work,cancel,timeout,sample=None):
                 proc.kill()
 
 
-def verify(review,progress=lambda msg:None,cancel=None,*,approved=False,launch=False):
+def stage_copy(review,work,progress,cancel,correction=None):
+    root = work/'project'
+    root.mkdir()
+    digest,_,_ = importer.process(review.report.archive,progress,cancel,stage=root)
+    if digest!=review.report.digest:
+        raise ValueError('Migration changed during staging.')
+    cwd = (root/review.entry).parent
+    plan = setup.build(review.report,progress,cancel)
+    if plan.holds or assets(plan,review.kind,review.entry,review.folder,cancel,cwd)[0]!=review.fingerprint:
+        raise ValueError('Restored project or packages changed during staging.')
+    if review.kind=='NuGet' and not review.folder:
+        with (cwd/'NuGet.Config').open('x') as out:
+            out.write('<configuration><packageSources><clear/></packageSources></configuration>')
+    if correction:
+        correction.apply(root,cancel)
+    return root
+
+
+def verify(review,progress=lambda msg:None,cancel=None,*,approved=False,launch=False,correction=None):
     if approved is not True or type(launch) is not bool:
         raise ValueError('Review and approve the commands before running.')
     previous = setup.Plan(review.report,())
@@ -246,18 +264,8 @@ def verify(review,progress=lambda msg:None,cancel=None,*,approved=False,launch=F
         work = Path(temp).resolve()
         if work.is_relative_to(review.report.root) or shutil.disk_usage(work).free<fresh.size+64*1024**2:
             raise ValueError('Choose external temporary storage with sufficient free space.')
-        root = work/'project'
-        root.mkdir()
-        digest,_,_ = importer.process(review.report.archive,progress,cancel,stage=root)
-        if digest!=review.report.digest:
-            raise ValueError('Migration changed during staging.')
+        root = stage_copy(review,work,progress,cancel,correction)
         cwd = (root/review.entry).parent
-        plan = setup.build(review.report,progress,cancel)
-        if plan.holds or assets(plan,review.kind,review.entry,review.folder,cancel,cwd)[0]!=review.fingerprint:
-            raise ValueError('Restored project or packages changed during staging.')
-        if review.kind=='NuGet' and not review.folder:
-            with (cwd/'NuGet.Config').open('x') as out:
-                out.write('<configuration><packageSources><clear/></packageSources></configuration>')
         for name,*args in review.steps:
             checkpoint(cancel)
             if (results and results[-1].state!='Passed') or (name=='Launch' and not launch):
