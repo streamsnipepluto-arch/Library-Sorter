@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.64 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.65 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.64 · Qt desktop
+## 04.00–04.65 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -79,6 +79,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.62 · Multi-Folder Background Indexing | Give each watched folder its own priority, interval and pause control. |
 | 04.63 · Real-Time File System Monitoring | Queue stable video arrivals from Windows notifications between scheduled scans. |
 | 04.64 · Intelligent Media Ingest Automation | Group watched videos by shoot, time and camera, then review a scoped copy plan. |
+| 04.65 · Cross-Camera Shoot Intelligence | Compare recorded intervals across cameras and review one verified ingest plan. |
+
+### Combine footage from multiple cameras
+
+1. In **Command center → Incoming shoots**, select one dated camera group as the reference. Choose **Compare cameras**. The app compares each candidate directly to that reference across the available watched folders. The previous-import filter still applies.
+2. Select a row to compare the two recording tracks. Read the clock basis above the bars. Capture windows in the group labels use the original recorded times. The chart uses UTC when both groups have explicit offsets. Otherwise it compares recorded wall times and flags the clocks for review. A short tick can indicate an unknown duration.
+3. Check the additional groups to include. Each starts unchecked. **All clips in the reference and checked groups** enter the plan, including clips outside the overlap. Choose **Plan combined shoot**. Edit the shared shoot name and layout, then check each camera label and clock correction.
+4. Choose a primary destination and optional backup. **Preview shoot → Review & approve** lists paths and companions before you authorize copies. Each camera gets a separate folder within the same project, even when the sources share a watched root. Recovery uses the combined receipt.
+
+**Timing evidence.** Library Sorter compares individual clip start times and indexed durations. It merges overlapping spans within each camera before totaling simultaneous recording time. Gaps between clips contribute nothing. For matching event names it also suggests starts within two minutes, including footage without a usable duration. A nearby start is weaker evidence than an overlap. If an event name is generic, both sides need explicit offsets and actual overlap. Conflicting named events are excluded.
+
+**Limits.** This compares capture metadata. It does not perform audio synchronization or correct camera drift. Manual clock corrections affect routing and names during preview. They do not rerun candidate matching. Camera identity uses model labels. Unknown models, undated groups and additional groups from the same model need separate review. Use **Plan selected shoot** when times disagree or a camera is missing.
 
 ### Review incoming shoots
 
@@ -363,7 +375,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.64. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.65. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -828,7 +840,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.64
+### Reviewing a weekly plan in 04.65
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -855,7 +867,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.64
+### Finding tools in 04.65
 
 | Workspace | How to use it |
 |---|---|

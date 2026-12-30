@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.64 QT DESKTOP
+04.65 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -21,7 +21,11 @@ at least 20 seconds before idle indexing. Scheduled scans catch missed
 events. Use Check now after copying if you need an immediate inventory.
 Your 04.61 watch carries over. Remove deletes only the selected schedule.
 Use Check now on existing watches to collect video capture details.
-Choose Command center > Incoming shoots > Plan selected shoot. Check
+For a multi-camera project, open Command center > Incoming shoots.
+Select the reference group and choose Compare cameras. Check the time
+evidence, select additional groups and choose Plan combined shoot.
+The plan includes every clip in those groups. Verify clock corrections.
+For one group, choose Incoming shoots > Plan selected shoot. Check
 dates and companion files, pick a primary folder and optional backup,
 then Preview shoot > Review & approve. Start verified ingest copies
 the reviewed files. Include previous imports shows recorded versions.
@@ -223,7 +227,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.64 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.65 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
