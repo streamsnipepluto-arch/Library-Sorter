@@ -11,6 +11,7 @@ from uuid import uuid4
 from duplicates import checkpoint
 import destination_compatibility as compatibility
 import migration_import as importer
+import migration_journal as journal
 import project_backup as backup
 import project_portability as portability
 
@@ -38,6 +39,7 @@ class Report:
     issues: tuple
     dependencies: tuple
     declarations: portability.Report
+    interrupted: tuple = ()
 
     @property
     def integrity(self):
@@ -285,7 +287,7 @@ def validate(archive, root, progress=lambda msg:None, cancel=None, *, plan=None,
     if identity != backup.directory(root):
         raise ValueError('Project folder changed. Validate again.')
     return Report(archive,root,digest,datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                  len(files),matched,issues,evidence,declarations)
+                  len(files),matched,issues,evidence,declarations,journal.discover(root,cancel))
 
 
 def save(report, folder):
