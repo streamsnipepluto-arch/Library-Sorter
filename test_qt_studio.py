@@ -1049,11 +1049,19 @@ class StudioTests(unittest.TestCase):
             self.assertIsNone(box.sent)
         try:
             self.assertEqual(box.pos,200)
+            panel = box.transcript
+            panel.replace([(0,300,"Opening"),(500,800,"Camera Two")],0)
+            panel.search.setText("camera two")
+            self.assertTrue(panel.list.item(0).isHidden())
+            self.assertFalse(panel.list.item(1).isHidden())
+            panel.list.itemClicked.emit(panel.list.item(1))
+            self.assertEqual(box.pos,500)
             import cut_mix
             changes = []
             box.changed = changes.append
             parts[0].clip.path.with_name("mix.wav").write_bytes(b"test reference")
             box.configure(dict(item=cut_mix.source(parts[0].clip.path.with_name("mix.wav")),master=0,camera=-61,offset=0))
+            self.assertFalse(panel.cues)
             box.camera.setValue(-18)
             box.offset.setValue(-230)
             self.assertEqual(changes[-1]["offset"],-230)

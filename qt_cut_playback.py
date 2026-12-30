@@ -3,7 +3,7 @@ import base64
 from pathlib import Path
 import cut_mix
 import dialogue
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QComboBox,QLineEdit
 from PySide6.QtWidgets import QFileDialog,QSpinBox,QWidget
 import json
 from time import monotonic
@@ -58,7 +58,15 @@ class Preview(QDialog):
         self.canvas.setStyleSheet('background:black;color:#dddddf;font-size:18px;')
         self.canvas.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
         self.canvas.setMinimumHeight(140)
-        body.addWidget(self.canvas,1)
+        from qt_transcript import Panel
+        stage = row(body)
+        stage.addWidget(self.canvas,1)
+        self.transcript = Panel(self)
+        stage.addWidget(self.transcript)
+        self.transcript.hide()
+        self.transcript.search.installEventFilter(self)
+        captions = w.button(header,"Transcript",lambda:self.transcript.setVisible(self.transcript.isHidden()))
+        captions.setCheckable(True)
         from qt_rough_cut import Strip
         import rough_cut
         self.strip = Strip(tuple(g.camera for g in bundle.groups))
@@ -155,6 +163,9 @@ class Preview(QDialog):
 
     def configure(self,mix,notify=True):
         self.pause()
+        if self.mix!=mix and self.transcript.cues:
+            self.transcript.replace([],0)
+            self.transcript.note.setText("Mix changed. Transcribe again.")
         self.mix = cut_mix.validate(mix)
         self.panel.setVisible(bool(mix))
         self.sync_panel.setVisible(bool(mix))
@@ -264,6 +275,10 @@ class Preview(QDialog):
         self.status.setText('Exported '+Path(path).name+'.'+note+' Place at cut start and mute XML camera audio.')
 
     def eventFilter(self,obj,event):
+        if event.type()==QEvent.ShortcutOverride and isinstance(obj,QLineEdit):
+            if event.key() in (Qt.Key_Space,Qt.Key_Home,Qt.Key_Left,Qt.Key_Right):
+                event.accept()
+                return True
         if obj is self.canvas and event.type()==QEvent.Resize and not self.image.isNull():
             self.paint_frame()
         return super().eventFilter(obj,event)
