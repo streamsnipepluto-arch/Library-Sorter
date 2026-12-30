@@ -10,6 +10,8 @@ import archive_index
 import asset_library as library
 import media_identity
 import qt_catalog
+import qt_collections
+import smart_collections as smart
 import qt_media
 from qt_tools import combo,field,label,panel,row,size_text
 import sorter as fs
@@ -35,10 +37,11 @@ def show(w):
     top = row(w.body)
     query = field(top,'Search files, projects, tags, cameras, drives or SHA-256')
     top.setStretchFactor(query,1)
-    kind = combo(top,['All media','Photos','Video','Audio'])
-    scope = combo(top,['All assets','Multiple locations','In projects','Online','Offline only','No hash'])
+    kind = combo(top,smart.KINDS)
+    scope = combo(top,smart.SCOPES)
     w.button(top,'Search',lambda:refresh())
     w.button(top,'Index media…',lambda:index(),'primary')
+    qt_collections.install(w,query,kind,scope,lambda:refresh())
     stats = row(w.body)
     values = []
     for title in ('ASSETS','MULTIPLE LOCATIONS','OFFLINE ONLY'):
@@ -92,6 +95,7 @@ def show(w):
         title.setToolTip(escape(filename))
         projects = sorted({p for r in item['locations'] for p in (r['projects'] or '').splitlines()})
         lines = [loc['kind']+' · '+size_text(loc['bytes']),loc['rel'],loc['label'] or loc['uid']]
+        if loc['stars'] or loc['flag']: lines.append(f"{loc['stars']} ★  {loc['flag']}")
         for key in ('capture','camera','event','tags'):
             if loc[key]: lines.append(key.title()+' · '+loc[key])
         lines.extend(['','PROJECTS',*projects] if projects else ['','No linked project revisions'])
@@ -152,7 +156,7 @@ def show(w):
     def refresh(number=0,summary=''):
         args = query.text(),kind.currentText() if kind.currentIndex() else '',scope.currentText(),number
         def draw(result):
-            nonlocal items,page
+            nonlocal items,page,summary
             grid.blockSignals(True)
             grid.clear()
             total,multiple,offline,page,items = result
@@ -173,6 +177,10 @@ def show(w):
             prev.setEnabled(page>0)
             nxt.setEnabled((page+1)*library.PAGE<total)
             position.setText(f'Page {page+1} / {max(1,(total+library.PAGE-1)//library.PAGE)}')
+            if args[2]=='Backup review':
+                summary = 'Fewer than two indexed volumes online. Verify copies to check physical disks.'
+            elif args[2]=='Outside projects':
+                summary = 'No link to a saved production revision. Editing history in other apps is unknown.'
             w.status.setText(summary or ('Online indicates drive presence. Select a location to inspect its metadata.'
                             if items else 'Index a media folder or clear the filters to find assets.'))
         w.job('Searching asset library',lambda p,c:library.search(directory,*args,stop=c),draw,True)

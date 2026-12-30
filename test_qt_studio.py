@@ -843,6 +843,32 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
             self.assertTrue((src/'shot.jpg').exists())
 
+    def test_smart_collections(self):
+        import qt_collections as ui
+        self.button('Asset library').click()
+        self.wait()
+        picker = self.w.content.findChild(ui.QComboBox,'collections')
+        query = self.w.content.findChild(q.QLineEdit)
+        picker.activated.emit(picker.findText('Canon R50'))
+        self.wait()
+        self.assertIn('camera:R50',query.text())
+        self.assertFalse(self.button('Remove').isEnabled())
+        with patch.object(ui.QInputDialog,'getText',return_value=('My filter',True)):
+            self.button('Save as…').click()
+            self.wait()
+            query.setText('ext:mov')
+            self.button('Update…').click()
+            self.wait()
+        self.button('Clear').click()
+        self.wait()
+        picker.activated.emit(picker.findText('My filter'))
+        self.wait()
+        self.assertEqual(query.text(),'ext:mov')
+        with patch.object(self.w,'confirm',return_value=True):
+            self.button('Remove').click()
+            self.wait()
+        self.assertEqual(picker.findText('My filter'),-1)
+
     def test_asset_library_navigation_and_offline(self):
         import qt_assets
         folder = self.root/'Library'

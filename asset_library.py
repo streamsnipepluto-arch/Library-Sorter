@@ -10,6 +10,8 @@ import card_readiness
 from duplicates import checkpoint
 import media_catalog
 import media_identity
+import media_ratings
+import smart_collections as smart
 import production_projects as projects
 import receipts
 import sorter as fs
@@ -66,6 +68,13 @@ def collect(db,directory,stop):
             if state=='done':
                 db.execute('INSERT OR REPLACE INTO known VALUES(?,?,?,?)',(*version(uid,name,signature),sha))
     db.execute('INSERT OR REPLACE INTO known SELECT * FROM media_versions')
+    db.create_function('has_tag',2,lambda tags,value:int(any(archive.fold(t.strip())==value for t in (tags or '').split(','))))
+    ratings = directory/media_ratings.DB
+    if ratings.is_file():
+        db.execute('ATTACH DATABASE ? AS marks',(str(ratings),))
+        db.execute('CREATE TEMP VIEW asset_ratings AS SELECT * FROM marks.ratings')
+    else:
+        db.execute('CREATE TEMP TABLE asset_ratings(uid,path,sig,stars,flag)')
     db.execute('CREATE INDEX temp.projects_by_path ON links(uid,pathkey,signature)')
     db.execute("""CREATE TEMP TABLE library AS
         WITH files AS (
@@ -77,14 +86,15 @@ def collect(db,directory,stop):
                c.pathkey=l.pathkey AND c.signature=l.signature AND c.missing=0)
           GROUP BY l.uid,l.pathkey,l.signature
         )
-        SELECT f.*,fmt.kind,v.event,v.tags,v.camera,v.capture,n.label,k.digest,
+        SELECT f.*,fmt.kind,v.event,v.tags,v.camera,v.capture,n.label,k.digest,coalesce(r.stars,0) stars,coalesce(r.flag,'') flag,
           coalesce(k.digest,'path:'||row_number() OVER ()) asset,
           (SELECT group_concat(project,char(10)) FROM links l WHERE l.uid=f.uid AND
              l.pathkey=f.pathkey AND l.signature=f.signature) projects
         FROM files f JOIN formats fmt ON fmt.ext=f.ext
         LEFT JOIN visual v USING(uid,pathkey,signature)
         LEFT JOIN volume_names n USING(uid)
-        LEFT JOIN known k USING(uid,pathkey,signature)""")
+        LEFT JOIN known k USING(uid,pathkey,signature)
+        LEFT JOIN asset_ratings r ON r.uid=f.uid AND r.path=f.rel AND r.sig=f.signature""")
     db.execute('CREATE INDEX temp.library_groups ON library(asset)')
 
 
@@ -100,28 +110,17 @@ def interruptible(directory,stop):
 
 
 def search(directory,query='',kind='',scope='',page=0,stop=None):
+    having,args = smart.conditions(query,kind,scope)
     mounts = dict(volumes.online())
     checkpoint(stop)
     with interruptible(directory,stop) as db:
         db.create_function('online',1,lambda uid:int(uid in mounts))
         collect(db,directory,stop)
         checkpoint(stop)
-        clause = ['1']
-        args = []
-        if kind:
-            clause.append('kind=?')
-            args.append(kind)
-        for term in archive.fold(query).split():
-            clause.append("""instr(terms||' '||fold(coalesce(event,'')||' '||coalesce(tags,'')||' '||
-                coalesce(camera,'')||' '||coalesce(capture,'')||' '||coalesce(label,'')||' '||
-                coalesce(projects,'')||' '||coalesce(digest,'')||' '||uid),?)>0""")
-            args.append(term)
-        conditions = {'Offline only':'connected=0','Online':'connected>0',
-                      'Multiple locations':'locations>1','In projects':'linked>0','No hash':'digest IS NULL'}
         sql = """CREATE TEMP TABLE matches AS SELECT asset,max(modified) updated,
             sum(historic=0) locations,
             max(online(uid)) connected,max(projects IS NOT NULL) linked FROM library
-            GROUP BY asset HAVING max("""+' AND '.join(clause)+') AND '+conditions.get(scope,'1')
+            GROUP BY asset HAVING """+having
         db.execute(sql,args)
         total,multiple,offline = db.execute('SELECT count(*),total(locations>1),total(connected=0) FROM matches').fetchone()
         page = max(0,min(page,(total-1)//PAGE))
