@@ -18,13 +18,14 @@ def launch(w):
             run(w, Path(filename), Path(folder))
 
 
-def run(w, archive, root, plan=None, fingerprint=None):
+def run(w, archive, root, plan=None, fingerprint=None, tools=None):
     title = 'Copy imported · validating files' if plan else 'Validate project copy'
     w.job(title, lambda p,c: engine.validate(archive,root,p,c,plan=plan,fingerprint=fingerprint),
-          lambda report: show(w,report), True)
+          lambda report: show(w,report,tools), True)
 
 
-def show(w, report):
+def show(w, report, tools=None):
+    import qt_migration_repair as repair
     box = QDialog(w)
     box.setWindowTitle('Post-migration validation')
     box.resize(min(w.width(), 1100), min(w.height(), 800))
@@ -108,8 +109,9 @@ def show(w, report):
     search.textChanged.connect(lambda _:render())
     message = label(footer,'Reports include relative paths and package names.')
     footer.addStretch()
+    w.button(footer,'Repair plan',lambda:repair.launch(w,box,report,tools),'primary')
     w.button(footer,'Validate again',rerun)
-    w.button(footer,'Save report',save,'primary')
+    w.button(footer,'Save report',save)
     w.button(footer,'Close',box.reject)
     render()
     box.exec()

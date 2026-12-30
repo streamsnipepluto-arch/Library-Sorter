@@ -404,3 +404,41 @@ file bodies. Review names before sharing. No report is saved automatically.
 No code is executed or repaired. This comparison covers only the package contents. Preserve
 the original project, excluded settings, external assets and version history independently.
 Confirm the receiving PC's tools and complete a real build, test and launch before cutover.
+
+## 05.19 · Intelligent migration repair planning
+
+After an import or **Storage → Validate copy**, choose **Repair plan**. Select a row to
+review the proposed action, its impact, how to verify the result and the findings behind it.
+The numbered rows give the recommended order. The cards count grouped steps. The final
+verification step is always present, even when every packaged file matches.
+
+| Priority | How to use it |
+|---|---|
+| Hold | Resolve incomplete checks, structural conflicts or portability blockers before repairs. |
+| Review | Protect local work and investigate uncertain evidence. |
+| Repair | Consider a specific change in an isolated working copy after the preceding checks. |
+| Verify | Validate again and perform a separate build, test and launch before cutover. |
+
+For example, if a file changed and another is missing, preserve local edits, import the
+trusted ZIP once into a fresh reference folder, then compare both trees. Recover confirmed
+omissions and merge only reviewed changes into a separate working copy. Keep the original.
+Extra files are never proposed for automatic removal. The reference size is an estimate
+based on logical file bytes. Import checks current free space separately.
+
+### Tools and evidence
+
+The plan reuses any version checks from the current import. Use **Check tools** to refresh
+version evidence after inspecting the executable paths. Declining leaves the plan intact.
+An unchecked or undetected runtime calls for review. A confirmed mismatch calls for
+selecting a compatible runtime before aligning packages. Local metadata cannot establish
+whether an optional dependency is required or installed elsewhere.
+
+**Validation** returns to the same results. **Revalidate** checks the original package
+fingerprint and reads the project again. It discards earlier tool evidence. Request fresh
+version checks as needed. Planning runs no install, repair, build or deletion commands.
+
+**Save plan** writes a new private JSON file outside the project and vault. The plan records
+the package SHA-256, validation and planning times, tool results when available, and every
+step with its evidence. The preview shows up to 100 findings per step. Treat the full
+export as private because it contains relative paths and package names. A saved plan
+is a record of recommendations and grants no authorization to change files.

@@ -44,6 +44,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.18 · [Intelligent post-migration validation](docs/development-discovery.md#0518--intelligent-post-migration-validation)** — Check the published project automatically after import or use **Storage → Validate copy** to compare an existing folder with its ZIP, inspect local dependency evidence and save a JSON report.
 
+**05.19 · [Intelligent migration repair planning](docs/development-discovery.md#0519--intelligent-migration-repair-planning)** — Choose **Repair plan** after validation to review ordered recovery steps, inspect their impact, check tool versions and export a private JSON plan. No repairs run automatically.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.

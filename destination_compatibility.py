@@ -191,24 +191,9 @@ def footprint(source, cancel):
         return None
 
 
-def assess(report, folder, approved, progress=lambda msg: None, cancel=None):
-    folder = Path(folder)
-    checkpoint(cancel)
-    identity = backup.directory(folder)
-    if any(p.casefold() == backup.VAULT.casefold() for p in folder.parts):
-        raise ValueError('Choose a destination outside the backup vault.')
-    needed = report.snapshot_bytes
-    if needed is None:
-        source = Path(report.source)
-        if folder.is_relative_to(source):
-            raise ValueError('Choose a destination outside the project.')
-        backup.directory(source)
-        progress('Measuring project files')
-        needed = footprint(source, cancel)
+def check_tools(report, approved, progress=lambda msg: None, cancel=None):
+    """Only query approved tools. Disk space and portability findings are separate."""
     checks = []
-    if report.blockers or report.review or report.gaps or not report.runtime:
-        checks.append(Check('Project portability', 'Ready for trial', report.status,
-                            BLOCK if report.blockers else REVIEW, 'Return to Portability and review outstanding checks.'))
     versions = {}
     for tool, spec in requirements(report):
         checkpoint(cancel)
@@ -232,6 +217,28 @@ def assess(report, folder, approved, progress=lambda msg: None, cancel=None):
         else:
             state, advice = MATCH, 'Version check passed. Confirm package and build support in a trial.'
         checks.append(Check(tool, spec or 'Required', value or 'Unknown', state, advice))
+    return tuple(checks)
+
+
+def assess(report, folder, approved, progress=lambda msg: None, cancel=None):
+    folder = Path(folder)
+    checkpoint(cancel)
+    identity = backup.directory(folder)
+    if any(p.casefold() == backup.VAULT.casefold() for p in folder.parts):
+        raise ValueError('Choose a destination outside the backup vault.')
+    needed = report.snapshot_bytes
+    if needed is None:
+        source = Path(report.source)
+        if folder.is_relative_to(source):
+            raise ValueError('Choose a destination outside the project.')
+        backup.directory(source)
+        progress('Measuring project files')
+        needed = footprint(source, cancel)
+    checks = []
+    if report.blockers or report.review or report.gaps or not report.runtime:
+        checks.append(Check('Project portability', 'Ready for trial', report.status,
+                            BLOCK if report.blockers else REVIEW, 'Return to Portability and review outstanding checks.'))
+    checks.extend(check_tools(report, approved, progress, cancel))
     checkpoint(cancel)
     free = shutil.disk_usage(folder).free
     if identity != backup.directory(folder):

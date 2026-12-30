@@ -42,9 +42,10 @@ def check(w, box, plan):
           lambda result: show(w, plan, result), True)
 
 
-def validate_copy(w, plan, path):
+def validate_copy(w, plan, path, result=None):
     import qt_migration_validation
-    qt_migration_validation.run(w, plan.archive, path, plan)
+    tools = tuple(c for c in result.checks if c.name not in ('Storage','Project portability')) if result else None
+    qt_migration_validation.run(w, plan.archive, path, plan, tools=tools)
 
 
 def show(w, plan, result=None):
@@ -133,7 +134,7 @@ def show(w, plan, result=None):
             return
         box.accept()
         w.job('Restore migration package',lambda p,c: engine.restore(plan,p,c),
-              lambda path: validate_copy(w,plan,path),True)
+              lambda path: validate_copy(w,plan,path,result),True)
 
     w.button(footer, 'Change destination', lambda: launch(w, box, plan.archive))
     footer.addStretch()
