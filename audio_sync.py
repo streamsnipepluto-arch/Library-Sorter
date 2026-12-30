@@ -16,7 +16,7 @@ def signal(reader,duration):
     return samples[:,samples.astype(float).std(axis=0).argmax()].astype(float)
 
 
-def estimate(a,b):
+def estimate(a,b,*,precise=False):
     """FFT cross-correlation with overlap-specific Pearson normalization."""
     import numpy as np
     n,m = len(a),len(b)
@@ -45,7 +45,8 @@ def estimate(a,b):
     if score<.32: raise ValueError('Weak or silent match. Set B manually.')
     scores[abs(lags-lags[best])<=RATE//50] = 0
     if scores.max()>score*.8: raise ValueError('Repeated sound. Set B manually.')
-    return dict(offset=round(int(lags[best])*1000/RATE),score=round(score,3),
+    offset = int(lags[best])*1000/RATE
+    return dict(offset=offset if precise else round(offset),score=round(score,3),
                 overlap=round(int(length[best])/RATE,2))
 
 

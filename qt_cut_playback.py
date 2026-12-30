@@ -100,6 +100,14 @@ class Preview(QDialog):
         self.offset.setToolTip('Positive delays the master. Negative skips the beginning of the WAV.')
         w.button(controls,'Export WAV…',self.export_mix)
         w.button(controls,'Remove',lambda:self.configure(None))
+        self.sync_panel = QWidget()
+        body.addWidget(self.sync_panel)
+        sync = QHBoxLayout(self.sync_panel)
+        sync.setContentsMargins(0,0,0,0)
+        w.button(sync,'Auto sync…',self.synchronize,'primary')
+        self.correction = label(sync,'')
+        sync.addStretch()
+        self.reset = w.button(sync,'Clear drift',lambda:self.configure(dict(self.mix,ppm=0)))
         actions = row(body)
         w.button(actions,'Back to cut',self.reject)
         actions.addStretch()
@@ -130,6 +138,12 @@ class Preview(QDialog):
         self.pause()
         self.mix = cut_mix.validate(mix)
         self.panel.setVisible(bool(mix))
+        self.sync_panel.setVisible(bool(mix))
+        if mix:
+            ppm = mix.get('ppm',0)
+            self.reset.setEnabled(bool(ppm))
+            self.correction.setText(f'Clock correction   {ppm:+.3f} ppm   ·   {ppm*self.seq.duration/1e6:+.1f} ms at cut end'
+                                    if ppm else 'Fixed offset   ·   Match the master WAV against camera sound')
         self.sound.setText('Listen to mix' if mix else 'Camera audio')
         self.track.setToolTip(mix['item']['rel'] if mix else '')
         self.track.setText(self.track.fontMetrics().elidedText(Path(mix['item']['rel']).name,Qt.ElideMiddle,155)
@@ -153,9 +167,35 @@ class Preview(QDialog):
             self.status.setText('Keep one track audible. Uncheck Listen to mix to mute playback.')
         else: self.configure(values)
 
+    def sync_tools(self):
+        return qt_audio_review.install(self.w,self,self.status,'numpy','master audio sync')
+
+    def synchronize(self):
+        from qt_camera_angles import background
+        import master_sync
+        self.pause()
+        if not self.sync_tools(): return
+        try:
+            hit = background(self,lambda p,c:master_sync.analyze(self.seq.rows,self.mix,p,c))
+        except (OSError,ValueError) as error:
+            self.status.setText('Sync unchanged · '+str(error))
+            return
+        if not hit: return self.status.setText('Sync cancelled · Settings unchanged')
+        ppm = hit['ppm']
+        info = (f"{hit['matches']} of {hit['tested']} windows matched over {hit['span']/1000:.1f} s. "
+                f"Median correlation {hit['score']:.2f}.")
+        drift = (f"Drift {ppm:+.3f} ppm ({ppm*self.seq.duration/1e6:+.1f} ms by cut end)"
+                 if ppm else 'Fixed offset only. This clears any previous drift correction.')
+        if self.w.confirm('Apply master sync?',info+f"\nOffset {hit['offset']:+d} ms\n"+drift+
+                          '\n\nReplace current timing? Check the beginning and end before saving.'):
+            self.configure(dict(self.mix,offset=hit['offset'],ppm=ppm))
+            self.status.setText(info+' Check both ends and save a revision.')
+        else: self.status.setText('Sync declined · Settings unchanged')
+
     def export_mix(self):
         from qt_camera_angles import background
         self.pause()
+        if self.mix.get('ppm') and not self.sync_tools(): return
         path,_ = QFileDialog.getSaveFileName(self,'Export stereo mix','Rough-cut-mix.wav','WAV (*.wav)',
                                             options=QFileDialog.DontConfirmOverwrite)
         if not path: return
@@ -244,7 +284,8 @@ class Preview(QDialog):
 
     def monitor(self,enabled):
         self.pause()
-        if enabled and not qt_audio_review.install(self.w,self,self.status,'miniaudio','audio playback',audio_review.VERSION):
+        if enabled and ((self.mix and self.mix.get('ppm') and not self.sync_tools()) or
+                        not qt_audio_review.install(self.w,self,self.status,'miniaudio','audio playback',audio_review.VERSION)):
             self.sound.setChecked(False)
 
     def pause(self):

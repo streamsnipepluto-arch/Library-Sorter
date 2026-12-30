@@ -95,7 +95,7 @@ class CutProjects(unittest.TestCase):
         self.assertIsNone(cuts.decode(json.dumps(old),{}).mix)
         path = self.root/'audio.wav'
         path.write_bytes(b'test reference')
-        mix = dict(item=cut_mix.source(path),master=-3,camera=-21,offset=-850)
+        mix = dict(item=cut_mix.source(path),master=-3,camera=-21,offset=-850,ppm=-86.5)
         rev = cuts.save(self.root,'Test mix',replace(self.state,mix=mix))
         path.unlink()
         self.assertEqual(cuts.load(self.root,rev).mix,mix)

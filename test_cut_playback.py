@@ -131,3 +131,64 @@ class Playback(unittest.TestCase):
         src.write_bytes(b'changed')
         self.assertRaises(ValueError,export)
         self.assertFalse(dest.exists())
+
+    def test_master_sync_recorded_camera(self):
+        import numpy as np
+        import cut_mix,master_sync,wave
+        from threading import Event
+        camera = self.parts[3].clip.path
+        data = np.random.default_rng(44).normal(0,4000,144000).astype('int16')
+        make_clip(camera,signal=data)
+        path = camera.with_name('recorder.wav')
+        with wave.open(str(path),'wb') as f:
+            f.setparams((1,2,48000,0,'NONE','NONE'))
+            f.writeframes(bytes(12000*2)+data.tobytes())
+        settings = dict(item=cut_mix.source(path),offset=0,master=0,camera=-61)
+        row = dict(item=cut_mix.source(camera),start=0,end=2500,trim=300)
+        result = master_sync.analyze([row],settings,str,Event())
+        self.assertEqual((result['offset'],result['ppm']),(-550,0))
+        stop = Event()
+        stop.set()
+        import duplicates
+        self.assertRaises(duplicates.Cancelled,master_sync.analyze,[row],settings,str,stop)
+
+    def test_master_clock_and_seek(self):
+        import numpy as np
+        import cut_mix,master_sync,wave
+        from threading import Event
+        root = self.parts[0].clip.path.parent
+        def save(name,data):
+            path = root/name
+            with wave.open(str(path),'wb') as f:
+                f.setparams((1,2,8000,0,'NONE','NONE'))
+                f.writeframes(data.astype('int16').tobytes())
+            return cut_mix.source(path)
+        x = np.arange(48*8000)
+        ref = np.random.default_rng(234).normal(0,4100,len(x))
+        rec = np.interp((x-333*8)/.9998,x,ref,left=0,right=0)
+        item = save('reference.wav',ref)
+        rows = [dict(item=item,start=0,end=48000,trim=0)]
+        mix = dict(item=save('external.wav',rec),master=0,camera=-61,offset=0)
+        result = master_sync.analyze(rows,mix,str,Event())
+        self.assertEqual(result['offset'],-333)
+        self.assertAlmostEqual(result['ppm'],200,delta=8)
+        mix.update(offset=result['offset'],ppm=result['ppm'])
+        def render(t): return b''.join(cut_mix.bed(mix,t,48000))
+        tail = render(44000)
+        self.assertEqual(len(tail),4000*192)
+        self.assertEqual(render(44567),tail[567*192:])
+        self.assertFalse(any(tail[-300*192:]))
+        self.assertRaises(ValueError,master_sync.analyze,rows,
+                          dict(mix,item=save('silent.wav',np.zeros_like(ref))),str,Event())
+
+    def test_sync_outliers_and_limits(self):
+        import master_sync,cut_mix
+        _,mix = self.master()
+        for ppm in (-175,125):
+            pts = [(t,350+t*ppm/1e6,.9) for t in range(0,100001,10000)]
+            hit = master_sync.fit(pts+[(34000,-330,.99)],105000)
+            self.assertEqual((hit['offset'],hit['ppm']),(350,ppm))
+        for pts in [[],[(0,0,.9),(5000,50,.9)],[(t,t*.001,.9) for t in range(0,100001,10000)]]:
+            self.assertRaises(ValueError,master_sync.fit,pts,105000)
+        for v in (501,True,float('nan')):
+            self.assertRaises(ValueError,cut_mix.validate,dict(mix,ppm=v))

@@ -30,6 +30,7 @@ def validate(settings):
             or str(rel.parent)!=item['root'] or not isinstance(item['uid'],str)
             or len(sig)!=4 or len(item['identity'])!=2
             or not all(type(v)==int for v in sig+item['identity'])
+            or type(settings.get('ppm',0)) not in (int,float) or not -500<=settings.get('ppm',0)<=500
             or type(settings['offset'])!=int or abs(settings['offset'])>86400000
             or any(type(settings[k])!=int or not -61<=settings[k]<=12 for k in ('master','camera'))
             or max(settings['master'],settings['camera'])==-61):
@@ -50,6 +51,13 @@ def bed(settings,start,end):
         reader = open_source(settings['item'],stack)
         delay = settings['offset']
         length = round(reader.duration*1000)
+        if settings.get('ppm'):
+            from master_sync import corrected
+            if delay>=end*(1-settings['ppm']/1e6) or delay+length<=0:
+                raise ValueError('Master is outside the cut. Adjust the offset.')
+            yield from corrected(reader,start,end,length,delay,settings['ppm'])
+            reader.verify()
+            return
         if delay>=end or delay+length<=0:
             raise ValueError('Master is outside the cut. Adjust the offset.')
         yield from zeros(delay-start)
