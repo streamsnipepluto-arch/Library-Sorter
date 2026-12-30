@@ -7,6 +7,7 @@ from cut_speech import stamp
 import dialogue_edit
 import nle_export
 import qt_speakers
+import qt_transitions
 from qt_tools import fill,label,row,table
 import rough_cut
 import transcript_library as library
@@ -90,23 +91,26 @@ def editor(panel):
     sequence = table(body,['Selected dialogue','Speaker','Source','New start'],'Add a line or double-click it above.')
     note = label(body,'','guide')
     actions = row(body)
-    def build(): return dialogue_edit.assemble(parts,record,order)
+    prefs = {}
+    def hard(): return dialogue_edit.assemble(parts,record,order)
+    def build(): return qt_transitions.prepare(hard(),state,prefs)
+    def smooth(): return qt_transitions.review(w,box,state,hard(),prefs,note)
     def save():
         name,ok = QInputDialog.getText(box,'Save dialogue edit','New edit name',text=rev.name[:85]+' · Dialogue')
         if ok:
-            dialogue_edit.save(*key,record,parts,name,order)
+            dialogue_edit.save(*key,record,parts,name,order,prefs)
             note.setText('Saved locally · '+name.strip()+' · Reopen with Saved edits.')
     def restore():
         versions = dialogue_edit.history(*key)
         if not versions: return note.setText('No saved dialogue edits for this cut and mix.')
         choices = {f'#{n}   {name}   ·   {date}   ·   Transcript {t}':n for n,name,t,date in versions}
         name,ok = QInputDialog.getItem(box,'Saved edits','Load line order with current wording',list(choices),0,False)
-        if ok: change(dialogue_edit.load(*key,choices[name],record),0)
+        if ok: change(dialogue_edit.load(*key,choices[name],record,prefs),0)
     preview,export = outputs(w,box,state,build,note)
     w.button(actions,'Close',box.reject)
     w.button(actions,'Saved edits…',restore)
     actions.addStretch()
-    buttons = [w.button(actions,'Preview edit',preview),
+    buttons = [w.button(actions,'Smooth cuts…',smooth),w.button(actions,'Preview edit',preview),
                w.button(actions,'Export '+state.suffix[1:].upper()+'…',export),
                w.button(actions,'Save edit…',save,'primary')]
     def refresh(index):
@@ -152,5 +156,5 @@ def outputs(w,box,state,build,note,seek=None):
             state.bundle,edit.parts,nle_export.RATES[state.fps],ext,progress,cancel))
         if data is None: return
         rough_cut.write(Path(path),data)
-        note.setText('Timeline saved · '+path+(' · Export WAV separately from Preview.' if state.mix else ''))
+        note.setText('Timeline saved · '+path+(' · Export WAV separately from Preview.' if state.mix or edit.fades or edit.audio_parts else ''))
     return preview,export

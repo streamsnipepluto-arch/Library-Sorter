@@ -29,6 +29,8 @@ class Preview(QDialog):
         super().__init__(parent)
         self.w = w
         self.seq = Sequence(bundle,parts)
+        self.audio_seq = Sequence(bundle,edit.audio_parts) if edit and edit.audio_parts else self.seq
+        self.fades = edit.fades if edit else ()
         self.setObjectName('cutPlayback')
         self.setWindowTitle('Berserk Studios   /   Rough cut playback')
         self.resize(min(w.width()-40,1060),min(w.height()-40,760))
@@ -89,6 +91,7 @@ class Preview(QDialog):
         self.mix = None
         mixer = row(body)
         if not edit: w.button(mixer,'Choose WAV…',self.choose)
+        elif not mix: w.button(mixer,'Export WAV…',self.export_mix)
         self.track = label(mixer,'Continuous master audio')
         mixer.addStretch()
         self.panel = QWidget()
@@ -155,6 +158,8 @@ class Preview(QDialog):
         self.finished.connect(self.deleteLater)
         self.configure(mix,False)
         if edit:
+            if not mix: self.track.setText('Camera audio')
+            if self.fades: self.track.setText(f'{len(self.fades)} crossfades')
             self.sync_panel.hide()
             self.voice.hide()
             for knob in (self.master,self.camera,self.offset): knob.setEnabled(False)
@@ -280,7 +285,7 @@ class Preview(QDialog):
                                             options=QFileDialog.DontConfirmOverwrite)
         if not path: return
         if not path.lower().endswith('.wav'): path += '.wav'
-        warnings = background(self,lambda p,c:cut_mix.export(Path(path),self.seq.rows,self.mix,p,c))
+        warnings = background(self,lambda p,c:cut_mix.export(Path(path),self.audio_seq.rows,self.mix,p,c,self.fades))
         if warnings is None: return self.status.setText('Mix cancelled.')
         note = ' Peaks clipped.' if 'peak' in warnings else ''
         if warnings-{'peak'}: note += ' Some camera audio unavailable.'
@@ -392,10 +397,12 @@ class Preview(QDialog):
             self.silent.clear()
             p = self.launch('player')
             settings = self.preview_settings()
-            first = self.shot
+            earliest = max(0,self.pos-16) if self.fades else self.pos
             if settings and settings.get('profile','Off')!='Off':
-                first = self.seq.locate(max(0,(self.pos//500-1)*500))[0]
-            p.write(json.dumps(dict(rows=self.seq.rows[first:],start=self.pos,mix=settings)).encode()+b'\n')
+                earliest = max(0,(earliest//500-1)*500)
+            first = self.audio_seq.locate(earliest)[0]
+            request = dict(rows=self.audio_seq.rows[first:],start=self.pos,mix=settings,fades=self.fades)
+            p.write(json.dumps(request).encode()+b'\n')
 
     def tick(self):
         if self.player: return

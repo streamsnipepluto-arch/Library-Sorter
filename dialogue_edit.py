@@ -14,6 +14,8 @@ class Edit:
     cues: list
     speakers: list
     ranges: list
+    audio_parts: list | None = None
+    fades: tuple = ()
 
 
 def assemble(parts,record,order):
@@ -57,7 +59,7 @@ def connect(directory):
         raise
 
 
-def save(directory,project,source,record,parts,name,order):
+def save(directory,project,source,record,parts,name,order,transitions=None):
     name = name.strip()
     if not name.isprintable() or not 1<=len(name)<=100:
         raise ValueError('Use a name of 1–100 printable characters.')
@@ -68,7 +70,7 @@ def save(directory,project,source,record,parts,name,order):
                             (project,source)).fetchone()[0]
         if latest!=record.id: raise ValueError('The transcript changed. Reopen it before saving.')
         db.execute('INSERT INTO dialogue_edits(transcript,name,selection) VALUES(?,?,?)',
-                   (record.id,name,json.dumps(order)))
+                   (record.id,name,json.dumps(dict(order=order,transitions=transitions) if transitions else order)))
 
 
 def history(directory,project,source):
@@ -78,13 +80,17 @@ def history(directory,project,source):
             WHERE d.project=? AND d.source=? ORDER BY e.id DESC""",(project,source)).fetchall()
 
 
-def load(directory,project,source,number,current):
+def load(directory,project,source,number,current,options=None):
     with closing(connect(directory)) as db:
         row = db.execute("""SELECT e.selection,d.payload FROM dialogue_edits e
             JOIN dialogue d ON d.id=e.transcript WHERE d.project=? AND d.source=? AND e.id=?""",
             (project,source,number)).fetchone()
     if not row: raise ValueError('Saved edit unavailable.')
     order = json.loads(row[0])
+    prefs = {}
+    if isinstance(order,dict):
+        prefs = order['transitions']
+        order = order['order']
     original = json.loads(row[1])[0]
     # Corrected wording and speaker names may change. Never guess after retiming.
     by_time = {(a,b):i for i,(a,b,_) in enumerate(current.cues)}
@@ -92,6 +98,10 @@ def load(directory,project,source,number,current):
             any(type(i)!=int or not 0<=i<len(original) for i in order) or len(set(order))!=len(order)):
         raise ValueError('Damaged dialogue edit.')
     try:
-        return [by_time[tuple(original[i][:2])] for i in order]
+        restored = [by_time[tuple(original[i][:2])] for i in order]
+        if options is not None:
+            options.clear()
+            options.update(prefs)
+        return restored
     except KeyError as ex:
         raise ValueError('Caption timing changed. Restore the original transcript in History.') from ex

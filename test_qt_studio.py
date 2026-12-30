@@ -1034,6 +1034,40 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_dialogue_transitions(self):
+        import qt_dialogue_cleanup,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
+        from test_dialogue_cleanup import example
+        from PySide6.QtWidgets import QComboBox
+        fixture = test_cut_projects.CutProjects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        state = fixture.state
+        rev = cuts.save(self.w.directory,'Interview',state)
+        parts = lib.assembly(state)
+        source = lib.key(lib.Sequence(state.bundle,parts).rows,None)
+        record,timing = example()
+        lib.save(self.w.directory,rev,source,'en',0,record.cues,record.speakers,None,timing)
+        p = qt_cut_playback.Preview(self.w,self.w,state.bundle,parts,0)
+        p.transcript.bind(rev)
+        p.open()
+        box = qt_dialogue_cleanup.review(p.transcript)
+        self.button('Check silence',box).click()
+        self.button('Smooth cuts…',box).click()
+        self.app.processEvents()
+        review = self.app.activeModalWidget()
+        review.findChild(QComboBox).setCurrentText('16 ms')
+        self.button('Apply transitions',review).click()
+        self.button('Preview cleanup',box).click()
+        self.app.processEvents()
+        viewer = self.app.activeModalWidget()
+        self.assertEqual(viewer.fades,[(1260,8)],self.errors)
+        self.assertEqual(viewer.seq.duration,viewer.audio_seq.duration)
+        self.assertTrue(self.button('Export WAV…',viewer).isVisible())
+        viewer.reject()
+        box.reject()
+        p.reject()
+        self.app.processEvents()
+
     def test_dialogue_cleanup(self):
         import qt_dialogue_cleanup,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
         from test_dialogue_cleanup import example

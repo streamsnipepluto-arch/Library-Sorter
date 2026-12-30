@@ -87,10 +87,9 @@ def serve():
             if 'rows' in req:
                 rows = req['rows']
                 warn = lambda at:respond(silent=at)
-                if req.get("mix"):
-                    import cut_mix
-                    chunks = cut_mix.mix(rows,req["start"],req["mix"],warn,lambda:respond(peak=True))
-                else: chunks = soundtrack(rows,req["start"],warn)
+                import cut_mix
+                chunks = cut_mix.render(rows,req["start"],req.get("mix"),warn,
+                                        lambda:respond(peak=True),req.get("fades",()))
                 audio_review.play(chunks,req['start'],rows[-1]['end'],lambda ms:respond(position=ms))
                 respond(done=True)
                 return

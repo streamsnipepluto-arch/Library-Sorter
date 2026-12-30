@@ -140,7 +140,18 @@ def mix(rows,start,settings,warning,overload):
     if count!=(end-start)*STRIDE: raise ValueError('Incomplete mix.')
 
 
-def export(path,rows,settings,progress,cancel):
+def render(rows,start,settings,warning,overload,fades=()):
+    from cut_playback import soundtrack
+    import cut_transitions
+    # A seek in the middle of a fade needs its entire left handle.
+    origin = next((at-r for at,r in fades if at-r<=start<at+r),start)
+    audio = (mix(rows,origin,settings,warning,overload) if settings
+             else soundtrack(rows,origin,warning))
+    if fades: yield from cut_transitions.smooth(audio,origin,start,fades)
+    else: yield from audio
+
+
+def export(path,rows,settings,progress,cancel,fades=()):
     sorter.ensure(path.parent)
     if path.exists(): raise FileExistsError('Choose a new WAV filename.')
     size = rows[-1]['end']*STRIDE
@@ -152,7 +163,7 @@ def export(path,rows,settings,progress,cancel):
             f.setparams((2,2,48000,0,'NONE','NONE'))
             written = 0
             percent = -1
-            for chunk in mix(rows,0,settings,warnings.add,lambda:warnings.add('peak')):
+            for chunk in render(rows,0,settings,warnings.add,lambda:warnings.add('peak'),fades):
                 if cancel.is_set(): raise duplicates.Cancelled()
                 f.writeframesraw(chunk)
                 written += len(chunk)

@@ -8,6 +8,7 @@ import cut_speech
 import dialogue_cleanup as cleanup
 from qt_dialogue_edit import outputs
 import qt_speakers
+import qt_transitions
 from qt_tools import label,row,table,fill
 import transcript_library as library
 
@@ -70,7 +71,10 @@ def review(panel):
     duration = p.seq.duration
     def checked():
         return [s for s,c in zip(items,cells) if c.checkState()==Qt.Checked]
-    def build(): return cleanup.build(parts,record,checked())
+    prefs = {}
+    def hard(): return cleanup.build(parts,record,checked())
+    def build(): return qt_transitions.prepare(hard(),state,prefs)
+    def smooth(): return qt_transitions.review(w,box,state,hard(),prefs,note)
     def position():
         i = view.currentRow()
         return items[i].start if i>=0 else 0
@@ -83,7 +87,7 @@ def review(panel):
         name,ok = QInputDialog.getText(box,'Save cleanup','New edit name',text=rev.name[:85]+' · Cleanup')
         if ok:
             build()
-            cleanup.save(w.directory,rev.project,source,record,name,checked(),timing)
+            cleanup.save(w.directory,rev.project,source,record,name,checked(),timing,prefs)
             note.setText('Saved · '+name.strip()+' · Reopen from Saved cleanups.')
     def change(indices):
         wanted = set(indices)
@@ -96,7 +100,7 @@ def review(panel):
         choices = {f'#{n}   {name}   ·   {date}':checks for n,name,date,checks in cleanup.history(w.directory,record.id)}
         if not choices: return note.setText('No cleanups saved for this transcript version.')
         name,ok = QInputDialog.getItem(box,'Saved cleanups','Restore checked cuts',list(choices),0,False)
-        if ok: change(cleanup.restore(choices[name],items))
+        if ok: change(cleanup.restore(choices[name],items,prefs))
     w.button(tools,'Check silence',lambda:change(i for i,s in enumerate(items)
               if s.kind=='Silence' or cells[i].checkState()==Qt.Checked))
     w.button(tools,'Clear checks',lambda:change([]))
@@ -104,7 +108,7 @@ def review(panel):
     w.button(actions,'Saved cleanups…',restore)
     actions.addStretch()
     w.button(actions,'Original',original)
-    buttons = [w.button(actions,'Preview cleanup',preview),
+    buttons = [w.button(actions,'Smooth cuts…',smooth),w.button(actions,'Preview cleanup',preview),
                w.button(actions,'Export '+state.suffix[1:].upper()+'…',export),
                w.button(actions,'Save cleanup…',save,'primary')]
     def refresh(*_):

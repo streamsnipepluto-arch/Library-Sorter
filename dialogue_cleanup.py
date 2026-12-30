@@ -157,7 +157,7 @@ def evidence(directory,number):
         return json.loads(row[0]) if row else None
 
 
-def save(directory,project,source,record,name,selected,timing):
+def save(directory,project,source,record,name,selected,timing,transitions=None):
     name = name.strip()
     if not name.isprintable() or not 1<=len(name)<=100: raise ValueError('Enter a short edit name.')
     if not selected: raise ValueError('Check at least one suggestion.')
@@ -167,8 +167,10 @@ def save(directory,project,source,record,name,selected,timing):
                             (project,source)).fetchone()[0]
         if latest!=record.id: raise ValueError('Transcript changed. Reopen the preview.')
         db.execute('INSERT OR IGNORE INTO speech_timing VALUES(?,?)',(record.id,json.dumps(timing)))
+        saved = [[s.start,s.end,s.kind] for s in selected]
+        if transitions: saved = dict(checks=saved,transitions=transitions)
         db.execute('INSERT INTO cleanup_edits(transcript,name,checks) VALUES(?,?,?)',
-                   (record.id,name,json.dumps([[s.start,s.end,s.kind] for s in selected])))
+                   (record.id,name,json.dumps(saved)))
 
 
 def history(directory,number):
@@ -179,8 +181,16 @@ def history(directory,number):
             AND d.payload=current.payload ORDER BY e.id DESC""",(number,)).fetchall()
 
 
-def restore(checks,items):
-    chosen = {tuple(row) for row in json.loads(checks)}
+def restore(checks,items,options=None):
+    payload = json.loads(checks)
+    prefs = {}
+    if isinstance(payload,dict):
+        prefs = payload['transitions']
+        payload = payload['checks']
+    chosen = {tuple(row) for row in payload}
     indices = [i for i,s in enumerate(items) if (s.start,s.end,s.kind) in chosen]
     if len(indices)!=len(chosen): raise ValueError('Suggestions changed. Review this transcript again.')
+    if options is not None:
+        options.clear()
+        options.update(prefs)
     return indices
