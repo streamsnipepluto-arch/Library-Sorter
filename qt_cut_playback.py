@@ -162,6 +162,7 @@ class Preview(QDialog):
             self.transcript.start.hide()
             self.transcript.correct.hide()
             self.transcript.assemble.hide()
+            self.transcript.cleanup.hide()
             self.transcript.note.setText('Dialogue edit · Export captions for this sequence.')
             self.captions.click()
             self.status.setText('Enable sound to review transitions. Check picture gaps before export.')

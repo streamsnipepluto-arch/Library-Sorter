@@ -46,6 +46,7 @@ def connect(directory):
             payload TEXT NOT NULL,words TEXT NOT NULL,voices TEXT NOT NULL,
             created TEXT DEFAULT CURRENT_TIMESTAMP)""")
         db.execute('CREATE INDEX IF NOT EXISTS by_cut ON dialogue(project,source,id)')
+        db.execute("CREATE TABLE IF NOT EXISTS speech_timing(transcript INTEGER PRIMARY KEY,data TEXT NOT NULL)")
         return db
     except Exception:
         db.close()
@@ -60,7 +61,7 @@ def latest(directory,project,source,before=None):
         if row: return Transcript(*row[:3],*json.loads(row[3]))
 
 
-def save(directory,revision,source,language,missing,cues,speakers,expected):
+def save(directory,revision,source,language,missing,cues,speakers,expected,timing=None):
     state = cuts.load(directory,revision)
     seq = Sequence(state.bundle,assembly(state))
     if source!=key(seq.rows,state.mix):
@@ -82,6 +83,12 @@ def save(directory,revision,source,language,missing,cues,speakers,expected):
         row = db.execute("""INSERT INTO dialogue(project,revision,source,language,missing,payload,words,voices)
                          VALUES (?,?,?,?,?,?,?,?)""",
                          (revision.project,revision.number,source,language,missing,payload,words,voices))
+        if isinstance(timing,int):
+            db.execute('''INSERT INTO speech_timing SELECT ?,t.data FROM speech_timing t
+                          JOIN dialogue d ON d.id=t.transcript WHERE d.id=? AND d.project=? AND d.source=?''',
+                       (row.lastrowid,timing,revision.project,source))
+        elif timing is not None:
+            db.execute('INSERT INTO speech_timing VALUES(?,?)',(row.lastrowid,json.dumps(timing)))
         return Transcript(row.lastrowid,language,missing,*json.loads(payload))
 
 

@@ -86,7 +86,11 @@ def captions(words):
     if group: yield group[0][0],group[-1][1],''.join(w for _,_,w in group).strip()
 
 
-def recognize(model,chunks,duration,language,progress):
+def recognize(model,chunks,duration,language,progress,timing=None):
+    if timing is not None:
+        from dialogue_cleanup import measure
+        timing['quiet'] = []
+        chunks = measure(chunks,timing['quiet'])
     last = 0
     words = []
     end = 0
@@ -106,6 +110,7 @@ def recognize(model,chunks,duration,language,progress):
                 words.append((a,b,word.word))
                 last = b
     if end!=duration: raise ValueError('Incomplete cut audio.')
+    if timing is not None: timing['words'] = words
     return list(captions(words))
 
 
@@ -132,8 +137,19 @@ def run(req,report):
     if not ready(folder): raise ValueError('Missing local speech model.')
     from faster_whisper import WhisperModel
     model = WhisperModel(str(folder),device="cpu",compute_type="int8",local_files_only=True)
-    cues = recognize(model,audio,rows[-1]['end'],req['language'],report)
-    return dict(cues=cues,missing=len(missing))
+    timing = {}
+    cues = recognize(model,audio,rows[-1]['end'],req['language'],report,timing)
+    if not req['mix'] or req['mix']['master']==-61:
+        # Camera holes are synthetic zeroes, not measured room tone.
+        holes = [(r['start'],r['end']) for r in rows if not r['item']]
+        if holes:
+            i = 0
+            intervals = []
+            for a,b in timing['quiet']:
+                while i<len(holes) and holes[i][1]<=a: i += 1
+                if i==len(holes) or holes[i][0]>=b: intervals.append([a,b])
+            timing['quiet'] = intervals
+    return dict(cues=cues,missing=len(missing),timing=timing)
 
 
 if __name__=='__main__':

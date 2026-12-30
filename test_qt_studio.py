@@ -1034,6 +1034,40 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_dialogue_cleanup(self):
+        import qt_dialogue_cleanup,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
+        from test_dialogue_cleanup import example
+        fixture = test_cut_projects.CutProjects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        state = fixture.state
+        rev = cuts.save(self.w.directory,'Interview',state)
+        parts = lib.assembly(state)
+        source = lib.key(lib.Sequence(state.bundle,parts).rows,None)
+        record,timing = example()
+        t = lib.save(self.w.directory,rev,source,'en',0,record.cues,record.speakers,None,timing)
+        p = qt_cut_playback.Preview(self.w,self.w,state.bundle,parts,0)
+        p.transcript.bind(rev)
+        p.open()
+        box = qt_dialogue_cleanup.review(p.transcript)
+        self.assertFalse(self.button('Save cleanup…',box).isEnabled())
+        self.button('Check silence',box).click()
+        with patch('qt_dialogue_cleanup.QInputDialog.getText',return_value=('Short',True)):
+            self.button('Save cleanup…',box).click()
+        self.button('Clear checks',box).click()
+        with patch('qt_dialogue_cleanup.QInputDialog.getItem',side_effect=lambda *a:(a[3][0],True)):
+            self.button('Saved cleanups…',box).click()
+        self.button('Preview cleanup',box).click()
+        self.app.processEvents()
+        viewer = self.app.activeModalWidget()
+        self.assertEqual(viewer.seq.duration,p.seq.duration-1080,self.errors)
+        self.assertEqual(viewer.transcript.cues[1][0],1420)
+        self.assertEqual(p.transcript.record,t)
+        viewer.reject()
+        box.reject()
+        p.reject()
+        self.app.processEvents()
+
     def test_dialogue_edit(self):
         import qt_dialogue_edit,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
         from PySide6.QtWidgets import QLineEdit

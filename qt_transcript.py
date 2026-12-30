@@ -97,6 +97,8 @@ class Panel(QWidget):
         preview.w.button(tools,'Voice profiles…',lambda:manage(preview))
         from qt_dialogue_edit import editor
         self.assemble = preview.w.button(edit,'Edit by text…',lambda:editor(self))
+        from qt_dialogue_cleanup import review
+        self.cleanup = preview.w.button(body,'Clean up dialogue…',lambda:review(self))
         self.list.currentRowChanged.connect(lambda i:self.correct.setEnabled(i>=0))
         self.replace([],0)
 
@@ -118,15 +120,17 @@ class Panel(QWidget):
         self.record = record
         self.voices.setEnabled(True)
         self.assemble.setEnabled(True)
+        self.cleanup.setEnabled(True)
         self.previous = library.latest(self.preview.w.directory,self.revision.project,self.source(),record.id)
         self.undo.setEnabled(bool(self.previous))
         self.language.setCurrentIndex(max(0,self.language.findData(record.language)))
         self.start.setText('Transcribe again')
         if not record.missing: self.note.setText('Saved locally · Select a line to seek or edit.')
 
-    def persist(self,cues,speakers,language,missing):
+    def persist(self,cues,speakers,language,missing,timing=None):
+        if timing is None and self.record: timing = self.record.id
         record = library.save(self.preview.w.directory,self.revision,self.source(),language,missing,
-                              cues,speakers,self.record.id if self.record else None)
+                              cues,speakers,self.record.id if self.record else None,timing)
         self.show_record(record)
 
     def restore(self):
@@ -138,7 +142,7 @@ class Panel(QWidget):
         if not ok: return
         number = versions[1+choices.index(selected)][0]
         r = library.latest(self.preview.w.directory,self.revision.project,self.source(),number+1)
-        if r and r.id==number: self.persist(r.cues,r.speakers,r.language,r.missing)
+        if r and r.id==number: self.persist(r.cues,r.speakers,r.language,r.missing,r.id)
 
     def edit(self):
         i = self.list.currentRow()
@@ -165,6 +169,7 @@ class Panel(QWidget):
         self.undo.setEnabled(False)
         self.voices.setEnabled(False)
         self.assemble.setEnabled(False)
+        self.cleanup.setEnabled(False)
         self.correct.setEnabled(False)
         self.start.setText('Transcribe')
         self.speakers = speakers or ['']*len(cues)
@@ -219,7 +224,7 @@ class Panel(QWidget):
             return
         cues = result['cues']
         if self.revision:
-            try: self.persist(cues,['']*len(cues),self.language.currentData(),result['missing'])
+            try: self.persist(cues,['']*len(cues),self.language.currentData(),result['missing'],result.get('timing',{}))
             except Exception:
                 self.replace(cues,result['missing'])
                 self.note.setText('Save failed · Export before closing.')

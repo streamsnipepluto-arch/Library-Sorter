@@ -102,29 +102,7 @@ def editor(panel):
         choices = {f'#{n}   {name}   ·   {date}   ·   Transcript {t}':n for n,name,t,date in versions}
         name,ok = QInputDialog.getItem(box,'Saved edits','Load line order with current wording',list(choices),0,False)
         if ok: change(dialogue_edit.load(*key,choices[name],record),0)
-    def preview():
-        from qt_cut_playback import Preview
-        edit = build()
-        mix = dict(state.mix,dialogue_ranges=edit.ranges) if state.mix else None
-        viewer = Preview(w,box,state.bundle,edit.parts,0,mix,edit=edit)
-        viewer.open()
-        return viewer
-    def export():
-        import qt_audio_review,qt_media
-        from qt_camera_angles import background
-        edit = build()
-        for name in ('av','Pillow'):
-            if not qt_audio_review.install(w,box,note,name,'rough cut',qt_media.PACKAGES[name]): return
-        ext = state.suffix
-        path,_ = QFileDialog.getSaveFileName(box,'Export timeline','Dialogue'+ext,
-                    f'Timeline (*{ext})',options=QFileDialog.DontConfirmOverwrite)
-        if not path: return
-        if not path.lower().endswith(ext): path += ext
-        data = background(box,lambda progress,cancel:rough_cut.prepare(
-            state.bundle,edit.parts,nle_export.RATES[state.fps],ext,progress,cancel))
-        if data is None: return
-        rough_cut.write(Path(path),data)
-        note.setText('Timeline saved · '+path+(' · Export WAV separately from Preview.' if state.mix else ''))
+    preview,export = outputs(w,box,state,build,note)
     w.button(actions,'Close',box.reject)
     w.button(actions,'Saved edits…',restore)
     actions.addStretch()
@@ -148,3 +126,31 @@ def editor(panel):
     refresh(0)
     box.open()
     return box
+
+
+def outputs(w,box,state,build,note,seek=None):
+    def preview():
+        from qt_cut_playback import Preview
+        edit = build()
+        mix = dict(state.mix,dialogue_ranges=edit.ranges) if state.mix else None
+        viewer = Preview(w,box,state.bundle,edit.parts,0,mix,edit=edit)
+        if seek: viewer.seek(seek())
+        viewer.open()
+        return viewer
+    def export():
+        import qt_audio_review,qt_media
+        from qt_camera_angles import background
+        edit = build()
+        for name in ('av','Pillow'):
+            if not qt_audio_review.install(w,box,note,name,'rough cut',qt_media.PACKAGES[name]): return
+        ext = state.suffix
+        path,_ = QFileDialog.getSaveFileName(box,'Export timeline','Dialogue'+ext,
+                    f'Timeline (*{ext})',options=QFileDialog.DontConfirmOverwrite)
+        if not path: return
+        if not path.lower().endswith(ext): path += ext
+        data = background(box,lambda progress,cancel:rough_cut.prepare(
+            state.bundle,edit.parts,nle_export.RATES[state.fps],ext,progress,cancel))
+        if data is None: return
+        rough_cut.write(Path(path),data)
+        note.setText('Timeline saved · '+path+(' · Export WAV separately from Preview.' if state.mix else ''))
+    return preview,export
