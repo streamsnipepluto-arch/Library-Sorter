@@ -1058,6 +1058,18 @@ class StudioTests(unittest.TestCase):
         self.app.processEvents()
         viewer = self.app.activeModalWidget()
         self.assertEqual(viewer.framing.currentIndex(),1)
+        from unittest.mock import patch
+        from PySide6.QtGui import QPixmap
+        import subject_track
+        paths = [[[0,.25,.5,'Motion',True]] for _ in viewer.seq.rows]
+        with patch('qt_shorts.worker',return_value=dict(paths=paths)),patch('qt_audio_review.install',return_value=True):
+            viewer.image = QPixmap(640,360)
+            viewer.frame_time = 0
+            self.button('Track subject',viewer).click()
+            self.assertEqual(viewer.framing.currentText(),subject_track.TRACK)
+            self.assertEqual(viewer.tracking.text(),'Motion')
+            viewer.framing.setCurrentIndex(1)
+            self.assertEqual(viewer.tracking.text(),'')
         viewer.reject()
         self.button('Save checked',box).click()
         self.assertEqual(len(dialogue_edit.history(self.w.directory,rev.project,source)),2)

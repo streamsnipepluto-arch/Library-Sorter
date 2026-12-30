@@ -52,3 +52,58 @@ class Shorts(unittest.TestCase):
             dest.write_bytes(b'original')
             self.assertRaises(OSError,short_render.publish,path,dest)
             self.assertEqual(dest.read_bytes(),b'original')
+
+
+class Reframing(unittest.TestCase):
+    def test_lock_loss_cut_and_interpolation(self):
+        import subject_track as track
+        face = [(.16,.45,.06)]
+        points = track.follow([(0,face,[],True),(200,[(.22,.45,.05),(.9,.45,.1)],[],False),
+                               (400,[],[],False),(1000,[],[],False),(1200,[(.89,.5,.03)],[],True)])
+        self.assertLess(track.at(points,100)[0],.22)
+        self.assertGreater(track.at(points,100)[0],.16)
+        self.assertEqual(points[2][3],'Hold')
+        self.assertEqual(points[3][3],'Center')
+        self.assertEqual(track.at(points,1199)[0],points[3][1])
+        self.assertEqual(track.at(points,1200)[0],.89)
+
+    def test_crop_bounds(self):
+        import subject_track as track
+        for w,h in [(1920,1080),(400,1200),(720,1280)]:
+            for p in [(0,0),(.5,.5),(1,1)]:
+                x,y,u,v = track.box(w,h,p)
+                self.assertTrue(0<=x<u<=w and 0<=y<v<=h)
+                self.assertAlmostEqual((u-x)/(v-y),9/16)
+
+    def test_motion(self):
+        import subject_track as track
+        import numpy as np
+        previous = None
+        samples = []
+        for i in range(11):
+            gray = np.zeros((240,400),dtype=np.uint8)
+            gray[80:145,40+i*25:100+i*25] = 255
+            moves,cut = track.motion(previous,gray) if i else ([],True)
+            samples.append((i*200,[],moves,cut))
+            previous = gray
+        points = track.follow(samples)
+        self.assertLess(points[0][1],.3)
+        self.assertGreater(points[-1][1],.65)
+        self.assertEqual(track.motion(previous,255-previous),([],True))
+
+    def test_tracked_video(self):
+        import subject_track as track
+        import av
+        x = test_cut_playback.Playback()
+        x.setUp()
+        self.addCleanup(x.doCleanups)
+        parts = [rough_cut.Part(1050,1550,x.parts[3].clip,'Manual')]
+        rows = cut_playback.Sequence(x.bundle,parts).rows
+        paths = track.analyze(rows,lambda _:None)
+        self.assertEqual(len(paths[0]),3)
+        self.assertEqual(paths[0][0][3],'Center')
+        with TemporaryDirectory(dir=Path.home()) as tmp:
+            dest = Path(tmp)/'tracked.mp4'
+            short_render.encode(dest,dict(rows=rows,audio=rows,framing=track.TRACK,paths=paths),lambda _:None)
+            with av.open(str(dest)) as result:
+                self.assertEqual(sum(1 for _ in result.decode(video=0)),15)

@@ -40,6 +40,7 @@ class Preview(QDialog):
         self.silent = set()
         self.bad = None
         self.image = QPixmap()
+        self.paths = None
         self.framing = None
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
@@ -149,8 +150,14 @@ class Preview(QDialog):
             self.framing.addItems(['Original',short_render.FIT,short_render.CROP])
             self.framing.setCurrentText(edit.framing)
             actions.addWidget(self.framing)
+            track = w.button(header,'Track subject',lambda:qt_shorts.track(self))
+            track.setEnabled(self.seq.duration<=90000)
+            track.setToolTip('Analyze this preview locally for automatic 9:16 framing · up to 90 seconds')
+            self.tracking = label(header,'')
+            self.tracking.setWordWrap(False)
             export = w.button(actions,'Export MP4…',lambda:qt_shorts.export(self))
             def framing_changed(*_):
+                self.tracking.clear()
                 export.setEnabled(self.framing.currentIndex()>0 and self.seq.duration<=90000)
                 if not self.image.isNull(): self.paint_frame()
             self.framing.currentIndexChanged.connect(framing_changed)
@@ -320,6 +327,18 @@ class Preview(QDialog):
             portrait = QPixmap(9*unit,16*unit)
             portrait.fill(Qt.black)
             aspect = Qt.KeepAspectRatio if self.framing.currentIndex()==1 else Qt.KeepAspectRatioByExpanding
+            if self.paths and self.framing.currentIndex()==3:
+                from PySide6.QtCore import QRectF
+                import subject_track
+                point = subject_track.at(self.paths[self.shot],self.frame_time)
+                self.tracking.setText(point[2])
+                x,y,u,v = subject_track.box(self.image.width(),self.image.height(),point)
+                brush = QPainter(portrait)
+                brush.setRenderHint(QPainter.SmoothPixmapTransform)
+                brush.drawPixmap(QRectF(portrait.rect()),self.image,QRectF(x,y,u-x,v-y))
+                brush.end()
+                self.canvas.setPixmap(portrait)
+                return
             scaled = self.image.scaled(portrait.size(),aspect,Qt.SmoothTransformation)
             brush = QPainter(portrait)
             brush.drawPixmap((portrait.width()-scaled.width())//2,(portrait.height()-scaled.height())//2,scaled)
@@ -377,7 +396,7 @@ class Preview(QDialog):
                 else: self.display(msg['position'])
                 continue
             p.guard.stop()
-            generation,shot = self.sent
+            generation,shot,when = self.sent
             self.sent = None
             if generation==self.generation and shot==self.shot:
                 if 'unavailable' in msg:
@@ -385,6 +404,7 @@ class Preview(QDialog):
                     self.pending = None
                     self.slate('Footage unavailable · Check original and drive')
                 else:
+                    self.frame_time = when
                     self.image.loadFromData(base64.b64decode(msg['jpeg']))
                     self.paint_frame()
             self.pump()
@@ -392,7 +412,8 @@ class Preview(QDialog):
     def pump(self):
         if self.sent is not None or self.pending is None: return
         p = self.decoder or self.launch('decoder')
-        self.sent = self.generation,self.shot
+        part = self.seq.rows[self.shot]
+        self.sent = self.generation,self.shot,part['start']+self.pending['ms']-part['trim']
         p.guard.start(30000)
         p.write(json.dumps(self.pending).encode()+b'\n')
         self.pending = None

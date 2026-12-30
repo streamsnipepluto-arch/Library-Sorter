@@ -13,12 +13,20 @@ FIT = '9:16 fit'
 CROP = '9:16 center crop'
 
 
-def portrait(frame,mode):
-    from PIL import Image,ImageOps
+def oriented(frame):
     picture = frame.to_image()
     if frame.rotation in (90,-90,180,-180):
         picture = picture.rotate(frame.rotation,expand=True)
+    return picture
+
+
+def portrait(frame,mode,point=None):
+    from PIL import Image,ImageOps
+    import subject_track
+    picture = oriented(frame)
     size = (1080,1920)
+    if mode==subject_track.TRACK and point:
+        return picture.resize(size,Image.Resampling.BICUBIC,box=subject_track.box(*picture.size,point))
     if mode==FIT: return ImageOps.pad(picture,size,color='black')
     if mode==CROP: return ImageOps.fit(picture,size)
     raise ValueError('Select portrait framing.')
@@ -72,7 +80,10 @@ def encode(path,request,progress):
                         raise ValueError('Picture outside recording. Check the selected shot.')
                 seconds = (row['trim']+at-row['start'])/1000
                 frame = reader.frame_at(seconds)
-                image = portrait(frame,request['framing'])
+                import subject_track
+                point = (subject_track.at(request['paths'][index],at)
+                         if request['framing']==subject_track.TRACK else None)
+                image = portrait(frame,request['framing'],point)
                 output = av.VideoFrame.from_image(image)
                 output.pts = n
                 output.time_base = Fraction(1,30)
@@ -102,6 +113,10 @@ if __name__=='__main__':
     def report(**values): print(json.dumps(values),flush=True)
     try:
         req = json.loads(sys.stdin.buffer.readline())
+        if req.get('track'):
+            import subject_track
+            report(done=True,paths=subject_track.analyze(req['rows'],lambda percent:report(percent=percent)))
+            sys.exit(0)
         peaks = encode(Path(req['staged']),req,lambda percent:report(percent=percent))
         report(done=True,peaks=peaks)
     except Exception as exc:

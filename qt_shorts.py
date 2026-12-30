@@ -14,6 +14,7 @@ import qt_media
 from qt_speakers import dialog
 from qt_tools import fill,label,row,table
 import short_render
+import subject_track
 
 
 def review(w,parent,state,parts,record,key,apply):
@@ -118,36 +119,62 @@ def export(p):
         staged = Path(tmp)/'portrait.mp4'
         request = dict(rows=p.seq.rows,audio=p.audio_seq.rows,mix=p.mix,fades=p.fades,
                        framing=p.framing.currentText(),staged=str(staged))
-        box = QDialog(p)
-        box.setWindowTitle('Berserk Studios   /   Export short')
-        body = QVBoxLayout(box)
-        label(body,'Encoding 1080 × 1920 MP4…')
-        bar = QProgressBar()
-        body.addWidget(bar)
-        p.w.button(body,'Cancel',box.reject)
-        proc = QProcess(box)
-        result = {}
-        def read():
-            while proc.canReadLine():
-                try: item = json.loads(bytes(proc.readLine()))
-                except ValueError: continue
-                if 'percent' in item: bar.setValue(item['percent'])
-                else: result.update(item)
-        proc.readyReadStandardOutput.connect(read)
-        proc.setStandardErrorFile(QProcess.nullDevice())
-        proc.finished.connect(lambda *_:box.accept())
-        proc.errorOccurred.connect(lambda *_:box.accept())
-        proc.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'short_render.py')])
-        proc.write(json.dumps(request).encode()+b'\n')
-        proc.closeWriteChannel()
-        ok = box.exec()
-        if proc.state()!=QProcess.NotRunning:
-            proc.kill()
-            proc.waitForFinished(5000)
-        read()
-        box.deleteLater()
-        if not ok: return
-        if not result.get('done') or proc.exitCode()!=0:
-            raise ValueError(result.get('error','MP4 export stopped. Check recordings and video tools.'))
+        request['paths'] = p.paths if p.framing.currentText()==subject_track.TRACK else None
+        result = worker(p,request,'Encoding 1080 × 1920 MP4…')
+        if not result: return
         short_render.publish(staged,path)
         p.status.setText('Exported '+path.name+(' · Audio peaked. Check levels.' if result['peaks'] else ''))
+
+
+
+def worker(p,request,message):
+    box = QDialog(p)
+    box.setWindowTitle('Berserk Studios   /   Export short')
+    body = QVBoxLayout(box)
+    label(body,message)
+    bar = QProgressBar()
+    body.addWidget(bar)
+    p.w.button(body,'Cancel',box.reject)
+    proc = QProcess(box)
+    result = {}
+    def read():
+        while proc.canReadLine():
+            try: item = json.loads(bytes(proc.readLine()))
+            except ValueError: continue
+            if 'percent' in item: bar.setValue(item['percent'])
+            else: result.update(item)
+    proc.readyReadStandardOutput.connect(read)
+    proc.setStandardErrorFile(QProcess.nullDevice())
+    proc.finished.connect(lambda *_:box.accept())
+    proc.errorOccurred.connect(lambda *_:box.accept())
+    proc.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'short_render.py')])
+    proc.write(json.dumps(request).encode()+b'\n')
+    proc.closeWriteChannel()
+    ok = box.exec()
+    if proc.state()!=QProcess.NotRunning:
+        proc.kill()
+        proc.waitForFinished(5000)
+    read()
+    box.deleteLater()
+    if not ok: return
+    if not result.get('done') or proc.exitCode()!=0:
+        raise ValueError(result.get('error','Media processing stopped. Check recordings and video tools.'))
+    return result
+
+
+def track(p):
+    import portrait
+    p.pause()
+    for name,version in [*qt_media.PACKAGES.items(),('opencv-python-headless',portrait.VERSION)]:
+        if not qt_audio_review.install(p.w,p,p.status,name,'subject tracking',version): return
+    result = worker(p,dict(rows=p.seq.rows,track=True),'Tracking faces and movement…')
+    if not result: return
+    p.paths = result['paths']
+    if p.framing.findText(subject_track.TRACK)<0: p.framing.addItem(subject_track.TRACK)
+    p.framing.setCurrentText(subject_track.TRACK)
+    if not p.image.isNull(): p.paint_frame()
+    points = [point for path in p.paths for point in path]
+    uncertain = [pt for pt in points if pt[3] not in ('Face','Motion')]
+    note = (f'Check {len(uncertain)} of {len(points)} samples, starting at {stamp(uncertain[0][0])}.'
+            if uncertain else 'Review the crop before exporting.')
+    p.status.setText(f'Tracked {len(p.paths)} shots. {note} Switch framing to compare.')
