@@ -647,3 +647,57 @@ class DesktopDiscovery(unittest.TestCase):
             self.assertEqual(seen, ['Paused', False, 'Due', 0])
             self.assertTrue(path.is_file())
         w.close()
+
+    def test_retention_requires_confirmation_and_preserves_cancel(self):
+        import qt_desktop as q
+        import qt_backup_retention as ui
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget, QSpinBox, QComboBox
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        w = Window()
+        w.job = Mock()
+        w.confirm = Mock(side_effect=[False, True])
+        parent = ui.QDialog(w)
+
+        def inspect(dialog):
+            if dialog.windowTitle() == 'Retention policy':
+                seen.append(dialog.findChild(QComboBox).currentIndex())
+                newest, days = dialog.findChildren(QSpinBox)
+                newest.setValue(1)
+                days.setValue(0)
+            else:
+                view = dialog.findChild(QTableWidget)
+                seen.extend(view.item(i, 3).text() for i in range(view.rowCount()))
+                remove = next(b for b in dialog.findChildren(QPushButton) if b.text().startswith('Remove marked'))
+                for _ in range(2):
+                    remove.click()
+                    seen.append(w.job.call_count)
+            return ui.QDialog.Accepted
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
+            w.directory = Path(tmp).resolve()
+            source, dest = w.directory/'app', w.directory/'safe'
+            source.mkdir()
+            dest.mkdir()
+            (source/'main.py').write_text('sample')
+            b = ui.engine.backup
+            first = b.create(b.preview(source, dest))
+            last = b.create(b.preview(source, dest))
+            with patch.object(ui.QDialog, 'exec', inspect):
+                ui.options(w, parent, dest/b.VAULT, str(source))
+                plan = w.job.call_args.args[1](lambda msg: None, None)
+                w.job.reset_mock()
+                ui.show(w, plan)
+            self.assertEqual(seen, [0, 'Keep', 'Remove', 0, 1])
+            self.assertTrue(first.exists())
+            self.assertEqual(w.job.call_args.args[1](lambda msg: None, None), (1,0))
+            self.assertTrue(last.exists())
+        w.close()

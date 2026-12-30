@@ -6,6 +6,7 @@ import backup_dashboard as engine
 from duplicates import size_text
 from qt_tools import combo, fill, label, panel, row, search_shortcut, table
 import qt_project_backup as actions
+import qt_backup_retention as retention
 
 PAGE = 100
 
@@ -82,6 +83,7 @@ def show(w, report, focus=None):
     def selection():
         item = current()
         check.setEnabled(bool(item and item.source))
+        retain.setEnabled(bool(item and item.source and not issues))
         restore.setEnabled(bool(item and item.integrity in ('Verified', 'Unchecked')))
         if not item:
             info.clear()
@@ -114,6 +116,8 @@ def show(w, report, focus=None):
     previous = w.button(footer, 'Previous', lambda: render(offset-PAGE))
     following = w.button(footer, 'Next', lambda: render(offset+PAGE))
     check = w.button(footer, 'Verify selected', lambda: reload(selected=current().index))
+    retain = w.button(footer, 'Retention…', lambda: retention.options(w, box, report.vault, current().source))
+    retain.setToolTip('Resolve vault issues before retention.' if issues else 'Review all snapshots of this project.')
     restore = w.button(footer, 'Restore copy', lambda: actions.restore_selected(w, box, current().index))
     w.button(footer, 'Close', box.reject)
     label(layout, 'Checks apply to this scan only. Restore verifies the files again in a new folder. '
