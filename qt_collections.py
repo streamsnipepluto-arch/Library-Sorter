@@ -15,7 +15,7 @@ def add_filter(w,query,refresh):
     label(layout,'Match media by','title')
     choices = {
         'Camera':('camera','Canon EOS R50'),'Event':('event','LA Comic Con'),
-        'Visual suggestion':('visual','helmet'),'Manual tag':('tag','Stage'),'Project':('project','Studio Cut'),
+        'Video scene':('scene','workshop'),'Visual suggestion':('visual','helmet'),'Manual tag':('tag','Stage'),'Project':('project','Studio Cut'),
         'Folder or filename':('path','Interviews'),'Drive':('drive','Archive'),
         'Extension':('ext','mov'),'Capture date contains':('date','2026-10'),
         'Captured on or after':('from','2026-10-01'),'Captured on or before':('to','2026-10-31'),

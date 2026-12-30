@@ -10,10 +10,10 @@ from archive_index import fold
 DB = 'smart-collections.sqlite3'
 KINDS = ('All media','Photos','Video','Audio')
 SCOPES = ('All assets','Multiple locations','In projects','Online','Offline only','No hash',
-          'Outside projects','Backup review','With visual tags')
+          'Outside projects','Backup review','With visual tags','Scene scans')
 FIELDS = {'camera':'camera','event':'event','project':'projects','path':'rel',
           'drive':"coalesce(label,'')||' '||uid",'hash':'digest','date':'capture'}
-TEXT = """terms||' '||fold(coalesce(event,'')||' '||coalesce(tags,'')||' '||suggested||' '||
+TEXT = """terms||' '||fold(coalesce(event,'')||' '||coalesce(tags,'')||' '||suggested||' '||coalesce(scenes,'')||' '||
     coalesce(camera,'')||' '||coalesce(capture,'')||' '||coalesce(label,'')||' '||
     coalesce(projects,'')||' '||coalesce(digest,'')||' '||uid)"""
 
@@ -59,7 +59,8 @@ def tokens(query):
 def predicate(field,value,today):
     if field in FIELDS:
         return "instr(fold(coalesce("+FIELDS[field]+",'')),?)>0",[value]
-    if field=='visual': return 'has_tag(suggested,?)',[value]
+    if field=='scene': return 'has_tag(scenes,?)',[value]
+    if field=='visual': return '(has_tag(suggested,?) OR has_tag(scenes,?))',[value,value]
     if field=='tag':
         return 'has_tag(tags,?)',[value]
     if field=='ext':
@@ -93,7 +94,7 @@ def conditions(query,kind='',scope='',today=None):
     tests.extend('coalesce(max('+expr+'),0)=0' for expr,_ in negative)
     scopes = {'Offline only':'connected=0','Online':'connected>0','Multiple locations':'locations>1',
               'In projects':'linked>0','Outside projects':'linked=0','No hash':'digest IS NULL',
-              'With visual tags':"max(suggested<>'')",
+              'With visual tags':"max(suggested<>'' OR coalesce(scenes,'')<>'')",'Scene scans':'max(scenes IS NOT NULL)',
               'Backup review':'count(DISTINCT CASE WHEN historic=0 AND online(uid) THEN uid END)<2'}
     tests.append(scopes.get(scope,'1'))
     return ' AND '.join(tests),[v for _,args in positive+negative for v in args]

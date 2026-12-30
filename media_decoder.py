@@ -71,7 +71,7 @@ def decode(request,*,original=False,adjustments=None):
                 if request.get('interactive'):
                     print(json.dumps(dict(progress=at,duration=duration)),flush=True)
                     if sys.stdin.buffer.readline().strip()!=b'continue': raise ValueError('Analysis stopped.')
-            analysis = video_analysis.analyze(stream,VIDEO[ext],notify)
+            analysis = video_analysis.analyze(stream,VIDEO[ext],notify,recognize=request.get('recognize',False))
         elif ext in raw_engine.EXTENSIONS:
             if st.st_size>512*1024**2: return {'error':'RAW file exceeds 512 MiB.'}
             try:

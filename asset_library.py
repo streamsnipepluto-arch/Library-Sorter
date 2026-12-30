@@ -17,6 +17,7 @@ import receipts
 import sorter as fs
 import volumes
 import visual_tags
+import scene_tags
 
 PAGE = 36
 
@@ -28,6 +29,7 @@ def version(uid,rel,sig):
 def collect(db,directory,stop):
     media_catalog.schema(db)
     visual_tags.schema(db)
+    scene_tags.schema(db)
     db.create_function("visible_tags",2,visual_tags.visible)
     media_identity.schema(db)
     db.executescript("""
@@ -90,6 +92,7 @@ def collect(db,directory,stop):
           GROUP BY l.uid,l.pathkey,l.signature
         )
         SELECT f.*,fmt.kind,a.labels predictions,a.hidden,visible_tags(a.labels,a.hidden) suggested,
+          s.labels scenes,
           v.event,v.tags,v.camera,v.capture,n.label,k.digest,coalesce(r.stars,0) stars,coalesce(r.flag,'') flag,
           coalesce(k.digest,'path:'||row_number() OVER ()) asset,
           (SELECT group_concat(project,char(10)) FROM links l WHERE l.uid=f.uid AND
@@ -98,6 +101,7 @@ def collect(db,directory,stop):
         LEFT JOIN visual v USING(uid,pathkey,signature)
         LEFT JOIN volume_names n USING(uid)
         LEFT JOIN known k USING(uid,pathkey,signature)
+        LEFT JOIN scene_tags s ON s.uid=f.uid AND s.pathkey=f.pathkey AND s.signature=f.signature
         LEFT JOIN visual_tags a ON a.uid=f.uid AND a.pathkey=f.pathkey AND a.signature=f.signature AND a.model=?
         LEFT JOIN asset_ratings r ON r.uid=f.uid AND r.path=f.rel AND r.sig=f.signature""",(visual_tags.VERSION,))
     db.execute('CREATE INDEX temp.library_groups ON library(asset)')

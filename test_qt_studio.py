@@ -1637,6 +1637,61 @@ class StudioTests(unittest.TestCase):
         updated = dict(item,signature=json.dumps(q.fs.stamp(path)))
         self.assertEqual(footage.ranges(self.folder,updated,1000),[])
 
+    def test_scene_recognition(self):
+        import qt_media,qt_catalog,visual_tags,asset_library
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        import av
+        from PIL import Image
+        from io import BytesIO
+        from PySide6.QtWidgets import QDialog,QTableWidget,QCheckBox
+        folder = self.root/'Scene'
+        folder.mkdir()
+        path = folder/'take.mp4'
+        with av.open(str(path),'w') as out:
+            stream = out.add_stream('mpeg4',rate=12)
+            stream.width,stream.height = 160,120
+            stream.pix_fmt = 'yuv420p'
+            for i in range(12):
+                pic = Image.new('RGB',(160,120),'black' if i<6 else 'white')
+                for packet in stream.encode(av.VideoFrame.from_image(pic)): out.mux(packet)
+            for packet in stream.encode(): out.mux(packet)
+        def model(frame):
+            with Image.open(BytesIO(frame)) as im:
+                return ['helmet' if im.getpixel((10,10))[0]<128 else 'workshop']
+        original = path.read_bytes()
+        qt_catalog.build(self.folder,folder,False,False,str,None)
+        self.button('Asset library').click()
+        self.wait()
+        with patch.object(self.w,'confirm',return_value=True),patch.object(visual_tags,'PACKAGES',{}), \
+             patch.object(visual_tags,'prepare'),patch.object(visual_tags,'Classifier',return_value=model):
+            self.button('Scan scenes…').click()
+            self.wait()
+        box = self.app.activeModalWidget()
+        self.assertIsInstance(box,QDialog)
+        view = box.findChild(QTableWidget)
+        self.assertEqual(view.rowCount(),4)
+        self.assertEqual(view.item(2,1).text(),'00:00.500')
+        self.assertEqual(view.item(2,2).text(),'workshop')
+        self.button('Close',box).click()
+        self.wait()
+        with patch.object(q.volumes,'online',return_value={}):
+            self.w.content.findChild(q.QLineEdit).setText('scene:workshop')
+            self.button('Search').click()
+            self.wait()
+            self.button('View scenes…').click()
+            self.app.processEvents()
+            box = self.app.activeModalWidget()
+            view = box.findChild(QTableWidget)
+            self.assertEqual(view.currentRow(),2)
+            for i in (2,3):
+                view.selectRow(i)
+                box.findChild(QCheckBox).click()
+            self.button('Save changes',box).click()
+            self.wait()
+            self.assertEqual(asset_library.search(self.folder,'scene:workshop')[0],0)
+            self.assertEqual(asset_library.search(self.folder,'scene:helmet')[0],1)
+        self.assertEqual(path.read_bytes(),original)
+
     def test_video_analysis_scene_review(self):
         import qt_media,qt_catalog,qt_video,video_analysis
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')

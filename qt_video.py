@@ -22,7 +22,7 @@ def stamp(seconds):
     return f'{minutes:02}:{ms//1000:02}.{ms%1000:03}'
 
 
-def clip(item,progress,cancel):
+def clip(item,progress,cancel,*,recognize=False):
     if not item['mount']: return dict(error='Offline · reconnect and reopen the catalog.')
     path = archive_index.locate(item,fs)
     proc = QProcess()
@@ -30,7 +30,7 @@ def clip(item,progress,cancel):
     proc.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'media_decoder.py')])
     try:
         if not proc.waitForStarted(5000): return dict(error='Decoder unavailable.')
-        request = dict(path=str(path),uid=item['uid'],sig=json.loads(item['signature']),thumb=False,analyze=True,interactive=True)
+        request = dict(path=str(path),uid=item['uid'],sig=json.loads(item['signature']),thumb=False,analyze=True,interactive=True,recognize=recognize)
         proc.write(json.dumps(request).encode()+b'\n')
         deadline = monotonic()+45
         while True:

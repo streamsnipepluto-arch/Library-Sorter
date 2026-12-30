@@ -103,7 +103,10 @@ def cache_folder(directory,root,decode,progress,cancel=None,*,indexed=None):
 def clear(directory):
     with closing(receipts.connect(directory)) as db:
         schema(db)
-        with db: db.execute('DELETE FROM thumbnails')
+        with db:
+            db.execute('DELETE FROM thumbnails')
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='scene_tags'").fetchone():
+                db.execute('UPDATE scene_tags SET previews=NULL WHERE previews IS NOT NULL')
 
 
 def annotate(directory,items,field,value):

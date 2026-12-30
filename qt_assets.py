@@ -14,6 +14,7 @@ import qt_collections
 import smart_collections as smart
 import qt_media
 import qt_visual_tags
+import qt_scenes
 from qt_tools import combo,field,label,panel,row,size_text
 import sorter as fs
 import volumes
@@ -70,6 +71,9 @@ def show(w):
     controls = row(inspector)
     reveal = w.button(controls,'Show folder',lambda:folder())
     verify = w.button(controls,'Verify copies',lambda:check(),'primary')
+    scenes = w.button(controls,'Scan scenes…',lambda:qt_scenes.open_clip(
+        w,current()['locations'][paths.currentIndex()],query.text(),lambda:refresh(page)))
+    scenes.hide()
     bottom = row(w.body)
     w.button(bottom,'Auto-tag…',lambda:qt_visual_tags.start(w,lambda msg:refresh(0,msg)))
     review = w.button(bottom,'Review tags…',lambda:qt_visual_tags.edit(
@@ -90,11 +94,15 @@ def show(w):
         item = current()
         index = paths.currentIndex()
         if not item or index<0:
+            scenes.hide()
             review.setEnabled(False)
             reveal.setEnabled(False)
             info.clear()
             return
         loc = item['locations'][index]
+        scenes.setVisible(loc['kind']=='Video')
+        scenes.setText('View scenes…' if loc['scenes'] is not None else 'Scan scenes…')
+        scenes.setEnabled(loc['scenes'] is not None or bool(loc['mount'] and not loc['historic']))
         review.setEnabled(bool(loc['predictions']))
         reveal.setEnabled(bool(loc['mount']))
         filename = Path(loc['rel']).name
@@ -102,9 +110,11 @@ def show(w):
         title.setToolTip(escape(filename))
         projects = sorted({p for r in item['locations'] for p in (r['projects'] or '').splitlines()})
         lines = [loc['kind']+' · '+size_text(loc['bytes']),loc['rel'],loc['label'] or loc['uid']]
+        if loc['scenes'] is not None:
+            lines.append('Video scenes · '+(loc['scenes'].replace(',',', ') or 'No visible suggestions'))
         if loc['predictions'] is not None:
             lines.append('Visual suggestions · '+(loc['suggested'] or ('All hidden' if loc['predictions'] else 'No strong match')))
-            if loc['kind']=='Video': lines.append('Based on one preview frame')
+            if loc['kind']=='Video': lines.append('Preview tags use the opening frame')
         if loc['stars'] or loc['flag']: lines.append(f"{loc['stars']} ★  {loc['flag']}")
         for key in ('capture','camera','event','tags'):
             if loc[key]: lines.append(key.title()+' · '+loc[key])
@@ -127,7 +137,12 @@ def show(w):
         paths.clear()
         if item:
             for r in item['locations']:
-                paths.addItem(f"{r['label'] or r['uid'][-8:]} · {Path(r['rel']).name}")
+                paths.addItem(('Scenes · ' if r['scenes'] is not None else '')+f"{r['label'] or r['uid'][-8:]} · {Path(r['rel']).name}")
+            wanted = qt_scenes.requested(query.text())
+            for i,r in enumerate(item['locations']):
+                if r['scenes'] is not None and (wanted.intersection(r['scenes'].split(',')) or scope.currentText()=='Scene scans'):
+                    paths.setCurrentIndex(i)
+                    break
         else: title.setText('No matching assets')
         paths.blockSignals(False)
         verify.setEnabled(bool(item and any(r['mount'] for r in item['locations'])))

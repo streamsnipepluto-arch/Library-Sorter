@@ -67,7 +67,41 @@ class Scene:
                     motion=round(self.motion/(n-1),1) if n>1 else None)
 
 
-def summarize(samples,duration):
+class FramePool:
+    """Bound both memory and inference, including when duration is unknown."""
+    def __init__(self):
+        self.frames = []
+        self.stride = 1
+        self.seen = 0
+        self.last = None
+
+    def add(self,sample,number):
+        self.last = sample,number
+        if self.seen%self.stride==0:
+            if len(self.frames)==24:
+                self.frames = self.frames[::2]
+                self.stride *= 2
+            self.frames.append(self.last)
+        self.seen += 1
+
+    def selected(self):
+        if self.last and self.last!=self.frames[-1]:
+            return self.frames[:23]+[self.last]
+        return self.frames
+
+
+def recognition_frames(periodic,cuts):
+    frames = {s.at:(s,n) for s,n in periodic.selected()+cuts.selected()}
+    for at,(sample,number) in sorted(frames.items()):
+        pic = sample.pic.copy()
+        pic.thumbnail((192,192))
+        buf = BytesIO()
+        pic.save(buf,'JPEG',quality=87)
+        yield dict(at=at,scene=number,jpeg=base64.b64encode(buf.getvalue()).decode('ascii'))
+
+
+def summarize(samples,duration,*,recognize=False):
+    if recognize: periodic,cuts = FramePool(),FramePool()
     scenes = []
     count = total = used = 0
     previous = scene = poster = None
@@ -76,10 +110,11 @@ def summarize(samples,duration):
     def finish(end):
         nonlocal count,used,poster
         count += 1
+        if recognize: cuts.add(scene.best,count)
         if poster is None or scene.count>poster.count: poster = scene
         if count>MAX_SCENES: return
         result = scene.result(end)
-        if used<PREVIEW_BYTES:
+        if not recognize and used<PREVIEW_BYTES:
             buf = BytesIO()
             scene.best.pic.save(buf,'JPEG',quality=82)
             data = base64.b64encode(buf.getvalue()).decode('ascii')
@@ -97,18 +132,21 @@ def summarize(samples,duration):
                 scene = Scene(current)
             else:
                 scene.add(current,current.motion(previous))
+            if recognize: periodic.add(current,count+1)
             previous = current
             total += 1
         current = following
     end = max(previous.at,duration)
     finish(end)
+    if recognize:
+        return dict(frames=list(recognition_frames(periodic,cuts)),count=count,duration=end,samples=total)
     best = poster.best
     return dict(scenes=scenes,count=count,samples=total,duration=end,poster=best.at,
                 grid=list(best.pic.resize((8,8)).tobytes()),contrast=best.contrast,
                 aspect=best.pic.width/best.pic.height)
 
 
-def analyze(stream,kind,progress):
+def analyze(stream,kind,progress,*,recognize=False):
     import av
     with av.open(stream,mode='r',format=kind,options={'protocol_whitelist':'pipe'}) as container:
         track = next(t for t in container.streams.video if not (t.disposition & av.stream.Disposition.attached_pic))
@@ -137,12 +175,12 @@ def analyze(stream,kind,progress):
                                      format='rgb24').to_image()
                 if frame.rotation in (-90,90,180,-180): pic = pic.rotate(frame.rotation,expand=True)
                 yield Sample(pic,at)
-        result = summarize(frames(),duration)
+        result = summarize(frames(),duration,recognize=recognize)
         if duration and duration-last[0]>max(1,duration*.02):
             result['warning'] = 'Decoded stream ends early. Check the original.'
         if last[0]>result['duration']:
             result['duration'] = last[0]
-            if len(result['scenes'])==result['count']: result['scenes'][-1]['end'] = last[0]
+            if not recognize and len(result['scenes'])==result['count']: result['scenes'][-1]['end'] = last[0]
         return result
 
 
