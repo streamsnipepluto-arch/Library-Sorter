@@ -475,3 +475,19 @@ When a journal is detected, **Review recovery** replaces **Repair plan**. The ch
 Recovery rechecks the evidence under an OS writer lock and uses exclusive moves. A small sibling lock file can remain after exit. The lock only coordinates participating Library Sorter writers. Keep other applications away from the project. Cancellation or another interruption can leave partial progress. Validate again to reconstruct the current state. Recovery checks every target and validates the project before renaming the journal to a completed or reverted receipt. A completed forward repair supports normal selective rollback.
 
 New journals include a SHA-256 digest in the filename. Legacy 05.20 `pending.json` journals lack that original checksum. Neither format authenticates the source. If several journals or unreadable candidates are found, inspect the paths in the validation message tooltip. Preserve all copies and reconcile ambiguous histories manually. Missing journals, filesystem damage and loss of unflushed data after power failure may require a separate backup.
+
+## 05.22 · Intelligent migration history & recovery dashboard
+
+1. Import a ZIP or choose **Storage → Validate copy**. In the validation report, select **Track migration** and confirm. Each record binds a restored folder identity to a package fingerprint.
+2. Open **Storage → Migrations**. Search paths and ZIP fingerprints, or filter by pending recovery, repair receipts, unavailable copies or warnings. **Refresh** checks tracked locations and sibling repair folders. It does not scan every drive or run project code.
+3. Compare the last saved result with current access. **Available** means the folder identity and local ZIP path passed access checks. Use **Revalidate** for a fresh full comparison against the original ZIP fingerprint.
+4. If pending work appears, use **Revalidate for recovery → Review recovery**. Reconcile ambiguous or corrupt histories manually. Pending work takes priority over new rollback attempts.
+5. For a completed repair, select a trusted receipt and choose **Check rollback**. The app revalidates the copy and checks the receipt, file versions and needed backups. Only the subsequent file review can approve changes. Previously reversed, already restored or edited files can limit or prevent rollback.
+
+### Local storage and limitations
+
+The app keeps an unencrypted SQLite timeline in `migration-history.sqlite3` under its local Reports folder. It stores project and ZIP paths, directory identity, package fingerprint, UTC timestamps, counts, validation results and receipt paths. It does not copy project contents into the database. **Forget** removes the tracked record and events without touching the copy, ZIP, journals or backups.
+
+The timeline begins when tracking is approved. Subsequent completed desktop validations, repairs, rollbacks and recovery outcomes append summaries. Interrupted operations are detected from journals on refresh. Earlier receipts can appear through discovery without reconstructing earlier validation results. Receipt dates are file modification times. Missing or malformed sibling histories can trigger warnings even when their owner cannot be identified. Treat an incomplete history as a reason to inspect the original evidence.
+
+If the ZIP moves, validate it at the new location and track again to update the saved path for the same fingerprint and copy. A replacement folder or different package has a separate history. If the local database is unavailable, keep the original project, ZIP and repair folders and use **Validate copy** directly.

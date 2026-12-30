@@ -1019,3 +1019,39 @@ class DesktopDiscovery(unittest.TestCase):
         self.assertEqual(w.confirm.call_count,2)
         w.job.assert_not_called()
         w.close()
+
+    def test_migration_history_filters_and_decline(self):
+        import qt_migration_history as ui
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QComboBox, QTableWidget, QLineEdit
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        event = ui.engine.Event('UTC','Validated','Files match',4,4)
+        receipt = ui.engine.Receipt(Path('receipt'),'UTC','Repair',2)
+        rows = [ui.engine.Entry(i,Path(name),Path('atlas.zip'),'a'*64,(),(event,),state,
+                                (Path('pending.json'),) if i else (),(receipt,),())
+                for i,(name,state) in enumerate([('First','Available'),('Second','Recovery review')])]
+        seen = []
+        def inspect(dialog):
+            btn = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Check rollback')
+            seen.append(btn.isEnabled())
+            btn.click()
+            dialog.findChildren(QComboBox)[0].setCurrentText('Pending recovery')
+            seen.append(btn.isEnabled())
+            view = dialog.findChildren(QTableWidget)[0]
+            seen.append(view.item(0,0).text())
+            dialog.findChild(QLineEdit).setText('absent')
+            seen.append(view.rowCount())
+            return ui.QDialog.Rejected
+
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,rows)
+        self.assertEqual(seen,[True,False,'Second',0])
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()

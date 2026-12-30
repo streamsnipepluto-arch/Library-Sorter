@@ -23,8 +23,15 @@ def launch(w, parent, report, undo=False):
     w.job('Verify file repair inputs',work,lambda plan:show(w,plan),True)
 
 
-def complete(w, result):
+def complete(w, result, *, recovered=False):
     import qt_migration_validation
+    import qt_migration_history as history
+    action = 'Rolled back' if result.reversed else 'Repaired'
+    if recovered:
+        action = 'Recovered rollback' if result.reversed else 'Recovered repair'
+    if result.receipt.name.startswith('reverted-'):
+        action = 'Recovery reversed'
+    history.remember(w,result.report,action,result.receipt)
     msg = QMessageBox(QMessageBox.Information,'Rollback verified' if result.reversed else 'Repairs verified',
                       '',QMessageBox.Ok,w)
     msg.setTextFormat(Qt.PlainText)

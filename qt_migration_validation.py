@@ -3,6 +3,7 @@ from pathlib import Path
 from PySide6.QtWidgets import QDialog, QFileDialog, QLineEdit, QVBoxLayout
 
 import migration_validation as engine
+import qt_migration_history as history
 from qt_project_backup import destination
 from qt_tools import combo, fill, label, panel, row, search_shortcut, table
 
@@ -20,11 +21,14 @@ def launch(w):
 
 def run(w, archive, root, plan=None, fingerprint=None, tools=None):
     title = 'Copy imported · validating files' if plan else 'Validate project copy'
+    def done(report):
+        history.remember(w,report,'Imported' if plan else 'Validated')
+        show(w,report,tools,imported=bool(plan))
     w.job(title, lambda p,c: engine.validate(archive,root,p,c,plan=plan,fingerprint=fingerprint),
-          lambda report: show(w,report,tools), True)
+          done, True)
 
 
-def show(w, report, tools=None):
+def show(w, report, tools=None, *, imported=False):
     import qt_migration_repair as repair
     box = QDialog(w)
     box.setWindowTitle('Post-migration validation')
@@ -57,6 +61,7 @@ def show(w, report, tools=None):
     controls = row(layout)
     count = label(controls,'')
     controls.addStretch()
+    w.button(controls,'Track migration',lambda:history.track(w,box,report,'Imported' if imported else 'Tracked'))
     detail = label(layout,'')
     label(layout,'Dependency checks use root node_modules and local Python environments. External installs may be absent from this list.')
     label(layout,'Keep the ZIP and original project. Verify private settings, history and assets, then build, test and launch the copy.')

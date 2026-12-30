@@ -40,6 +40,7 @@ class Report:
     dependencies: tuple
     declarations: portability.Report
     interrupted: tuple = ()
+    identity: tuple = ()
 
     @property
     def integrity(self):
@@ -287,7 +288,7 @@ def validate(archive, root, progress=lambda msg:None, cancel=None, *, plan=None,
     if identity != backup.directory(root):
         raise ValueError('Project folder changed. Validate again.')
     return Report(archive,root,digest,datetime.now(timezone.utc).isoformat(timespec='seconds'),
-                  len(files),matched,issues,evidence,declarations,journal.discover(root,cancel))
+                  len(files),matched,issues,evidence,declarations,journal.discover(root,cancel),identity)
 
 
 def save(report, folder):
