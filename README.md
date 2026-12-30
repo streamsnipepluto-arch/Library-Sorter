@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.74 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.75 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.74 · Qt desktop
+## 04.00–04.75 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -89,6 +89,24 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.72 · Rough Cut Playback & Visual Preview | Watch the assembly, jump between shots and listen to the selected camera before export. |
 | 04.73 · Continuous Master Audio & Audio Mixing | Keep one WAV running through camera changes, save its alignment and export a stereo mix. |
 | 04.74 · Intelligent Master Audio Synchronization | Match camera sound to an external WAV and review a proposed offset and linear clock correction. |
+| 04.75 · Audio Enhancement & Dialogue Processing | Reduce rumble and steady noise, level the master and compare it with the original mix. |
+
+### Clean up dialogue
+
+Open **Rough cut assembly → Master audio…** and select a WAV, or choose **Edit mix…** for an existing master. Under **Master dialogue**, start with **Natural**. Enabled profiles use NumPy locally. New mixes and older revisions start with processing off.
+
+| Profile | Low cut | Maximum boost | When to use it |
+|---|---:|---:|---|
+| Off | None | None | Original mix or a WAV you have already processed |
+| Natural | 75 Hz | 6 dB | Light cleanup, including deeper voices |
+| Dialogue | 95 Hz | 10 dB | Uneven speech and steady room noise |
+| Wind reduction | 150 Hz | 9 dB | Outdoor rumble, when a thinner voice is acceptable |
+
+1. Enable **Listen to mix** and press **Play**. Toggle **Bypass in preview** during playback to hear the original mix from the current position. Switching restarts the audio worker and may briefly interrupt sound. Listen for pumping, thin voices and lost consonants. Lower the processing strength if necessary.
+2. **Export WAV…** always uses the selected profile, even during bypass. Select **Off** to export the original mix. **Back to cut → Save revision** stores the profile. Bypass is temporary.
+3. Review the exported WAV before delivery. Enabled profiles reduce steady background noise and adjust gain toward roughly −20 dBFS RMS in the speech band. The master fader follows processing. The camera track retains its own level. A linked stereo limiter caps the combined sample peaks at −1 dBFS. The limiter stays active even if the master is muted. Off and bypass omit that limiter.
+
+This is signal processing. It cannot isolate speakers or repair clipped recordings. Wind reduction targets low frequencies. The gain target is approximate and does not guarantee integrated LUFS or true-peak compliance. Auto sync still analyzes the original recordings. No source media is rewritten.
 
 ### Sync an external microphone
 
@@ -943,7 +961,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.74
+### Reviewing a weekly plan in 04.75
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -970,7 +988,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.74
+### Finding tools in 04.75
 
 | Workspace | How to use it |
 |---|---|
