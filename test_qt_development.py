@@ -987,3 +987,35 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_decline_recovery_and_block_conflict(self):
+        import migration_execution as m
+        import qt_migration_recovery as ui
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        report = Mock(root=Path('restored'),archive=Path('archive.zip'))
+        item = m.Change('doc.txt',None,m.Version('a'*64,42,384))
+        seen = []
+
+        def inspect(dialog):
+            for b in dialog.findChildren(QPushButton):
+                if b.text() in ('Finish repair','Reverse repair'):
+                    seen.append(b.isEnabled())
+                    b.click()
+            return ui.QDialog.Rejected
+
+        with patch.object(ui.QDialog,'exec',inspect):
+            for state in ('Waiting','Conflict'):
+                ui.show(w,ui.engine.Review(report,Path('history/pending.json'),'a',(),False,
+                                           (ui.engine.Row(item,state),)))
+        self.assertEqual(seen,[True,True,False,False])
+        self.assertEqual(w.confirm.call_count,2)
+        w.job.assert_not_called()
+        w.close()

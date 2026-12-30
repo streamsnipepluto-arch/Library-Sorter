@@ -109,7 +109,13 @@ def show(w, report, tools=None):
     search.textChanged.connect(lambda _:render())
     message = label(footer,'Reports include relative paths and package names.')
     footer.addStretch()
-    w.button(footer,'Repair plan',lambda:repair.launch(w,box,report,tools),'primary')
+    if report.interrupted:
+        import qt_migration_recovery as recovery
+        message.setText(f'Recovery review required · {len(report.interrupted)} candidate(s)')
+        message.setToolTip('\n'.join(map(str,report.interrupted)))
+        w.button(footer,'Review recovery',lambda:recovery.launch(w,box,report),'primary')
+    else:
+        w.button(footer,'Repair plan',lambda:repair.launch(w,box,report,tools),'primary')
     w.button(footer,'Validate again',rerun)
     w.button(footer,'Save report',save)
     w.button(footer,'Close',box.reject)

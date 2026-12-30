@@ -1,5 +1,5 @@
 """Opt-in, checksum-pinned migration file repairs and guarded reversal."""
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 from hashlib import sha256
 import json
 import os
@@ -13,7 +13,9 @@ import migration_import as importer
 import migration_validation as validation
 import project_backup as backup
 
-PREFIX = 'Migration-repair-'
+import migration_journal as journal
+
+PREFIX = journal.PREFIX
 LIMIT = 5000
 
 
@@ -239,6 +241,13 @@ def reverse(root, history, applied, created, identity):
 
 def execute(plan, selected, progress=lambda msg:None, cancel=None):
     checkpoint(cancel)
+    with journal.writer(plan.report.root):
+        if journal.discover(plan.report.root,cancel):
+            raise ValueError('Review pending recovery before starting another operation.')
+        return _execute(plan,selected,progress,cancel)
+
+
+def _execute(plan, selected, progress, cancel):
     selected = frozenset(selected)
     items = [item for item in plan.changes if item.name in selected]
     if not 1 <= len(items) <= LIMIT or len(items)!=len(selected):
@@ -279,8 +288,10 @@ def execute(plan, selected, progress=lambda msg:None, cancel=None):
         raw = json.dumps(data,ensure_ascii=False).encode()
         if len(raw)>backup.MAX_MANIFEST:
             raise ValueError('Repair receipt too large. Choose fewer files.')
-        pending = history/'pending.json'
-        backup.write_file(pending,lambda stream:stream.write(raw))
+        pending = history/('pending-'+sha256(raw).hexdigest()+'.json')
+        draft = history/'journal.tmp'
+        backup.write_file(draft,lambda stream:stream.write(raw))
+        importer.publish(draft,pending)
         for i,item in enumerate(items):
             progress(f'Applying approved files · {i+1:,} of {len(items):,}')
             checkpoint(cancel)
@@ -312,9 +323,12 @@ def execute(plan, selected, progress=lambda msg:None, cancel=None):
             raise ValueError('Repair receipt failed verification.')
         receipt = history/('completed-'+sha256(raw).hexdigest()+'.json')
         importer.publish(pending,receipt)
-        return Result(result,receipt,len(items),bool(plan.undo))
+        remaining = tuple(p for p in result.interrupted if p!=pending)
+        return Result(replace(result,interrupted=remaining),receipt,len(items),bool(plan.undo))
     except Exception:
         reverse(root,history,applied,created,plan.identity)
+        if applied and backup.stream(pending,None)==sha256(raw).hexdigest():
+            importer.publish(pending,history/('reverted-'+sha256(raw).hexdigest()+'.json'))
         if not applied:
             shutil.rmtree(history,ignore_errors=True)
         raise

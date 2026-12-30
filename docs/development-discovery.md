@@ -455,4 +455,23 @@ The engine checks free space for staged data and backup copies. Leave extra room
 
 Keep the **unencrypted** sibling directory named `Migration-repair-…` private and intact. It may contain sensitive project files in `before/`, `held/` and `incoming/`. To undo later, validate the same project with the same ZIP, open **Repair plan → Roll back files**, choose the original trusted `completed-<sha256>.json` and approve the desired subset. A checksum detects corruption. It cannot authenticate a receipt supplied by another person. Rollback checks for later edits, restores previous contents or withdraws files that were missing, and produces its own backup and validation. Empty parent directories may remain. Rollback receipts cannot be used for redo.
 
-Cancellation or a handled error triggers reverse-order recovery of applied changes where safe. If a conflict prevents recovery, preserve both versions for manual review. A crash or power loss can leave a partial repair. Preserve the project and the entire sibling directory, including `pending.json`, and reconcile each affected path manually before retrying. The pending receipt records intent and cannot establish which changes finished.
+Cancellation or a handled error triggers reverse-order recovery of applied changes where safe. If a conflict prevents recovery, preserve both versions for manual review. A crash or power loss can leave a partial repair. Preserve the project and the entire sibling directory, including `pending.json`, and use the recovery review below before retrying. The pending receipt records intent and cannot establish which changes finished.
+
+## 05.21 · Intelligent interrupted repair recovery
+
+After a restart, close editors and sync tools. In **Storage → Validate copy**, select the same ZIP and restored folder. Validation checks sibling `Migration-repair-…` directories for pending work. Nothing runs at app startup. Keep all backups private and in their original locations. Use only trusted local histories.
+
+When a journal is detected, **Review recovery** replaces **Repair plan**. The check compares the ZIP fingerprint, directory identity, recorded hashes, sizes and modes with the project, backup copies, held originals and staged files.
+
+| State | What it means |
+| --- | --- |
+| Waiting | The path still has its previous state. |
+| In transit | The original is held and the staged replacement has yet to be published. |
+| Applied | The path has the intended result and the original is held if one existed. |
+| Conflict | Evidence is missing, inconsistent or unsafe. Both directions are disabled. |
+
+**Finish** reaches the intended result. **Reverse** returns to the state before the interrupted operation. For an interrupted rollback, reversing reinstates the repaired files. Review the entire batch and confirm one direction. New repair and rollback jobs are blocked until pending work is reconciled.
+
+Recovery rechecks the evidence under an OS writer lock and uses exclusive moves. A small sibling lock file can remain after exit. The lock only coordinates participating Library Sorter writers. Keep other applications away from the project. Cancellation or another interruption can leave partial progress. Validate again to reconstruct the current state. Recovery checks every target and validates the project before renaming the journal to a completed or reverted receipt. A completed forward repair supports normal selective rollback.
+
+New journals include a SHA-256 digest in the filename. Legacy 05.20 `pending.json` journals lack that original checksum. Neither format authenticates the source. If several journals or unreadable candidates are found, inspect the paths in the validation message tooltip. Preserve all copies and reconcile ambiguous histories manually. Missing journals, filesystem damage and loss of unflushed data after power failure may require a separate backup.
