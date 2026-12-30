@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.40 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.41 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.40 · Qt desktop
+## 04.00–04.41 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -55,6 +55,30 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.38 · Production integrity & missing media recovery | Check recording hashes, search indexed copies and save verified links in a new revision. |
 | 04.39 · Production backup intelligence & redundancy | Track verified archive locations, check disk coverage and copy a complete package to another drive. |
 | 04.40 · Unified production management dashboard | Search revisions, inspect media and proxy links, review backup gaps and open the relevant tools. |
+| 04.41 · Full production workflow audit & stress testing | Rehearse a shoot from camera import through offline recovery. Check the entire staged archive before publication. |
+
+### Run the production audit
+
+On Windows, use **Start.cmd** to set up the private desktop environment. If needed, use **Browse footage** for media tools and **Group by audio** for NumPy. Quit Library Sorter and double-click **Production-Audit.cmd** in the existing checkout. No real camera card, production folders, external drives or editor are required. Keep at least 2 GiB free on the profile drive for temporary files and the transfer reserve.
+
+Read the dated production-audit report in **Open reports**. Each test has a result. The report lists the five slowest checks including setup time. PASSED requires a successful run without skips. FAILED means a test failed or errored. INCOMPLETE means checks were skipped or prerequisites are missing. If dependencies are missing, see the console instructions before retrying. This command installs nothing. You can also run the following from the application folder.
+
+```powershell
+.\.venv\studio-6.10.3\Scripts\python.exe -I -B audit.py --production --ci
+```
+
+| Rehearsal | Evidence |
+| --- | --- |
+| Camera to edit | Import two generated MOV recordings and an XMP companion using the production template. Repeat the import with zero new copies. Recover a known 250 ms offset and reuse generated proxies. Save timing and favorites, then parse FCPXML and legacy XML. |
+| Backup and recovery | Package the media and exports, replicate to a simulated second disk, temporarily remove the original media, cache and first archive paths, then restore from the replica. Recheck timing, re-export with restored links and recover the previous revision through the index. |
+| Load | Synchronize eight generated recordings. Read 500 revisions sharing two originals and check link reuse. Copy and verify 256 small assets plus a 32 MiB payload and the fixture files. |
+| Failure handling | Simulate low space, cancellation during the final read, altered originals with preserved timestamps and a modified staged file while another copy is underway. Check that a failed operation cannot publish a completed package. |
+
+**Archive fix.** An early file could change after its individual verification while a later file was being copied. Archive creation, replication and restore now hash the staged files after all writes, then recheck the manifest and file signatures before publishing. Creation also compares recordings with available saved fingerprints. A failed job can leave an .incomplete- folder. Keep the original and investigate any mismatch. Run **Backups → Verify all** for existing packages. Updating does not retroactively check them.
+
+**One additional load run** used 5,000 revisions referencing two originals and a 4,100-file package of 285,212,706 bytes. The dashboard snapshot made two original-link checks. The package passed creation, verification, restore and a second verification. This used temporary memory-backed storage on Linux. The automated Windows audit uses the smaller repeatable workload above.
+
+**Physical acceptance check.** Use a disposable shoot on two separate devices. Compare the slate and audio at the beginning and end, open each export in a compatible editor, verify the second archive, eject the original drive after all writes finish, then restore to a new folder and check playback and external links. Test a cancelled copy separately. Keep the source media until these checks pass. XML parsing and simulated disk mappings cannot establish editor compatibility, hardware reliability or transfer speed.
 
 ### Production dashboard
 
@@ -477,7 +501,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.40
+### Reviewing a weekly plan in 04.41
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -504,7 +528,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.40
+### Finding tools in 04.41
 
 | Workspace | How to use it |
 |---|---|
@@ -533,7 +557,7 @@ Install Git for Windows and Python first. The **Library-Sorter-Windows** artifac
 
 Updates require the expected GitHub HTTPS origin, a clean main branch, an available Git credential and fast-forward ancestry. The launcher never resets local changes. If a fetch fails, check connectivity and Git sign-in or use the manual update instructions below. Close other copies and tests before launching. Classic.cmd bypasses automatic updates. Keep updates off if you want to inspect changes yourself.
 
-Run **Test.cmd** for engine and Classic checks, **Purge-Audit.cmd** for focused disposable tests, and `.venv\studio-6.10.3\Scripts\python.exe -B -m unittest test_qt_studio` for Qt checks. Older instructions below refer to Classic controls.
+Run **Test.cmd** for engine and Classic checks, **Production-Audit.cmd** for the production pipeline, **Purge-Audit.cmd** for focused disposable tests, and `.venv\studio-6.10.3\Scripts\python.exe -B -m unittest test_qt_studio` for Qt checks. Older instructions below refer to Classic controls.
 
 ## One Windows installation
 
