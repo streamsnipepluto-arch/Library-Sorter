@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.48 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.49 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.48 · Qt desktop
+## 04.00–04.49 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -63,6 +63,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.46 · Persistent workload queue | Save and reorder jobs in Operations. Resume interrupted work after reopening the app. |
 | 04.47 · Visual Operations Command Center | Monitor live system load, disk throughput, measured phase progress and queue attempts. |
 | 04.48 · Intelligent workflow automation | Review once to organize camera media, verify primary and backup copies and prepare editing proxies. |
+| 04.49 · Automatic camera & drive detection | Open **Devices** to review mounted cards, estimate new media and remember settings by volume. |
+
+### Connect a camera or drive
+
+1. Leave the Qt app open on Windows, including in the tray. Insert an SD card or connect a camera in USB storage mode. **Devices** shows the card count once discovery finishes. Tray alerts follow your notification preference.
+2. Open **Devices** and select the drive. Check the path and camera name. A folder like 100CANON or a DJI_ filename is a hint. Video suggests Convention video or Shorts for DJI. Photos without recognized video suggest Photography. Choose another workflow or Standard import at any time.
+3. For a dedicated card, enter a name such as R50 and adjust the clock in seconds. **Remember card** saves the name, offset and workflow name in Reports/camera-devices.json. The volume identity follows drive letter changes. Settings belong to the card, so check them if you reuse it in another camera. **Forget settings** clears that preference.
+4. Choose **Review import…**, enter the shoot name, check the template and choose destinations. Add other cameras if needed. Preview the plan and approve only after checking the paths. Connecting a drive never starts a transfer, deletes media or approves a workflow.
+
+Discovery checks mounted local fixed and removable drives about every four seconds when idle. It inventories only root DCIM folders on arrival. Large cards take longer. **Refresh devices** checks again after recording more files or if a drive was still mounting. For a different media folder use **Organize → Camera import → Add camera folder**. Phones and cameras shown only as portable devices (MTP/PTP) have no local drive letter. Use a card reader or export to a local folder first.
+
+**New or changed** counts eligible files, including paired sidecars, without a completed camera copy receipt matching this volume, relative path and file metadata. A previous copy to any destination counts. This estimate cannot prove the contents or backup still exist. A missing or changed destination can change the actual plan. The preview checks selected destinations and includes scan notes. Keep originals until verified copies are safe.
+
+**Hardware check.** Use a spare card with a photo and a short video. Check that insertion shows one card, cancel review and confirm the originals are untouched. Reconnect, approve a test copy to a disposable destination and refresh. Unchanged files should now be recorded. Add one clip, refresh and check that only the new clip and its eligible companions count as new. Disconnect only when idle.
 
 ### Automate a shoot
 
@@ -152,7 +166,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.48. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.49. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -617,7 +631,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.48
+### Reviewing a weekly plan in 04.49
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -644,7 +658,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.48
+### Finding tools in 04.49
 
 | Workspace | How to use it |
 |---|---|
