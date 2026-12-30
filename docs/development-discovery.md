@@ -282,3 +282,45 @@ same portability report. Reopen Portability after changing project declarations 
   allocation, build output and dependencies.
 - Ready for trial still requires a separate restore, dependency installation and a real build.
   The check does not test write access, licenses, packages, service connectivity or drivers.
+
+## 05.16 · Intelligent migration package builder
+
+Open **Portability → Preview package** from a local project or a verified snapshot.
+Approve a local read of eligible files. A verified snapshot can be packaged with its source
+offline. Keep the vault attached throughout the operation.
+
+1. Review **Included** and **Excluded**. Each excluded directory counts as one item.
+   Search and paging only change what you see. **Exclude file** removes an included file
+   from the plan. **Include file** reverses a manual exclusion. Automatic exclusions stay
+   locked. If those files matter, transfer them separately using appropriate private storage.
+2. Choose **Build ZIP**, select a trusted private folder outside the project and vault,
+   then confirm the full file count. Allow space for the uncompressed inputs plus overhead.
+3. The builder checks each selected file against the preview digest during compression,
+   then reopens the temporary ZIP and checks every member before publishing a new
+   Migration-*.zip. Changed or missing inputs fail the build. Files added after preview
+   stay out. Repeat the preview after editing. An existing ZIP is never replaced.
+4. Move the ZIP privately to the receiving PC. Verify its origin and follow RESTORE.txt.
+   Extract into a new folder, compare checksums, reconnect protected settings and test
+   in isolation. Keep the original and an independent backup until the trial succeeds.
+
+| ZIP member | Purpose |
+|---|---|
+| project/ | Selected files with relative paths, including eligible manifests and locks |
+| ENVIRONMENT.txt | Portability checklist regenerated from included declarations |
+| SHA256SUMS | SHA-256 for all project files and both guides |
+| RESTORE.txt | Manual restoration and validation steps |
+
+### Privacy and scope
+
+**The ZIP is unencrypted.** No automatic upload takes place. Screening uses names and
+common byte signatures, including private keys, some tokens and credential-bearing URLs.
+It may miss credentials in source, binaries, alternate encodings or custom configurations.
+Inspect contents before sharing. Do not distribute a package you have not reviewed.
+Checksums detect damage. They cannot establish who created a package.
+
+Source control history, common private settings, caches, build outputs, archives and some
+databases are excluded. Check for needed source under names such as bin, target or dist.
+Only regular files are packaged. Empty folders, original timestamps and full filesystem
+permissions are omitted. Links, nested mounts, unsafe paths and case collisions in eligible
+inputs can stop the review. The entry cap is 250,000. The package does not install tools,
+download dependencies, restore history or guarantee a successful build.

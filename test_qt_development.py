@@ -807,3 +807,37 @@ class DesktopDiscovery(unittest.TestCase):
                     done(work(lambda msg:None,None))
         self.assertEqual(seen,[('Python','Blocked')])
         w.close()
+
+    def test_migration_review_filters_and_decline(self):
+        import qt_migration_package as ui
+        from PySide6.QtWidgets import QApplication, QWidget, QTableWidget, QPushButton, QComboBox
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        entries = (ui.engine.Entry('main.py',5),ui.engine.Entry('.env',0,reason='Private settings'))
+        report = Mock(origin='Local project',source='example')
+        plan = ui.engine.Plan(report, Path('example'), (), entries)
+        seen = []
+
+        def inspect(dialog):
+            view = dialog.findChild(QTableWidget)
+            button = lambda text: next(b for b in dialog.findChildren(QPushButton) if b.text()==text)
+            button('Exclude file').click()
+            seen.append(button('Build ZIP').isEnabled())
+            button('Include file').click()
+            dialog.findChild(QComboBox).setCurrentText('Excluded')
+            seen.extend([view.rowCount(),button('Exclude file').isEnabled()])
+            button('Build ZIP').click()
+            return ui.QDialog.Rejected
+
+        with patch.object(ui.QDialog,'exec',inspect), patch.object(ui,'destination',return_value='out'):
+            ui.show(w,plan)
+        self.assertEqual(seen,[False,1,False])
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()
