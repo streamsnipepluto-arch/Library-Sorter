@@ -102,6 +102,15 @@ def show(w, result):
             box.accept()
             qt_reconciliation.launch(w, result, live)
 
+    def intelligence():
+        import qt_intelligence
+        if w.confirm('Project intelligence', 'Rescan the entire selected folder, including filtered projects? '
+                     'This reads recognized source files and manifests locally to compare contents, '
+                     'activity and dependencies. ZIPs stay closed.'):
+            box.accept()
+            qt_intelligence.launch(w, result.root)
+
+    w.button(footer, 'Project intelligence', intelligence)
     w.button(footer, 'Reconcile GitHub', compare)
     previous = w.button(footer, 'Previous', lambda: render(offset - PAGE))
     following = w.button(footer, 'Next', lambda: render(offset + PAGE))

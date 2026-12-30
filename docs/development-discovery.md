@@ -49,3 +49,23 @@ Only github.com origins with recognized HTTPS or SSH URLs are matched, using the
 A row summarizes one checkout. Select it for individual branch results. Detached or unborn HEAD requires manual review. Tags, stashes, Git LFS objects, ignored files and alternate remotes are outside this check. No result authorizes deletion.
 
 Run `python -B -m unittest -v test_github_reconciliation test_qt_development` for synthetic checks. On Windows, compare a trusted scratch checkout with a known account, check live and offline results, and confirm that changes and additional worktrees appear. Pause and cancellation take effect between commands. Each command has a 30-second timeout.
+
+## 05.03 · Development project intelligence
+
+Choose **Storage → Code projects → Project intelligence** and confirm the local content scan. This rescans the chosen folder regardless of the active filter. Ordinary discovery remains metadata-only. The report lives in memory. It runs no project code, package managers, Git or network commands. ZIPs stay closed.
+
+Search by folder or declared package, or filter by relationship, activity, review status or nesting. Select a project to see the evidence.
+
+| Signal | How to interpret it |
+| --- | --- |
+| Matching trees | Relative filenames and SHA-256 digests agree for all recognized source files and manifests. At least one nonblank source is required. The count excludes the selected project. |
+| Source overlap | At least two distinct nonblank source contents match and cover at least half of the smaller set of distinct contents. Files may have moved. Digests occurring in more than 20 projects do not contribute to the shared count. Up to ten strongest overlaps appear. Matching trees are reported separately. |
+| Nested projects | Each nested project has its own evidence. Its files do not affect the parent’s matches or activity. |
+| Recent, quiet or dormant | The latest source or manifest modification is at most 30 days old, between 30 and 180 days, or at least 180 days old. Copies and restores can change timestamps. Missing and future dates have separate labels. |
+| Review | Check limited reads, failed parsing or gaps in coverage. A skipped subtree prevents conclusions about its enclosing project. Truncated discovery disables comparison and activity labels throughout the scan. |
+
+Direct declarations include npm dependency groups in package.json, simple named requirements in requirements.txt, NuGet PackageReference Include entries in .csproj, and on Python 3.11+ PEP 621 project dependencies in pyproject.toml and top-level Cargo dependency groups. Dynamic and transitive dependencies can be absent. A dash means no package names were recognized. Versions, URLs and scripts are omitted.
+
+The read budget is 50,000 candidate files, 4 MiB per file and 512 MiB overall. Parsing is limited to 256 KiB per manifest, 250 package names per project and 100,000 declarations per scan. Read failures, changed files and hard links suppress matches for the affected project. Discovery exclusions still apply. Assets, unknown extensions, Git history and nested projects can differ even for matching trees. No signal establishes abandonment or authorizes cleanup.
+
+Run `python -B -m unittest -v test_project_intelligence test_development_discovery test_qt_development`. On Windows, use a disposable workspace containing two copies, a modified variant and an unrelated project. Verify the filters, package search, cancellation and that all original files remain unchanged.
