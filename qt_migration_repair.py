@@ -27,6 +27,7 @@ def check(w, box, report):
 
 def show(w, plan):
     import qt_migration_validation as validation
+    import qt_migration_execution as execution
     report = plan.report
     box = QDialog(w)
     box.setWindowTitle('Migration repair plan')
@@ -73,7 +74,13 @@ def show(w, plan):
     view.itemSelectionChanged.connect(selection)
     view.selectRow(0)
     selection()
-    label(layout,'Planning only. Resolve holds before repairs. Revalidate after changes. Keep the original until the copy passes a build and launch test.')
+    actions = row(layout)
+    label(actions,'Review only. Resolve holds first. File repairs require separate approval.')
+    actions.addStretch()
+    repair = w.button(actions,'Review file repairs',lambda:execution.launch(w,box,report),'primary')
+    repair.setEnabled(not any(s.priority=='Hold' for s in plan.steps)
+                      and any(f.state in ('Changed','Missing') for f in report.issues))
+    w.button(actions,'Roll back files',lambda:execution.launch(w,box,report,True))
     footer = row(layout)
 
     def back():

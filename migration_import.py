@@ -142,7 +142,7 @@ def copy_member(archive, name, digest, cancel, output=None):
         raise ValueError('Package integrity check failed.')
 
 
-def process(path, progress, cancel, stage=None, pinned=None):
+def process(path, progress, cancel, stage=None, pinned=None, *, selected=None):
     backup.directory(path.parent)
     info = backup.checked(path, False)
     inventory = portability.Inventory()
@@ -171,7 +171,7 @@ def process(path, progress, cancel, stage=None, pinned=None):
                 relative = name[len('project/'):]
                 size = archive.getinfo(name).file_size
                 files.append((relative, size, expected))
-                if stage is None:
+                if stage is None or (selected is not None and relative not in selected):
                     buffer = BytesIO() if size <= portability.FILE_LIMIT else None
                     copy_member(archive, name, expected, cancel, buffer)
                     inventory.inspect(relative, False, size, buffer.getvalue if buffer else None)

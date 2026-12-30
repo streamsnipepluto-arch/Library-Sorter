@@ -949,3 +949,41 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_repair_selection_and_declined_execution(self):
+        import qt_migration_execution as ui
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QTableWidget, QLineEdit, QCheckBox
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        report = Mock(root=Path('restored'),archive=Path('archive.zip'),digest='a'*64)
+        change = ui.engine.Change
+        ver = ui.engine.Version('f'*64,42,384)
+        plan = ui.engine.Preview(report,(),(change('file1',None,ver),change('file2',None,ver)))
+        seen = []
+
+        def inspect(dialog):
+            view = dialog.findChild(QTableWidget)
+            btn = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Repair selected')
+            seen.append(btn.isEnabled())
+            view.item(0,0).setCheckState(Qt.Checked)
+            dialog.findChild(QLineEdit).setText('file2')
+            seen.append(view.item(0,0).checkState()==Qt.Unchecked)
+            dialog.findChild(QLineEdit).clear()
+            dialog.findChild(QCheckBox).setChecked(True)
+            seen.append(view.rowCount())
+            btn.click()
+            return ui.QDialog.Rejected
+
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,plan)
+        self.assertEqual(seen,[False,True,1])
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()
