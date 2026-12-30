@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.77 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.78 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.77 · Qt desktop
+## 04.00–04.78 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -92,13 +92,26 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.75 · Audio Enhancement & Dialogue Processing | Reduce rumble and steady noise, level the master and compare it with the original mix. |
 | 04.76 · Speech Recognition & Automatic Transcription | Search a local transcript, jump to dialogue and export timestamped SRT or WebVTT captions. |
 | 04.77 · Persistent Transcript Library & Dialogue Search | Find dialogue across saved cuts, label speakers and restore earlier captions offline. |
+| 04.78 · Intelligent Speaker Diarization & Voice Profiles | Group lines by voice, review speaker labels and optionally save local voice profiles. |
+
+### Review speaker groups
+
+1. Open a saved rough cut revision and choose **Preview cut → Transcript**. Transcribe the cut if needed. Choose **Group speakers…** and approve the first-time model download. Audio analysis runs on this computer using the preview mix.
+2. Select a line and choose **Listen**. Check several lines before using **Name group…** and **Check group**. Uncheck any mistakes. **Apply checked labels** saves a new transcript version, preserving existing names and timing. Use **History…** to undo or **Edit line…** to correct an individual label.
+3. To reuse a voice with the speaker’s permission, check at least two clear, consistent lines from the same group and choose **Save voice profile…** before leaving review. Saving a profile is independent of applying labels. Future analyses can suggest the name across projects. Verify every hint by ear.
+
+Each caption gets at most one speaker. Lines shorter than 1.2 seconds or with too little audible signal are skipped. Noise, overlapping voices, music and microphone changes can split one speaker or merge different people. A match cannot prove identity.
+
+**Voice profiles… → Remove profile…** removes a reference from the local library. Existing labels, exports and backups remain. Protect the reports folder. Its unencrypted `voice-profiles.sqlite3` contains names, model identifiers and numeric voice features, without audio clips. Exclude it when sharing reports.
+
+The optional [WeSpeaker VoxCeleb ResNet34-LM ONNX model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM) by WeSpeaker is downloaded unmodified under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app checks its SHA-256 digest before use.
 
 ### Find a spoken line across projects
 
 Open **Command center → Rough cuts → Search dialogue…**. Leave both fields empty and press **Search** to see one row per transcribed edit. Type a phrase such as “finish the helmet” and optionally add a speaker. Press **Search** or Enter. Select **Open at time** or double-click a result to open the matching revision at the start of the caption. Text and timestamps are available offline. Reconnect recordings for playback.
 
 - Search covers saved rough-cut transcripts, including older edits. Files that have never been transcribed are outside this search. A literal phrase can span consecutive captions. Search ignores case and extra whitespace. Punctuation matters. The speaker filter checks the first matching caption.
-- In the preview, select a line and choose **Edit line…**. Correct the text and enter an optional speaker name. Labels are manual and appear in SRT and VTT exports. Timing stays fixed. Select **History…** to restore an earlier transcript as a new version. Search uses the current version.
+- In the preview, select a line and choose **Edit line…**. Correct the text and enter an optional speaker name. Approved and manually entered labels appear in SRT and VTT exports. Timing stays fixed. Select **History…** to restore an earlier transcript as a new version. Search uses the current version.
 - **Transcribe** asks you to save a revision first if needed. Cancelling recognition leaves that cut revision in place. A successful result is saved locally. A failed save displays a warning so you can export captions before closing.
 - Matching edit timelines and mix settings within one project share a transcript and its corrections. Changing shots, trims, source versions or mix settings selects a separate transcript. Returning to matching settings brings the earlier transcript back. **Transcribe again** saves another version. A separate project has its own history.
 - Back up `rough-cuts.sqlite3` in the local reports folder with the app closed. It includes readable dialogue, speaker names and previous versions. Protect this file when sharing reports. Session-only captions closed before 04.77 cannot be recovered from the database.
@@ -982,7 +995,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.77
+### Reviewing a weekly plan in 04.78
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1009,7 +1022,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.77
+### Finding tools in 04.78
 
 | Workspace | How to use it |
 |---|---|
