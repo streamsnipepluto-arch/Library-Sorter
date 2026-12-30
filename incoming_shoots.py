@@ -76,6 +76,7 @@ class Clip:
     stamp: str
     status: str
     recorded: bool
+    duration: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -108,8 +109,10 @@ def split(job,root,rows,cancel):
         model = clean(r['camera'],'Unknown camera')
         # Do not assume two unidentified cameras or undated subfolders are the same.
         source = str(rel.parent) if not stamp or model=='Unknown camera' else ''
+        seconds = r['duration']
+        if type(seconds) not in (int,float) or not 0<seconds<=86400: seconds = 0.
         groups[name,day,model,source].append(Clip(root/rel,tuple(json.loads(r['signature'])),
-                                                  stamp,r['status'],bool(r['recorded'])))
+                                                  stamp,r['status'],bool(r['recorded']),seconds))
     for (name,day,model,source),clips in groups.items():
         sessions = [[]]
         last = None
@@ -137,6 +140,9 @@ def discover(directory,progress,cancel,include_recorded=False):
         db.execute('CREATE TEMP TABLE copied AS SELECT l.src_vol uid,l.src_rel rel,l.original signature '
                    "FROM locations l JOIN entries e ON e.id=l.entry WHERE e.kind='copy' AND e.state='done' AND e.batch LIKE '%-CAMERA-%'")
         db.execute('CREATE INDEX copied_versions ON copied(uid,rel,signature)')
+        scenes = db.execute("SELECT 1 FROM sqlite_master WHERE name='scene_tags'").fetchone()
+        duration = "CASE WHEN json_valid(s.timeline) THEN json_extract(s.timeline,'$.duration') END" if scenes else "NULL"
+        join = "LEFT JOIN scene_tags s USING(uid,pathkey,signature)" if scenes else ""
         for job in jobs:
             duplicates.checkpoint(cancel)
             try: root = media_batch.locate(job)
@@ -145,9 +151,9 @@ def discover(directory,progress,cancel,include_recorded=False):
                 continue
             progress('Grouping footage · '+root.name)
             prefix = archive_index.key(job['rel'])
-            rows = db.execute("""SELECT c.rel,c.signature,h.camera,h.captured,h.status,
+            rows = db.execute(f"""SELECT c.rel,c.signature,h.camera,h.captured,h.status,{duration} AS duration,
                 EXISTS(SELECT 1 FROM copied p WHERE p.uid=c.uid AND p.rel=c.rel AND p.signature=c.signature) recorded
-                FROM catalog c JOIN shoot_hints h USING(uid,pathkey,signature)
+                FROM catalog c JOIN shoot_hints h USING(uid,pathkey,signature) {join}
                 WHERE c.uid=? AND c.pathkey>=? AND c.pathkey<? AND c.missing=0 AND h.version=?""",
                 (job['uid'],prefix+'/',prefix+'0',media_metadata.VERSION))
             for group in split(job,root,rows,cancel):
@@ -159,13 +165,22 @@ def discover(directory,progress,cancel,include_recorded=False):
 def scope(directory,suggestion,sources,parents,title):
     import media_batch
     jobs = media_batch.watches(directory)
-    job = next((j for j in jobs if j['id']==suggestion.watch),None)
-    if (not job or tuple(job['identity'])!=suggestion.identity or media_batch.locate(job)!=suggestion.root
-            or len(sources)!=1 or sources[0].path!=suggestion.root or sources[0].uid!=suggestion.uid):
-        raise ValueError('Watched folder changed. Refresh incoming shoots.')
+    from cross_camera import members
+    groups = members(suggestion)
+    if len(sources)!=len(groups): raise ValueError('Camera selection changed.')
+    selected = {}
+    for group,source in zip(groups,sources):
+        job = next((j for j in jobs if j['id']==group.watch),None)
+        if (not job or tuple(job['identity'])!=group.identity or media_batch.locate(job)!=group.root
+                or source.path!=group.root or source.uid!=group.uid):
+            raise ValueError('Watched folder changed. Refresh incoming shoots.')
+        for clip in group.clips:
+            if clip.path in selected or not clip.path.is_relative_to(group.root):
+                raise ValueError('Overlapping or invalid camera selection.')
+            selected[clip.path] = (clip.sig,source)
     for parent in parents:
         uid,rel = volumes.key(parent/title)
         for j in jobs:
             if j['uid']==uid and (Path(rel).is_relative_to(j['rel']) or Path(j['rel']).is_relative_to(rel)):
                 raise ValueError('Choose destinations outside all watched folders.')
-    return {clip.path:clip.sig for clip in suggestion.clips}
+    return selected

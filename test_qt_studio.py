@@ -1034,6 +1034,40 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_cross_camera_approval(self):
+        import test_incoming_shoots as fixture
+        from PySide6.QtWidgets import QTableWidget
+        sample = fixture.Incoming()
+        sample.setUp()
+        self.addCleanup(sample.doCleanups)
+        with patch.object(self.w,'directory',sample.f.root):
+            self.button('Incoming shoots…').click()
+            self.wait()
+            self.app.processEvents()
+            box = self.app.activeModalWidget()
+            box.findChildren(QTableWidget)[0].selectRow(sample.groups.index(sample.group))
+            self.button('Compare cameras…',box).click()
+            self.wait()
+            self.app.processEvents()
+            box = self.app.activeModalWidget()
+            self.assertEqual(box.objectName(),'crossCamera')
+            run = self.button('Plan combined shoot…',box)
+            self.assertFalse(run.isEnabled())
+            table = box.findChild(QTableWidget)
+            self.assertEqual(table.rowCount(),1)
+            table.item(0,0).setCheckState(q.Qt.Checked)
+            run.click()
+            self.app.processEvents()
+            desk = self.app.activeModalWidget()
+            self.assertEqual(len(desk.sources),2)
+            desk.set_target(0,sample.f.parents[0])
+            desk.preview()
+            self.wait()
+            self.assertEqual(len(desk.plan.ingest.copies),3)
+            with patch.object(self.w,'review_text',return_value=False): desk.review()
+            self.assertFalse(any(sample.f.parents[0].iterdir()))
+            desk.reject()
+
     def test_incoming_shoot_preview_and_decline(self):
         import test_incoming_shoots as fixture
         from PySide6.QtWidgets import QTableWidget

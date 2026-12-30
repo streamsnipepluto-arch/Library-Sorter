@@ -148,7 +148,8 @@ def prepare(directory,request,progress,cancel=None):
         if (s.path==Path(s.path.anchor) or volumes.key(s.path)[0]!=s.uid or s.path.is_relative_to(fs.HERE)
                 or any(fs.blocked(p) for p in s.path.parts[1:])):
             raise ValueError(f'Protected folder or card changed · {s.path}')
-        if sum(s.path.is_relative_to(other.path) for other in sources)!=1:
+        if any(s.path.is_relative_to(other.path) for other in sources if other is not s
+               and (request.suggestion is None or other.path!=s.path)):
             raise ValueError('Choose non-overlapping camera folders.')
     selected = branches = None
     if request.suggestion is not None:
@@ -182,17 +183,24 @@ def prepare(directory,request,progress,cancel=None):
     copies,matches,notes,timeline = [],[],[],[]
     seen = set()
     exclusions = {x.src:x for x in request.exclusions}
-    for s in sources:
-        progress(f'Reading {s.label}…')
-        for paths,media in inventory(s,notes,cancel,branches):
+    scanned = set()
+    for root_source in sources:
+        if root_source.path in scanned: continue
+        scanned.add(root_source.path)
+        progress(f'Reading {root_source.label}…')
+        for paths,media in inventory(root_source,notes,cancel,branches):
+            s = root_source
             if selected is not None:
                 import video_events
                 chosen = [p for p in media if p in selected]
                 if not chosen: continue
                 if any(p not in chosen and pipelines.TYPES[creative.MEDIA[p.suffix[1:].lower()]]=='Video' for p in media):
                     raise ValueError('Another video shares this name. Review the folder manually.')
+                s = selected[chosen[0]][1]
+                if any(selected[p][1]!=s for p in chosen):
+                    raise ValueError('Multiple cameras share a companion group. Review separately.')
                 for path in chosen:
-                    if fs.existing_signature(path)!=selected.pop(path):
+                    if fs.existing_signature(path)!=selected.pop(path)[0]:
                         raise ValueError('Selected footage changed. Refresh incoming shoots.')
                 if any(not video_events.available(p) for p in paths):
                     raise ValueError('File still in use. Wait for the import to finish.')

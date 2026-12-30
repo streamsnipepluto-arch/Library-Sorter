@@ -124,10 +124,11 @@ class Center(QDialog):
         self.close_button.setDefault(True)
         if suggestion:
             self.name.setText(suggestion.title)
-            self.add(camera.Source(suggestion.root,suggestion.uid,suggestion.camera),
-                     f'{len(suggestion.clips)} selected clips',True)
-            cell = self.view.item(0,0)
-            cell.setFlags(cell.flags() & ~Qt.ItemIsUserCheckable)
+            from cross_camera import members
+            for i,g in enumerate(members(suggestion)):
+                self.add(camera.Source(g.root,g.uid,g.camera),f'{len(g.clips)} selected clips',True)
+                cell = self.view.item(i,0)
+                cell.setFlags(cell.flags() & ~Qt.ItemIsUserCheckable)
             self.view.setHorizontalHeaderItem(3,QTableWidgetItem('Scope'))
         self.busy(False)
         self.changed()
@@ -191,7 +192,7 @@ class Center(QDialog):
         self.window.report('Recent shoots','\n'.join(lines))
 
     def add(self,source,estimate,checked=False):
-        if any(s.path==source.path and s.uid==source.uid for s in self.sources): return
+        if not self.suggestion and any(s.path==source.path and s.uid==source.uid for s in self.sources): return
         i = len(self.sources)
         self.sources.append(source)
         self.view.insertRow(i)

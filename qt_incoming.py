@@ -66,6 +66,12 @@ def review(w,groups,offline,include=False):
         desk = qt_ingest.Center(w,group)
         box.accept()
         desk.open()
+    def compare():
+        import qt_cross_camera
+        group = selected(view,rows)
+        box.accept()
+        qt_cross_camera.show(w,group,groups,offline,include)
+    compare_button = w.button(foot,'Compare cameras…',compare)
     plan = w.button(foot,'Plan selected shoot…',configure,'primary')
     start = 0
     rows = []
@@ -73,6 +79,8 @@ def review(w,groups,offline,include=False):
         i = view.currentRow()
         files.setRowCount(0)
         plan.setEnabled(0<=i<len(rows))
+        compare_button.setEnabled(0<=i<len(rows) and bool(rows[i].clips[0].stamp) and rows[i].camera!='Unknown camera')
+        compare_button.setToolTip('Select a group with a recorded camera and capture time.')
         details.clear()
         if not 0<=i<len(rows): return
         g = rows[i]
