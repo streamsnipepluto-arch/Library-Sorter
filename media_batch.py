@@ -1,4 +1,4 @@
-"""One local, resumable folder inventory and scene scan. No transfer actions."""
+"""Resumable manual and independently scheduled video folders. No transfer actions."""
 from contextlib import closing
 import json
 from pathlib import Path
@@ -18,6 +18,8 @@ import video_analysis
 import volumes
 from workload_schedule import IdleGate
 
+INTERVALS = (5,15,30,60,180,360,720,1440)
+PRIORITIES = ('High','Normal','Low')
 INTERVAL = 15*60
 
 
@@ -35,20 +37,22 @@ class WatchGate(IdleGate):
 
 def set_watch(directory,expected,enabled):
     with transfer_recovery.exclusive(directory):
-        if not expected or read(directory)!=expected:
+        primary,extras = load(directory)
+        if not expected or primary!=expected:
             raise ValueError('Batch changed. Reopen the dashboard.')
         if enabled and expected['state']!='complete':
             raise ValueError('Complete a manual batch first.')
-        job = dict(expected,watch=enabled,due=0)
+        job = dict(expected,watch=enabled,due=0,paused=False,queued=int(time.time()))
         if not enabled and job['state'] in ('waiting','running'):
             job.update(state='stopped',note='Watch disabled')
-        scan_jobs.write(directory,job,MARK)
+        if enabled: check_overlap(job,extras)
+        store(directory,job,extras)
         return job
 
 
 def due(job,now):
     return bool(job and job.get('watch') is True and job['state'] in ('complete','waiting','running')
-                and now>=job.get('due',0))
+                and not job.get('paused') and now>=job.get('due',0))
 
 
 MARK = 'video-batch.json'
@@ -59,9 +63,11 @@ FILTER = """ FROM catalog c LEFT JOIN scene_tags s USING(uid,pathkey,signature)
     WHERE c.uid=? AND c.pathkey>=? AND c.pathkey<? AND c.missing=0 AND c.ext IN ("""+','.join('?' for _ in VIDEO)+')'
 
 
-def read(directory):
+def validate(data):
     try:
-        data = json.loads((directory/MARK).read_text(encoding='utf8'))
+        if type(data.get('minutes',15))!=int or data.get('minutes',15) not in INTERVALS: return {}
+        if data.get('priority','Normal') not in PRIORITIES or type(data.get('paused',False))!=bool: return {}
+        if any(type(data.get(k,0))!=int or not 0<=data.get(k,0)<10**11 for k in ('last','queued')): return {}
         if not isinstance(data,dict) or data.get('version')!=1 or data['state'] not in STATES: return {}
         if not all(isinstance(data[k],str) for k in ('id','uid','rel','path','note')): return {}
         if type(data.get('deferred',0))!=int or data.get('deferred',0)<0: return {}
@@ -70,8 +76,102 @@ def read(directory):
         if not isinstance(data['identity'],list) or len(data['identity'])!=2 or not data['identity'][1]: return {}
         if not all(type(n)==int and n>=0 for n in data['identity']+[data[k] for k in ('total','new','reused','failed','skipped')]): return {}
         return data
-    except FileNotFoundError: return None
-    except (ValueError,KeyError,TypeError,OSError): return {}
+    except (ValueError,KeyError,TypeError,AttributeError): return {}
+
+
+def load(directory):
+    """Accept 04.61 single jobs. Commit all related checkpoints in one atomic replacement."""
+    try:
+        data = json.loads((directory/MARK).read_text(encoding='utf8'))
+    except FileNotFoundError: return None,[]
+    except (ValueError,OSError) as exc:
+        raise ValueError('Unreadable batch file. Check video-batch.json.') from exc
+    if isinstance(data,dict) and data.get('version')==2 and 'primary' in data:
+        primary,extras = data['primary'],data.get('folders')
+    elif data is None: raise ValueError('Invalid video folder checkpoint.')
+    else:
+        primary,extras = data,[]
+    if (not isinstance(extras,list) or (primary is not None and not validate(primary))
+            or any(not validate(j) or not j.get('watch') for j in extras)):
+        raise ValueError('Invalid video folder checkpoints.')
+    ids = [j['id'] for j in extras]+([primary['id']] if primary else [])
+    if len(set(ids))!=len(ids): raise ValueError('Duplicate video folder IDs.')
+    return primary,extras
+
+
+def read(directory):
+    try: return load(directory)[0]
+    except ValueError: return {}
+
+
+def store(directory,primary,extras):
+    if extras:
+        scan_jobs.write(directory,dict(version=2,primary=primary,folders=extras),MARK)
+    elif primary:
+        scan_jobs.write(directory,primary,MARK)
+    else:
+        (directory/MARK).unlink(missing_ok=True)
+
+
+def watches(directory):
+    primary,extras = load(directory)
+    return ([primary] if primary and primary.get('watch') else [])+extras
+
+
+def check_overlap(job,others):
+    path = archive_index.key(job['rel'])+'/'
+    for other in others:
+        if job['uid']!=other['uid']: continue
+        existing = archive_index.key(other['rel'])+'/'
+        if path.startswith(existing) or existing.startswith(path):
+            raise ValueError('Already covered or overlapping with '+other['path'])
+
+
+def add_watch(directory,folder,priority='Normal',minutes=15):
+    job = dict(choose(folder),watch=True,priority=priority,minutes=minutes,
+               state='waiting',note='Waiting for idle time',queued=int(time.time()))
+    if not validate(job): raise ValueError('Invalid video schedule.')
+    with transfer_recovery.exclusive(directory):
+        primary,extras = load(directory)
+        check_overlap(job,extras+([primary] if primary and primary.get('watch') else []))
+        store(directory,primary,extras+[job])
+    return job
+
+
+def change_watch(directory,expected,action,priority='Normal',minutes=15):
+    with transfer_recovery.exclusive(directory):
+        primary,extras = load(directory)
+        if not expected or not expected.get('watch') or (expected!=primary and expected not in extras):
+            raise ValueError('Watch changed. Refresh the list.')
+        job = dict(expected)
+        if action=='remove':
+            if expected==primary:
+                job.update(watch=False,paused=False)
+                if job['state'] in ('waiting','running'): job.update(state='stopped',note='Watch disabled')
+            else:
+                extras.remove(expected)
+                store(directory,primary,extras)
+                return
+        elif action=='schedule':
+            job.update(priority=priority,minutes=minutes)
+            if not validate(job): raise ValueError('Invalid video schedule.')
+            if job.get('last') and job['state']=='complete': job['due'] = job['last']+minutes*60
+        elif action=='pause': job['paused'] = True
+        elif action=='resume':
+            job.update(paused=False,state='waiting',note='Waiting for idle time',due=0,queued=int(time.time()))
+        else: raise ValueError('Unknown watch action.')
+        if expected==primary: primary = job
+        else: extras[extras.index(expected)] = job
+        store(directory,primary,extras)
+        return job
+
+
+def next_watch(jobs,mounts,now):
+    # Each priority step grants a 15 minute head start. Age breaks starvation.
+    def rank(j):
+        since = j.get('due') or j.get('queued') or 0
+        return since+PRIORITIES.index(j.get('priority','Normal'))*INTERVAL,since,j['id']
+    return min((j for j in jobs if j['uid'] in mounts and due(j,now)),key=rank,default=None)
 
 
 def choose(folder,auto=True):
@@ -94,8 +194,9 @@ def locate(job):
 
 def forget(directory,expected):
     with transfer_recovery.exclusive(directory):
-        if read(directory)!=expected: raise ValueError('Batch changed. Reopen Batch index.')
-        (directory/MARK).unlink()
+        primary,extras = load(directory)
+        if primary!=expected: raise ValueError('Batch changed. Reopen Batch index.')
+        store(directory,None,extras)
 
 
 def summary(job):
@@ -114,10 +215,18 @@ def clips(db,args,cancel):
         yield from rows
 
 
-def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda:False,watch_pass=False):
+def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda:False,watch_pass=False,managed=False):
     """Refresh inventory on every restart. Committed scene versions are the durable checkpoints."""
     with transfer_recovery.exclusive(directory):
-        if read(directory)!=previous: raise ValueError('Batch changed. Reopen Batch index.')
+        primary,extras = load(directory)
+        extra = managed and previous!=primary
+        if (extra and previous not in extras) or (not extra and previous!=primary):
+            raise ValueError('Batch changed. Reopen Batch index.')
+        if managed and (job!=previous or not job.get('watch')):
+            raise ValueError('Watch changed. Reopen Watched folders.')
+        if extra: slot = extras.index(previous)
+        elif primary and primary.get('watch') and primary['id']!=job['id']:
+            extras.append(primary)
         pace = Pace()
         job = dict(job,state='running',due=0,watch_pass=watch_pass,deferred=0,note='Refreshing folder inventory',stage='inventory',
                    new=0,reused=0,total=0,failed=0,skipped=0,issues=[],**pace.metrics())
@@ -126,7 +235,8 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
             if hasattr(progress,'batch'): progress.batch(dict(job,issues=list(job['issues']),started=started))
         def save():
             publish()
-            scan_jobs.write(directory,job,MARK)
+            if extra: extras[slot] = job
+            store(directory,primary if extra else job,extras)
         save()
         try:
             checkpoint(cancel)
@@ -202,7 +312,8 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                 if total and hasattr(progress,'work'): progress.work.sample('Video indexing',1)
                 job.update(state='complete',note='Finished with issues' if job['failed'] else 'Finished')
                 if job.get('watch'):
-                    job['due'] = int(time.time())+INTERVAL
+                    job['last'] = int(time.time())
+                    job['due'] = job['last']+job.get('minutes',15)*60
                     if job['deferred']: job['note'] += f" · {job['deferred']} recent clips deferred"
         except YieldToUser as exc:
             busy = not str(exc).startswith('Waiting for 5 minutes')

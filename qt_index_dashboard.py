@@ -100,13 +100,19 @@ def show(w):
         if w.worker or pending or not saved: return
         enable = not saved.get('watch')
         if enable and not w.confirm('Watch this folder while idle?',saved['path']+
-            '\n\nCheck this folder and subfolders every 15 minutes after five minutes without input. '
+            '\n\nCheck this folder and subfolders every '+str(saved.get('minutes',15))+' minutes after five minutes without input. '
             'Save local previews and search data for new and changed videos. Keep Library Sorter open. '
             'This also enables idle resume on restart and drive reconnection. No originals are changed.'): return
         saved = media_batch.set_watch(directory,saved,enable)
         deadline = 0
         tick()
     watch = w.button(background,'Watch folder…',toggle_watch)
+    def manage_watches():
+        if w.worker: return
+        import qt_watches
+        box.accept()
+        qt_watches.show(w)
+    manager = w.button(background,'Watched folders…',manage_watches)
     actions = row(body)
     w.button(actions,'Close',box.reject)
     actions.addStretch()
@@ -190,13 +196,16 @@ def show(w):
             deadline = monotonic()+10
             Thread(target=read,daemon=True,name='Video coverage').start()
         job = worker.batch_snapshot if active else saved
+        manager.setEnabled(not worker)
         watching = bool(job and job.get('watch'))
+        watch.setVisible(bool(job and not active and (watching or job['state']=='complete')))
         watch.setText('Stop watching' if watching else 'Watch folder…')
         watch.setEnabled(bool(not worker and not pending and job and (watching or job['state']=='complete')))
         watch.setToolTip(job['path'] if job else '')
         if not watching:
-            message = 'Off · Complete a batch to watch its folder.' if not job or job['state']!='complete' else 'Off · Check this batch folder while idle.'
-        elif active: message = 'On · Every 15 min while idle'
+            message = 'Manage idle schedules in Watched folders.' if not job or job['state']!='complete' else 'This batch folder is not watched.'
+        elif job.get('paused'): message = 'This watch is paused'
+        elif active: message = f"{job.get('priority','Normal')} priority · Every {job.get('minutes',15)} min while idle"
         elif job['state'] in ('stopped','attention'): message = 'Suspended · Resume in Batch index'
         elif job['state']=='waiting' and job['note'].startswith('Reconnect'): message = 'Waiting for original drive'
         else:

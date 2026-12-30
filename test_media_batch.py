@@ -82,6 +82,69 @@ class Batch(unittest.TestCase):
                 gate.check(lambda:False,lambda dt:now.__setitem__(0,now[0]+dt))
             sensors.return_value.close.assert_called_once()
 
+    def test_multiple_folder_priority_age_offline_and_pause(self):
+        one = batch.add_watch(self.directory,self.f.card,'Low',5)
+        folder = self.f.mounts['studio']/'DCIM'
+        folder.mkdir()
+        two = batch.add_watch(self.directory,folder,'High',60)
+        jobs = batch.watches(self.directory)
+        self.assertIsNone(batch.read(self.directory))
+        now = two['queued']
+        self.assertEqual(batch.next_watch(jobs,self.f.mounts,now),two)
+        self.assertEqual(batch.next_watch(jobs,{'card':1},now),one)
+        old = dict(one,queued=now-1900)
+        self.assertEqual(batch.next_watch([two,old],self.f.mounts,now),old)
+        paused = batch.change_watch(self.directory,two,'pause')
+        self.assertEqual(batch.next_watch(batch.watches(self.directory),self.f.mounts,now),one)
+        with self.assertRaises(ValueError): batch.change_watch(self.directory,two,'remove')
+        batch.change_watch(self.directory,paused,'resume')
+        self.assertFalse(batch.watches(self.directory)[1]['paused'])
+
+    def test_previous_watch_survives_manual_change(self):
+        old = batch.set_watch(self.directory,self.execute(),True)
+        folder = self.f.mounts['studio']/'Footage'
+        folder.mkdir()
+        new = batch.run(self.directory,batch.choose(folder),old,str,None,self.setup_model,self.decode)
+        self.assertEqual(batch.read(self.directory),new)
+        self.assertEqual(batch.watches(self.directory),[old])
+        run = self.execute(old,managed=True,watch_pass=True)
+        self.assertEqual(run['reused'],2)
+        self.assertEqual(batch.read(self.directory),new)
+        changed = batch.change_watch(self.directory,run,'schedule','Low',60)
+        self.assertEqual(changed['due'],changed['last']+3600)
+        batch.forget(self.directory,new)
+        self.assertEqual(batch.watches(self.directory),[changed])
+        batch.change_watch(self.directory,changed,'remove')
+        self.assertEqual(batch.watches(self.directory),[])
+        self.assertTrue(self.a.exists())
+
+    def test_watch_overlaps_and_corrupt_schedule(self):
+        batch.add_watch(self.directory,self.f.folder)
+        for path in [self.f.folder,self.f.card]:
+            with self.assertRaises(ValueError): batch.add_watch(self.directory,path)
+        sibling = self.f.folder.with_name('100CANON-B')
+        sibling.mkdir()
+        batch.add_watch(self.directory,sibling)
+        mark = self.directory/batch.MARK
+        mark.write_text('{"version":2,"folders":[null]}')
+        with self.assertRaises(ValueError): batch.add_watch(self.directory,self.f.card)
+        self.assertEqual(mark.read_text(),'{"version":2,"folders":[null]}')
+
+    def test_watch_stop_isolated(self):
+        first = batch.add_watch(self.directory,self.f.card)
+        folder = self.f.mounts['studio']/'Clips'
+        folder.mkdir()
+        second = batch.add_watch(self.directory,folder)
+        stop = threading.Event()
+        stop.set()
+        with self.assertRaises(duplicates.Cancelled):
+            self.execute(first,managed=True,watch_pass=True,stop=stop)
+        jobs = batch.watches(self.directory)
+        self.assertEqual(jobs[0]['state'],'stopped')
+        self.assertEqual(batch.next_watch(jobs,self.f.mounts,second['queued']),second)
+        self.assertEqual(self.execute(second,managed=True,watch_pass=True)['state'],'complete')
+        self.assertEqual(batch.watches(self.directory)[0],jobs[0])
+
     def test_incremental(self):
         one = self.execute()
         self.assertEqual((one['state'],one['new'],self.models),('complete',2,1),one)

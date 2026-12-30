@@ -1677,6 +1677,34 @@ class StudioTests(unittest.TestCase):
             self.assertFalse(qt_batch.watch_if_ready(self.w))
             self.assertEqual(path.read_bytes(),b'original')
 
+    def test_watched_folders_dialog(self):
+        import media_batch as batch,qt_watches
+        from PySide6.QtWidgets import QComboBox,QTableWidget
+        folder = self.root/'Incoming'
+        folder.mkdir()
+        self.w.index_button.click()
+        self.button('Watched folders…',self.w.index_view).click()
+        self.app.processEvents()
+        box = self.app.activeModalWidget()
+        self.assertEqual(box.objectName(),'watchFolders')
+        with patch.object(self.w,'confirm',return_value=True),patch.object(qt_watches.QFileDialog,'getExistingDirectory',return_value=str(folder)):
+            self.button('Add folder…',box).click()
+            self.assertEqual(box.findChild(QTableWidget).rowCount(),1)
+            level,period = box.findChildren(QComboBox)
+            level.setCurrentText('High')
+            period.setCurrentIndex(0)
+            self.button('Save schedule',box).click()
+            job, = batch.watches(self.folder)
+            self.assertEqual((job['priority'],job['minutes']),('High',5))
+            self.button('Pause watch',box).click()
+            self.assertTrue(batch.watches(self.folder)[0]['paused'])
+            self.button('Resume watch',box).click()
+            self.assertFalse(batch.watches(self.folder)[0]['paused'])
+            self.button('Remove…',box).click()
+            self.assertEqual(batch.watches(self.folder),[])
+            self.assertTrue(folder.exists())
+            box.reject()
+
     def test_index_dashboard_live(self):
         from PySide6.QtWidgets import QLabel,QTableWidget
         import threading

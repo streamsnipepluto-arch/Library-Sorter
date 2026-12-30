@@ -17,7 +17,7 @@ import visual_tags
 import volumes
 
 
-def launch(w,job,previous,automatic=False):
+def launch(w,job,previous,automatic=False,managed=False):
     if w.worker: return
     packages = []
     for name,version in {**qt_media.PACKAGES,**visual_tags.PACKAGES}.items():
@@ -46,7 +46,7 @@ def launch(w,job,previous,automatic=False):
         return visual_tags.Classifier(folder)
     def work(progress,cancel):
         return batch.run(directory,job,previous,progress,cancel,setup,qt_video.clip,
-                         closing_app=lambda:w.exit_after_scan,watch_pass=watch_pass)
+                         closing_app=lambda:w.exit_after_scan,watch_pass=watch_pass,managed=managed)
     def finish(result):
         text = result['note']+' · '+batch.summary(result)
         w.status.setText(text)
@@ -65,13 +65,16 @@ def resume_if_ready(w):
 
 def watch_if_ready(w):
     if w.worker: return False
-    job = batch.read(w.directory)
-    if not batch.due(job,time.time()): return False
     try:
-        if not scan_schedule.idle_enough() or job['uid'] not in volumes.online(): return False
-    except (OSError,AttributeError):
+        jobs = batch.watches(w.directory)
+        now = time.time()
+        if not any(batch.due(j,now) for j in jobs) or not scan_schedule.idle_enough(): return False
+        job = batch.next_watch(jobs,volumes.online(),now)
+    except (ValueError,OSError,AttributeError) as exc:
+        w.status.setText('Check watched folders · '+str(exc))
         return False
-    launch(w,job,job,True)
+    if not job: return False
+    launch(w,job,job,True,managed=True)
     return True
 
 
@@ -96,7 +99,7 @@ def show(w):
     label(body,state[saved['state'] if saved else None] if saved!={} else 'Unreadable checkpoint','metric')
     if saved:
         if saved.get('watch'):
-            label(body,'Watching this folder while idle. Choosing another folder replaces this watch.')
+            label(body,'Watching this folder while idle. Choosing another folder keeps this watch in Watched folders.')
         label(body,saved['path'],'brand')
         cards = row(body)
         for caption,key in [('VIDEOS','total'),('NEW SCANS','new'),('REUSED','reused'),('REVIEW','failed')]:
@@ -117,8 +120,13 @@ def show(w):
     label(body,'Keep the PC awake. Pause or stop from the main window or tray. Stop saves finished clips and waits for manual resume.')
     footer = row(body)
     w.button(footer,'Close',box.reject)
+    def manage():
+        import qt_watches
+        box.accept()
+        qt_watches.show(w)
+    w.button(footer,'Watched folders…',manage)
     def forget():
-        if w.confirm('Forget batch?','Remove only the saved job and its status? Indexed media and scene results stay available.'):
+        if w.confirm('Forget batch?','Remove this batch and its watch, if enabled? Indexed media and scene results stay available.'):
             batch.forget(w.directory,saved)
             box.accept()
             w.page(0)
