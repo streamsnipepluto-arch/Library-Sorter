@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.53 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.54 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.53 · Qt desktop
+## 04.00–04.54 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -68,6 +68,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.51 · Intelligent media offloading and card readiness | Use **Ingest center → Check cards** after copying. Review coverage across all card folders and inspect the evidence for each file. |
 | 04.52 · Intelligent Backup Repair | From **Check cards**, preview missing copies, review space per volume and restore approved files from the original card. |
 | 04.53 · Persistent Media Identity & Global Deduplication | **Ingest center → Media identity** compares incoming media by content and offers optional skips for verified standalone files. |
+| 04.54 · Unified Media Asset Library | Open **Asset library** from Command center or Archives to search media, inspect saved revisions and verify copies. |
+
+### Find an asset and check its copies
+
+1. Open **Asset library**. The gallery combines supported photos, video and audio from the archive catalog, import and transfer receipts, and saved production revisions. It reads local records without crawling your drives.
+2. Choose **Index media** for each folder you want to fingerprint. This reads full files, updates the archive index and saves SHA-256 identities for the measured versions. Large folders can take hours. Optional thumbnails use the shared local catalog cache. The first preview setup may download media dependencies. You can decline and use file type tiles instead.
+3. Search names, paths, dates, tags, events, camera details, drive names, revision names or SHA-256. Filter for multiple locations, production projects, online drives, offline-only assets or unmeasured files. A search match on one location brings up the whole group. A connected drive does not guarantee the file is still present.
+4. Select a tile. Use the location selector to inspect each version and **Show folder** to open a connected, unchanged location. The inspector lists saved project revisions and up to 50 recent transfer records for the content, including recorded undo states. A revision reference can survive a move or replacement. Use **Media catalog** to edit tags, events or ratings.
+5. **Verify copies** reads each available listed version again, checks hashes and counts distinct Windows-reported disks. The count includes the original. Two partitions on one disk count once. Unknown storage and disconnected drives do not add disk credit. Use **Ingest center → Check cards** before considering card reuse.
+
+**Grouping.** Files with matching saved content hashes share a tile. Versions without a bound hash stay separate, even if names match. Use **Index media** to refresh older 04.53 folder fingerprints and moved media. Verifying an individual unmeasured file also saves its identity. Metadata, thumbnails and project links use the volume, relative path and recorded file signature. Grouping never deletes, rewrites or relinks media. Reindex after changes. A saved hash describes a past observation and verification can expose a subsequent mismatch.
 
 ### Compare media before ingest
 
@@ -224,7 +235,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.53. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.54. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -689,7 +700,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.53
+### Reviewing a weekly plan in 04.54
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -716,7 +727,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.53
+### Finding tools in 04.54
 
 | Workspace | How to use it |
 |---|---|
