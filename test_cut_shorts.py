@@ -159,3 +159,40 @@ class DynamicCaptions(unittest.TestCase):
                 self.assertEqual(len(peaks),15)
                 self.assertGreater(min(peaks[:6]),220)
                 self.assertLess(max(peaks[6:]),30)
+
+
+class Pacing(unittest.TestCase):
+    def sample(self,text='A clean edge is the goal.'):
+        import short_pacing as pace
+        t = record(['Watch how we cast this helmet.', 'The goal is a clean edge.',text,
+                    'First, mix the resin.', 'Here is the finished helmet.'])
+        draft = cut_shorts.propose(t,count=1)[0]
+        return draft,pace.analyze(t,draft)
+
+    def test_repeat_and_payoff(self):
+        import short_pacing as pace
+        draft,beats = self.sample()
+        keep = pace.suggest(beats)
+        self.assertEqual(keep,{0,1,3,4})
+        self.assertEqual(pace.revised(draft,beats,keep).lines,(0,1,3,4))
+        self.assertEqual(pace.summary(beats,keep)[2:],(0,3600))
+        self.assertEqual(draft.lines,(0,1,2,3,4))
+        self.assertRaises(ValueError,pace.revised,draft,beats,{4})
+
+    def test_protect_correction(self):
+        import short_pacing as pace
+        for text in ['A clean edge is not the goal.', 'A clean edge is goal 2.']:
+            draft,beats = self.sample(text)
+            self.assertIn(2,pace.suggest(beats,True))
+
+    def test_tight_and_linked_answers(self):
+        import short_pacing as pace
+        t = record(['Why silicone?', 'Because it bends.', 'A little later.', 'Here is the final result.'])
+        t.cues[2][:2] = [3000,6200]
+        t.cues[3][:2] = [6300,9900]
+        draft = cut_shorts.propose(t,count=1)[0]
+        beats = pace.analyze(t,draft)
+        self.assertEqual(beats[0].lines,(0,1))
+        self.assertEqual(pace.suggest(beats),{0,1,2})
+        self.assertEqual(pace.suggest(beats,True),{0,2})
+        self.assertEqual(pace.revised(draft,beats,{0,2}).lines,(0,1,3))

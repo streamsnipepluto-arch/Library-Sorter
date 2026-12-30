@@ -45,6 +45,7 @@ def review(w,parent,state,parts,record,key,apply):
     status = label(body,'','guide')
     actions = row(body)
     drafts = []
+    originals = []
     def current(): return drafts[view.currentRow()]
     def build():
         return replace(dialogue_edit.assemble(parts,record,current().lines),framing=framing.currentText())
@@ -55,7 +56,7 @@ def review(w,parent,state,parts,record,key,apply):
         total.setText(f'{len(drafts)} DRAFTS    /    {len(selected)} CHECKED')
         save_button.setEnabled(bool(selected))
         valid = 0<=view.currentRow()<len(drafts)
-        for btn in (preview_button,use_button): btn.setEnabled(valid)
+        for btn in (preview_button,use_button,pace_button): btn.setEnabled(valid)
         if not valid:
             fill(lines,[])
             return
@@ -64,6 +65,7 @@ def review(w,parent,state,parts,record,key,apply):
                     for (a,_,text),name,i in zip(edit.cues,edit.speakers,current().lines)])
     def generate(*_):
         drafts[:] = cut_shorts.propose(record,limit.currentData(),count.value())
+        originals[:] = drafts
         view.blockSignals(True)
         try:
             fill(view,[(d.title,d.hook,stamp(record.cues[d.lines[0]][0]),stamp(d.duration),len(d.lines),'')
@@ -90,6 +92,22 @@ def review(w,parent,state,parts,record,key,apply):
         box.accept()
     w.button(actions,'Close',box.reject)
     actions.addStretch()
+    def pace():
+        import qt_pacing
+        i = view.currentRow()
+        def apply_pacing(d):
+            drafts[i] = d
+            view.blockSignals(True)
+            try:
+                for j,value in enumerate((d.title,d.hook,stamp(record.cues[d.lines[0]][0]),stamp(d.duration),len(d.lines))):
+                    cell = view.item(i,j)
+                    cell.setText(str(value))
+                    cell.setToolTip(str(value))
+            finally: view.blockSignals(False)
+            update()
+            status.setText('Draft updated. Save checked to keep it. Changing maximum length or draft count rebuilds all drafts.')
+        return qt_pacing.review(w,box,state,parts,record,originals[i],current(),framing.currentText(),apply_pacing)
+    pace_button = w.button(actions,'Review pacing…',pace)
     preview_button = w.button(actions,'Preview short',preview)
     use_button = w.button(actions,'Use selected',use)
     save_button = w.button(actions,'Save checked',save,'primary')

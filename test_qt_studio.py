@@ -1054,9 +1054,21 @@ class StudioTests(unittest.TestCase):
         self.button('Create shorts…',editor).click()
         self.app.processEvents()
         box = self.app.activeModalWidget()
+        self.button('Review pacing…',box).click()
+        self.app.processEvents()
+        review = self.app.activeModalWidget()
+        self.button('Restore original',review).click()
+        self.button('Preview revision',review).click()
+        self.app.processEvents()
+        proposed = self.app.activeModalWidget()
+        duration = proposed.seq.duration
+        proposed.reject()
+        self.button('Apply to draft',review).click()
+        self.app.processEvents()
         self.button('Preview short',box).click()
         self.app.processEvents()
         viewer = self.app.activeModalWidget()
+        self.assertEqual(viewer.seq.duration,duration)
         self.assertEqual(viewer.framing.currentIndex(),1)
         from unittest.mock import patch
         from PySide6.QtGui import QPixmap
