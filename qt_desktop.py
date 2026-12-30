@@ -1180,7 +1180,11 @@ class Studio(Tools,QMainWindow):
         self.button(tools,'Plan current folder',transfer)
         self.button(tools,'Validate copy',lambda:qt_migration_validation.launch(self))
         self.button(tools,'Migrations',lambda:qt_migration_history.launch(self))
-        address = label(self.body,'No saved index. Scan all drives for a read-only inventory.')
+        import qt_project_recovery_center
+        address_row = row(self.body)
+        address = label(address_row,'No saved index. Scan all drives for a read-only inventory.')
+        address_row.addStretch()
+        self.button(address_row,'Recovery center',lambda:qt_project_recovery_center.launch(self))
         inventory = label(self.body,'','eyebrow')
         split = QSplitter()
         graph = qt_space.explorer()

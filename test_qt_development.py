@@ -1584,3 +1584,33 @@ class DesktopDiscovery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'fingerprint'):
             w.job.call_args.args[1](lambda msg:None,None)
         w.close()
+
+    def test_project_recovery_center(self):
+        import qt_project_recovery_center as ui
+        import qt_migration_build_history as build
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QTableWidget, QComboBox, QPushButton, QLineEdit
+        from unittest.mock import Mock
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        rows = (ui.engine.Item('source','Build',0,'Unfinished trial','Inspect','abc',(1,'trial')),
+                ui.engine.Item('source','Backup',2,'Unchecked','Verify','vault',Path('vault/index')))
+        def inspect(box):
+            view = box.findChild(QTableWidget)
+            self.assertEqual(view.rowCount(),2)
+            box.findChildren(QComboBox)[0].setCurrentText('Build')
+            self.assertEqual(view.rowCount(),1)
+            search = box.findChild(QLineEdit)
+            search.setText('missing')
+            self.assertEqual(view.rowCount(),0)
+            search.clear()
+            next(b for b in box.findChildren(QPushButton) if b.text()=='Review build').click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect),patch.object(build,'launch') as launch:
+            ui.show(w,ui.engine.Report(rows,(),()))
+            self.assertEqual(launch.call_args.args[2:],(1,'trial'))
+        w.job.assert_not_called()
+        w.close()
