@@ -1510,3 +1510,37 @@ class DesktopDiscovery(unittest.TestCase):
         self.assertEqual(seen,['Build risks','Preventative repair plan'])
         w.job.assert_not_called()
         w.close()
+
+    def test_preventative_trial_consent(self):
+        import qt_migration_preventative_execution as ui
+        import test_migration_preventative_execution as fixtures
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton
+        from unittest.mock import Mock
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        f = fixtures.Execution('test_trial_approval_and_publish')
+        self.addCleanup(f.doCleanups)
+        f.setUp()
+        trial = f.pins()
+        seen = []
+        def inspect(box):
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            seen.append(set(buttons))
+            if 'Run disposable trial' in buttons:
+                buttons['Run disposable trial'].click()
+            if 'Save verified ZIP' in buttons:
+                buttons['Save verified ZIP'].click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect),patch.object(ui,'destination',return_value=str(f.workspace)):
+            ui.show(w,trial)
+            ui.show(w,trial,ui.engine.execute(trial,approved=True))
+        self.assertIn('Run disposable trial',seen[0])
+        self.assertIn('Save verified ZIP',seen[1])
+        self.assertEqual(w.confirm.call_count,2)
+        w.job.assert_not_called()
+        w.close()

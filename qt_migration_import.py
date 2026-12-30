@@ -145,7 +145,7 @@ def show(w, plan, result=None, *, case=None, packet=None):
     forecast = plan.forecast
     if forecast and result:
         forecast = forecast.destination(result.checks)
-    summary = prevention.button(w,footer,forecast)
+    summary = prevention.button(w,footer,forecast,plan,box)
 
     def restore():
         status = result.status if result else 'Unchecked'
