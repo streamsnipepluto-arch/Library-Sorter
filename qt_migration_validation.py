@@ -30,6 +30,7 @@ def run(w, archive, root, plan=None, fingerprint=None, tools=None):
 
 def show(w, report, tools=None, *, imported=False):
     import qt_migration_repair as repair
+    import qt_migration_environment as environment
     box = QDialog(w)
     box.setWindowTitle('Post-migration validation')
     box.resize(min(w.width(), 1100), min(w.height(), 800))
@@ -61,6 +62,7 @@ def show(w, report, tools=None, *, imported=False):
     controls = row(layout)
     count = label(controls,'')
     controls.addStretch()
+    w.button(controls,'Environment setup',lambda:environment.launch(w,box,report))
     w.button(controls,'Track migration',lambda:history.track(w,box,report,'Imported' if imported else 'Tracked'))
     detail = label(layout,'')
     label(layout,'Dependency checks use root node_modules and local Python environments. External installs may be absent from this list.')

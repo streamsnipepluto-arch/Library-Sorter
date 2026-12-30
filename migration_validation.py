@@ -267,14 +267,14 @@ def dependencies(root, declarations, cancel):
     return tuple(results)
 
 
-def validate(archive, root, progress=lambda msg:None, cancel=None, *, plan=None, fingerprint=None):
+def validate(archive, root, progress=lambda msg:None, cancel=None, *, plan=None, fingerprint=None, inventory=None):
     checkpoint(cancel)
     archive, root = Path(archive), Path(root)
     identity = backup.directory(root)
     if not root.name or any(p.casefold() == backup.VAULT.casefold() for p in root.parts):
         raise ValueError('Choose a restored project outside backup storage.')
     if plan is None:
-        digest, declarations, files = importer.process(archive,progress,cancel)
+        digest, declarations, files = importer.process(archive,progress,cancel,inventory=inventory)
     else:
         if archive != plan.archive or root != plan.target:
             raise ValueError('Import selection changed.')

@@ -1188,3 +1188,31 @@ class DesktopDiscovery(unittest.TestCase):
         self.assertEqual(seen,[False,False,True,False,False,False])
         w.job.assert_not_called()
         w.close()
+
+    def test_environment_filter_and_declined_probe(self):
+        import qt_migration_environment as ui
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QLineEdit, QTableWidget, QPlainTextEdit
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        report = SimpleNamespace(root=Path('example'),integrity='Files match',checked='now',dependencies=(),declarations=None)
+        plan = ui.engine.Plan(report,(ui.engine.Step('Python','.','Unchecked','Check version',('3.12',)),
+                                     ui.engine.Step('Node.js','web','Hold','Check manager',('yarn.lock',))))
+        def inspect(dialog):
+            edit = dialog.findChild(QLineEdit)
+            edit.setText('yarn')
+            self.assertEqual(dialog.findChild(QTableWidget).rowCount(),1)
+            self.assertIn('Check manager',dialog.findChild(QPlainTextEdit).toPlainText())
+            next(b for b in dialog.findChildren(QPushButton) if b.text()=='Check this PC').click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect), patch.object(ui.engine.compatibility,'resolve',return_value={'Python':('python',None)}):
+            ui.show(w,plan)
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()
