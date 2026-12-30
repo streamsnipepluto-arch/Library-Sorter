@@ -1,6 +1,7 @@
 """Real one-shot launches with synthetic projects only. Requires installed SDKs."""
 import subprocess
 import unittest
+from unittest.mock import patch
 import migration_readiness as engine
 from test_migration_multi import Fixture
 
@@ -8,7 +9,13 @@ from test_migration_multi import Fixture
 class Launch(Fixture,unittest.TestCase):
     def check(self,plan,entry,folder=None):
         review = engine.preview(plan,entry,folder)
-        result = engine.verify(review,approved=True,launch=True)
+        # Only these generated fixtures may send child output to the CI log.
+        popen = subprocess.Popen
+        def diagnostic(*args,**kwargs):
+            kwargs.update(stdout=None,stderr=None)
+            return popen(*args,**kwargs)
+        with patch.object(engine,'Popen',diagnostic):
+            result = engine.verify(review,approved=True,launch=True)
         self.assertTrue(all(s.state=='Passed' for s in result.steps),result.steps)
         self.assertFalse(self.validate().issues)
 

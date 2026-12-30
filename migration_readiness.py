@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+from subprocess import Popen
 import sys
 import tempfile
 import time
@@ -189,8 +190,14 @@ def invoke(tool,args,cwd,work,cancel,timeout):
     env.update(TEMP=str(work),TMP=str(work),TMPDIR=str(work),DOTNET_CLI_HOME=str(work),
                DOTNET_CLI_TELEMETRY_OPTOUT='1',DOTNET_NOLOGO='1',NUGET_PACKAGES=str(work/'nuget'),
                CARGO_NET_OFFLINE='true',CARGO_HOME=str(work/'cargo'),MSBUILDDISABLENODEREUSE='1')
+    if os.name=='nt':
+        # NuGet and MSBuild require profile paths even for an empty source list.
+        for key in ('APPDATA','LOCALAPPDATA'):
+            folder = work/key
+            folder.mkdir(exist_ok=True)
+            env[key] = str(folder)
     start = time.monotonic()
-    with subprocess.Popen([str(tool),*args],cwd=cwd,env=env,stdin=subprocess.DEVNULL,
+    with Popen([str(tool),*args],cwd=cwd,env=env,stdin=subprocess.DEVNULL,
                           stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=os.name!='nt',
                           creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as proc:
         try:
