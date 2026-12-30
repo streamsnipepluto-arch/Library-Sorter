@@ -1056,10 +1056,11 @@ class Studio(Tools,QMainWindow):
         self.status.setText(str(text))
 
     def storage(self):
-        import qt_development
+        import qt_development, qt_project_registry
         bar = row(self.body)
         self.button(bar,'Scan all drives',lambda:self.scan_job('index'),'primary')
         self.button(bar,'Code projects',lambda:qt_development.launch(self))
+        self.button(bar,'Project registry',lambda:qt_project_registry.open_registry(self))
         choice = combo(bar,[])
         drives = index.drives(self.directory)
         online = volumes.online()

@@ -231,3 +231,58 @@ class DesktopDiscovery(unittest.TestCase):
                 ui.launch(w)
             self.assertEqual(seen, [False, True, False, 'a', 'b', 'a', True, 0])
             w.close()
+
+    def test_registry_track_refresh_filter_and_forget(self):
+        import qt_desktop as q
+        import qt_project_registry as ui
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget, QComboBox
+
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+            def confirm(self, title, message):
+                return True
+
+            def job(self, name, fn, done, cancellable):
+                done(fn(lambda msg: None, None))
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as temp:
+            w = Window()
+            w.directory = Path(temp).resolve()
+            root = w.directory/'workspace'
+            root.mkdir()
+            script = root/'demo.py'
+            script.write_text('pass')
+
+            def click(dialog, name):
+                next(b for b in dialog.findChildren(QPushButton) if b.text() == name).click()
+
+            def inspect(dialog):
+                view = dialog.findChild(QTableWidget)
+                seen.append(view.item(0, 1).text() if view.rowCount() else 'Empty')
+                if len(seen) == 1:
+                    click(dialog, 'Track folder')
+                elif len(seen) == 2:
+                    script.write_text('changed contents')
+                    click(dialog, 'Refresh folder')
+                elif len(seen) == 3:
+                    group = dialog.findChildren(QComboBox)[1]
+                    group.setCurrentText('Missing')
+                    seen.append(view.rowCount())
+                    group.setCurrentText('Modified')
+                    seen.append('New' in dialog.findChild(ui.QPlainTextEdit).toPlainText())
+                    click(dialog, 'Forget folder')
+                return ui.QDialog.Rejected
+
+            with patch.object(ui.QFileDialog, 'getExistingDirectory', return_value=str(root)), \
+                    patch.object(ui.QDialog, 'exec', inspect):
+                ui.open_registry(w)
+            self.assertEqual(seen, ['Empty', 'New', 'Modified', 0, True, 'Empty'])
+            self.assertTrue(script.exists())
+            w.close()

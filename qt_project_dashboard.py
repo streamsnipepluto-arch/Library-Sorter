@@ -166,6 +166,11 @@ def show(w, dashboard):
             box.accept()
             launch(w, inventory.root, settings)
 
+    def track():
+        import qt_project_registry
+        qt_project_registry.track(w, box, inventory.root)
+
+    w.button(footer, 'Track folder', track)
     previous = w.button(footer, 'Previous', lambda: render(offset - PAGE))
     following = w.button(footer, 'Next', lambda: render(offset + PAGE))
     w.button(footer, 'Change checks', rescan)
