@@ -35,6 +35,7 @@ class Plan:
     identity: tuple
     free: int
     conflict: bool
+    forecast: object = None
 
     @property
     def ready(self):
@@ -200,7 +201,7 @@ def conflict(target, cancel):
     return False
 
 
-def preview(path, folder, name, progress=lambda msg:None, cancel=None):
+def preview(path, folder, name, progress=lambda msg:None, cancel=None, *, directory=None):
     checkpoint(cancel)
     path, folder = Path(path), Path(folder)
     validate_name(name)
@@ -208,9 +209,15 @@ def preview(path, folder, name, progress=lambda msg:None, cancel=None):
         raise ValueError('Choose a single new folder name outside backup storage.')
     identity = backup.directory(folder)
     target = folder/name
-    digest, report, files = process(path, progress, cancel)
+    inventory = forecast = None
+    if directory is not None:
+        import migration_prevention as prevention
+        inventory = prevention.Inventory()
+    digest, report, files = process(path, progress, cancel, inventory=inventory)
+    if inventory is not None:
+        forecast = prevention.assess(inventory,digest,target,directory,cancel)
     return Plan(path, digest, report, files, target, identity,
-                shutil.disk_usage(folder).free, conflict(target, cancel))
+                shutil.disk_usage(folder).free, conflict(target, cancel),forecast)
 
 
 def publish(stage, target):

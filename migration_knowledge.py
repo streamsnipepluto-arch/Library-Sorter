@@ -126,7 +126,7 @@ def validate_run(data,issue,digest,outcome):
         raise ValueError
 
 
-def catalog(directory,current=None,cancel=None):
+def catalog(directory,current=None,cancel=None,*,forecast=None):
     wanted = identify(current) if current else None
     scoped = current is not None
     if (scoped and not wanted) or not (directory/'migration-history.sqlite3').exists():
@@ -140,6 +140,12 @@ def catalog(directory,current=None,cancel=None):
         issue.validate()
         if not re.fullmatch('[a-f0-9]{64}',executable) or prepared not in (0,1):
             raise ValueError
+        if forecast:
+            if issue.tool not in forecast.tools:
+                return None
+            if forecast.executable and (executable!=forecast.executable or bool(prepared)!=forecast.prepared):
+                return None
+            return 'Preflight'
         if not scoped:
             return 'All executable fingerprints'
         if issue!=wanted:
@@ -154,9 +160,10 @@ def catalog(directory,current=None,cancel=None):
         db.execute('BEGIN')
         exclude = ''
         params = ()
-        if scoped:
+        if scoped or forecast:
             exclude = ' AND c.digest<>? AND c.root<>? COLLATE NOCASE'
-            params = (current.report.digest,str(current.report.root))
+            source = forecast or current.report
+            params = (source.digest,str(source.root))
         for digest,tool,stage,category,signal,exe,prepared,seen in db.execute(
                 """SELECT c.digest,s.tool,s.stage,s.category,s.signal,s.executable,s.prepared,s.seen
                    FROM build_signals s JOIN copies c ON c.id=s.copy WHERE 1"""+exclude,params):

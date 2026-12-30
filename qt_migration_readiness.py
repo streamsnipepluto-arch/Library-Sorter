@@ -6,6 +6,7 @@ import os
 from PySide6.QtWidgets import QCheckBox, QDialog, QInputDialog, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget
 
 import migration_readiness as engine
+import qt_migration_prevention as prevention
 import qt_migration_knowledge as knowledge
 from qt_project_backup import destination
 from qt_tools import label, panel, row
@@ -31,7 +32,7 @@ def launch(w,box,previous):
             folder = destination(w,'Choose the environment folder containing provision.json')
             if not folder:
                 return
-        w.job('Check entry, tool and package evidence',lambda p,c:engine.preview(plan,entry,folder,p,c),
+        w.job('Check entry, tool and package evidence',lambda p,c:engine.preview(plan,entry,folder,p,c,directory=w.directory),
               lambda review:show(w,review),True)
     box.accept()
     w.job('Discover verification targets',lambda p,c:engine.discover(previous,p,c),choose,True)
@@ -111,10 +112,11 @@ def show(w,review,result=None):
         if directory and knowledge.engine.history.tracked(directory,review.report):
             layout.addWidget(remember)
         actions = row(layout)
+        summary = prevention.button(w,actions,review.forecast)
         def start():
             execute = run.isChecked()
             if not trust.isChecked() or not w.confirm('Run trusted project code?',
-                    WARNING+'\n\n'+'\n'.join(commands if execute else commands[:-1])):
+                    summary+WARNING+'\n\n'+'\n'.join(commands if execute else commands[:-1])):
                 return
             record = remember.isChecked()
             def finished(outcome):

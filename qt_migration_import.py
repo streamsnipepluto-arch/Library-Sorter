@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QLineEdit, QVB
 
 from duplicates import size_text
 import migration_import as engine
+import qt_migration_prevention as prevention
 from qt_project_backup import destination
 from qt_tools import label, panel, row, table, fill, search_shortcut
 
@@ -27,7 +28,7 @@ def launch(w, parent=None, archive=None, *, case=None, packet=None):
         return
     if parent:
         parent.accept()
-    w.job('Inspect migration ZIP', lambda p,c: engine.preview(archive, folder, name, p, c),
+    w.job('Inspect migration ZIP', lambda p,c: engine.preview(archive, folder, name, p, c, directory=w.directory),
           lambda plan: show(w, plan, case=case,packet=packet), True)
 
 
@@ -141,10 +142,15 @@ def show(w, plan, result=None, *, case=None, packet=None):
         else:
             validate_copy(w,plan,path,result)
 
+    forecast = plan.forecast
+    if forecast and result:
+        forecast = forecast.destination(result.checks)
+    summary = prevention.button(w,footer,forecast)
+
     def restore():
         status = result.status if result else 'Unchecked'
         if not w.confirm('Import trusted source files?',
-                f'Create {plan.target} with all {len(plan.files):,} files?\n\n'
+                summary+f'Create {plan.target} with all {len(plan.files):,} files?\n\n'
                 f'Build compatibility · {status}. Only proceed if you trust the package origin. '
                 'The guides stay in the ZIP. A read-only validation follows import.'
                 + (' Save this copy and its validation summary in local migration history.' if case or packet else '')):

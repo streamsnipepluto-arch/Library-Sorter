@@ -1451,3 +1451,28 @@ class DesktopDiscovery(unittest.TestCase):
             ui.show(w,ui.engine.catalog(w.directory,f.other()))
         w.job.assert_not_called()
         w.close()
+
+    def test_prevention_review(self):
+        import qt_migration_prevention as ui
+        import migration_prevention as engine
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QTableWidget, QPlainTextEdit
+        from unittest.mock import Mock
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        report = engine.Forecast((engine.Finding('Conflict','web','npm version drift','Evidence','Check lock'),
+                                  engine.Finding('History','Node','Syntax','2 ZIPs','Inspect entry')),'Tool family only')
+        def inspect(box):
+            view = box.findChild(QTableWidget)
+            detail = box.findChild(QPlainTextEdit)
+            self.assertIn('Check lock',detail.toPlainText())
+            view.selectRow(1)
+            self.assertIn('Inspect entry',detail.toPlainText())
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,report)
+        w.job.assert_not_called()
+        w.close()

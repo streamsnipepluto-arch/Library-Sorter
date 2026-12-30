@@ -1,5 +1,5 @@
 """Opt-in, bounded build and one-shot launch checks on disposable migration copies."""
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -18,6 +18,7 @@ import migration_diagnostics as diagnostics
 import migration_environment as setup
 import migration_import as importer
 import migration_multi as multi
+import migration_prevention as prevention
 import migration_provision as python
 import project_backup as backup
 
@@ -25,7 +26,7 @@ TOOLS = {'Python':'python','Node':'node','Cargo':'cargo','NuGet':'dotnet'}
 SUFFIX = {'.py':'Python','.js':'Node','.mjs':'Node','.cjs':'Node','.csproj':'NuGet'}
 
 
-class Inventory(setup.Inventory):
+class Inventory(prevention.Inventory):
     def __init__(self):
         super().__init__()
         self.targets = {}
@@ -145,9 +146,10 @@ class Review:
     fingerprint: str | None
     size: int
     steps: tuple
+    forecast: prevention.Forecast | None = None
 
 
-def preview(previous,entry,folder=None,progress=lambda msg:None,cancel=None):
+def preview(previous,entry,folder=None,progress=lambda msg:None,cancel=None,*,directory=None):
     plan,inventory = discover(previous,progress,cancel)
     if entry not in inventory.targets:
         raise ValueError('Choose an entry from the verified migration.')
@@ -155,8 +157,12 @@ def preview(previous,entry,folder=None,progress=lambda msg:None,cancel=None):
     tool = tool_path(kind,plan.report.root)
     folder = Path(folder) if folder else None
     fingerprint,size = assets(plan,kind,entry,folder,cancel)
-    return Review(plan.report,entry,kind,tool,backup.stream(tool,cancel),folder,fingerprint,
+    review = Review(plan.report,entry,kind,tool,backup.stream(tool,cancel),folder,fingerprint,
                   inventory.size+size,commands(kind,entry,bool(folder)))
+    if directory is None:
+        return review
+    forecast = prevention.assess(inventory,plan.report.digest,plan.report.root,directory,cancel,review=review)
+    return replace(review,forecast=forecast)
 
 
 @dataclass(frozen=True)
