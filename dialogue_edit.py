@@ -16,6 +16,7 @@ class Edit:
     ranges: list
     audio_parts: list | None = None
     fades: tuple = ()
+    picture_bundle: object = None
 
 
 def assemble(parts,record,order):

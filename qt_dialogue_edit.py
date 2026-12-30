@@ -8,6 +8,8 @@ import dialogue_edit
 import nle_export
 import qt_speakers
 import qt_transitions
+import qt_broll
+import cut_broll
 from qt_tools import fill,label,row,table
 import rough_cut
 import transcript_library as library
@@ -93,11 +95,14 @@ def editor(panel):
     actions = row(body)
     prefs = {}
     def hard(): return dialogue_edit.assemble(parts,record,order)
-    def build(): return qt_transitions.prepare(hard(),state,prefs)
+    def base(): return qt_transitions.prepare(hard(),state,prefs)
+    def build(): return cut_broll.apply(state,base(),prefs.get('broll'))
+    def broll(): return qt_broll.review(w,box,state,base(),prefs,note)
     def smooth(): return qt_transitions.review(w,box,state,hard(),prefs,note)
     def save():
         name,ok = QInputDialog.getText(box,'Save dialogue edit','New edit name',text=rev.name[:85]+' · Dialogue')
         if ok:
+            build()
             dialogue_edit.save(*key,record,parts,name,order,prefs)
             note.setText('Saved locally · '+name.strip()+' · Reopen with Saved edits.')
     def restore():
@@ -110,12 +115,12 @@ def editor(panel):
     w.button(actions,'Close',box.reject)
     w.button(actions,'Saved edits…',restore)
     actions.addStretch()
-    buttons = [w.button(actions,'Smooth cuts…',smooth),w.button(actions,'Preview edit',preview),
+    buttons = [w.button(actions,'B-roll…',broll),w.button(actions,'Smooth cuts…',smooth),w.button(actions,'Preview edit',preview),
                w.button(actions,'Export '+state.suffix[1:].upper()+'…',export),
                w.button(actions,'Save edit…',save,'primary')]
     def refresh(index):
         filter_rows()
-        edit = build() if order else None
+        edit = base() if order else None
         duration = edit.cues[-1][1] if edit else 0
         total.setText(f'{len(order)} LINES    /    '+stamp(duration))
         fill(sequence,[(record.cues[i][2],record.speakers[i] or '—',stamp(record.cues[i][0]),
@@ -137,7 +142,7 @@ def outputs(w,box,state,build,note,seek=None):
         from qt_cut_playback import Preview
         edit = build()
         mix = dict(state.mix,dialogue_ranges=edit.ranges) if state.mix else None
-        viewer = Preview(w,box,state.bundle,edit.parts,0,mix,edit=edit)
+        viewer = Preview(w,box,edit.picture_bundle or state.bundle,edit.parts,0,mix,edit=edit)
         if seek: viewer.seek(seek())
         viewer.open()
         return viewer
@@ -153,7 +158,7 @@ def outputs(w,box,state,build,note,seek=None):
         if not path: return
         if not path.lower().endswith(ext): path += ext
         data = background(box,lambda progress,cancel:rough_cut.prepare(
-            state.bundle,edit.parts,nle_export.RATES[state.fps],ext,progress,cancel))
+            edit.picture_bundle or state.bundle,edit.parts,nle_export.RATES[state.fps],ext,progress,cancel))
         if data is None: return
         rough_cut.write(Path(path),data)
         note.setText('Timeline saved · '+path+(' · Export WAV separately from Preview.' if state.mix or edit.fades or edit.audio_parts else ''))

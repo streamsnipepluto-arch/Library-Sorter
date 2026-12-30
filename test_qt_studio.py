@@ -1034,6 +1034,44 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_dialogue_broll(self):
+        import qt_broll,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
+        import test_cut_broll
+        fixture = test_cut_projects.CutProjects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        state = fixture.state
+        state.edits[0] = state.cache[0].window.clips[0]
+        rev = cuts.save(self.w.directory,'Interview',state)
+        parts = lib.assembly(state)
+        source = lib.key(lib.Sequence(state.bundle,parts).rows,None)
+        record = lib.save(self.w.directory,rev,source,'en',0,[[100,2500,'Helmet reveal.']],['Host'],None)
+        path = fixture.root/'Shots'/'detail.mp4'
+        path.parent.mkdir()
+        path.write_bytes(b'example')
+        test_cut_broll.index(self.w.directory,path,'helmet')
+        p = qt_cut_playback.Preview(self.w,self.w,state.bundle,parts,0)
+        p.transcript.bind(rev)
+        p.open()
+        import dialogue_edit
+        edit = dialogue_edit.assemble(parts,record,[0])
+        prefs = {}
+        box = qt_broll.review(self.w,p,state,edit,prefs,p.status)
+        self.assertIsNotNone(box,self.errors)
+        self.button('Clear checks',box).click()
+        self.assertFalse(self.button('Apply B-roll',box).isEnabled())
+        self.button('Check all',box).click()
+        self.button('Preview inserts',box).click()
+        self.app.processEvents()
+        viewer = self.app.activeModalWidget()
+        self.assertEqual(viewer.seq.rows[0]['label'],'B-roll',self.errors)
+        self.assertNotEqual(viewer.audio_seq.rows[0]['label'],'B-roll')
+        viewer.reject()
+        self.button('Apply B-roll',box).click()
+        self.assertEqual(len(prefs['broll']['items']),1)
+        p.reject()
+        self.app.processEvents()
+
     def test_dialogue_transitions(self):
         import qt_dialogue_cleanup,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
         from test_dialogue_cleanup import example

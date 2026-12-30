@@ -9,7 +9,7 @@ from qt_tools import fill,label,row,table
 
 
 def prepare(edit,state,settings):
-    if not settings: return edit
+    if 'mode' not in settings: return edit
     points = engine.joins(edit,state,settings['mode'])
     return engine.apply(edit,points,set(settings['angles']))
 
@@ -79,7 +79,7 @@ def review(w,parent,state,edit,settings,note):
     original,_ = outputs(w,box,state,lambda:edit,status,seek)
     preview,_ = outputs(w,box,state,result,status,seek)
     def accept():
-        settings.clear()
+        # Keep separately approved B-roll decisions.
         settings.update(mode=choice.currentText(),angles=selected())
         note.setText('Transitions applied · Save the edit to keep them. Export the preview WAV for your timeline.')
         box.accept()

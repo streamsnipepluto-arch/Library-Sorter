@@ -9,6 +9,8 @@ import dialogue_cleanup as cleanup
 from qt_dialogue_edit import outputs
 import qt_speakers
 import qt_transitions
+import qt_broll
+import cut_broll
 from qt_tools import label,row,table,fill
 import transcript_library as library
 
@@ -73,7 +75,9 @@ def review(panel):
         return [s for s,c in zip(items,cells) if c.checkState()==Qt.Checked]
     prefs = {}
     def hard(): return cleanup.build(parts,record,checked())
-    def build(): return qt_transitions.prepare(hard(),state,prefs)
+    def base(): return qt_transitions.prepare(hard(),state,prefs)
+    def build(): return cut_broll.apply(state,base(),prefs.get('broll'))
+    def broll(): return qt_broll.review(w,box,state,base(),prefs,note)
     def smooth(): return qt_transitions.review(w,box,state,hard(),prefs,note)
     def position():
         i = view.currentRow()
@@ -108,7 +112,7 @@ def review(panel):
     w.button(actions,'Saved cleanups…',restore)
     actions.addStretch()
     w.button(actions,'Original',original)
-    buttons = [w.button(actions,'Smooth cuts…',smooth),w.button(actions,'Preview cleanup',preview),
+    buttons = [w.button(actions,'B-roll…',broll),w.button(actions,'Smooth cuts…',smooth),w.button(actions,'Preview cleanup',preview),
                w.button(actions,'Export '+state.suffix[1:].upper()+'…',export),
                w.button(actions,'Save cleanup…',save,'primary')]
     def refresh(*_):
