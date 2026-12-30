@@ -11,7 +11,7 @@ import wave
 def invoke(request):
     proc = subprocess.run([sys.executable,'-I','-B','cut_speech.py'],
                           input=json.dumps(request),text=True,capture_output=True,timeout=360,check=True)
-    print(proc.stdout[-800:])
+    if not request.get("voices"): print(proc.stdout[-800:])
     return json.loads(proc.stdout.splitlines()[-1])
 
 
@@ -31,3 +31,24 @@ if __name__=='__main__':
         print('Decoded speech',words)
         assert any(word in words for word in ('studio','camera','recording'))
         assert all(0<=a<b<=duration for a,b,_ in result['cues'])
+
+        # Use two synthetic voices and two distinct readings on a single cut.
+        import speaker_groups as speakers
+        assert invoke(dict(voices=True,download=True,folder=folder)).get('ready')
+        clips = []
+        at = 0
+        for i,text in enumerate(('Welcome to the studio, please check the camera and the microphone.',
+                                 'We are ready to begin the interview and record the next scene.')):
+            for variant in ('m3','f4'):
+                wav = Path(tmp)/f'{variant}{i}.wav'
+                subprocess.run(['espeak-ng','-v','en-us+'+variant,'-s','140','-w',str(wav),text],check=True)
+                with wave.open(str(wav)) as src:
+                    end = at+int(1000*src.getnframes()/src.getframerate())
+                clips.append(dict(start=at,end=end,item=cut_mix.source(wav),trim=0))
+                at = end
+        response = invoke(dict(voices=True,folder=folder,rows=clips,mix=None,
+                          times=[[r['start'],r['end']] for r in clips]))
+        groups = response['groups']
+        print('Speaker groups',groups)
+        assert not response['missing'] and None not in groups
+        assert groups[0]!=groups[1] and groups[:2]==groups[2:]

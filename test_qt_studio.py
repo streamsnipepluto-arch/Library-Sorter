@@ -1034,6 +1034,32 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_speaker_review(self):
+        import qt_speakers
+        from types import SimpleNamespace as Obj
+        import qt_cut_playback,test_cut_playback
+        temp = tempfile.TemporaryDirectory(dir=Path.home() if os.name=='nt' else None)
+        self.addCleanup(temp.cleanup)
+        bundle,parts = test_cut_playback.example(Path(temp.name))
+        preview = qt_cut_playback.Preview(self.w,self.w,bundle,parts,1)
+        preview.open()
+        panel = preview.transcript
+        panel.replace([[0,250,'One'],[250,600,'Two'],[600,900,'Three']],0,['','Existing',''])
+        panel.record = Obj(language='en',missing=0)
+        result = dict(groups=[1,1,None],vectors=[[1,0],[1,0],None])
+        with patch.object(panel,'persist') as save:
+            box = qt_speakers.review(panel,result)
+            self.button('Check group',box).click()
+            self.button('Cancel',box).click()
+            save.assert_not_called()
+            box = qt_speakers.review(panel,result)
+            with patch('qt_speakers.QInputDialog.getText',return_value=('Host',True)):
+                self.button('Name group…',box).click()
+            self.button('Check group',box).click()
+            self.button('Apply checked labels',box).click()
+            save.assert_called_once_with(panel.cues,['Host','Existing',''],'en',0)
+        preview.reject()
+
     def test_dialogue_library(self):
         import qt_cut_projects,cut_projects as cuts,transcript_library as lib,test_cut_projects
         from PySide6.QtWidgets import QLineEdit

@@ -15,11 +15,13 @@ from qt_tools import label,row
 
 def worker(parent,request):
     downloading = request.get('download')
+    voices = request.get('voices')
+    model = 'WeSpeaker' if voices else 'Whisper Base'
     box = QDialog(parent)
     box.setWindowTitle('Berserk Studios   /   Speech recognition')
     box.setMinimumWidth(390)
     body = QVBoxLayout(box)
-    status = label(body,'Downloading Whisper Base…' if downloading else 'Loading local speech model…')
+    status = label(body,f'Downloading {model}…' if downloading else f'Loading {model}…')
     parent.w.button(body,'Cancel',box.reject)
     result = {}
     process = QProcess(box)
@@ -29,7 +31,8 @@ def worker(parent,request):
             try: message = json.loads(bytes(process.readLine()))
             except ValueError: continue
             if 'at' in message:
-                status.setText('Transcribing   '+speech.stamp(message['at'])+' / '+speech.stamp(message['total']))
+                if voices: status.setText(f"Comparing voices · {message['at']} / {message['total']}")
+                else: status.setText('Transcribing   '+speech.stamp(message['at'])+' / '+speech.stamp(message['total']))
             else: result.update(message)
     process.readyReadStandardOutput.connect(read)
     process.finished.connect(lambda *_:box.accept())
@@ -44,10 +47,10 @@ def worker(parent,request):
     read()
     box.deleteLater()
     if not ok: return None
-    if ('ready' if downloading else 'cues') not in result:
+    if ('ready' if downloading else 'groups' if voices else 'cues') not in result:
         reason = result.get('error','Worker stopped')
         raise ValueError(('Model download failed. Check connection and free space.' if downloading else
-                          'Transcription failed. Check media and the local model.')+' ('+reason+')')
+                          f'{model} failed. Check media and the local model.')+' ('+reason+')')
     return result
 
 
@@ -88,6 +91,10 @@ class Panel(QWidget):
         edit = row(body)
         self.correct = preview.w.button(edit,'Edit line…',self.edit)
         self.undo = preview.w.button(edit,'History…',self.restore)
+        from qt_speakers import analyze,manage
+        tools = row(body)
+        self.voices = preview.w.button(tools,'Group speakers…',lambda:analyze(self))
+        preview.w.button(tools,'Voice profiles…',lambda:manage(preview))
         self.list.currentRowChanged.connect(lambda i:self.correct.setEnabled(i>=0))
         self.replace([],0)
 
@@ -107,6 +114,7 @@ class Panel(QWidget):
     def show_record(self,record):
         self.replace(record.cues,record.missing,record.speakers)
         self.record = record
+        self.voices.setEnabled(True)
         self.previous = library.latest(self.preview.w.directory,self.revision.project,self.source(),record.id)
         self.undo.setEnabled(bool(self.previous))
         self.language.setCurrentIndex(max(0,self.language.findData(record.language)))
@@ -152,6 +160,7 @@ class Panel(QWidget):
     def replace(self,cues,missing,speakers=None):
         self.record = self.previous = None
         self.undo.setEnabled(False)
+        self.voices.setEnabled(False)
         self.correct.setEnabled(False)
         self.start.setText('Transcribe')
         self.speakers = speakers or ['']*len(cues)

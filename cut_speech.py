@@ -111,20 +111,27 @@ def recognize(model,chunks,duration,language,progress):
 
 def run(req,report):
     folder = Path(req['folder'])
+    if req.get('voices'):
+        import speaker_groups
     if req.get('download'):
-        download(folder)
+        if req.get('voices'): speaker_groups.download(folder)
+        else: download(folder)
         return dict(ready=True)
     os.environ['HF_HUB_OFFLINE'] = '1'
-    if not ready(folder): raise ValueError('Missing local speech model.')
-    from faster_whisper import WhisperModel
     import cut_mix,cut_playback
-    model = WhisperModel(str(folder),device='cpu',compute_type='int8',local_files_only=True)
     rows = req['rows']
     missing = set()
     if req['mix']:
         audio = cut_mix.mix(rows,0,req['mix'],missing.add,lambda:None)
     else:
         audio = cut_playback.soundtrack(rows,0,missing.add)
+    if req.get('voices'):
+        result = speaker_groups.run(folder,audio,req['times'],report)
+        result["missing"] = len(missing)
+        return result
+    if not ready(folder): raise ValueError('Missing local speech model.')
+    from faster_whisper import WhisperModel
+    model = WhisperModel(str(folder),device="cpu",compute_type="int8",local_files_only=True)
     cues = recognize(model,audio,rows[-1]['end'],req['language'],report)
     return dict(cues=cues,missing=len(missing))
 
