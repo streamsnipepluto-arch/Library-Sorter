@@ -1,0 +1,130 @@
+"""Continuous, cut-relative WAV master and bounded stereo mixdown."""
+from array import array
+from contextlib import ExitStack
+import json
+import os
+from pathlib import Path
+import tempfile
+import wave
+
+import audio_review
+import duplicates
+import sorter
+import volumes
+
+STRIDE = audio_review.RATE*4//1000
+
+
+def source(path):
+    uid,rel = volumes.key(path)
+    return dict(uid=uid,rel=rel,signature=json.dumps(sorter.stamp(path)),
+                root=str(Path(rel).parent),identity=list(sorter.folder_id(path.parent)))
+
+
+def validate(settings):
+    if settings is None: return None
+    item = settings['item']
+    rel = Path(item['rel'])
+    sig = json.loads(item['signature'])
+    if (rel.anchor or '..' in rel.parts or rel.suffix.lower()!='.wav'
+            or str(rel.parent)!=item['root'] or not isinstance(item['uid'],str)
+            or len(sig)!=4 or len(item['identity'])!=2
+            or not all(type(v)==int for v in sig+item['identity'])
+            or type(settings['offset'])!=int or abs(settings['offset'])>86400000
+            or any(type(settings[k])!=int or not -61<=settings[k]<=12 for k in ('master','camera'))
+            or max(settings['master'],settings['camera'])==-61):
+        raise ValueError('Check the WAV source, offset and audio levels.')
+    return settings
+
+
+def zeros(ms):
+    while ms>0:
+        n = min(ms,50)
+        yield bytes(n*STRIDE)
+        ms -= n
+
+
+def bed(settings,start,end):
+    from cut_playback import open_source
+    with ExitStack() as stack:
+        reader = open_source(settings['item'],stack)
+        delay = settings['offset']
+        length = round(reader.duration*1000)
+        if delay>=end or delay+length<=0:
+            raise ValueError('Master is outside the cut. Adjust the offset.')
+        yield from zeros(delay-start)
+        begin = max(start-delay,0)
+        stop = min(length,end-delay)
+        if begin<stop:
+            for chunk in audio_review.pcm(reader,begin,stop,audio_review.RATE,'stereo'):
+                reader.verify()
+                yield chunk
+        yield from zeros(end-max(start,delay+length))
+        reader.verify()
+
+
+def blocks(chunks):
+    buf = bytearray()
+    size = STRIDE*50
+    for chunk in chunks:
+        buf.extend(chunk)
+        while len(buf)>=size:
+            yield bytes(buf[:size])
+            del buf[:size]
+    if buf: yield bytes(buf)
+
+
+def mix(rows,start,settings,warning,overload):
+    from cut_playback import soundtrack
+    validate(settings)
+    end = rows[-1]['end']
+    master = settings['master']
+    camera = settings['camera']
+    a = bed(settings,start,end) if master>-61 else zeros(end-start)
+    b = soundtrack(rows,start,warning) if camera>-61 else zeros(end-start)
+    ga,gb = (0 if n==-61 else 10**(n/20) for n in (master,camera))
+    clipped = False
+    count = 0
+    from itertools import zip_longest
+    for x,y in zip_longest(blocks(a),blocks(b),fillvalue=b''):
+        if len(x)!=len(y): raise ValueError('Incomplete mix.')
+        if ga==1 and not gb: out = x
+        elif gb==1 and not ga: out = y
+        else:
+            samples = array('h')
+            for left,right in zip(memoryview(x).cast('h'),memoryview(y).cast('h')):
+                v = round(left*ga+right*gb)
+                if v>32767 or v< -32768:
+                    if not clipped: overload()
+                    clipped = True
+                    v = min(32767,max(-32768,v))
+                samples.append(v)
+            out = samples.tobytes()
+        count += len(out)
+        yield out
+    if count!=(end-start)*STRIDE: raise ValueError('Incomplete mix.')
+
+
+def export(path,rows,settings,progress,cancel):
+    sorter.ensure(path.parent)
+    if path.exists(): raise FileExistsError('Choose a new WAV filename.')
+    size = rows[-1]['end']*STRIDE
+    if size>2**32-37: raise ValueError('Mix exceeds the WAV size limit.')
+    warnings = set()
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        staging = Path(tmp)/'mix.wav'
+        with wave.open(str(staging),'wb') as f:
+            f.setparams((2,2,48000,0,'NONE','NONE'))
+            written = 0
+            percent = -1
+            for chunk in mix(rows,0,settings,warnings.add,lambda:warnings.add('peak')):
+                if cancel.is_set(): raise duplicates.Cancelled()
+                f.writeframesraw(chunk)
+                written += len(chunk)
+                if written*100//size!=percent:
+                    percent = written*100//size
+                    progress(f'Mixing audio · {percent}%')
+        if cancel.is_set(): raise duplicates.Cancelled()
+        if os.name=='nt': os.rename(staging,path)
+        else: os.link(staging,path)
+    return warnings

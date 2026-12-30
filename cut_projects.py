@@ -1,4 +1,5 @@
 """Append-only rough cut revisions. No media reads are required to edit offline."""
+import cut_mix
 from contextlib import closing
 from dataclasses import asdict,dataclass
 import hashlib
@@ -39,6 +40,7 @@ class State:
     fps: str
     suffix: str
     selected: int
+    mix: dict | None = None
 
 
 def encode(state):
@@ -63,7 +65,7 @@ def encode(state):
             item['review'] = dict(rows=[{k:v for k,v in row.items() if k!='preview'} for row in r.rows],
                                   suggested=r.suggested,reason=r.reason,override=r.override)
         decisions.append(item)
-    return json.dumps(dict(version=1,groups=groups,corrections=offsets,windows=decisions,
+    return json.dumps(dict(version=1,mix=cut_mix.validate(state.mix),groups=groups,corrections=offsets,windows=decisions,
                            minimum=state.minimum,fps=state.fps,suffix=state.suffix,selected=state.selected),
                       allow_nan=False,separators=(',',':'))
 
@@ -112,7 +114,7 @@ def decode(payload,online):
                 if r.suggested is not None: check(all('score' in row for row in r.rows))
                 cache[w.start] = r
         rough_cut.assemble(windows,cache,edits,obj['minimum']*1000)
-        return State(bundle,data,cache,edits,obj['minimum'],obj['fps'],obj['suffix'],obj['selected'])
+        return State(bundle,data,cache,edits,obj['minimum'],obj['fps'],obj['suffix'],obj['selected'],cut_mix.validate(obj.get('mix')))
     except (KeyError,IndexError,TypeError,ValueError,AttributeError,OverflowError) as ex:
         raise ValueError('Invalid rough cut. Try an earlier revision.') from ex
 

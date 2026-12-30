@@ -100,7 +100,7 @@ def show(w,parent,bundle,data,cache,state=None,revision=None):
             name,ok = QInputDialog.getText(box,'Save rough cut','Project name',text=name+(' copy' if copy else ''))
             if not ok: return
         snapshot = projects.State(bundle,data,cache,edits,minimum.value(),rate.currentText(),
-                                  target.currentData(),strip.active)
+                                  target.currentData(),strip.active,mix)
         revision = projects.save(w.directory,name,snapshot,None if copy else revision)
         dirty = False
         status()
@@ -119,12 +119,25 @@ def show(w,parent,bundle,data,cache,state=None,revision=None):
     minimum.setSuffix(' s')
     minimum.setValue(state.minimum if state else 3)
     controls.addWidget(minimum)
+    mix = state.mix if state else None
+    def change_mix(value):
+        nonlocal mix
+        if value!=mix:
+            mix = value
+            audio.setText('Edit mix…' if mix else 'Master audio…')
+            modified()
     def preview():
         import qt_cut_playback
         for package in ('av','Pillow'):
             if not qt_audio_review.install(w,box,note,package,'cut playback',qt_media.PACKAGES[package]): return
-        qt_cut_playback.Preview(w,box,bundle,strip.parts,strip.active).open()
+        child = qt_cut_playback.Preview(w,box,bundle,strip.parts,strip.active,mix,change_mix)
+        child.open()
+        return child
     w.button(controls,'Preview cut…',preview)
+    def mixer():
+        child = preview()
+        if child and not mix: child.choose()
+    audio = w.button(controls,'Edit mix…' if mix else 'Master audio…',mixer)
     controls.addStretch()
     prev = w.button(controls,'Previous',lambda:display((page-1)*PAGE))
     count = label(controls,'')
@@ -153,7 +166,7 @@ def show(w,parent,bundle,data,cache,state=None,revision=None):
     reset = w.button(line,'Reset window',lambda:change(True))
     note = label(body,'','guide')
     warning = 'Unknown lengths excluded. ' if any(c.end==c.start for c in data.clips) else ''
-    label(body,warning+'Manual choices and source boundaries can shorten shots. Audio follows the picture. Export includes local paths. Save revisions locally with Ctrl+S.')
+    label(body,warning+'Manual choices and source boundaries can shorten shots. XML uses camera audio. Export your mix separately in Preview. Export includes local paths. Save revisions locally with Ctrl+S.')
     actions = row(body)
     w.button(actions,'Back to projects' if state else 'Back to angles',box.reject)
     actions.addStretch()

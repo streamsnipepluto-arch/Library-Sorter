@@ -87,3 +87,16 @@ class CutProjects(unittest.TestCase):
         parts = rough_cut.assemble(angles.windows(restored.data,include_all=True),{},restored.edits)
         with self.assertRaises((OSError,ValueError)):
             rough_cut.prepare(restored.bundle,parts,30,'.xml',str,None)
+
+    def test_master_revision_and_legacy(self):
+        import cut_mix
+        old = json.loads(cuts.encode(self.state))
+        old.pop('mix')
+        self.assertIsNone(cuts.decode(json.dumps(old),{}).mix)
+        path = self.root/'audio.wav'
+        path.write_bytes(b'test reference')
+        mix = dict(item=cut_mix.source(path),master=-3,camera=-21,offset=-850)
+        rev = cuts.save(self.root,'Test mix',replace(self.state,mix=mix))
+        path.unlink()
+        self.assertEqual(cuts.load(self.root,rev).mix,mix)
+        self.assertRaises(ValueError,cuts.encode,replace(self.state,mix=dict(mix,camera=80)))

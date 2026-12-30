@@ -86,7 +86,11 @@ def serve():
             req = json.loads(line)
             if 'rows' in req:
                 rows = req['rows']
-                chunks = soundtrack(rows,req['start'],lambda at:respond(silent=at))
+                warn = lambda at:respond(silent=at)
+                if req.get("mix"):
+                    import cut_mix
+                    chunks = cut_mix.mix(rows,req["start"],req["mix"],warn,lambda:respond(peak=True))
+                else: chunks = soundtrack(rows,req["start"],warn)
                 audio_review.play(chunks,req['start'],rows[-1]['end'],lambda ms:respond(position=ms))
                 respond(done=True)
                 return
@@ -108,4 +112,4 @@ def serve():
 if __name__=='__main__':
     try: serve()
     except Exception:
-        respond(error='Playback unavailable. Check the output device or try muted playback.')
+        respond(error='Playback unavailable. Check the master file, offset and audio device.')

@@ -1,5 +1,8 @@
 """Preview the exact source choices currently visible in the rough cut editor."""
 import base64
+from pathlib import Path
+import cut_mix
+from PySide6.QtWidgets import QFileDialog,QSpinBox,QWidget
 import json
 from time import monotonic
 
@@ -20,7 +23,7 @@ def clock(ms):
 
 
 class Preview(QDialog):
-    def __init__(self,w,parent,bundle,parts,index):
+    def __init__(self,w,parent,bundle,parts,index,mix=None,changed=None):
         super().__init__(parent)
         self.w = w
         self.seq = Sequence(bundle,parts)
@@ -70,6 +73,33 @@ class Preview(QDialog):
         self.slider.setRange(0,self.seq.duration)
         self.slider.valueChanged.connect(self.seek)
         body.addWidget(self.slider)
+        self.changed = changed
+        self.mix = None
+        mixer = row(body)
+        w.button(mixer,'Choose WAV…',self.choose)
+        self.track = label(mixer,'Continuous master audio')
+        mixer.addStretch()
+        self.panel = QWidget()
+        mixer.addWidget(self.panel)
+        from PySide6.QtWidgets import QHBoxLayout
+        controls = QHBoxLayout(self.panel)
+        controls.setContentsMargins(0,0,0,0)
+        def knob(title,limit,unit):
+            label(controls,title).setWordWrap(False)
+            spin = QSpinBox()
+            spin.setRange(-61 if limit==12 else -limit,limit)
+            if limit==12: spin.setSpecialValueText('Mute')
+            spin.setSuffix(unit)
+            spin.setKeyboardTracking(False)
+            spin.valueChanged.connect(self.adjust)
+            controls.addWidget(spin)
+            return spin
+        self.master = knob('Master',12,' dB')
+        self.camera = knob('Camera',12,' dB')
+        self.offset = knob('Offset',86400000,' ms')
+        self.offset.setToolTip('Positive delays the master. Negative skips the beginning of the WAV.')
+        w.button(controls,'Export WAV…',self.export_mix)
+        w.button(controls,'Remove',lambda:self.configure(None))
         actions = row(body)
         w.button(actions,'Back to cut',self.reject)
         actions.addStretch()
@@ -87,7 +117,54 @@ class Preview(QDialog):
             shortcut.activated.connect(fn)
         self.finished.connect(self.shutdown)
         self.finished.connect(self.deleteLater)
+        self.configure(mix,False)
         self.display(parts[index].start-self.seq.origin)
+
+    def choose(self):
+        self.pause()
+        path,_ = QFileDialog.getOpenFileName(self,'Choose continuous audio','','WAV audio (*.wav *.WAV)')
+        if path:
+            self.configure(dict(item=cut_mix.source(Path(path)),master=0,camera=-61,offset=0))
+
+    def configure(self,mix,notify=True):
+        self.pause()
+        self.mix = cut_mix.validate(mix)
+        self.panel.setVisible(bool(mix))
+        self.sound.setText('Listen to mix' if mix else 'Camera audio')
+        self.track.setToolTip(mix['item']['rel'] if mix else '')
+        self.track.setText(self.track.fontMetrics().elidedText(Path(mix['item']['rel']).name,Qt.ElideMiddle,155)
+                           if mix else 'Continuous master audio')
+        if mix:
+            for key in ('master','camera','offset'):
+                spin = getattr(self,key)
+                spin.blockSignals(True)
+                spin.setValue(mix[key])
+                spin.blockSignals(False)
+            self.status.setText('Positive offset delays the WAV. Enable Listen to mix for playback. Save a revision to keep settings.')
+        else:
+            self.sound.setChecked(False)
+            self.status.setText('Space to play or pause. Drag to scrub. Left and right step one second.')
+        if notify and self.changed: self.changed(mix)
+
+    def adjust(self):
+        values = dict(self.mix,master=self.master.value(),camera=self.camera.value(),offset=self.offset.value())
+        if values['master']==values['camera']==-61:
+            self.configure(self.mix,False)
+            self.status.setText('Keep one track audible. Uncheck Listen to mix to mute playback.')
+        else: self.configure(values)
+
+    def export_mix(self):
+        from qt_camera_angles import background
+        self.pause()
+        path,_ = QFileDialog.getSaveFileName(self,'Export stereo mix','Rough-cut-mix.wav','WAV (*.wav)',
+                                            options=QFileDialog.DontConfirmOverwrite)
+        if not path: return
+        if not path.lower().endswith('.wav'): path += '.wav'
+        warnings = background(self,lambda p,c:cut_mix.export(Path(path),self.seq.rows,self.mix,p,c))
+        if warnings is None: return self.status.setText('Mix cancelled.')
+        note = ' Peaks clipped.' if 'peak' in warnings else ''
+        if warnings-{'peak'}: note += ' Some camera audio unavailable.'
+        self.status.setText('Exported '+Path(path).name+'.'+note+' Place at cut start and mute XML camera audio.')
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
@@ -139,7 +216,8 @@ class Preview(QDialog):
             if 'error' in msg: return self.fail(key,p,msg['error'])
             if key=='player':
                 p.guard.start(30000)
-                if 'silent' in msg: self.silent.add(msg['silent'])
+                if 'peak' in msg: self.status.setText('Mix clipping · Reduce the levels before exporting.')
+                elif 'silent' in msg: self.silent.add(msg['silent'])
                 elif 'done' in msg: self.seek(self.seq.duration)
                 else: self.display(msg['position'])
                 continue
@@ -187,7 +265,7 @@ class Preview(QDialog):
         if self.sound.isChecked():
             self.silent.clear()
             p = self.launch('player')
-            p.write(json.dumps(dict(rows=self.seq.rows[self.shot:],start=self.pos)).encode()+b'\n')
+            p.write(json.dumps(dict(rows=self.seq.rows[self.shot:],start=self.pos,mix=self.mix)).encode()+b'\n')
 
     def tick(self):
         if self.player: return
@@ -223,10 +301,10 @@ class Preview(QDialog):
             self.angle.setText(f'{index+1} / {len(self.seq.rows)}    ·    '+part['label'])
         if not part['item']:
             self.pending = None
-            self.source.setText('Silence')
+            self.source.setText('Picture gap' if self.mix else 'Silence')
             self.slate('Choose an angle in the editor' if part['label']=='Review' else part['label'])
             return
-        muted = '    ·    No audio' if part['start'] in self.silent else ''
+        muted = '    ·    No camera audio' if part['start'] in self.silent else ''
         self.source.setText(part['name']+'    /    '+clock(source)+muted)
         if self.bad!=index:
             self.pending = dict(item=part['item'],ms=source)

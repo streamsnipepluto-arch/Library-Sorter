@@ -70,3 +70,64 @@ class Playback(unittest.TestCase):
         self.assertEqual(marks,sorted(set(marks)))
         self.assertGreaterEqual(marks[0],370)
         self.assertEqual(marks[-1],1000)
+
+    def master(self):
+        import wave,cut_mix
+        from array import array
+        path = self.parts[0].clip.path.parent/'master.wav'
+        with wave.open(str(path),'wb') as f:
+            f.setparams((2,2,48000,0,'NONE','NONE'))
+            f.writeframes(array('h',(i//96+10000 for i in range(96000))).tobytes())
+        return path,dict(item=cut_mix.source(path),offset=0,master=0,camera=-61)
+
+    def test_master_continuous(self):
+        import cut_mix
+        from array import array
+        path,settings = self.master()
+        def render(start,**kw):
+            return b''.join(cut_mix.mix(self.seq.rows,start,dict(settings,**kw),self.fail,self.fail))
+        result = render(0)
+        self.assertEqual(len(result),192000)
+        self.assertEqual(list(array('h',result)[::96]),list(range(10000,11000)))
+        self.assertEqual(render(490),result[490*192:])
+        self.assertEqual(render(0,offset=80),bytes(80*192)+result[:-80*192])
+        self.assertEqual(render(0,offset=-80),result[80*192:]+bytes(80*192))
+        self.assertEqual(render(980,offset=-80),bytes(20*192))
+        self.assertRaises(ValueError,render,0,offset=1100)
+
+    def test_mix_and_overload(self):
+        import cut_mix
+        from array import array
+        path,settings = self.master()
+        levels = []
+        def render(**kw):
+            return array('h',b''.join(cut_mix.mix(self.seq.rows,500,dict(settings,**kw),
+                                                  self.fail,lambda:levels.append(True))))
+        cam = render(master=-61,camera=0)
+        both = render(master=-6,camera=-12)
+        self.assertTrue(any(cam))
+        for i in (0,189,8950,19001,32000):
+            self.assertEqual(both[i],round((10500+i//96)*10**(-6/20)+cam[i]*10**(-12/20)))
+        self.assertFalse(levels)
+        self.assertEqual(max(render(master=12)),32767)
+        self.assertEqual(levels,[True])
+
+    def test_wav_publication(self):
+        import wave,cut_mix,duplicates
+        from threading import Event
+        src,settings = self.master()
+        dest = src.with_name('mix.wav')
+        stop = Event()
+        def export(): return cut_mix.export(dest,self.seq.rows,settings,lambda _:None,stop)
+        stop.set()
+        self.assertRaises(duplicates.Cancelled,export)
+        self.assertFalse(dest.exists())
+        stop.clear()
+        self.assertFalse(export())
+        with wave.open(str(dest)) as f:
+            self.assertEqual(f.getparams()[:4],(2,2,48000,48000))
+        self.assertRaises(FileExistsError,export)
+        dest.unlink()
+        src.write_bytes(b'changed')
+        self.assertRaises(ValueError,export)
+        self.assertFalse(dest.exists())

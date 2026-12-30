@@ -1049,6 +1049,17 @@ class StudioTests(unittest.TestCase):
             self.assertIsNone(box.sent)
         try:
             self.assertEqual(box.pos,200)
+            import cut_mix
+            changes = []
+            box.changed = changes.append
+            parts[0].clip.path.with_name("mix.wav").write_bytes(b"test reference")
+            box.configure(dict(item=cut_mix.source(parts[0].clip.path.with_name("mix.wav")),master=0,camera=-61,offset=0))
+            box.camera.setValue(-18)
+            box.offset.setValue(-230)
+            self.assertEqual(changes[-1]["offset"],-230)
+            self.assertEqual(changes[-1]["camera"],-18)
+            box.configure(None)
+            self.assertIsNone(changes[-1])
             box.seek(510)
             box.seek(10)
             box.seek(610)
