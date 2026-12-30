@@ -84,6 +84,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.38 · [Preventative repair execution](docs/development-discovery.md#0538--intelligent-preventative-repair-execution)** — Test a reviewed Python pin or replacement npm lock in a disposable copy, compare static findings and optionally save a new migration ZIP.
 
+**05.39 · [Preventative repair history and recovery](docs/development-discovery.md#0539--intelligent-preventative-repair-history-and-recovery)** — Record local repair receipts, verify original and corrected ZIPs, and reconcile interrupted saves from Migration history.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.

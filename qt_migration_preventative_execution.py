@@ -1,7 +1,9 @@
 """Separate consent for a disposable repair and publication to a fresh ZIP."""
-from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QPlainTextEdit, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QDialog, QFileDialog, QInputDialog, QPlainTextEdit, QVBoxLayout
 
 import migration_preventative_execution as engine
+import migration_preventative_history as history
+import qt_migration_preventative_history as dashboard
 from qt_project_backup import close_reviews, destination
 from qt_tools import fill, label, panel, row, table
 
@@ -59,13 +61,18 @@ def show(w,trial,result=None):
     detail.setPlainText(text)
     right.addWidget(detail)
     label(layout,'Check the destination again and run a separate trusted build before switching projects.')
+    record = QCheckBox('Record ZIP paths, declaration name, hashes, timestamps and counts in local history')
+    record.setChecked(bool(result and result.receipt))
+    if not result or (result.improved and not result.saved):
+        layout.addWidget(record)
     actions = row(layout)
 
     def run():
         if not w.confirm('Test the reviewed change?','Rebuild and check a temporary ZIP. The original stays unchanged.'):
             return
+        directory = w.directory if record.isChecked() else None
         box.accept()
-        w.job('Recheck preventative change',lambda p,c:engine.execute(trial,p,c,approved=True),
+        w.job('Recheck preventative change',lambda p,c:history.run(directory,trial,p,c,approved=True),
               lambda outcome:show(w,trial,outcome),True)
 
     def save():
@@ -73,14 +80,17 @@ def show(w,trial,result=None):
         if not folder or not w.confirm('Keep a new unencrypted ZIP?',
                 'Repeat the checks and save a separate copy in '+folder+'? Keep the original for rollback.'):
             return
+        directory = w.directory if record.isChecked() else None
         box.accept()
-        w.job('Verify and save a new ZIP',lambda p,c:engine.execute(trial,p,c,approved=True,parent=folder,passed=result),
+        w.job('Verify and save a new ZIP',lambda p,c:history.run(directory,trial,p,c,approved=True,parent=folder,passed=result),
               lambda outcome:show(w,trial,outcome),True)
 
     if result is None:
         w.button(actions,'Run disposable trial',run,'primary')
     elif result.improved and not result.saved:
         w.button(actions,'Save verified ZIP',save,'primary')
+    if result and result.receipt:
+        w.button(actions,'View receipt',lambda:dashboard.launch(w,box,result.receipt))
     actions.addStretch()
     w.button(actions,'Close',box.reject)
     box.exec()

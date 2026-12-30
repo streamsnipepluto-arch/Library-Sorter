@@ -716,3 +716,16 @@ From import or build review, open **Build risks → Plan repairs**. Choose an in
 **Run disposable trial** requires approval. It rechecks the ZIP fingerprint and any restored baseline, applies the reviewed bytes to a temporary copy, rebuilds the package and verifies every project file against the expected hashes. Before and after counts cover static ZIP findings only. The temporary copy is discarded. No destination probes, historical predictions, installs, builds or launches run during the trial.
 
 **Save verified ZIP** requires separate approval. It repeats the trial and publishes a new unencrypted ZIP only if the chosen conflict clears with no new findings and the repeated results match. Choose a private local destination outside the project, prepared dependencies and backup vault. Other existing findings can remain. The original ZIP and restored project stay unchanged. To roll back, close the trial or use the original ZIP again. Reopen the new ZIP in import preview, repeat destination checks and prepare new dependency receipts for its fingerprint before testing a build.
+
+## 05.39 · Intelligent preventative repair history and recovery
+
+Select **Record ZIP paths** in a preventative trial or save to keep a local receipt. The option starts off for each new trial and follows the tracked trial into its save review, where it can be changed. Earlier and untracked operations cannot be reconstructed. The local migration database stores paths, declaration name, timestamps, fingerprints, outcome and counts. It excludes replacement bytes, diff text and raw errors. A save links to its recorded trial. Search by fingerprint to locate later repairs of the same ZIP.
+
+Open **Migration history → Preventative history** and choose **Check files**. The dashboard lists recorded outcomes and the last file check. Opening the dashboard alone does not read the ZIPs. A separate SQLite lock prevents reconciliation or forgetting while a tracked operation is active. The operating system releases the lock if the process exits.
+
+- An unfinished trial or save without a publication target becomes **Interrupted**. Review the verified original to start again.
+- Immediately before publishing a new ZIP, the app commits its destination and expected fingerprint. A matching, valid file lets **Check files** recover the receipt after an interrupted save. A changed or unavailable file stays pending. Reconnect removable storage and check again.
+- **Review original** and **Review corrected** require a successful check. Import preview checks the fingerprint again before showing the package. Reconciliation never reruns project code, applies a stored repair, moves files or removes temporary directories left by an abrupt exit.
+- **Forget receipt** removes the selected record only. Related records can still reference the same ZIP. Forgetting a tracked migration copy and forgetting a preventative receipt are independent.
+
+A verified ZIP establishes file identity. Review its provenance and run a trusted build separately.
