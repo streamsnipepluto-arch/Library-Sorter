@@ -596,3 +596,54 @@ class DesktopDiscovery(unittest.TestCase):
         self.assertEqual(restore.call_args.args[-1], rows[-1].index)
         load.assert_called_once_with(w, report.vault, False, rows[0].index)
         w.close()
+
+    def test_schedule_approval_and_controls(self):
+        import qt_desktop as q
+        import qt_project_schedule as ui
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        w = Window()
+        w.confirm = Mock(return_value=True)
+        w.job = Mock()
+        parent = ui.QDialog(w)
+
+        def inspect(dialog):
+            def button(title):
+                return next(b for b in dialog.findChildren(QPushButton) if b.text() == title)
+            view = dialog.findChild(QTableWidget)
+            button('Pause').click()
+            seen.append(view.item(0, 3).text())
+            seen.append(button('Queue check').isEnabled())
+            button('Resume').click()
+            seen.append(view.item(0, 3).text())
+            button('Remove').click()
+            seen.append(view.rowCount())
+            return ui.QDialog.Rejected
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
+            w.directory = Path(tmp).resolve()
+            source, dest = w.directory/'app', w.directory/'safe'
+            source.mkdir()
+            dest.mkdir()
+            (source/'code.py').write_text('pass')
+            plan = ui.backups.engine.preview(source, dest)
+            with patch.object(ui.QDialog, 'exec', return_value=ui.QDialog.Rejected):
+                ui.enroll(w, parent, plan)
+            w.job.assert_not_called()
+            with patch.object(ui.QDialog, 'exec', return_value=ui.QDialog.Accepted):
+                ui.enroll(w, parent, plan)
+            path = w.job.call_args.args[1](lambda msg: None, None)
+            with patch.object(ui.QDialog, 'exec', inspect):
+                ui.show(w, parent)
+            self.assertEqual(seen, ['Paused', False, 'Due', 0])
+            self.assertTrue(path.is_file())
+        w.close()
