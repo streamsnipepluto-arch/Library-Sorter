@@ -841,3 +841,34 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_import_preview_conflict_and_decline(self):
+        import qt_migration_import as ui
+        from project_portability import Report
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        report = Report('archive.zip','Migration ZIP',('Python',),(),(),(),(),(),(),4)
+        seen = []
+
+        def inspect(dialog):
+            button = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Import copy')
+            seen.append(button.isEnabled())
+            button.click()
+            return ui.QDialog.Rejected
+
+        with patch.object(ui.QDialog,'exec',inspect):
+            for conflict in (True,False):
+                plan = ui.engine.Plan(Path('archive.zip'),'digest',report,(('main.py',4,'digest'),),
+                                      Path('new'),(),100,conflict)
+                ui.show(w,plan)
+        self.assertEqual(seen,[False,True])
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()
