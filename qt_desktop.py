@@ -700,7 +700,8 @@ class Studio(Tools,QMainWindow):
             else: self.safe(lambda:done(w.result))
             return
         if w.error:
-            self.status.setText('Workflow stopped. Check Recovery and the workflow report.' if self.task_name=='Shoot workflow'
+            self.status.setText('Copy imported. Validation stopped. Use Storage → Validate copy.' if self.task_name=='Copy imported · validating files'
+                                else 'Workflow stopped. Check Recovery and the workflow report.' if self.task_name=='Shoot workflow'
                                 else 'Queue stopped. Open Operations to resume.' if self.task_name=='Workload queue'
                                 else 'Stopped. Check Recovery if any transfers started.')
             if not isinstance(w.error,(Cancelled,InterruptedError)): self.warn(str(w.error))
@@ -1084,7 +1085,7 @@ class Studio(Tools,QMainWindow):
         self.status.setText(str(text))
 
     def storage(self):
-        import qt_development, qt_project_registry, qt_migration_import
+        import qt_development, qt_project_registry, qt_migration_import, qt_migration_validation
         bar = row(self.body)
         self.button(bar,'Scan all drives',lambda:self.scan_job('index'),'primary')
         self.button(bar,'Code projects',lambda:qt_development.launch(self))
@@ -1169,6 +1170,7 @@ class Studio(Tools,QMainWindow):
             self.transfer_source = transfer_plan.endpoint(folder,fs,uid)
             self.page(5)
         self.button(tools,'Plan current folder',transfer)
+        self.button(tools,'Validate copy',lambda:qt_migration_validation.launch(self))
         address = label(self.body,'No saved index. Scan all drives for a read-only inventory.')
         inventory = label(self.body,'','eyebrow')
         split = QSplitter()
