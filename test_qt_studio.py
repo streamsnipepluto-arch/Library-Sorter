@@ -1056,6 +1056,25 @@ class StudioTests(unittest.TestCase):
         self.assertIn('DJI',view.item(0,3).text())
         self.button('Reset choice',box).click()
         self.assertEqual(view.item(0,3).text(),'Suggested')
+        self.button('Rough cut…',box).click()
+        self.app.processEvents()
+        rough = self.app.activeModalWidget()
+        self.assertEqual(rough.objectName(),'roughCut')
+        from PySide6.QtWidgets import QComboBox
+        choice = rough.findChildren(QComboBox)[0]
+        choice.setCurrentIndex(2)
+        self.button('Apply choice',rough).click()
+        self.assertFalse(self.button('Export rough cut…',rough).isEnabled())
+        choice.setCurrentIndex(1)
+        self.button('Apply choice',rough).click()
+        self.assertEqual(rough.findChild(QTableWidget).item(0,0).text(),'DJI')
+        self.button('Reset window',rough).click()
+        self.assertEqual(rough.findChild(QTableWidget).item(0,0).text(),'Canon')
+        out = Path(temp.name)/'test.xml'
+        with patch('qt_audio_review.install',return_value=True),patch('qt_rough_cut.QFileDialog.getSaveFileName',return_value=(str(out),'')):
+            self.button('Export rough cut…',rough).click()
+        self.assertTrue(out.exists(),self.errors)
+        rough.reject()
         box.reject()
         timeline.reject()
 

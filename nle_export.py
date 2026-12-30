@@ -23,6 +23,8 @@ class Clip:
     info: dict
     marks: list
     proxy: Path | None = None
+    source_in: int = 0
+    source_out: int | None = None
 
 
 def frames(ms,rate):
@@ -72,14 +74,20 @@ def seconds(n,rate):
     return str(F(n)/rate)+'s'
 
 
-def modern(clips,title,rate,width,height,total):
+def modern(clips,title,rate,width,height,total,serial=False):
     root = ET.Element('fcpxml',version='1.10')
     resources = node(root,'resources')
     node(resources,'format',id='timeline',width=width,height=height,frameDuration=seconds(1,rate))
     project = node(root,'project',name=title)
     seq = node(project,'sequence',format='timeline',duration=seconds(total,rate),
                tcStart='0s',tcFormat='NDF',audioLayout='stereo',audioRate='48k')
-    gap = node(node(seq,'spine'),'gap',name='Timeline',start='0s',offset='0s',duration=seconds(total,rate))
+    spine = node(seq,'spine')
+    if not serial:
+        gap = node(spine,'gap',name='Timeline',start='0s',offset='0s',duration=seconds(total,rate))
+    cursor = 0
+    def space(end):
+        if end>cursor:
+            node(spine,'gap',name='Gap',offset=seconds(cursor,rate),start='0s',duration=seconds(end-cursor,rate))
     for j,c in enumerate(clips,1):
         info = c.info
         video = 'width' in info
@@ -95,10 +103,16 @@ def modern(clips,title,rate,width,height,total):
         node(asset,'media-rep',kind='original-media',src=c.path.as_uri())
         if c.proxy:
             node(asset,'media-rep',kind='proxy-media',src=c.proxy.as_uri())
-        connected = node(gap,'asset-clip',ref=f'r{j}',name=c.label,lane=j if video else -j,
-                         offset=seconds(c.start,rate),start='0s',duration=seconds(c.length,rate))
+        if serial:
+            space(c.start)
+            cursor = c.start+c.length
+        lane = {} if serial else dict(lane=j if video else -j)
+        connected = node(spine if serial else gap,'asset-clip',ref=f'r{j}',name=c.label,
+                         offset=seconds(c.start,rate),start=seconds(c.source_in,c.rate),
+                         duration=seconds(c.length,rate),**lane)
         for k,(a,b) in enumerate(c.marks,1):
             node(connected,'marker',start=seconds(a,rate),duration=seconds(b-a,rate),value=f'Favorite {k}')
+    if serial: space(total)
     return root
 
 
@@ -121,7 +135,7 @@ def video_format(parent,rate,w,h):
     node(sample,'fielddominance','none')
 
 
-def legacy(clips,title,rate,width,height,total):
+def legacy(clips,title,rate,width,height,total,serial=False):
     root = ET.Element('xmeml',version='5')
     seq = node(root,'sequence',id='sequence-1')
     node(seq,'name',title)
@@ -138,6 +152,7 @@ def legacy(clips,title,rate,width,height,total):
     sample = node(node(audio,'format'),'samplecharacteristics')
     node(sample,'samplerate',48000)
     counts = {'video':0,'audio':0}
+    tracks = {}
     for j,c in enumerate(clips,1):
         info = c.info
         components = []
@@ -147,15 +162,19 @@ def legacy(clips,title,rate,width,height,total):
         for k,(kind,parent,index) in enumerate(components):
             counts[kind] += 1
             ident = f'clip-{j}-{k}'
-            clip = node(node(parent,'track'),'clipitem',id=ident)
-            links.append((clip,ident,kind,counts[kind]))
+            number = index if serial else counts[kind]
+            key = kind,number
+            if key not in tracks: tracks[key] = node(parent,'track')
+            track = tracks[key]
+            clip = node(track,'clipitem',id=ident)
+            links.append((clip,ident,kind,number,len(track)))
             node(clip,'name',c.label)
             node(clip,'duration',c.source_frames)
             legacy_rate(clip,c.rate)
             node(clip,'start',c.start)
             node(clip,'end',c.start+c.length)
-            node(clip,'in',0)
-            node(clip,'out',c.source_frames)
+            node(clip,'in',c.source_in)
+            node(clip,'out',c.source_out if c.source_out is not None else c.source_frames)
             asset = node(clip,'file',id=f'file-{j}')
             if k==0:
                 node(asset,'name',c.path.name)
@@ -173,12 +192,12 @@ def legacy(clips,title,rate,width,height,total):
             node(source,'mediatype',kind)
             node(source,'trackindex',index)
         for clip,*_ in links:
-            for _,ident,kind,track in links:
+            for _,ident,kind,track,index in links:
                 link = node(clip,'link')
                 node(link,'linkclipref',ident)
                 node(link,'mediatype',kind)
                 node(link,'trackindex',track)
-                node(link,'clipindex',1)
+                node(link,'clipindex',index)
         for k,(a,b) in enumerate(c.marks,1):
             mark = node(seq,'marker')
             node(mark,'name',f'{c.label} · Favorite {k}')
@@ -187,12 +206,12 @@ def legacy(clips,title,rate,width,height,total):
     return root
 
 
-def render(clips,title,rate,suffix):
+def render(clips,title,rate,suffix,*,sequence_length=None):
     first = next((c.info for c in clips if 'width' in c.info),{})
     w,h = dimensions(first)
-    total = max(c.start+c.length for c in clips)
+    total = sequence_length if sequence_length is not None else max(c.start+c.length for c in clips)
     build = {'.xml':legacy,'.fcpxml':modern}[suffix]
-    root = build(clips,title,rate,w,h,total)
+    root = build(clips,title,rate,w,h,total,sequence_length is not None)
     ET.indent(root)
     data = (f'<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE {root.tag}>\n'.encode()
             + ET.tostring(root,encoding='utf-8') + b'\n')

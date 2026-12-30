@@ -16,26 +16,30 @@ from qt_tools import fill,label,row,table
 class Analysis(QThread):
     message = Signal(str)
 
-    def __init__(self,bundle,batch,previews):
+    def __init__(self,task):
         super().__init__()
-        self.bundle,self.batch,self.previews = bundle,batch,previews
+        self.task = task
         self.stop = Event()
         self.result = self.error = None
 
     def run(self):
-        try: self.result = angles.analyze(self.bundle,self.batch,self.message.emit,self.stop,self.previews)
+        try: self.result = self.task(self.message.emit,self.stop)
         except duplicates.Cancelled: pass
         except Exception as exc: self.error = str(exc)
 
 
 def run(parent,bundle,batch,previews):
-    worker = Analysis(bundle,batch,previews)
+    return background(parent,lambda p,c:angles.analyze(bundle,batch,p,c,previews))
+
+
+def background(parent,task):
+    worker = Analysis(task)
     class Progress(QDialog):
         def reject(self):
             worker.stop.set()
             status.setText('Stopping analysis…')
     box = Progress(parent)
-    box.setWindowTitle('Berserk Studios   /   Camera angles')
+    box.setWindowTitle('Berserk Studios   /   Checking footage')
     body = QVBoxLayout(box)
     status = label(body,'Checking local footage…')
     box.setMinimumWidth(360)
@@ -112,6 +116,10 @@ def show(w,parent,bundle,data,selected,cache):
     note.setMaximumHeight(58)
     actions = row(body)
     w.button(actions,'Back to timeline',box.reject)
+    def assemble():
+        import qt_rough_cut
+        qt_rough_cut.show(w,box,bundle,data,cache)
+    w.button(actions,'Rough cut…',assemble,'primary')
     actions.addStretch()
     batch = []
     def current():

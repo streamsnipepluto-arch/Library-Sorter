@@ -25,7 +25,7 @@ class Window:
     clips: tuple
 
 
-def windows(data):
+def windows(data,*,include_all=False):
     """Coverage rows can hide back-to-back file changes on one camera."""
     changes = defaultdict(list)
     for c in data.clips:
@@ -38,9 +38,10 @@ def windows(data):
         for add,c in changes[a]:
             if add: active.add(c)
             else: active.remove(c)
-        if len({c.track for c in active})<2: continue
+        overlap = len({c.track for c in active})>=2
+        if not include_all and not overlap: continue
         clips = tuple(sorted(active,key=lambda c:(c.track,str(c.path))))
-        count = (b-a+9999)//10000
+        count = (b-a+9999)//10000 if overlap else 1
         for i in range(count):
             yield Window(a+(b-a)*i//count,a+(b-a)*(i+1)//count,clips)
 
