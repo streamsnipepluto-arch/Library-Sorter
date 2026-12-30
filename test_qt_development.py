@@ -1216,3 +1216,36 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_provisioning_decline(self):
+        import qt_migration_provision as ui
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QCheckBox
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        req = SimpleNamespace(report=SimpleNamespace(root=Path('copy')),parent=Path('storage'),
+                              packages=(('demo','1.2'),),manifest='requirements.txt')
+        preview = ui.engine.Preview(req,Path('wheels'),(('demo.whl','a'*64),),Path('env'))
+        def inspect(dialog):
+            buttons = {b.text():b for b in dialog.findChildren(QPushButton)}
+            if 'Create environment' in buttons:
+                primary = buttons['Create environment']
+                self.assertFalse(primary.isEnabled())
+                dialog.findChild(QCheckBox).setChecked(True)
+                self.assertTrue(primary.isEnabled())
+                primary.click()
+            else:
+                buttons['Download from PyPI'].click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,req)
+            ui.show(w,req,preview)
+        self.assertEqual(w.confirm.call_count,2)
+        w.job.assert_not_called()
+        w.close()

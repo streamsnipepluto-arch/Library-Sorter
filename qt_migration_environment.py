@@ -82,6 +82,10 @@ def show(w,plan):
     controls = row(layout)
     w.button(controls,'Validation',back)
     controls.addStretch()
+    import qt_migration_provision as provision
+    setup = w.button(controls,'Set up Python',lambda:provision.launch(w,box,plan))
+    setup.setEnabled(not plan.holds and bool(provision.engine.manifests(plan)))
+    setup.setToolTip('Requires a clean copy and a pip requirements.txt with exact versions.')
     w.button(controls,'Check this PC',lambda:launch(w,box,report,probe=True),'primary')
     w.button(controls,'Save plan',save)
     w.button(controls,'Close',box.reject)
