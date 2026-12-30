@@ -73,6 +73,8 @@ The pilot uses temporary storage under your Windows profile. It checks for four 
 
 **Limits.** The rehearsal checks file integrity and XML structure on one machine. It cannot certify editor import, playback quality, alignment of unrelated takes, independent disks or camera-card hardware. A failure report may contain local paths. Review before sharing.
 
+**04.42 test evidence.** Two disposable Linux rehearsals covered eight 1080p HEVC phone clips with a companion audio stream and five silent H.264 exports. Repeat imports made zero new copies. All 13 proxies were verified and reused. The rehearsals parsed 26 XML exports across both formats and reopened 13 restored clips with matching SHA-256 hashes. All eight phone proxies retained HLG and BT.2020 tags. A separate controlled 250 ms delay test used each recording against its own shifted audio. These were separate takes, so the test does not demonstrate alignment across cameras. [Windows CI](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52646145858) used disposable fixtures and passed 74 production checks, 115 desktop tests and 467 regression tests. The suites overlap.
+
 ### Run the production audit
 
 On Windows, use **Start.cmd** to set up the private desktop environment. If needed, use **Browse footage** for media tools and **Group by audio** for NumPy. Quit Library Sorter and double-click **Production-Audit.cmd** in the existing checkout. No real camera card, production folders, external drives or editor are required. Keep at least 2 GiB free on the profile drive for temporary files and the transfer reserve.
