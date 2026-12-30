@@ -1310,7 +1310,7 @@ class DesktopDiscovery(unittest.TestCase):
         w.job.assert_not_called()
         w.close()
 
-    def test_repair_plan_review_only(self):
+    def test_repair_plan_review(self):
         import qt_migration_readiness as ui
         import qt_desktop as q
         from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QTabWidget, QLabel
@@ -1332,9 +1332,44 @@ class DesktopDiscovery(unittest.TestCase):
             labels = ' '.join(x.text() for x in dialog.findChildren(QLabel))
             self.assertIn('node_modules',labels)
             self.assertNotIn('private_credential',labels)
-            self.assertEqual({b.text() for b in dialog.findChildren(QPushButton)},{'Save receipt','Close'})
+            self.assertEqual({b.text() for b in dialog.findChildren(QPushButton)},{'Save receipt','Try repair','Close'})
             return ui.QDialog.Rejected
         with patch.object(ui.QDialog,'exec',inspect):
             ui.show(w,review,result)
+        w.job.assert_not_called()
+        w.close()
+
+    def test_repair_launch_approval(self):
+        import qt_migration_build_repair as ui
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QCheckBox
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        checks = ui.engine.checks
+        review = checks.Review(SimpleNamespace(root=Path('project')),'main.js','Node',Path('node'),
+                               'a'*64,Path('prepared'),'b'*64,1,checks.commands('Node','main.js',True))
+        steps = (checks.Step('Syntax','Passed',0),checks.Step('Launch','Failed',1))
+        sample = checks.diagnostics.Sample()
+        sample.add(b'Error: Cannot find module demo')
+        before = checks.Result(review,'now',steps,checks.diagnostics.diagnose(review,steps[-1],sample))
+        trial = ui.engine.Trial(before,review,None)
+        def inspect(dialog):
+            run,trust = dialog.findChildren(QCheckBox)
+            button = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Apply and recheck')
+            trust.setChecked(True)
+            self.assertFalse(button.isEnabled())
+            run.setChecked(True)
+            self.assertTrue(button.isEnabled())
+            button.click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,trial)
+        w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()

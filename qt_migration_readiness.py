@@ -94,6 +94,9 @@ def show(w,review,result=None):
             if folder:
                 w.report('Receipt saved',str(engine.setup.save(result,folder)))
         w.button(actions,'Save receipt',save,'primary')
+        import qt_migration_build_repair as repairs
+        if repairs.engine.options(result):
+            w.button(actions,'Try repair',lambda:repairs.choose(w,box,result),'primary')
     else:
         label(layout,WARNING)
         run = QCheckBox('Also launch once after successful checks')

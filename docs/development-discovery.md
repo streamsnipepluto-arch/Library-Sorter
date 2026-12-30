@@ -648,3 +648,18 @@ Python and Node patterns cover syntax, import and missing file errors. Cargo and
 Apply any reviewed changes in a separate working copy. If source files changed, create and validate a new migration before repeating checks. Do not discard the original based on a suggested fix.
 
 Run python -B -m unittest test_migration_diagnostics for classification and privacy coverage. The migration_launch_checks suite also exercises deliberately failing Node, Rust and .NET fixtures on Windows.
+
+## 05.33 · Intelligent build repair execution and automatic revalidation
+
+After a failed **Environment setup → Build checks** run, select **Try repair** for supported diagnoses. Choose one change per trial.
+
+* For dependency, import or feed failures, select a different matching provisioned folder from 05.29 or 05.30. No downloads or global installs occur during repair preparation.
+* For compiler, syntax, import, module format or missing module failures, select an existing source in the restored component and a corrected UTF-8 file with the same extension (.py, .js, .mjs, .cjs, .rs or .cs, up to 128 KiB). Review the escaped line diff. The trial uses the reviewed bytes even if the replacement file is edited later.
+
+Other diagnoses remain manual. Run only trusted code. A disposable copy does not sandbox builds or prevent access to other files and the network. Review tool and package inputs, approve the trial and confirm the commands. A failed launch requires another explicit launch approval. Otherwise launch is optional. Verification restarts at the first stage and stops at the first failure.
+
+**Save comparison** records both checks and the input fingerprints, without raw logs or corrected source contents. A later failure, regression or continued failure blocks acceptance. Build-only success leaves launch untested. A successful exit cannot establish functional correctness.
+
+**Keep clean copy** requires separate confirmation. It recreates the project from the verified ZIP, stages the reviewed packages and applies the correction in a fresh Repaired- folder. It never promotes the executed directory, overwrites the restored project or reruns code. Python checks use the copied _packages folder via the 05.31 runner. Configure the equivalent import path in your editor. For .NET an empty local NuGet.Config is created when no feed is supplied. Preserve the original until you have tested the new working copy.
+
+Run python -B -m unittest test_migration_build_repair and, with Node installed, python -B -m unittest migration_launch_checks.Launch.test_node_package_repair.
