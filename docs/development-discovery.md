@@ -360,3 +360,47 @@ Limits include 250,000 project files, 512 GiB total logical data, 64 MiB each fo
 central directory and metadata files, 128 path components and 4,096 UTF-8 bytes per path.
 Actual destination filesystem limits may be lower. Exclusive folder publication requires
 Windows, Linux with renameat2 or macOS with renamex_np and a supporting filesystem.
+
+## 05.18 · Intelligent post-migration validation
+
+After a successful import, Library Sorter reopens the published files and compares them to
+the package inventory verified during import. Stopping this read-only check leaves the
+imported project in place. Close editors and pause builds for a consistent comparison.
+
+For an independent review, select **Storage → Validate copy**, choose the original migration
+ZIP and then the restored project folder itself. This verifies the ZIP again. **Validate again**
+also checks that the package fingerprint still matches the previous review. To deliberately
+use another baseline, start a new review from Storage.
+
+| File result | Interpretation |
+|---|---|
+| Files match | All packaged files match by exact relative path, size and SHA-256. |
+| Review additions | All packaged files match. New files or directories also exist. |
+| Files differ | A file is missing, changed or has a structural conflict. |
+| Incomplete | Some paths could not be checked. Review inaccessible entries and any confirmed differences. |
+
+Additional folders count once without a recursive inventory. Dependency metadata is checked
+separately. Installed environments and Git history can legitimately appear as additions.
+Linked files, mounted folders and inaccessible paths require review. Comparison stops after
+500,000 entries. A live directory can change during a scan. Repeat the review if work continued.
+
+### Dependency evidence
+
+The baseline uses packaged declarations, including optional and development dependencies.
+The validator reads project-root node_modules package.json metadata and Python distribution
+metadata in .venv or venv under common Windows and Unix layouts. It checks simple numeric
+constraints and complete three-component npm caret and tilde ranges. Other ecosystems,
+ambiguous versions and unsupported formats require manual review. Python environment discovery
+is bounded to 10,000 entries. **Not detected** means the local metadata was absent. Check
+external environments, workspace packages or nonstandard installs before making changes.
+
+### Completion report
+
+Use **Save report** to write a new private JSON file outside the project and vault. The report
+includes the UTC check time, package SHA-256, counts, relative paths for exceptions, declared
+requirements, dependency findings and outstanding checks. It omits absolute locations and
+file bodies. Review names before sharing. No report is saved automatically.
+
+No code is executed or repaired. This comparison covers only the package contents. Preserve
+the original project, excluded settings, external assets and version history independently.
+Confirm the receiving PC's tools and complete a real build, test and launch before cutover.

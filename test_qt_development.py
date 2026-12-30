@@ -872,3 +872,42 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_post_import_validation_flow(self):
+        import qt_migration_import as importer
+        import qt_migration_validation as ui
+        from PySide6.QtWidgets import QApplication, QWidget, QComboBox, QTableWidget, QPushButton
+        from unittest.mock import Mock
+        import qt_desktop as q
+        from project_portability import Report
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        plan = Mock(archive=Path('atlas.zip'))
+        root = Path('restored')
+        importer.validate_copy(w,plan,root)
+        work,done = w.job.call_args.args[1:3]
+        with patch.object(ui.engine,'validate') as check:
+            work(None,None)
+            self.assertIs(check.call_args.kwargs['plan'],plan)
+        declarations = Report('atlas.zip','Migration ZIP',('Python',),(),(),(),(),(),(),4)
+        report = ui.engine.Report(plan.archive,root,'digest','UTC',1,1,(),
+                                  (ui.engine.Finding('pkg','Manual','Review'),),declarations)
+        seen = []
+
+        def inspect(dialog):
+            dialog.findChild(QComboBox).setCurrentText('Dependencies')
+            view = dialog.findChild(QTableWidget)
+            seen.append((view.rowCount(),view.item(0,0).text()))
+            next(b for b in dialog.findChildren(QPushButton) if b.text()=='Validate again').click()
+            return ui.QDialog.Rejected
+
+        with patch.object(ui.QDialog,'exec',inspect):
+            done(report)
+        self.assertEqual(seen,[(1,'pkg')])
+        with patch.object(ui.engine,'validate') as check:
+            w.job.call_args.args[1](None,None)
+            self.assertEqual(check.call_args.kwargs['fingerprint'],'digest')
+        w.close()

@@ -1,7 +1,6 @@
 """Inspect a private migration package before creating an isolated project folder."""
 from pathlib import Path
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QLineEdit, QMessageBox, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QLineEdit, QVBoxLayout
 
 from duplicates import size_text
 import migration_import as engine
@@ -43,13 +42,9 @@ def check(w, box, plan):
           lambda result: show(w, plan, result), True)
 
 
-def receipt(w, path):
-    msg = QMessageBox(QMessageBox.Information, 'Project imported', '', QMessageBox.Ok, w)
-    msg.setTextFormat(Qt.PlainText)
-    msg.setTextInteractionFlags(Qt.TextSelectableByMouse)
-    msg.setText(f'{path}\n\nSource files verified. Keep the ZIP for its guides and the original for history. '
-                'Review scripts and settings before installing dependencies or opening the project in an IDE.')
-    msg.exec()
+def validate_copy(w, plan, path):
+    import qt_migration_validation
+    qt_migration_validation.run(w, plan.archive, path, plan)
 
 
 def show(w, plan, result=None):
@@ -134,11 +129,11 @@ def show(w, plan, result=None):
         if not w.confirm('Import trusted source files?',
                 f'Create {plan.target} with all {len(plan.files):,} files?\n\n'
                 f'Build compatibility · {status}. Only proceed if you trust the package origin. '
-                'The guides stay in the ZIP.'):
+                'The guides stay in the ZIP. A read-only validation follows import.'):
             return
         box.accept()
         w.job('Restore migration package',lambda p,c: engine.restore(plan,p,c),
-              lambda path: receipt(w,path),True)
+              lambda path: validate_copy(w,plan,path),True)
 
     w.button(footer, 'Change destination', lambda: launch(w, box, plan.archive))
     footer.addStretch()
