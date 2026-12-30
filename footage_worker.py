@@ -135,7 +135,7 @@ class Reader:
             if self.backend=='CPU': raise
             raise accel.DecodeFailure() from exc
 
-    def _render(self,seconds,limit):
+    def frame_at(self,seconds):
         if self.duration>0: seconds = min(seconds,max(0,self.duration-.001))
         if seconds<self.position()-.00001 or seconds-self.position()>1.5:
             target = self.origin+int(seconds/self.track.time_base)
@@ -154,6 +154,10 @@ class Reader:
             self.frame,self.following = self.following,None
         f = self.frame
         if not 0<f.width*f.height<=40000000: raise ValueError('Frame too large.')
+        return f
+
+    def _render(self,seconds,limit):
+        f = self.frame_at(seconds)
         if self.cached and self.cached[0] is f and self.cached[1]==limit:
             self.verify()
             return self.cached[2].copy()

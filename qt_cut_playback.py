@@ -40,6 +40,7 @@ class Preview(QDialog):
         self.silent = set()
         self.bad = None
         self.image = QPixmap()
+        self.framing = None
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         body = QVBoxLayout(self)
@@ -142,6 +143,18 @@ class Preview(QDialog):
         actions = row(body)
         w.button(actions,'Back to cut',self.reject)
         actions.addStretch()
+        if edit:
+            import qt_shorts,short_render
+            self.framing = QComboBox()
+            self.framing.addItems(['Original',short_render.FIT,short_render.CROP])
+            self.framing.setCurrentText(edit.framing)
+            actions.addWidget(self.framing)
+            export = w.button(actions,'Export MP4…',lambda:qt_shorts.export(self))
+            def framing_changed(*_):
+                export.setEnabled(self.framing.currentIndex()>0 and self.seq.duration<=90000)
+                if not self.image.isNull(): self.paint_frame()
+            self.framing.currentIndexChanged.connect(framing_changed)
+            framing_changed()
         self.prev = w.button(actions,'Previous shot',lambda:self.jump(-1))
         self.play = w.button(actions,'Play',self.toggle,'primary')
         self.next = w.button(actions,'Next shot',lambda:self.jump(1))
@@ -301,7 +314,19 @@ class Preview(QDialog):
         return super().eventFilter(obj,event)
 
     def paint_frame(self):
-        self.canvas.setPixmap(self.image.scaled(self.canvas.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
+        if self.framing and self.framing.currentIndex():
+            from PySide6.QtGui import QPainter
+            unit = max(1,min(self.canvas.width()//9,self.canvas.height()//16))
+            portrait = QPixmap(9*unit,16*unit)
+            portrait.fill(Qt.black)
+            aspect = Qt.KeepAspectRatio if self.framing.currentIndex()==1 else Qt.KeepAspectRatioByExpanding
+            scaled = self.image.scaled(portrait.size(),aspect,Qt.SmoothTransformation)
+            brush = QPainter(portrait)
+            brush.drawPixmap((portrait.width()-scaled.width())//2,(portrait.height()-scaled.height())//2,scaled)
+            brush.end()
+            self.canvas.setPixmap(portrait)
+        else:
+            self.canvas.setPixmap(self.image.scaled(self.canvas.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
 
     def slate(self,text):
         self.image = QPixmap()

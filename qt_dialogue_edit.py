@@ -8,6 +8,8 @@ import dialogue_edit
 import nle_export
 import qt_speakers
 import qt_story
+import qt_shorts
+from dataclasses import replace
 import qt_transitions
 import qt_broll
 import cut_broll
@@ -95,6 +97,9 @@ def editor(panel):
             refresh(0)
     def story():
         return qt_story.review(w,box,state,parts,record,order,prefs,lambda new:change(new,0,{}))
+    def shorts():
+        return qt_shorts.review(w,box,state,parts,record,key,lambda new,opts:change(new,0,opts))
+    w.button(tools,'Create shorts…',shorts)
     w.button(tools,'Assemble story…',story,'primary')
     w.button(tools,'Move up',lambda:move(-1))
     w.button(tools,'Move down',lambda:move(1))
@@ -104,7 +109,8 @@ def editor(panel):
     note = label(body,'','guide')
     actions = row(body)
     prefs = {}
-    def hard(): return dialogue_edit.assemble(parts,record,order)
+    def hard():
+        return replace(dialogue_edit.assemble(parts,record,order),framing=prefs.get('framing','Original'))
     def base(): return qt_transitions.prepare(hard(),state,prefs)
     def build(): return cut_broll.apply(state,base(),prefs.get('broll'))
     def broll(): return qt_broll.review(w,box,state,base(),prefs,note)

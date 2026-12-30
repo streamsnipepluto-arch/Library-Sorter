@@ -17,6 +17,7 @@ class Edit:
     audio_parts: list | None = None
     fades: tuple = ()
     picture_bundle: object = None
+    framing: str = "Original"
 
 
 def assemble(parts,record,order):
@@ -61,17 +62,25 @@ def connect(directory):
 
 
 def save(directory,project,source,record,parts,name,order,transitions=None):
-    name = name.strip()
-    if not name.isprintable() or not 1<=len(name)<=100:
-        raise ValueError('Use a name of 1–100 printable characters.')
-    assemble(parts,record,order)
+    save_batch(directory,project,source,record,parts,[(name,order,transitions)])
+
+
+def save_batch(directory,project,source,record,parts,drafts):
+    rows = []
+    for name,order,transitions in drafts:
+        name = name.strip()
+        if not name.isprintable() or not 1<=len(name)<=100:
+            raise ValueError('Use a name of 1–100 printable characters.')
+        assemble(parts,record,order)
+        data = dict(order=order,transitions=transitions) if transitions else order
+        rows.append((record.id,name,json.dumps(data)))
+    if not rows: raise ValueError('Check one or more drafts.')
     with closing(connect(directory)) as db,db:
         db.execute('BEGIN IMMEDIATE')
         latest = db.execute('SELECT MAX(id) FROM dialogue WHERE project=? AND source=?',
                             (project,source)).fetchone()[0]
         if latest!=record.id: raise ValueError('The transcript changed. Reopen it before saving.')
-        db.execute('INSERT INTO dialogue_edits(transcript,name,selection) VALUES(?,?,?)',
-                   (record.id,name,json.dumps(dict(order=order,transitions=transitions) if transitions else order)))
+        db.executemany('INSERT INTO dialogue_edits(transcript,name,selection) VALUES(?,?,?)',rows)
 
 
 def history(directory,project,source):
