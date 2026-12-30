@@ -84,6 +84,8 @@ def show(w, roots, projects, mounts, selected=None):
             open_registry(w)
 
     import qt_project_backup
+    import qt_backup_dashboard
+    w.button(header, 'Backup dashboard', lambda: qt_backup_dashboard.launch(w, box))
     w.button(header, 'Restore snapshot', lambda: qt_project_backup.recover(w, box))
     w.button(header, 'Track folder', add, 'primary')
     scan = w.button(header, 'Refresh all', refresh)

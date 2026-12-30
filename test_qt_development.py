@@ -549,3 +549,50 @@ class DesktopDiscovery(unittest.TestCase):
             self.assertFalse(list(dest.iterdir()))
             self.assertTrue(w.job.call_args.args[1](lambda msg: None, None).is_file())
         w.close()
+
+    def test_backup_dashboard_selection_and_recovery(self):
+        import qt_desktop as q
+        import qt_backup_dashboard as ui
+        from datetime import datetime, timezone
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget, QComboBox, QPlainTextEdit
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        w = Window()
+        now = datetime.now(timezone.utc)
+        rows = tuple(ui.engine.Snapshot(Path(f'{i}.json'), f'app{i}', now, 2, 10,
+                                        'Damaged' if i == 3 else 'Unchecked',
+                                        'Missing object' if i == 3 else '') for i in range(101))
+        report = ui.engine.Report(Path('vault'), now, rows, 10, 1000)
+
+        def inspect(dialog):
+            def button(name):
+                return next(b for b in dialog.findChildren(QPushButton) if b.text() == name)
+
+            table = dialog.findChild(QTableWidget)
+            seen.append(table.item(0, 0).text())
+            button('Restore copy').click()
+            _, checks = dialog.findChildren(QComboBox)
+            checks.setCurrentText('Damaged')
+            seen.append(table.rowCount())
+            seen.append('Missing object' in dialog.findChild(QPlainTextEdit).toPlainText())
+            seen.append(button('Restore copy').isEnabled())
+            checks.setCurrentText('Verified')
+            seen.append(button('Verify selected').isEnabled())
+            checks.setCurrentText('Unchecked')
+            button('Verify selected').click()
+            return ui.QDialog.Accepted
+
+        with patch.object(ui.QDialog, 'exec', inspect), patch.object(ui.actions, 'restore_selected') as restore, \
+                patch.object(ui, 'load') as load:
+            ui.show(w, report, rows[-1].index)
+        self.assertEqual(seen, ['app100', 1, True, False, False])
+        self.assertEqual(restore.call_args.args[-1], rows[-1].index)
+        load.assert_called_once_with(w, report.vault, False, rows[0].index)
+        w.close()
