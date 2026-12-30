@@ -150,7 +150,7 @@ def transfer(path,sig,target,cancel):
             dst.flush()
             os.fsync(dst.fileno())
         digest = h.hexdigest()
-        require(fs.stamp(target)[2]==sig[2] and fs.digest(target,cancel).hex()==digest,
+        require(fs.stamp(target)[2]==sig[2],
                 'Copy verification failed '+str(target))
     require(fs.stamp(path)==sig,'Source changed '+str(path))
     return [sig[2],digest]
@@ -167,7 +167,8 @@ def process(meta,files,progress,cancel,stage=None):
             (stage/folder).mkdir()
     for i,(rel,(path,sig)) in enumerate(files.items(),1):
         checkpoint(cancel)
-        progress(f'{i} / {len(files)} · {path.name}')
+        phase = 'Copying' if stage else 'Verifying'
+        progress(f'{phase} · {i} / {len(files)} · {path.name}')
         record = transfer(path,sig,stage/rel if stage else None,cancel)
         if creating:
             meta['files'][rel] = record
@@ -198,8 +199,12 @@ def publish(parent,dest,meta,files,progress,cancel,recheck,kind):
         f.flush()
         os.fsync(f.fileno())
     require(read(stage)==meta)
-    inventory(stage,meta,cancel)
+    # Verify the entire staged payload after the last write. Keep the inventory
+    # pinned through source revalidation, including signature and link checks.
+    staged = inventory(stage,meta,cancel)
+    process(meta,staged,progress,cancel)
     recheck()
+    require(read(stage)==meta and inventory(stage,meta,cancel)==staged,'Staged archive changed')
     checkpoint(cancel)
     require(identity(parent)==dest and identity(stage)==original,'Destination changed')
     fs.rename_new(stage,final)
@@ -208,11 +213,17 @@ def publish(parent,dest,meta,files,progress,cancel,recheck,kind):
 
 def create(directory,revision,extras,parent,preview,progress=lambda msg:None,cancel=None,*,with_manifest=False):
     with transfer_recovery.exclusive(directory):
-        def recheck():
-            require(plan(directory,revision,extras,parent,cancel)==preview,'Selection changed. Preview again.')
-        recheck()
+        from production_recovery import lookup
         meta,files,_,dest = preview
         output = dict(meta)
+        def recheck():
+            require(plan(directory,revision,extras,parent,cancel)==preview,'Selection changed. Preview again.')
+            if 'files' in output:
+                for item,rel in zip(meta['snapshot']['items'],meta['tracks']):
+                    digest,_ = lookup(directory,item)
+                    require(not digest or output['files'][rel][1]==digest,
+                            'Recording differs from saved fingerprint. Run Check and recover.')
+        recheck()
         root = publish(parent,dest,output,files,progress,cancel,recheck,'Production')
         return (root,output) if with_manifest else root
 
