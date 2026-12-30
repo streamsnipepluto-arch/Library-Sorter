@@ -111,17 +111,24 @@ def review(w,reference,matches,groups,offline=0,include=False,overrides=None):
     summary.setWordWrap(False)
     def chosen():
         return [m.group for i,m in enumerate(matches) if view.item(i,0).checkState()==Qt.Checked]
-    def plan():
+    def selection():
         bundle = cross.bundle(reference,chosen())
         offsets = tuple(m.correction for i,m in enumerate(matches) if view.item(i,0).checkState()==Qt.Checked)
-        desk = qt_ingest.Center(w,replace(bundle,corrections=(0,*offsets)))
+        return replace(bundle,corrections=(0,*offsets))
+    def plan():
+        desk = qt_ingest.Center(w,selection())
         box.accept()
         desk.open()
+    def timeline():
+        import qt_shoot_alignment
+        qt_shoot_alignment.show(w,box,selection(),plan)
+    align = w.button(actions,'Align timeline…',timeline)
     button = w.button(actions,'Plan combined shoot…',plan,'primary')
     def update():
         items = chosen()
         summary.setText(f'{1+len(items)} cameras   /   {len(reference.clips)+sum(len(g.clips) for g in items)} clips')
         button.setEnabled(bool(items))
+        align.setEnabled(bool(items))
     def select():
         i = view.currentRow()
         if not 0<=i<len(matches): return
