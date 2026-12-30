@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.78 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.79 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.78 · Qt desktop
+## 04.00–04.79 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -93,6 +93,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.76 · Speech Recognition & Automatic Transcription | Search a local transcript, jump to dialogue and export timestamped SRT or WebVTT captions. |
 | 04.77 · Persistent Transcript Library & Dialogue Search | Find dialogue across saved cuts, label speakers and restore earlier captions offline. |
 | 04.78 · Intelligent Speaker Diarization & Voice Profiles | Group lines by voice, review speaker labels and optionally save local voice profiles. |
+| 04.79 · Intelligent Dialogue-Based Editing | Select spoken lines, reorder them and preview or export a separate sequence. |
+
+### Build a dialogue edit
+
+Open a saved rough cut revision, choose **Preview cut → Transcript** and transcribe it if needed. Select **Edit by text…**. The edit starts empty.
+
+1. Search for a phrase, choose a speaker or combine both filters. Double-click a line to append it. **Add results** appends all matching lines in source order, skipping lines already included. To start with everything, add all results before filtering.
+2. Select a line under **Playback order** to move or remove it. **Undo** reverses up to 50 changes during this session. Compare the source and new start times. Each selection uses the full caption interval once. Pauses between captions are omitted. Pauses and picture gaps inside a caption remain.
+3. Choose **Preview edit** and enable sound. Check the first and last syllables of each line, especially after reordering. Camera switches remain within each selection. The external WAV follows the original recording times with the saved delay and drift settings.
+4. **Save edit…** appends a named selection to the local rough-cuts.sqlite3 database. Save before closing. Return to **Edit by text… → Saved edits…** on the same cut and mix. The selection follows current wording and labels at the same time boundaries. If transcription changed those boundaries, use transcript **History…** to restore the earlier version. The original project, media and transcript remain untouched.
+5. **Export XML…** or **Export FCPXML…** uses the source revision’s timeline format and frame rate. Reconnect the recordings and resolve any Review windows first. The timeline references source recordings. For a separate mixed soundtrack, use **Preview edit → Export WAV…**, place the file at zero and mute camera sound in the editor. Use the preview transcript to export retimed SRT or VTT captions.
+
+This is caption-level editing. Review the hard cuts and make finer trims in your video editor before publishing. A selection cannot isolate two voices speaking at once.
 
 ### Review speaker groups
 
@@ -995,7 +1008,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.78
+### Reviewing a weekly plan in 04.79
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1022,7 +1035,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.78
+### Finding tools in 04.79
 
 | Workspace | How to use it |
 |---|---|
