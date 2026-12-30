@@ -102,7 +102,7 @@ class Worker(QThread):
             progress.meter = self.meter
             progress.work = self.work
             progress.batch = lambda snapshot:setattr(self,"batch_snapshot",snapshot)
-            if self.stop.gate and self.stop.is_set(): raise Cancelled()
+            if self.stop.gate and not isinstance(self.stop.gate,media_batch.WatchGate) and self.stop.is_set(): raise Cancelled()
             self.result = self.fn(self.transfer or progress,self.stop)
         except Exception as exc:
             self.error = exc
@@ -426,7 +426,9 @@ class Studio(Tools,QMainWindow):
         except (ValueError,OSError) as exc:
             self.status.setText('Scheduling paused · '+str(exc))
             return
-        if started is None: return
+        if started is None:
+            qt_batch.watch_if_ready(self)
+            return
         self.scheduled = started
         self.schedule_caption()
         def finished(skipped):
@@ -558,7 +560,7 @@ class Studio(Tools,QMainWindow):
         else:
             self.content.setEnabled(False)
 
-    def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False):
+    def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False,watch_pass=False):
         if self.worker: return
         self.background = background
         self.sidebar.setEnabled(background)
@@ -584,14 +586,16 @@ class Studio(Tools,QMainWindow):
         if background or verification:
             control = self.worker.stop
             if verification: self.cancel.setText('Stop check')
-            if self.idle_only or (self.scheduled and self.scheduled.idle):
+            if watch_pass:
+                control.gate = media_batch.WatchGate()
+            elif self.idle_only or (self.scheduled and self.scheduled.idle):
                 control.gate = IdleGate()
                 self.run_now.show()
             control.pacer = performance.Manager(self.mode,wait=control.stop.wait)
         self.worker.progress.connect(self.status.setText)
         self.complete = done
         self.worker.finished.connect(self.finish)
-        if self.scheduled and self.scheduled.low:
+        if watch_pass or (self.scheduled and self.scheduled.low):
             self.worker.start(QThread.LowPriority)
         else: self.worker.start()
 
@@ -647,7 +651,9 @@ class Studio(Tools,QMainWindow):
                 self.activity[-1] = self.task_name+'   '+outcome
             if self.tray:
                 if not w.error and isinstance(w.result,list) and w.result: outcome = 'Drives skipped'
-                self.tray.notify(self.task_name,outcome)
+                quiet_watch = (batch_active and not w.error and w.result.get('watch_pass')
+                               and not w.result['new'] and w.result['state'] in ('complete','waiting'))
+                if not quiet_watch: self.tray.notify(self.task_name,outcome)
             self.background = False
             self.safe(lambda:self.page(self.current_page))
             saved = scan_jobs.read(self.directory) is not None or batch_active

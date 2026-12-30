@@ -1637,6 +1637,46 @@ class StudioTests(unittest.TestCase):
         updated = dict(item,signature=json.dumps(q.fs.stamp(path)))
         self.assertEqual(footage.ranges(self.folder,updated,1000),[])
 
+    def test_watch_dashboard_and_idle_pass(self):
+        import media_batch as batch,qt_batch,qt_video,visual_tags,test_scene_tags
+        folder = self.root/'Imports'
+        folder.mkdir()
+        saved = batch.run(self.folder,batch.choose(folder),None,str,None,None,None)
+        self.w.index_button.click()
+        box = self.w.index_view
+        try:
+            button = self.button('Watch folder…',box)
+            deadline = time.monotonic()+5
+            while not button.isEnabled() and time.monotonic()<deadline:
+                self.app.processEvents()
+                time.sleep(.02)
+            with patch.object(self.w,'confirm',return_value=True): button.click()
+            self.assertTrue(batch.read(self.folder)['watch'])
+        finally:
+            box.reject()
+        path = folder/'arrived.mp4'
+        path.write_bytes(b'original')
+        os.utime(path,(1600000000,1600000000))
+        with patch.object(q.schedule,'idle_enough',return_value=False) as idle, \
+             patch('workload_schedule.idle_enough',return_value=True),patch('workload_schedule.Sensors') as sensors, \
+             patch.object(visual_tags,'PACKAGES',{}),patch.object(qt_batch.qt_media,'PACKAGES',{}), \
+             patch.object(visual_tags,'prepare') as prepare,patch.object(qt_video,'clip',side_effect=test_scene_tags.decode), \
+             patch.object(visual_tags,'Classifier',return_value=lambda _:['helmet']):
+            sensors.return_value.read.return_value = {'CPU':12}
+            self.w.check_schedule()
+            self.assertIsNone(self.w.worker)
+            idle.return_value = True
+            with patch.object(q.volumes,'online',return_value={}):
+                self.assertFalse(qt_batch.watch_if_ready(self.w))
+            self.w.check_schedule()
+            self.assertIsInstance(self.w.worker.stop.gate,batch.WatchGate)
+            self.wait()
+            result = batch.read(self.folder)
+            self.assertEqual((result['new'],result['state']),(1,'complete'),result)
+            self.assertFalse(prepare.call_args.kwargs['download'])
+            self.assertFalse(qt_batch.watch_if_ready(self.w))
+            self.assertEqual(path.read_bytes(),b'original')
+
     def test_index_dashboard_live(self):
         from PySide6.QtWidgets import QLabel,QTableWidget
         import threading

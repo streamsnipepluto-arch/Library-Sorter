@@ -1,6 +1,8 @@
 """Qt controls for a single background video folder."""
 from importlib import metadata
 from pathlib import Path
+import time
+import scan_schedule
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
@@ -30,6 +32,7 @@ def launch(w,job,previous,automatic=False):
         'Missing or damaged model files download from Hugging Face (up to 156 MB). '
         +('Install required packages from PyPI? '+', '.join(packages) if packages else 'No media is uploaded.')):
         return
+    watch_pass = automatic and job.get("watch") is True
     directory = w.directory
     def setup(progress,cancel):
         if automatic and packages: raise ValueError('Resume manually to set up missing media tools.')
@@ -43,19 +46,31 @@ def launch(w,job,previous,automatic=False):
         return visual_tags.Classifier(folder)
     def work(progress,cancel):
         return batch.run(directory,job,previous,progress,cancel,setup,qt_video.clip,
-                         closing_app=lambda:w.exit_after_scan)
+                         closing_app=lambda:w.exit_after_scan,watch_pass=watch_pass)
     def finish(result):
         text = result['note']+' · '+batch.summary(result)
         w.status.setText(text)
         w.activity.append('Video batch · '+text)
     if not automatic: w.page(0)
-    w.job(batch.TASK,work,finish,True,background=True)
+    w.job(batch.TASK,work,finish,True,background=True,watch_pass=watch_pass)
 
 
 def resume_if_ready(w):
     job = batch.read(w.directory)
-    if not job or not job['auto'] or job['state'] not in ('running','waiting'): return False
+    if not job or job.get('watch') or not job['auto'] or job['state'] not in ('running','waiting'): return False
     if job['uid'] not in volumes.online(): return False
+    launch(w,job,job,True)
+    return True
+
+
+def watch_if_ready(w):
+    if w.worker: return False
+    job = batch.read(w.directory)
+    if not batch.due(job,time.time()): return False
+    try:
+        if not scan_schedule.idle_enough() or job['uid'] not in volumes.online(): return False
+    except (OSError,AttributeError):
+        return False
     launch(w,job,job,True)
     return True
 
@@ -80,6 +95,8 @@ def show(w):
              'complete':'Finished','stopped':'Stopped','attention':'Needs attention'}
     label(body,state[saved['state'] if saved else None] if saved!={} else 'Unreadable checkpoint','metric')
     if saved:
+        if saved.get('watch'):
+            label(body,'Watching this folder while idle. Choosing another folder replaces this watch.')
         label(body,saved['path'],'brand')
         cards = row(body)
         for caption,key in [('VIDEOS','total'),('NEW SCANS','new'),('REUSED','reused'),('REVIEW','failed')]:

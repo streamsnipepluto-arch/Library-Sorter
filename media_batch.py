@@ -16,6 +16,40 @@ import sorter as fs
 import transfer_recovery
 import video_analysis
 import volumes
+from workload_schedule import IdleGate
+
+INTERVAL = 15*60
+
+
+class YieldToUser(Cancelled):
+    """Give the worker back without losing the watch."""
+
+
+class WatchGate(IdleGate):
+    def check(self,interrupted,wait,heartbeat=None):
+        def observe(status):
+            if status.startswith('Waiting for '):
+                raise YieldToUser(status)
+        super().check(interrupted,wait,observe)
+
+
+def set_watch(directory,expected,enabled):
+    with transfer_recovery.exclusive(directory):
+        if not expected or read(directory)!=expected:
+            raise ValueError('Batch changed. Reopen the dashboard.')
+        if enabled and expected['state']!='complete':
+            raise ValueError('Complete a manual batch first.')
+        job = dict(expected,watch=enabled,due=0)
+        if not enabled and job['state'] in ('waiting','running'):
+            job.update(state='stopped',note='Watch disabled')
+        scan_jobs.write(directory,job,MARK)
+        return job
+
+
+def due(job,now):
+    return bool(job and job.get('watch') is True and job['state'] in ('complete','waiting','running')
+                and now>=job.get('due',0))
+
 
 MARK = 'video-batch.json'
 TASK = 'Indexing video folder'
@@ -30,6 +64,8 @@ def read(directory):
         data = json.loads((directory/MARK).read_text(encoding='utf8'))
         if not isinstance(data,dict) or data.get('version')!=1 or data['state'] not in STATES: return {}
         if not all(isinstance(data[k],str) for k in ('id','uid','rel','path','note')): return {}
+        if type(data.get('deferred',0))!=int or data.get('deferred',0)<0: return {}
+        if type(data.get('watch',False))!=bool or type(data.get('due',0))!=int or not 0<=data.get('due',0)<10**11: return {}
         if type(data['auto'])!=bool or not isinstance(data['issues'],list) or not all(isinstance(x,str) for x in data['issues']): return {}
         if not isinstance(data['identity'],list) or len(data['identity'])!=2 or not data['identity'][1]: return {}
         if not all(type(n)==int and n>=0 for n in data['identity']+[data[k] for k in ('total','new','reused','failed','skipped')]): return {}
@@ -71,19 +107,19 @@ def clips(db,args,cancel):
     after = ''
     while True:
         checkpoint(cancel)
-        rows = db.execute('SELECT c.uid,c.rel,c.pathkey,c.signature,c.ext'+FILTER+
+        rows = db.execute('SELECT c.uid,c.rel,c.pathkey,c.signature,c.ext,c.modified'+FILTER+
             ' AND s.uid IS NULL AND c.pathkey>? ORDER BY c.pathkey LIMIT 100',(*args,after)).fetchall()
         if not rows: break
         after = rows[-1]['pathkey']
         yield from rows
 
 
-def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda:False):
+def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda:False,watch_pass=False):
     """Refresh inventory on every restart. Committed scene versions are the durable checkpoints."""
     with transfer_recovery.exclusive(directory):
         if read(directory)!=previous: raise ValueError('Batch changed. Reopen Batch index.')
         pace = Pace()
-        job = dict(job,state='running',note='Refreshing folder inventory',stage='inventory',
+        job = dict(job,state='running',due=0,watch_pass=watch_pass,deferred=0,note='Refreshing folder inventory',stage='inventory',
                    new=0,reused=0,total=0,failed=0,skipped=0,issues=[],**pace.metrics())
         def publish(started=None):
             job.update(pace.metrics())
@@ -104,6 +140,8 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
             args = (job['uid'],prefix+'/',prefix+'0',*VIDEO)
             with closing(receipts.connect(directory)) as db:
                 scene_tags.schema(db)
+                db.execute("""CREATE TABLE IF NOT EXISTS video_failures(
+                    uid TEXT,pathkey TEXT,signature TEXT,reason TEXT,PRIMARY KEY(uid,pathkey))""")
                 total,reused = db.execute('SELECT count(*),count(s.uid)'+FILTER,args).fetchone()
                 job.update(total=total,reused=reused,skipped=skipped,stage='scanning',note='Checking clips')
                 save()
@@ -111,7 +149,7 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                 last = 0
                 for row in clips(db,args,cancel):
                     checkpoint(cancel)
-                    ordinal = reused+job['new']+job['failed']+1
+                    ordinal = job['deferred']+reused+job['new']+job['failed']+1
                     name = Path(row['rel']).name
                     def report(message):
                         progress(f'{ordinal:,} / {total:,} · {name} · {message}')
@@ -123,6 +161,16 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                         save()
                         last = time.monotonic()
                     supported = '.'+row['ext'] in video_analysis.VIDEO
+                    key = row['uid'],row['pathkey'],row['signature']
+                    if watch_pass:
+                        if row['modified']>time.time()-120:
+                            job['deferred'] += 1
+                            continue
+                        failure = db.execute('SELECT reason FROM video_failures WHERE uid=? AND pathkey=? AND signature=?',key).fetchone()
+                        if failure:
+                            job['failed'] += 1
+                            if len(job['issues'])<50: job['issues'].append(f"{row['rel']} · {failure[0]}")
+                            continue
                     if engine is None and supported:
                         job['stage'] = 'setup'
                         publish()
@@ -139,9 +187,13 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                         publish((pace.start_time,pace.pause))
                         scene_tags.scan(directory,item,decode,engine,report,cancel)
                         pace.finish(cancel)
+                        with db:
+                            db.execute('DELETE FROM video_failures WHERE uid=? AND pathkey=?',key[:2])
                         job['new'] += 1
                     except (ValueError,OSError) as exc:
                         if locate(job)!=folder: raise ValueError('Drive mount changed. Resume the batch.') from exc
+                        with db:
+                            db.execute('INSERT OR REPLACE INTO video_failures VALUES(?,?,?,?)',(*key,str(exc)[:250]))
                         job['failed'] += 1
                         if len(job['issues'])<50: job['issues'].append(f"{row['rel']} · {str(exc)[:250]}")
                     publish()
@@ -149,8 +201,15 @@ def run(directory,job,previous,progress,cancel,setup,decode,*,closing_app=lambda
                 if locate(job)!=folder: raise ValueError('Drive mount changed. Resume the batch.')
                 if total and hasattr(progress,'work'): progress.work.sample('Video indexing',1)
                 job.update(state='complete',note='Finished with issues' if job['failed'] else 'Finished')
+                if job.get('watch'):
+                    job['due'] = int(time.time())+INTERVAL
+                    if job['deferred']: job['note'] += f" · {job['deferred']} recent clips deferred"
+        except YieldToUser as exc:
+            busy = not str(exc).startswith('Waiting for 5 minutes')
+            job.update(state='waiting',note=str(exc) if busy else 'Waiting for idle time',
+                       due=int(time.time())+120 if busy else 0)
         except Cancelled:
-            job.update(state='running' if closing_app() and job['auto'] else 'stopped',note='Progress saved')
+            job.update(state='running' if closing_app() and (job['auto'] or job.get('watch')) else 'stopped',note='Progress saved')
             save()
             raise
         except Exception as exc:

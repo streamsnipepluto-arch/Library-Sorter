@@ -2,7 +2,7 @@
 from datetime import datetime,timedelta
 from queue import Empty,SimpleQueue
 from threading import Event,Thread
-from time import monotonic
+from time import monotonic,time
 
 from PySide6.QtCore import Qt,QTimer
 from PySide6.QtGui import QPixmap
@@ -91,6 +91,22 @@ def show(w):
     view.setMinimumHeight(110)
     legend = label(body,'To prepare · Find footage can build search records from older previews. '
                         'Review · Check unsupported formats or scans missing usable search data.')
+    background = row(body)
+    label(background,'Background indexing','brand')
+    watch_note = label(background,'')
+    background.addStretch()
+    def toggle_watch():
+        nonlocal saved,deadline
+        if w.worker or pending or not saved: return
+        enable = not saved.get('watch')
+        if enable and not w.confirm('Watch this folder while idle?',saved['path']+
+            '\n\nCheck this folder and subfolders every 15 minutes after five minutes without input. '
+            'Save local previews and search data for new and changed videos. Keep Library Sorter open. '
+            'This also enables idle resume on restart and drive reconnection. No originals are changed.'): return
+        saved = media_batch.set_watch(directory,saved,enable)
+        deadline = 0
+        tick()
+    watch = w.button(background,'Watch folder…',toggle_watch)
     actions = row(body)
     w.button(actions,'Close',box.reject)
     actions.addStretch()
@@ -174,6 +190,19 @@ def show(w):
             deadline = monotonic()+10
             Thread(target=read,daemon=True,name='Video coverage').start()
         job = worker.batch_snapshot if active else saved
+        watching = bool(job and job.get('watch'))
+        watch.setText('Stop watching' if watching else 'Watch folder…')
+        watch.setEnabled(bool(not worker and not pending and job and (watching or job['state']=='complete')))
+        watch.setToolTip(job['path'] if job else '')
+        if not watching:
+            message = 'Off · Complete a batch to watch its folder.' if not job or job['state']!='complete' else 'Off · Check this batch folder while idle.'
+        elif active: message = 'On · Every 15 min while idle'
+        elif job['state'] in ('stopped','attention'): message = 'Suspended · Resume in Batch index'
+        elif job['state']=='waiting' and job['note'].startswith('Reconnect'): message = 'Waiting for original drive'
+        else:
+            minutes = int((job.get('due',0)-time()+59)//60)
+            message = f'On · Next idle check in {minutes} min' if minutes>0 else 'On · Waiting for idle time'
+        watch_note.setText(message)
         paused = active and not worker.stop.go.is_set()
         stopping = active and worker.stop.stop.is_set()
         pause.setVisible(active)
@@ -194,16 +223,17 @@ def show(w):
             counts.clear()
             return
         total = job['total']
-        processed = job['reused']+job['new']+job['failed']
+        deferred = job.get('deferred',0)
+        processed = job['reused']+job['new']+job['failed']+deferred
         left = max(0,total-processed)
         if active:
             status = 'Stopping' if stopping else 'Paused' if paused else {
                 'inventory':'Checking folder','setup':'Loading model'}.get(job.get('stage'),'Indexing')
         else:
-            status = {'waiting':'Waiting for drive','running':'Interrupted','stopped':'Stopped',
+            status = {'waiting':job['note'] if job['note'].startswith('Waiting for') else 'Waiting for drive','running':'Interrupted','stopped':'Stopped',
                       'attention':'Needs attention','complete':'Finished with issues' if job['failed'] else 'Finished'}[job['state']]
         state.setText(status)
-        done.setText(f'{processed:,} / {total:,} processed')
+        done.setText(f'{processed:,} / {total:,} '+('checked' if deferred else 'processed'))
         bar.setValue(int(1000*processed/total) if total else 0)
         text = job['path']+'   /   '+job['note']
         note.setText(note.fontMetrics().elidedText(text,Qt.ElideMiddle,max(note.width(),175)))
@@ -213,7 +243,11 @@ def show(w):
         if active and job.get('started'):
             start,generation = job['started']
             if worker.stop.pause_generation==generation: elapsed = max(0,monotonic()-start)
-        speed,seconds = stats.performance(job,active,paused or stopping,elapsed)
+        waiting = active and worker.stop.gate and worker.stop.gate.status
+        if waiting and not paused and not stopping:
+            state.setText(waiting)
+        if deferred: counts.setText(counts.text()+f" · {deferred:,} deferred")
+        speed,seconds = stats.performance(dict(job,total=total-deferred),active,paused or stopping or waiting,elapsed)
         if speed: rate.setText(f'{speed:,.1f}')
         if seconds is not None:
             finish = datetime.now()+timedelta(seconds=min(seconds,31536000))

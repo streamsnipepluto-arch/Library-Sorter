@@ -36,6 +36,52 @@ class Batch(unittest.TestCase):
         return batch.run(self.directory,previous or self.job,previous,str,stop,self.setup_model,
                          decode or self.decode,**kwargs)
 
+    def test_watch_policy_and_stop(self):
+        job = self.execute()
+        self.assertFalse(batch.due(job,100))
+        on = batch.set_watch(self.directory,job,True)
+        self.assertTrue(batch.due(batch.read(self.directory),100))
+        with self.assertRaises(ValueError): batch.set_watch(self.directory,job,False)
+        for state in ('stopped','attention'):
+            self.assertFalse(batch.due(dict(on,state=state),100))
+        with patch('workload_schedule.idle_enough',return_value=False):
+            import operations
+            control = operations.ScanControl()
+            control.gate = batch.WatchGate()
+            waiting = self.execute(on,stop=control,watch_pass=True)
+        self.assertEqual(waiting['state'],'waiting')
+        off = batch.set_watch(self.directory,waiting,False)
+        self.assertEqual(off['state'],'stopped')
+        self.assertFalse(batch.due(off,100))
+
+    def test_watch_incremental_and_review(self):
+        import os
+        job = batch.set_watch(self.directory,self.execute(),True)
+        self.a.write_bytes(b'new content')
+        os.utime(self.a,(1600000000,1600000000))
+        recent = self.f.folder/'incoming.mp4'
+        recent.write_bytes(b'in progress')
+        def bad(*args,**kwargs):
+            raise ValueError('invalid clip')
+        first = self.execute(job,decode=bad,watch_pass=True)
+        self.assertEqual((first['failed'],first['deferred'],first['reused']),(1,1,1),first)
+        self.assertFalse(batch.due(first,first['due']-1))
+        self.assertTrue(batch.due(first,first['due']))
+        os.utime(recent,(1600000000,1600000000))
+        second = self.execute(first,watch_pass=True)
+        self.assertEqual((second['failed'],second['new'],second['reused']),(1,1,1),second)
+        manual = self.execute(second)
+        self.assertEqual((manual['failed'],manual['new'],manual['reused']),(0,1,2))
+
+    def test_watch_pressure_yields(self):
+        now = [0]
+        gate = batch.WatchGate(lambda:now[0])
+        with patch('workload_schedule.idle_enough',return_value=True),patch('workload_schedule.Sensors') as sensors:
+            sensors.return_value.read.return_value = {'CPU':95}
+            with self.assertRaisesRegex(batch.YieldToUser,'CPU'):
+                gate.check(lambda:False,lambda dt:now.__setitem__(0,now[0]+dt))
+            sensors.return_value.close.assert_called_once()
+
     def test_incremental(self):
         one = self.execute()
         self.assertEqual((one['state'],one['new'],self.models),('complete',2,1),one)
