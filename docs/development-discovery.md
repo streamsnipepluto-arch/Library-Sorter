@@ -86,3 +86,25 @@ The dashboard uses a single discovery pass. It joins evidence by full path, keep
 Matching branches cannot establish full backup coverage. Review skipped folders, assets, ignored files, untracked work, tags, stashes and alternate remotes separately.
 
 Run `python -B -m unittest -v test_project_dashboard test_qt_development`. On Windows, verify resizing, cancellation, cached and live checks against a trusted disposable workspace and confirm the edited-worktree denominator against Git status.
+
+## 05.05 · Persistent development project registry
+
+Open **Storage → Project registry → Track folder** or choose **Track folder** in the project dashboard. Confirm the folder to start a metadata scan. Add separate, non-overlapping folders on any supported local drive. Opening the registry displays the saved snapshot without rescanning. Choose **Refresh all** or select a folder and choose **Refresh folder** to compare with the last observations. There is no background watcher.
+
+Filter by tracked folder, state, language or path. The cards summarize the filtered records. Select a project for its path, first observation and change history, newest first. The last state is separate from drive availability.
+
+| Last state | Meaning |
+| --- | --- |
+| New | First observation of this path, including the initial baseline |
+| Modified | The project kind, markers or recognized source and manifest metadata changed |
+| Unchanged | No measured change since the previous observation |
+| Missing | A complete scan no longer discovered the candidate at this path |
+| Returned | A previously missing path appeared again |
+
+Project paths are relative to the tracked folder. A rename or move can appear as a missing and a new project. Changes to bytes with preserved size and timestamp may go undetected. Detection uses discovery exclusions. ZIPs, source contents, Git status, package contents and remote repository details are outside the registry scan. Use dashboard checks for deeper review.
+
+The local SQLite file is stored in `%LOCALAPPDATA%/LibrarySorter/Reports/project-registry.sqlite3`. It contains folder identities, project paths, file counts, language summaries, metadata signatures and timestamps. Change events retain project type and file count. **Forget folder** requires confirmation and removes the selected folder’s saved records and history without touching the projects. Treat the database as private.
+
+Volume identity and relative paths allow remapping after a drive letter changes. Offline, ambiguous, replaced and inaccessible roots keep previous evidence. A partial scan updates unaffected observations but never marks paths missing. Entry-limit scans retain prior observations. Refresh commits each folder independently. Stopping a scan rolls back the in-progress folder while previously committed folders remain saved.
+
+Run `python -B -m unittest -v test_project_registry test_qt_development`. On Windows, test with disposable workspaces on two drives, restart the app, disconnect a drive between scans, reconnect it and inspect history. Verify that forgetting the test folders leaves the workspaces intact.
