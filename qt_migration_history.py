@@ -47,6 +47,7 @@ def show(w,entries,states=None,*,focus=None):
     states = states or {}
     import qt_migration_execution as execution
     import qt_migration_retention as retention
+    import qt_migration_lifecycle as lifecycle
     import qt_migration_validation as validation
     box = QDialog(w)
     box.setWindowTitle('Migration history & recovery')
@@ -67,6 +68,7 @@ def show(w,entries,states=None,*,focus=None):
         box.accept()
         validation.launch(w)
 
+    w.button(heading,'Lifecycle',lambda:lifecycle.launch(w,box))
     w.button(heading,'Refresh',refresh)
     w.button(heading,'Validate copy',add,'primary')
     cards = row(layout)
@@ -138,7 +140,7 @@ def show(w,entries,states=None,*,focus=None):
 
     def forget():
         entry = current()
-        if entry and w.confirm('Forget migration?',f'{entry.root}\n\nRemove its local timeline? '
+        if entry and w.confirm('Forget migration?',f'{entry.root}\n\nRemove its local timeline and any linked lifecycle records? Their snapshot pins will be released. '
                               'Project files, ZIP, receipts and backups will remain.'):
             engine.forget(w.directory,entry.key)
             refresh()

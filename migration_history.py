@@ -60,6 +60,10 @@ def database(directory):
             CREATE TABLE IF NOT EXISTS events(
                 id INTEGER PRIMARY KEY, copy INTEGER REFERENCES copies ON DELETE CASCADE,
                 stamp TEXT, action TEXT, integrity TEXT, matched INTEGER, expected INTEGER, receipt TEXT);
+            CREATE TABLE IF NOT EXISTS migration_lifecycle(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL, identity TEXT NOT NULL,
+                kind TEXT NOT NULL, snapshot TEXT, archive TEXT, digest TEXT,
+                copy INTEGER REFERENCES copies ON DELETE CASCADE, closed TEXT, revision INTEGER DEFAULT 0);
             CREATE TABLE IF NOT EXISTS migration_health(
                 copy INTEGER PRIMARY KEY REFERENCES copies ON DELETE CASCADE,
                 minutes INTEGER NOT NULL DEFAULT 0, generation INTEGER NOT NULL,

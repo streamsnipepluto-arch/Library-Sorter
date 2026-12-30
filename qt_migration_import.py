@@ -10,7 +10,7 @@ from qt_tools import label, panel, row, table, fill, search_shortcut
 PAGE = 100
 
 
-def launch(w, parent=None, archive=None):
+def launch(w, parent=None, archive=None, *, case=None):
     owner = parent or w
     if archive is None:
         filename, _ = QFileDialog.getOpenFileName(owner, 'Inspect a Library Sorter package', '',
@@ -28,10 +28,10 @@ def launch(w, parent=None, archive=None):
     if parent:
         parent.accept()
     w.job('Inspect migration ZIP', lambda p,c: engine.preview(archive, folder, name, p, c),
-          lambda plan: show(w, plan), True)
+          lambda plan: show(w, plan, case=case), True)
 
 
-def check(w, box, plan):
+def check(w, box, plan, case=None):
     tools = engine.compatibility.resolve(plan.report, plan.target.parent)
     paths = '\n'.join(f'{name}  ·  {path}' for name,(path,_) in tools.items())
     if paths and not w.confirm('Trust these installed tools?',
@@ -39,7 +39,7 @@ def check(w, box, plan):
         return
     box.accept()
     w.job('Check receiving PC', lambda p,c: engine.compatibility.assess(plan.report, plan.target.parent, tools, p, c),
-          lambda result: show(w, plan, result), True)
+          lambda result: show(w, plan, result, case=case), True)
 
 
 def validate_copy(w, plan, path, result=None):
@@ -48,7 +48,11 @@ def validate_copy(w, plan, path, result=None):
     qt_migration_validation.run(w, plan.archive, path, plan, tools=tools)
 
 
-def show(w, plan, result=None):
+def show(w, plan, result=None, *, case=None):
+    if case:
+        if (plan.digest!=case.digest or plan.archive!=case.archive or plan.target.is_relative_to(case.source)
+                or case.source.is_relative_to(plan.target)):
+            raise ValueError('Package changed or destination overlaps the source. Review the lifecycle.')
     box = QDialog(w)
     box.setWindowTitle('Migration import')
     box.resize(min(w.width(), 1100), min(w.height(), 800))
@@ -120,23 +124,31 @@ def show(w, plan, result=None):
         fill(checks, [(f'{name} {spec}'.strip(), 'Unchecked')
                       for name, spec in engine.compatibility.requirements(plan.report)])
         label(right, 'Review local tool versions before attempting a build.')
-    w.button(right, 'Check this PC', lambda: check(w, box, plan))
+    w.button(right, 'Check this PC', lambda: check(w, box, plan, case))
     label(layout, 'Import copies all listed source files. Checksums detect damage but cannot identify the sender. '
           'No scripts will run during import.')
     footer = row(layout)
+
+    def imported(path):
+        if case:
+            import qt_migration_lifecycle
+            qt_migration_lifecycle.imported(w,case,plan,path)
+        else:
+            validate_copy(w,plan,path,result)
 
     def restore():
         status = result.status if result else 'Unchecked'
         if not w.confirm('Import trusted source files?',
                 f'Create {plan.target} with all {len(plan.files):,} files?\n\n'
                 f'Build compatibility · {status}. Only proceed if you trust the package origin. '
-                'The guides stay in the ZIP. A read-only validation follows import.'):
+                'The guides stay in the ZIP. A read-only validation follows import.'
+                + (' Save this copy and its validation summary in local migration history.' if case else '')):
             return
         box.accept()
         w.job('Restore migration package',lambda p,c: engine.restore(plan,p,c),
-              lambda path: validate_copy(w,plan,path,result),True)
+              imported,True)
 
-    w.button(footer, 'Change destination', lambda: launch(w, box, plan.archive))
+    w.button(footer, 'Change destination', lambda: launch(w, box, plan.archive, case=case))
     footer.addStretch()
     button = w.button(footer, 'Import copy', restore, 'primary')
     button.setEnabled(plan.ready and free >= required)
