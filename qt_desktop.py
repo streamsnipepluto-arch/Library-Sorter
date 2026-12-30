@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
 
 from operations import ScanControl
 import adaptive_performance as performance
+from workload_schedule import IdleGate
 import import_sessions
 import qt_camera
 import live_sources
@@ -93,6 +94,7 @@ class Worker(QThread):
         try:
             def progress(message): self.notify(message)
             progress.meter = self.meter
+            if self.stop.gate and self.stop.is_set(): raise Cancelled()
             self.result = self.fn(self.transfer or progress,self.stop)
         except Exception as exc:
             self.error = exc
@@ -181,8 +183,11 @@ class Studio(Tools,QMainWindow):
         foot.addStretch()
         self.activity = []
         self.mode = performance.load(self.directory)
+        self.idle_only = performance.idle_enabled(self.directory)
         self.speed = self.button(foot,'Performance',self.performance_dialog)
         self.speed.setToolTip('Background scans and proxies · '+self.mode)
+        self.run_now = self.button(foot,'Run now',self.override_idle)
+        self.run_now.hide()
         self.button(foot,'Operations',self.operations)
         self.pause = self.button(foot,'Pause',self.toggle_pause)
         self.pause.hide()
@@ -428,8 +433,15 @@ class Studio(Tools,QMainWindow):
         layout.addWidget(btn)
         return btn
 
-    def set_performance(self,mode):
-        performance.save(self.directory,mode)
+    def override_idle(self):
+        if self.worker and self.worker.stop.gate:
+            self.worker.stop.gate.override.set()
+            self.run_now.hide()
+            self.status.setText('Idle wait bypassed for this job')
+
+    def set_performance(self,mode,idle=False):
+        performance.save(self.directory,mode,idle)
+        self.idle_only = idle
         self.mode = mode
         self.speed.setToolTip('Background scans and proxies · '+mode)
         if self.worker and self.worker.stop.pacer: self.worker.stop.pacer.mode = mode
@@ -446,17 +458,24 @@ class Studio(Tools,QMainWindow):
         modes.addItems(performance.MODES)
         modes.setCurrentText(self.mode)
         layout.addWidget(modes)
+        from PySide6.QtWidgets import QCheckBox
+        idle = QCheckBox('Wait for 5 idle minutes and available resources')
+        idle.setEnabled(os.name=='nt')
+        idle.setChecked(self.idle_only)
+        layout.addWidget(idle)
+        label(layout,'For new drive scans, proxy batches and archive checks. Input pauses work at checkpoints. Run now bypasses the wait for one job.')
         text = label(layout,'')
         def refresh():
             pacer = self.worker and self.worker.stop.pacer
-            text.setText('Scan · '+pacer.status if pacer else 'No background scan running.')
+            gate = self.worker and self.worker.stop.gate
+            text.setText((gate and gate.status) or (pacer.status if pacer else 'No managed job running.'))
         refresh()
         timer = QTimer(dialog)
         timer.timeout.connect(refresh)
         timer.start(500)
-        label(layout,'Applies to the current scan and future batches. Playback and file transfers are unchanged.')
+        label(layout,'Speed applies immediately. Idle settings apply to future jobs. Playback and file transfers are unchanged.')
         def apply():
-            self.set_performance(modes.currentText())
+            self.set_performance(modes.currentText(),idle.isChecked())
             dialog.accept()
         self.button(layout,'Apply',apply)
         dialog.exec()
@@ -511,7 +530,7 @@ class Studio(Tools,QMainWindow):
         else:
             self.content.setEnabled(False)
 
-    def job(self,name,fn,done,cancellable=False,transfer=False,background=False):
+    def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False):
         if self.worker: return
         self.background = background
         self.sidebar.setEnabled(background)
@@ -533,8 +552,12 @@ class Studio(Tools,QMainWindow):
         self.pause.setText('Pause')
         self.cancel.setVisible(cancellable or transfer)
         self.worker = Worker(fn,transfer)
-        if background:
+        if background or verification:
             control = self.worker.stop
+            if verification: self.cancel.setText('Stop check')
+            if self.idle_only or (self.scheduled and self.scheduled.idle):
+                control.gate = IdleGate()
+                self.run_now.show()
             control.pacer = performance.Manager(self.mode,wait=control.stop.wait)
         self.worker.progress.connect(self.status.setText)
         self.complete = done
@@ -545,6 +568,11 @@ class Studio(Tools,QMainWindow):
 
     def meter_update(self):
         if self.worker and self.worker.stop.pacer:
+            gate = self.worker.stop.gate
+            waiting = gate and gate.status
+            if waiting: self.status.setText(waiting)
+            elif getattr(self,'idle_waiting',False): self.status.setText(self.task_name+'…')
+            self.idle_waiting = bool(waiting)
             state = self.worker.stop.pacer.status
             self.speed.setText('Easing off' if state.startswith('Easing off') else 'Performance')
             self.speed.setToolTip(self.mode+' · '+state)
@@ -558,6 +586,8 @@ class Studio(Tools,QMainWindow):
     def finish(self):
         self.tick.stop()
         w,self.worker = self.worker,None
+        self.run_now.hide()
+        self.idle_waiting = False
         self.speed.setText('Performance')
         self.speed.setToolTip('Background scans and proxies · '+self.mode)
         self.sidebar.setEnabled(True)

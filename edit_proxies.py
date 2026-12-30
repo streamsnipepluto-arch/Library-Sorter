@@ -185,6 +185,7 @@ def _generate(item,parent,limit,progress,cancel,directory,accelerate,pacer):
             if resolve(item,link): return 'Reused',link
             raise ValueError('Existing proxy does not match its receipt. Choose another folder.')
         stage = Path(tempfile.mkdtemp(dir=root,prefix='.partial-'))
+        stage_id = fs.folder_id(stage)
         try:
             last = -1
             def report(phase,fraction):
@@ -216,11 +217,13 @@ def _generate(item,parent,limit,progress,cancel,directory,accelerate,pacer):
                     raise ValueError('Proxy changed during verification.')
             if cancel(): raise Cancelled()
             if dest.exists() or held.exists(): raise FileExistsError('Proxy already exists.')
+            if fs.folder_id(stage)!=stage_id: raise ValueError('Proxy workspace changed.')
             stage.rename(dest)
             if directory: media_cache.record(directory,root,receipt,digest.hexdigest())
             return 'Created',link
         finally:
-            if stage.exists(): shutil.rmtree(stage,ignore_errors=True)
+            if stage.exists() and fs.folder_id(stage)==stage_id:
+                shutil.rmtree(stage,ignore_errors=True)
 
 
 def main():
@@ -235,8 +238,15 @@ def main():
 
 def batch(request,emit,pacer):
     cancel = Path(request['cancel']).exists
+    if request.get('idle') is True:
+        from workload_schedule import ProxyPacer
+        pacer = ProxyPacer(pacer,Path(request['parent']),cancel,
+                           Path(request['cancel']).with_name('run-now').exists,emit,Cancelled)
     for i,item in enumerate(request['items']):
         try:
+            if request.get('idle') is True:
+                pacer.step()
+                pacer.validate()
             status,link = generate(item,Path(request['parent']),request['limit'],
                 lambda phase,value:emit(index=i,phase=phase,value=value,load=pacer.status),
                 cancel,directory=Path(request['reports']),pacer=pacer)

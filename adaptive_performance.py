@@ -9,20 +9,30 @@ MODES = ('Auto','Editing','Full speed')
 FILE = 'performance.json'
 
 
-def load(directory):
+def settings(directory):
     import json
     try:
         mode = json.loads((directory/FILE).read_text(encoding='utf8'))
-        if mode in MODES: return mode
+        if mode in MODES: return mode,False
+        if isinstance(mode,dict) and mode.get('mode') in MODES:
+            return mode['mode'],mode.get('idle') is True
     except (OSError,ValueError):
         pass
-    return MODES[0]
+    return MODES[0],False
 
 
-def save(directory,mode):
+def load(directory):
+    return settings(directory)[0]
+
+
+def idle_enabled(directory):
+    return os.name=='nt' and settings(directory)[1]
+
+
+def save(directory,mode,idle=False):
     import scan_jobs
     if mode not in MODES: raise ValueError('Unknown performance mode.')
-    scan_jobs.write(directory,mode,FILE)
+    scan_jobs.write(directory,dict(mode=mode,idle=idle),FILE)
 
 
 class Value(c.Structure):

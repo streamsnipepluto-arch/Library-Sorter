@@ -147,6 +147,24 @@ class StudioTests(unittest.TestCase):
             self.w.close()
             self.assertFalse(self.w.scheduler.isActive())
 
+    def test_waiting_job_controls(self):
+        self.w.idle_only = True
+        ran = []
+        with patch('workload_schedule.idle_enough',return_value=False):
+            self.w.job('Check',lambda p,c:ran.append(1),lambda _:None,True,verification=True)
+            self.assertTrue(self.w.run_now.isVisible())
+            self.w.run_now.click()
+            self.wait()
+            self.assertEqual(ran,[1])
+            self.w.job('Scan',lambda p,c:ran.append(2),lambda _:None,True,background=True)
+            self.w.request_stop()
+            self.wait()
+            self.assertEqual(ran,[1])
+            self.w.job('Unmanaged',lambda p,c:ran.append(3),lambda _:None)
+            self.assertIsNone(self.w.worker.stop.gate)
+            self.wait()
+            self.assertEqual(ran,[1,3])
+
     def test_scan_performance_dialog(self):
         def choose():
             dlg = q.QApplication.activeModalWidget()

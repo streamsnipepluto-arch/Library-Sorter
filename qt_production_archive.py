@@ -63,8 +63,14 @@ def open_package(w,box,restore):
         def done(meta):
             w.report('Archive verified',summary(meta,sum(x[0] for x in meta['files'].values()),len(meta['files']))+
                      '\nSHA-256 matches the manifest for every file.')
+        expected = archive.identity(root)
+        def verify(p,c):
+            archive.require(archive.identity(root)==expected,'Archive folder changed')
+            result = archive.verify(root,p,c)
+            archive.require(archive.identity(root)==expected,'Archive folder changed')
+            return result
         box.accept()
-        w.job('Verifying archive',lambda p,c:archive.verify(root,p,c),done,True)
+        w.job('Verifying archive',verify,done,True,verification=True)
         return
     chosen = QFileDialog.getExistingDirectory(box,'Restore into a new folder inside')
     if not chosen: return

@@ -15,18 +15,28 @@ class ScanControl:
         self.go.set()
         self.waiting = threading.Event()
         self.pacer = None
+        self.gate = None
 
     def set(self):
         self.stop.set()
         self.go.set()
 
     def is_set(self):
-        if not self.go.is_set() and not self.stop.is_set():
-            self.waiting.set()
-            self.go.wait()
-            self.waiting.clear()
+        while not self.stop.is_set():
+            if not self.go.is_set():
+                self.waiting.set()
+                self.go.wait()
+                self.waiting.clear()
+                continue
+            if self.gate:
+                self.gate.check(self.interrupted,self.stop.wait)
+                if not self.go.is_set(): continue
+            break
         if self.pacer and not self.stop.is_set(): self.pacer.step()
         return self.stop.is_set()
+
+    def interrupted(self):
+        return self.stop.is_set() or not self.go.is_set()
 
     def toggle(self):
         if not self.stop.is_set():

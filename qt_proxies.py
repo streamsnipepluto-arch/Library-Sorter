@@ -1,11 +1,12 @@
 """Isolated, cancellable batch proxy generation."""
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QProcess,QTimer,QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import (QComboBox,QDialog,QFileDialog,QListWidget,
+from PySide6.QtWidgets import (QCheckBox,QComboBox,QDialog,QFileDialog,QListWidget,
                                QProgressBar,QPushButton,QVBoxLayout)
 
 import edit_proxies
@@ -37,6 +38,10 @@ class Batch(QDialog):
         for mode in performance.MODES: self.mode.addItem('Batch performance · '+mode,mode)
         self.mode.setCurrentIndex(self.mode.findData(performance.load(self.reports)))
         body.addWidget(self.mode)
+        self.idle = QCheckBox('Wait for 5 idle minutes and available resources')
+        self.idle.setEnabled(os.name=='nt')
+        self.idle.setChecked(performance.idle_enabled(self.reports))
+        body.addWidget(self.idle)
         self.list = QListWidget()
         body.addWidget(self.list,1)
         self.progress = QProgressBar()
@@ -48,6 +53,10 @@ class Batch(QDialog):
         self.reveal.clicked.connect(lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.folder/edit_proxies.FOLDER))))
         bar.addWidget(self.reveal)
         bar.addStretch()
+        self.now = QPushButton('Run now')
+        self.now.clicked.connect(self.override_idle)
+        self.now.hide()
+        bar.addWidget(self.now)
         self.close_btn = QPushButton('Close')
         self.close_btn.clicked.connect(self.reject)
         bar.addWidget(self.close_btn)
@@ -71,7 +80,14 @@ class Batch(QDialog):
         if self.proc: self.cancel()
         else: super().reject()
 
+    def override_idle(self):
+        if self.proc:
+            self.cancel_path.with_name('run-now').touch()
+            self.now.hide()
+            self.note.setText('Idle wait bypassed for this batch')
+
     def cancel(self):
+        self.now.hide()
         self.cancel_path.touch(exist_ok=True)
         self.action.setEnabled(False)
         self.note.setText('Stopping. Completed proxies will be kept.')
@@ -89,6 +105,8 @@ class Batch(QDialog):
         self.reset()
         self.profile.setEnabled(False)
         self.mode.setEnabled(False)
+        self.idle.setEnabled(False)
+        self.now.setVisible(self.idle.isChecked())
         self.reveal.setEnabled(False)
         self.action.setText('Cancel')
         self.close_btn.setEnabled(False)
@@ -102,7 +120,7 @@ class Batch(QDialog):
         self.watch.start(90000)
         p.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'edit_proxies.py')])
         p.write(json.dumps(dict(items=self.items,limit=self.profile.currentData(),
-                                performance=self.mode.currentData(),parent=folder,reports=str(self.reports),cancel=str(self.cancel_path))).encode()+b'\n')
+                                idle=self.idle.isChecked(),performance=self.mode.currentData(),parent=folder,reports=str(self.reports),cancel=str(self.cancel_path))).encode()+b'\n')
         p.closeWriteChannel()
 
     def timeout(self):
@@ -117,6 +135,9 @@ class Batch(QDialog):
                 self.result = data['done']
                 continue
             if self.action.isEnabled(): self.watch.start(90000)
+            if 'waiting' in data:
+                if self.action.isEnabled(): self.note.setText(data['waiting'])
+                continue
             i = data['index']
             title = Path(self.items[i]['rel']).name
             if 'phase' in data:
@@ -142,6 +163,8 @@ class Batch(QDialog):
         self.close_btn.setEnabled(True)
         self.profile.setEnabled(True)
         self.mode.setEnabled(True)
+        self.idle.setEnabled(os.name=='nt')
+        self.now.hide()
         self.reveal.setEnabled((self.folder/edit_proxies.FOLDER).is_dir())
 
 

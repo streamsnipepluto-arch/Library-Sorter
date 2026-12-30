@@ -13,7 +13,7 @@ def start(w,box,revision):
 def refresh(w,revision,full=False):
     w.job('Verifying production backups' if full else 'Locating production backups',
           lambda p,c:backups.audit(w.directory,revision,p,c,full),
-          lambda rows:review(w,revision,rows,full),True)
+          lambda rows:review(w,revision,rows,full),True,verification=full)
 
 
 def review(w,revision,rows,full):
