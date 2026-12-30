@@ -12,6 +12,7 @@ NEAR = 120
 @dataclass(frozen=True)
 class Bundle:
     groups: tuple
+    corrections: tuple = ()
 
     @property
     def title(self): return self.groups[0].title
@@ -34,6 +35,7 @@ class Match:
     nearest: float
     clock: str
     common_name: bool
+    correction: int = 0
 
     @property
     def evidence(self):
@@ -105,7 +107,8 @@ def evidence(left,right):
     return overlap,nearest
 
 
-def matches(reference,groups,cancel=None):
+def matches(reference,groups,cancel=None,corrections=None):
+    from camera_clock import key
     records = times(reference)
     if not records: return []
     name = event_key(reference)
@@ -125,11 +128,13 @@ def matches(reference,groups,cancel=None):
         if not common and not utc: continue
         if utc not in cached: cached[utc] = spans(records,utc)
         left,right = cached[utc],spans(data,utc)
+        seconds = corrections.get(id(group),corrections.get(key(reference,group,utc),0)) if corrections else 0
+        if seconds: right = [(a+seconds,b+seconds) for a,b in right]
         if left[0][0]>right[-1][0]+max(NEAR,max(d for _,_,d in data)): continue
         if right[0][0]>left[-1][0]+longest: continue
         overlap,nearest = evidence(left,right)
         if overlap>0 or (common and nearest<=NEAR):
-            result.append(Match(group,overlap,nearest,'UTC' if utc else 'Local · verify',common))
+            result.append(Match(group,overlap,nearest,'UTC' if utc else 'Local · verify',common,seconds))
     return sorted(result,key=lambda m:(not m.common_name,-m.overlap,m.nearest,m.group.camera))
 
 

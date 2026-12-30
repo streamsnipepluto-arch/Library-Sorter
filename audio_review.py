@@ -160,6 +160,9 @@ def main():
         if 'reference' in req:
             from audio_sync import match
             reference = Reader(req['reference'],stack)
+            if req.get('calibrate'):
+                req['durations'] = [min(120000,round(r.duration*1000)) if r.duration>0 else 120000
+                                    for r in (reference,reader)]
             reply(sync=match(reference,reader,req['durations']))
         elif 'start' in req:
             start,end = req['start'],req['end']

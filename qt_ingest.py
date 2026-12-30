@@ -125,8 +125,9 @@ class Center(QDialog):
         if suggestion:
             self.name.setText(suggestion.title)
             from cross_camera import members
+            offsets = getattr(suggestion,'corrections',())
             for i,g in enumerate(members(suggestion)):
-                self.add(camera.Source(g.root,g.uid,g.camera),f'{len(g.clips)} selected clips',True)
+                self.add(camera.Source(g.root,g.uid,g.camera,offsets[i] if offsets else 0),f'{len(g.clips)} selected clips',True)
                 cell = self.view.item(i,0)
                 cell.setFlags(cell.flags() & ~Qt.ItemIsUserCheckable)
             self.view.setHorizontalHeaderItem(3,QTableWidgetItem('Scope'))

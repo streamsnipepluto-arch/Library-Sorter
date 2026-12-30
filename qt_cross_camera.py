@@ -1,4 +1,6 @@
 """Pairwise capture evidence and explicit multi-camera selection."""
+from dataclasses import replace
+import camera_clock
 from datetime import datetime,timedelta
 
 from PySide6.QtCore import Qt,QRectF
@@ -20,6 +22,8 @@ class Tracks(QWidget):
     def compare(self,reference,match):
         utc = match.clock=='UTC'
         self.lines = [(g.camera,cross.spans(cross.times(g),utc)) for g in (reference,match.group)]
+        name,values = self.lines[1]
+        self.lines[1] = name,[(a+match.correction,b+match.correction) for a,b in values]
         self.clock = 'UTC' if utc else 'Recorded local times'
         self.update()
 
@@ -51,12 +55,16 @@ class Tracks(QWidget):
         finally: painter.end()
 
 
-def show(w,reference,groups,offline,include):
-    w.job('Comparing camera times',lambda p,c:cross.matches(reference,groups,c),
-          lambda result:review(w,reference,result,groups,offline,include),True)
+def show(w,reference,groups,offline,include,overrides=None):
+    def compute(p,c):
+        settings = camera_clock.load(w.directory)
+        settings.update(overrides or {})
+        return cross.matches(reference,groups,c,settings)
+    w.job('Comparing camera times',compute,
+          lambda result:review(w,reference,result,groups,offline,include,overrides),True)
 
 
-def review(w,reference,matches,groups,offline=0,include=False):
+def review(w,reference,matches,groups,offline=0,include=False,overrides=None):
     box,body = w.dialog('Berserk Studios   /   Cross-camera review')
     box.setObjectName('crossCamera')
     box.resize(min(1080,w.width()-32),min(690,w.height()-36))
@@ -77,7 +85,7 @@ def review(w,reference,matches,groups,offline=0,include=False):
     view = table(body,['Camera','Shoot','Clips','Timing evidence','Clock','Folder'],
                  'No matching cameras. Try a different group with a known model and capture date.')
     view.setMinimumHeight(100)
-    fill(view,[(m.group.camera,m.group.title,len(m.group.clips),m.evidence,m.clock,
+    fill(view,[(m.group.camera,m.group.title,len(m.group.clips),m.evidence,m.clock+(f' {m.correction:+} s' if m.correction else ''),
                 'Name matches' if m.common_name else 'Check path') for m in matches])
     for i,m in enumerate(matches):
         cell = view.item(i,0)
@@ -87,13 +95,18 @@ def review(w,reference,matches,groups,offline=0,include=False):
     tracks = Tracks()
     body.addWidget(tracks)
     tracks.setVisible(bool(matches))
-    label(body,'Bars show recorded clip spans. A tick can mean duration is unavailable. Verify local clocks and adjust offsets during preview. All clips in each checked group are included.','guide')
+    label(body,'Bars include clock corrections. A tick can mean duration is unavailable. Verify local clocks and adjust offsets during preview. All clips in each checked group are included.','guide')
     actions = row(body)
     def back():
         import qt_incoming
         box.accept()
         qt_incoming.review(w,groups,offline,include)
     w.button(actions,'Back to shoots',back)
+    def calibrate():
+        import qt_calibration
+        qt_calibration.show(w,reference,groups,offline,include,overrides)
+        box.accept()
+    w.button(actions,'Calibrate clocks…',calibrate)
     actions.addStretch()
     summary = label(actions,'')
     summary.setWordWrap(False)
@@ -101,7 +114,8 @@ def review(w,reference,matches,groups,offline=0,include=False):
         return [m.group for i,m in enumerate(matches) if view.item(i,0).checkState()==Qt.Checked]
     def plan():
         bundle = cross.bundle(reference,chosen())
-        desk = qt_ingest.Center(w,bundle)
+        offsets = tuple(m.correction for i,m in enumerate(matches) if view.item(i,0).checkState()==Qt.Checked)
+        desk = qt_ingest.Center(w,replace(bundle,corrections=(0,*offsets)))
         box.accept()
         desk.open()
     button = w.button(actions,'Plan combined shoot…',plan,'primary')
