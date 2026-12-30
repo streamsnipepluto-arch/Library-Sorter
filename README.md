@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.71 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.72 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.71 · Qt desktop
+## 04.00–04.72 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -86,6 +86,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.69 · Intelligent Camera Angle Selection | Compare picture and audio samples, override camera suggestions and export local angle decisions. |
 | 04.70 · Intelligent Rough Cut Assembly | Build a sequential cut from angle decisions, review continuity and export trimmed XML or FCPXML. |
 | 04.71 · Persistent Rough Cut Projects | Save unfinished cuts, continue offline and restore earlier revisions without losing newer edits. |
+| 04.72 · Rough Cut Playback & Visual Preview | Watch the assembly, jump between shots and listen to the selected camera before export. |
+
+### Preview a rough cut
+
+In **Rough cut assembly**, select a window and choose **Preview cut…**. For a saved edit, start in **Command center → Rough cuts → Open revision**. The preview includes unsaved choices. It follows the same shot boundaries and source trims used for XML export.
+
+- Press **Space** to play or pause. Click a camera on the strip or use **Previous shot** and **Next shot** to check a transition. The underline follows the active shot.
+- Drag the slider to pause and scrub. **Left** and **Right** step one second. **Home** returns to the start. The left clock shows cut time and the right clock shows position in the original clip.
+- Enable **Camera audio** and press **Play** to hear the selected camera. Sound starts off. Audio switches with the picture. Gaps, unresolved choices and missing audio retain their duration in silence.
+- Choose **Back to cut** to change an angle. Preview leaves the originals and revision history untouched.
+
+Preview uses PyAV and Pillow. Camera audio also requires miniaudio. The app offers to install missing components. Preview reads the originals and may skip frames on slow drives. If footage is unavailable, check the source drive and recorded file version before reopening. A preview does not render a movie or validate an export.
 
 ### Save and reopen a rough cut
 
@@ -908,7 +920,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.71
+### Reviewing a weekly plan in 04.72
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -935,7 +947,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.71
+### Finding tools in 04.72
 
 | Workspace | How to use it |
 |---|---|
