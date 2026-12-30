@@ -701,3 +701,55 @@ class DesktopDiscovery(unittest.TestCase):
             self.assertEqual(w.job.call_args.args[1](lambda msg: None, None), (1,0))
             self.assertTrue(last.exists())
         w.close()
+
+    def test_recovery_review_approval_and_filter(self):
+        import qt_desktop as q
+        import qt_recovery_readiness as ui
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget, QComboBox
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        w = Window()
+        w.confirm = Mock(side_effect=[False, True])
+        w.job = Mock()
+
+        def inspect(dialog):
+            def button(title):
+                return next(b for b in dialog.findChildren(QPushButton) if b.text() == title)
+            view = dialog.findChild(QTableWidget)
+            seen.append(view.item(0,4).text())
+            if view.item(0,4).text() == 'Not tested':
+                for _ in range(2):
+                    button('Test selected').click()
+                    seen.append(w.job.call_count)
+            else:
+                seen.append(button('Restore copy').isEnabled())
+                coverage, results = dialog.findChildren(QComboBox)
+                results.setCurrentText('Failed')
+                seen.append(view.rowCount())
+            return ui.QDialog.Rejected
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
+            w.directory = Path(tmp).resolve()
+            source, dest, scratch = [w.directory/n for n in ('project','vault','scratch')]
+            for d in (source,dest,scratch):
+                d.mkdir()
+            (source/'main.py').write_text('pass')
+            b = ui.engine.backup
+            index = b.create(b.preview(source,dest))
+            review = ui.engine.assess(w.directory, dest/b.VAULT)
+            with patch.object(ui.QDialog, 'exec', inspect), patch.object(ui.actions, 'destination', return_value=str(scratch)):
+                ui.show(w, review)
+                index.unlink()
+                work, done = w.job.call_args.args[1:3]
+                done(work(lambda msg: None, None))
+            self.assertEqual(seen, ['Not tested', 0, 1, 'Failed', False, 1])
+            self.assertFalse(list(scratch.iterdir()))
+        w.close()
