@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.46 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.47 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.46 · Qt desktop
+## 04.00–04.47 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -61,6 +61,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.44 · Adaptive performance manager | Adjust background drive scans, duplicate comparison and proxy generation while editing. |
 | 04.45 · Intelligent workload scheduling | Wait for Windows inactivity and spare capacity, pause on input and resume automatically. |
 | 04.46 · Persistent workload queue | Save and reorder jobs in Operations. Resume interrupted work after reopening the app. |
+| 04.47 · Visual Operations Command Center | Monitor live system load, disk throughput, measured phase progress and queue attempts. |
+
+### Read the Operations dashboard
+
+Open **Operations** in the Qt footer. **Run queue** keeps this window open. **Close** returns to the desktop while work continues. Use **Pause**, **Resume**, **Run now** when waiting for idle time, or **Stop queue** to control the current run. Queue order and file handling follow the same rules as before.
+
+- The six graphs sample the Windows system about once per second while this window is open. The last minute stays in memory. CPU, busiest GPU engine, physical memory and busiest disk use a 0–100% scale. Read and write rates cover all physical disks and all apps. Each rate graph scales to its own visible maximum. Missing samples leave gaps and unavailable readings show a dash.
+- The activity area shows elapsed wall time and the current job. A transfer reports its own copy speed and copy ETA when available. A queued proxy reports progress for the current encoding or verification phase. Archive verification advances by bytes in completed, checked files. A large file can take time before the next update.
+- Phase ETA needs at least two seconds of advancing measurements and disappears after eight seconds without an update. A pause, idle wait or phase change can interrupt the estimate. Unknown totals such as inventory and duplicate discovery use live messages. There is no whole-queue completion forecast.
+- **This run** counts finished attempts, including failures, against the current run plus remaining eligible work. Adding or removing pending jobs changes the total. The adjacent counts cover all retained jobs.
+- **Queue history** shows the latest 200 attempts, including retries, with local start times, outcomes and elapsed times when known. Attempts begin when a worker claims the job. Closing the app unexpectedly can leave the end time unknown. Opening the queue recovers abandoned attempts. Removing an entry deletes its associated history. Existing 04.46 entries keep their order and status. Earlier attempt times cannot be reconstructed.
+- **Session history** lists activity from this app session. Resource samples are never added to the local queue database.
+
+**Desktop check.** Start a queue with two disposable clips, inspect the charts, pause and resume, then close and reopen Operations. Check the result in Queue history after restarting the application. If Windows does not expose a GPU or disk counter, the other readings can still work.
 
 ### Queue a production session
 
@@ -117,7 +131,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.46. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.47. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -582,7 +596,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.46
+### Reviewing a weekly plan in 04.47
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -609,7 +623,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.46
+### Finding tools in 04.47
 
 | Workspace | How to use it |
 |---|---|
