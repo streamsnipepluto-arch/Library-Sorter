@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.50 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.51 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.50 · Qt desktop
+## 04.00–04.51 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -65,6 +65,24 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.48 · Intelligent workflow automation | Review once to organize camera media, verify primary and backup copies and prepare editing proxies. |
 | 04.49 · Automatic camera & drive detection | Open **Devices** to review mounted cards, estimate new media and remember settings by volume. |
 | 04.50 · Intelligent Ingest Command Center | Open **Ingest center** from Command center or Organize to plan a multi-camera shoot, check each destination and follow verification. |
+| 04.51 · Intelligent media offloading and card readiness | Use **Ingest center → Check cards** after copying. Review coverage across all card folders and inspect the evidence for each file. |
+
+### Check a camera card after offloading
+
+1. In **Ingest center**, preview and approve a shoot with a primary and a backup on separate physical disks. Keep the original cards, primary and backup connected. Stop recording and close apps that might change these files.
+2. Check only the mounted root DCIM folders you want to audit. Choose **Check cards** and confirm the listed volumes. This inventories **every folder on those volumes**, including files outside DCIM. Use this on dedicated camera cards. Manual subfolders and MTP-only devices cannot establish whole-card coverage.
+3. Allow time for full reads of imported originals and recorded copies. You can pause or stop at a checkpoint. A stopped check gives no new verdict. If files or mounts change, reconnect the drives and check again.
+4. **Needs review** opens first when anything is unresolved. Select a row for paths, disk numbers and hash evidence where available. Use **All entries** to inspect verified files too. The local Reports folder keeps a dated JSON snapshot named `card-check-*.json`. These reports contain private paths, volume identities and hashes.
+
+| Finding | Next action |
+|---|---|
+| No camera receipt | Review the file separately. Preview the original shoot for eligible files. Manual copies and files outside the import policy earn no automatic credit. |
+| One disk only | Reconnect the backup or complete the same shoot with a separate backup destination. Two partitions on one disk count once. |
+| No proven copy or disk identity unknown | Review the evidence. Reconnect missing disks and investigate mismatched copies without overwriting anything. Unknown and unsupported storage topologies cannot prove independence. |
+| Cannot inventory, no readable files or source unavailable | Keep the card. Check protected, hidden, linked or inaccessible entries separately, including Windows system folders. An incomplete inventory cannot pass. |
+| Verified | The current source and at least two matching completed camera-copy receipts passed SHA-256 checks on separate Windows-reported disks away from the selected cards. |
+
+The check looks across recorded imports by volume and relative path. It can count any qualifying pair, regardless of which shoot or destination fields are currently displayed. Extra missing or stale copies can still appear in the evidence. The check cannot detect every shared hardware failure domain, guarantee that footage decodes, or predict later changes. Inspect the actual hardware and sample the media. No card formatting, erasure or automatic cleanup is included.
 
 ### Ingest a shoot
 
@@ -176,7 +194,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.50. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.51. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -641,7 +659,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.50
+### Reviewing a weekly plan in 04.51
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -668,7 +686,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.50
+### Finding tools in 04.51
 
 | Workspace | How to use it |
 |---|---|
