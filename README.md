@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.80 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.81 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.80 · Qt desktop
+## 04.00–04.81 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -95,6 +95,16 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.78 · Intelligent Speaker Diarization & Voice Profiles | Group lines by voice, review speaker labels and optionally save local voice profiles. |
 | 04.79 · Intelligent Dialogue-Based Editing | Select spoken lines, reorder them and preview or export a separate sequence. |
 | 04.80 · Intelligent Silence & Filler Word Removal | Compare quiet gaps, fillers and repeated speech before cutting checked intervals from a saved rough cut. |
+| 04.81 · Intelligent Jump Cut Smoothing & Audio Crossfades | Compare joins, smooth audio and optionally cover a jump with a synchronized second camera. |
+
+### Smooth cuts
+
+1. Open **Preview cut → Transcript**. In **Clean up dialogue…** check the intervals to remove, or in **Edit by text…** add lines. Choose **Smooth cuts…**. Only jumps in source time appear. Continuous caption boundaries and ordinary angle changes are left alone.
+2. Select a join. Compare **Hard cut** with **Preview transitions**. Each preview starts up to one second before that join. Enable audio and press Play. Listen for clicks, doubled consonants and room tone changes. The crossfade setting applies to all joins.
+3. **Auto** uses 8 ms, shortened to 4 ms when the nearest edit edge is less than 250 ms away. Choose **Off**, **4 ms**, **8 ms** or **16 ms** to override. Each side is capped at half the available span so nearby fades cannot overlap. A cosine crossfade uses reflected samples from the retained stereo edges. It preserves the edit duration and uses no samples from discarded words. Try a shorter fade or Off if a transient sounds softened.
+4. Check **Use** only for angles you want. The app looks for another aligned camera after a same-camera jump, keeping the original microphone selection. Suggestions require at least 600 ms of coverage and last up to 1.4 seconds. Where scores are available, the strongest qualifying angle wins. **Coverage only** means there was no saved comparison for that window. Check framing, sync and continuity yourself. A dash means no suitable alternative.
+5. Choose **Apply transitions** and then **Save cleanup…** or **Save edit…**. Cancel discards the pending transition changes. Earlier plans open without transitions. Review again after changing the selected lines or intervals.
+6. **Export WAV…** from the edited preview is available for camera audio and master mixes. **XML and FCPXML carry picture decisions.** To hear the crossfades and keep the planned microphones in your editor, place the exported stereo WAV at zero and mute the timeline’s linked camera audio. Reconnect source drives before exporting and check for missing audio warnings. No original media is changed.
 
 ### Clean up dialogue
 
@@ -105,7 +115,7 @@ Open a saved rough cut revision and choose **Preview cut → Transcript → Clea
 3. Choose **Preview cleanup** to review the same spot with all checked cuts applied. Listen for clipped syllables and watch for jump cuts. Uncheck anything that weakens the performance. Use the preview to export retimed SRT, VTT or a separate master WAV when configured.
 4. **Save cleanup…** adds a named plan without altering media, the rough cut or captions. Use **Saved cleanups…** on the same cut, mix and matching transcript to reopen it. After changing text or speakers, restore the corresponding transcript from **History…** first. Save before closing. **Export XML…** or **Export FCPXML…** writes an editor timeline using the saved revision’s settings. For a mixed WAV, align it at zero and mute the timeline’s camera audio.
 
-**Detection limits.** Quiet gaps must fall between captions and stay below −42 dBFS RMS on both channels for at least 800 ms, measured in 20 ms blocks. Cleanup keeps 160 ms on each side. Speech suggestions use recognized word timestamps for English fillers such as “um” and “uh”, immediate repeats of one to five words, and interrupted prefixes such as “ca- cast”. They require matching caption text and timing. Recognition may omit hesitations or misplace a boundary. Intentional repetition can be flagged. Cuts are hard edits with no automatic fades.
+**Detection limits.** Quiet gaps must fall between captions and stay below −42 dBFS RMS on both channels for at least 800 ms, measured in 20 ms blocks. Cleanup keeps 160 ms on each side. Speech suggestions use recognized word timestamps for English fillers such as “um” and “uh”, immediate repeats of one to five words, and interrupted prefixes such as “ca- cast”. They require matching caption text and timing. Recognition may omit hesitations or misplace a boundary. Intentional repetition can be flagged. Cuts stay hard until you apply transitions.
 
 **Local data.** New transcriptions store original recognized words, timings and quiet intervals in rough-cuts.sqlite3, even if you later correct the displayed captions. Keep the database private. Older transcripts can run a local analysis after confirmation. Saving a cleanup stores those timings with the plan. If transcription reported missing audio, reconnect the recordings and transcribe again.
 
@@ -152,7 +162,7 @@ Open **Command center → Rough cuts → Search dialogue…**. Leave both fields
 4. Search for words in a caption. Click a result to pause and seek to its start. Clear the search to see everything. The list shows **cut time**. Review names, numbers, timing, language and any missing audio before delivery. Recognition can miss speech or invent words, especially over music or noise. Selecting a language explicitly can improve consistency.
 5. **Export SRT** or **Export VTT** saves all captions as a new UTF-8 file, including cues hidden by search. Existing files are never overwritten. Use **Edit line…** for text corrections or a subtitle editor for timing changes.
 
-### Clean up dialogue
+### Enhance master dialogue
 
 Open **Rough cut assembly → Master audio…** and select a WAV, or choose **Edit mix…** for an existing master. Under **Master dialogue**, start with **Natural**. Enabled profiles use NumPy locally. New mixes and older revisions start with processing off.
 
@@ -1022,7 +1032,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.80
+### Reviewing a weekly plan in 04.81
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1049,7 +1059,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.80
+### Finding tools in 04.81
 
 | Workspace | How to use it |
 |---|---|
