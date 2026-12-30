@@ -184,7 +184,7 @@ def verify_copy(attempt,progress=lambda msg:None,cancel=None):
     return 'Contents match' if actual==attempt.fingerprint else 'Contents changed'
 
 
-def restart(entry,attempt,folder=None,progress=lambda msg:None,cancel=None):
+def restart(entry,attempt,folder=None,progress=lambda msg:None,cancel=None,*,directory=None):
     # Re-discover entry, tool, commands and input hashes. Never run code or apply a stored diff.
     if attempt.copy!=entry.key:
         raise ValueError('Choose an attempt for this migration.')
@@ -193,7 +193,7 @@ def restart(entry,attempt,folder=None,progress=lambda msg:None,cancel=None):
     if original['package_sha256']!=report.digest:
         raise ValueError('History belongs to a different ZIP.')
     plan = repair.checks.setup.Plan(report,())
-    return repair.checks.preview(plan,original['entry'],folder,progress,cancel)
+    return repair.checks.preview(plan,original['entry'],folder,progress,cancel,directory=directory)
 
 
 def reconcile(directory,attempt,progress=lambda msg:None,cancel=None):

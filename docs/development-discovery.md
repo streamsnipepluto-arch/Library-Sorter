@@ -687,3 +687,13 @@ Within each match group, actions with more distinct ZIPs passing launch come fir
 The view reads the local migration database on demand. It does not open project files, copy patches, recommend a specific package from another project or execute commands. Forgetting a tracked migration removes its contributions on the next load. Recheck any proposed change independently on the intended project.
 
 Run python -B -m unittest test_migration_knowledge for matching, scope, privacy and outcome checks.
+
+## 05.36 · Intelligent predictive build failure prevention
+
+Open **Build risks** in the migration import preview or the build review. Select a finding to see its scope, evidence and suggested first check. **Check this PC** adds destination tool results after the usual approval. Restarting a check from repair history refreshes the forecast. Import and execution confirmations include counts. All existing setup holds, integrity checks and trust approvals still apply.
+
+- **Conflict** identifies inconsistent declarations, such as two unconditional numeric pins for one normalized Python package, competing managers, or direct npm dependencies outside supported version ranges in an adjacent v2/v3 package lock. A checked runtime mismatch also appears here.
+- **Review** covers incomplete setups, unverified lock entries, inspection gaps and declared packages without a prepared folder. Check parent workspaces, optional dependencies and overrides. The analysis uses the verified ZIP pass, with a 256 KiB per-file and separate 16 MiB total budget for npm locks. It does not resolve transitive packages.
+- **History** requires a recognized failure at the same tool and stage in at least two distinct other ZIPs. The same digest or destination path is excluded. Import matches tool families. Build review also requires the same executable fingerprint and prepared/unprepared mode. Repeated trials cannot increase the ZIP count. Related snapshots can still come from one project. A build-only pass gives no evidence of a successful launch.
+
+Build review uses the selected component, looking up the nearest Python or Node declaration for nested entries. ZIP-wide inspection gaps remain visible. The Python interpreter running the check is compared with supported numeric requirements. Other tool versions depend on the separate destination check. Findings are heuristics without calibrated probabilities. No findings means only that the available rules found nothing. No project commands, installations or repairs are triggered by opening this view.

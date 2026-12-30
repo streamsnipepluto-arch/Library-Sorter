@@ -98,7 +98,7 @@ def show(w,entry,rows):
             if not folder:
                 return
         box.accept()
-        w.job('Revalidate original inputs',lambda p,c:engine.restart(entry,item,folder,p,c),
+        w.job('Revalidate original inputs',lambda p,c:engine.restart(entry,item,folder,p,c,directory=w.directory),
               lambda review:readiness.show(w,review),True)
 
     def verify():
