@@ -24,6 +24,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.08 · [Intelligent project protection planning](docs/development-discovery.md#0508--intelligent-project-protection-planning)** — Select a project in **Risk assessment → Protection plan** for a manual checklist covering backup, recovery and restore testing.
 
+**05.09 · [Intelligent project backup engine](docs/development-discovery.md#0509--intelligent-project-backup-engine)** — Preview and approve incremental local snapshots from **Protection plan**. Restore a verified copy into a fresh folder from **Project registry**.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.

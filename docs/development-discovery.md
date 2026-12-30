@@ -147,3 +147,15 @@ Open **Risk assessment** from the project dashboard or registry, select a row an
 - For a ZIP candidate, keep the original intact and inspect a separate copy. For a nested project, check the parent workspace and external dependencies.
 
 Checks are temporary reminders for each row. Closing the plan clears them. The planner never copies files, runs Git, verifies a restore, dismisses alerts or authorizes cleanup. Keep the originals until you independently verify the restored files and history.
+
+## 05.09 · Intelligent project backup engine
+
+From **Risk assessment → Protection plan**, choose **Preview backup** for an available local project directory. Choosing a destination closes the reviews and clears temporary checks. Select a trusted private folder on a separate drive, outside the project. A same-volume warning means both copies could be lost together. Different volumes can also share one physical disk.
+
+1. Save edits and pause writers. Preview reads the entire folder, including hidden and ignored files, build outputs, .env and in-tree Git history. A loose-source project includes its whole folder. External Git directories, linked worktree data outside the root and unhydrated LFS content are outside the snapshot. Check the paths and file list carefully. No encryption is added.
+2. **New** means content to copy, **Reuse** means an existing object passed SHA-256 verification and **Shared** means another path in this snapshot has identical bytes. Allow extra space for the index and filesystem allocation. Preview writes nothing.
+3. Choose **Create snapshot** and confirm. The engine rereads the source, checks new and reused content, and publishes a timestamped JSON index only after verification. Pause and stop are available during processing. This is a file copy, not an atomic filesystem snapshot. Failed or stopped jobs can leave verified, unreferenced objects available for reuse. A process crash may also leave incomplete staging data.
+4. Keep the entire **Library Sorter Project Backups** directory together. Snapshots share immutable content under **objects**. Deleting an object can break multiple snapshots. Use independent storage and test restores. A checksum detects damage but cannot authenticate an untrusted backup.
+5. Use **Storage → Project registry → Restore snapshot** even without the original project. Select your trusted JSON index under **snapshots**, choose a separate parent outside the vault and confirm. Recovery verifies bytes and publishes a new uniquely named folder. Review external references and Git configuration before opening it. Keep the originals until you have checked the recovered project.
+
+The engine stops on unsupported entries, including symlinks, junctions, special files, nonportable names and nested vaults. Limits are 250,000 entries and a 128 MiB index. Regular file contents, relative names and empty directories are covered. File mode and modification time restoration depend on the filesystem. Windows ACLs, alternate streams, extended attributes and hard-link relationships are outside scope. Use a stable trusted local filesystem, without concurrent changes to the source or vault.

@@ -29,7 +29,7 @@ MANIFESTS = {
     'gemfile', 'pack.mcmeta', 'platformio.ini', 'dockerfile', 'global.json',
 }
 EXCLUDED = {
-    'anaconda3', 'miniconda3', 'miniforge3', 'envs', 'site-packages', 'dist-packages',
+    'library sorter project backups', 'anaconda3', 'miniconda3', 'miniforge3', 'envs', 'site-packages', 'dist-packages',
     'node_modules', 'venv', 'vendor', 'target', 'build', 'dist', 'obj', 'bin',
     'coverage', 'bower_components', '__pycache__', 'appdata', 'windows', 'program files',
     'program files (x86)', 'programdata', 'system volume information', 'steamapps',

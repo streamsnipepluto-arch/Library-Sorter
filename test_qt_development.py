@@ -512,3 +512,40 @@ class DesktopDiscovery(unittest.TestCase):
             ui.show(w, w, rows, 'Snapshot')
         self.assertEqual(seen, [True, Qt.Unchecked, Qt.Unchecked, Qt.Checked]*2+[False])
         w.close()
+
+    def test_backup_preview_requires_approval(self):
+        import qt_desktop as q
+        import qt_project_backup as ui
+        from PySide6.QtWidgets import QWidget, QPushButton
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        w = Window()
+        w.confirm = Mock(side_effect=[False, True])
+        w.job = Mock()
+        observed = []
+
+        def inspect(dialog):
+            create = next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Create snapshot')
+            for _ in range(2):
+                create.click()
+                observed.append(w.job.call_count)
+            return ui.QDialog.Accepted
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
+            source, dest = Path(tmp).resolve()/'app', Path(tmp).resolve()/'safe'
+            source.mkdir()
+            dest.mkdir()
+            (source/'code.py').write_text('pass')
+            with patch.object(ui.QDialog, 'exec', inspect):
+                ui.review(w, ui.engine.preview(source, dest))
+            self.assertEqual(observed, [0, 1])
+            self.assertFalse(list(dest.iterdir()))
+            self.assertTrue(w.job.call_args.args[1](lambda msg: None, None).is_file())
+        w.close()

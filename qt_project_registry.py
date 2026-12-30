@@ -83,6 +83,8 @@ def show(w, roots, projects, mounts, selected=None):
             box.accept()
             open_registry(w)
 
+    import qt_project_backup
+    w.button(header, 'Restore snapshot', lambda: qt_project_backup.recover(w, box))
     w.button(header, 'Track folder', add, 'primary')
     scan = w.button(header, 'Refresh all', refresh)
     scan.setEnabled(bool(roots))
