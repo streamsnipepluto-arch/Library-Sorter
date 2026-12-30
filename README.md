@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.58 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.59 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.58 · Qt desktop
+## 04.00–04.59 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -73,10 +73,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.56 · Visual Media Intelligence & Automatic Tagging | Run local recognition on cached previews and search or hide the suggestions. |
 | 04.57 · Multi-Frame Video Intelligence & Scene Recognition | Open a video in **Asset library** to scan multiple frames, find scene tags and review timestamps offline. |
 | 04.58 · Semantic Video Search & Natural Language Retrieval | Describe a shot in **Find footage** and open its closest sampled frames across scanned videos. |
+| 04.59 · Intelligent Batch Media Indexing | Index a video folder in the background, reuse completed scene scans and resume on the original drive. |
+
+### Index a shoot overnight
+
+1. Open **Command center → Batch index** or **Asset library → Batch index**. Leave automatic resume enabled for unattended runs. Choose a local data folder such as **LA COMIC CON**, check the path and confirm. A batch covers that folder and its eligible subfolders. One saved batch is supported at a time.
+2. The app refreshes archive metadata for the folder and reads supported videos to build scene previews, timestamps and local visual search records. First use may require installing media tools and downloading the recognition model. It loads the model once per batch, only if a new supported video needs it. Original files stay in place. Use **Index media** separately for full duplicate fingerprints and photo previews.
+3. Watch the clip counter and **Operations**. Leave the PC awake. You can minimize the app or hide it in the tray. **Pause** holds the active job. **Stop scan** keeps completed results and waits for **Resume batch**. Closing to the tray keeps the job running.
+4. When finished, use **Asset library → Find footage**. Reopen **Batch index** for the most recent counts and up to 50 review items. **Check again** refreshes the inventory and retries failed clips. **Choose folder** starts a different batch after completion. **Forget batch** removes the job and its summary only. To stop an unfinished batch and change folders, stop the scan first, then forget it.
+5. Reused clips already have a saved scene scan for that drive, relative path and file signature. Rechecking a folder does not reread unchanged videos for recognition. Renamed or moved files can require a new scan. Older scans without searchable vectors follow the migration steps below. Files added after inventory are picked up on the next check.
+
+**Recovery.** A completed clip is the checkpoint. If interrupted, the app refreshes the inventory, skips finished versions and restarts the interrupted clip from its beginning. Counts describe the latest pass, so earlier completed clips appear under Reused. With automatic resume enabled, the app checks at launch and about every 30 seconds while idle on Command center, Storage or Duplicates, including in the tray. Reconnect the original drive. Its mount letter may change, but its volume and folder identities must match. A replacement folder or missing recognition tools require manual attention. Automatic resume never installs packages or downloads a model. This feature does not schedule recurring runs or wake a sleeping PC.
+
+**Coverage.** Drive roots, system and synced folders, unsafe links and protected entries follow the archive scanner’s exclusions. Unreadable or unsupported videos are reported for review. Scene recognition samples up to 48 frames per clip. A completed batch cannot guarantee every shot is searchable.
 
 ### Search by description
 
-1. In **Asset library**, select an indexed video and choose **Scan scenes**. Repeat for each clip you want to include. A normal file index or a single Auto-tag preview alone does not add a video to this search.
+1. In **Asset library**, select an indexed video and choose **Scan scenes**. For a whole folder, use **Batch index** instead. A normal file index or a single Auto-tag preview alone does not add a video to this search.
 2. Choose **Find footage** and describe something visible, such as “a white helmet on a wooden workbench” or “a crowded convention hall with red lights”. Use short phrases. **Find shots** compares your description with sampled frames across all current scene scans, including disconnected drives. Library filters do not restrict this window. Use ordinary **Search** for exact names, dates, tags or camera filters.
 3. Results show up to 50 matches ranked by cosine similarity, with the strongest frame per estimated scene. Select **Include adjacent frames** and run the query again to allow multiple samples from a scene. Choose **Copy time** or **View scene** to open the matching sample in Scene review.
 4. Higher scores indicate closer visual matches. The scores are not probabilities. Even an unrelated query can return results. The model compares individual images, so it can miss a brief appearance or an action spanning multiple frames. It does not search dialogue. Hiding a suggested label changes tag search only.
@@ -288,7 +301,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.58. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.59. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -753,7 +766,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.58
+### Reviewing a weekly plan in 04.59
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -780,7 +793,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.58
+### Finding tools in 04.59
 
 | Workspace | How to use it |
 |---|---|
