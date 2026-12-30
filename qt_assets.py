@@ -13,6 +13,7 @@ import qt_catalog
 import qt_collections
 import smart_collections as smart
 import qt_media
+import qt_visual_tags
 from qt_tools import combo,field,label,panel,row,size_text
 import sorter as fs
 import volumes
@@ -70,6 +71,10 @@ def show(w):
     reveal = w.button(controls,'Show folder',lambda:folder())
     verify = w.button(controls,'Verify copies',lambda:check(),'primary')
     bottom = row(w.body)
+    w.button(bottom,'Auto-tag…',lambda:qt_visual_tags.start(w,lambda msg:refresh(0,msg)))
+    review = w.button(bottom,'Review tags…',lambda:qt_visual_tags.edit(
+        w,current()['locations'][paths.currentIndex()],lambda:refresh(page)))
+    review.setEnabled(False)
     w.button(bottom,'Media catalog',lambda:w.page(4,catalog=True))
     w.button(bottom,'Archives',lambda:w.page(4))
     bottom.addStretch()
@@ -85,16 +90,21 @@ def show(w):
         item = current()
         index = paths.currentIndex()
         if not item or index<0:
+            review.setEnabled(False)
             reveal.setEnabled(False)
             info.clear()
             return
         loc = item['locations'][index]
+        review.setEnabled(bool(loc['predictions']))
         reveal.setEnabled(bool(loc['mount']))
         filename = Path(loc['rel']).name
         title.setText(title.fontMetrics().elidedText(filename,Qt.ElideMiddle,255))
         title.setToolTip(escape(filename))
         projects = sorted({p for r in item['locations'] for p in (r['projects'] or '').splitlines()})
         lines = [loc['kind']+' · '+size_text(loc['bytes']),loc['rel'],loc['label'] or loc['uid']]
+        if loc['predictions'] is not None:
+            lines.append('Visual suggestions · '+(loc['suggested'] or ('All hidden' if loc['predictions'] else 'No strong match')))
+            if loc['kind']=='Video': lines.append('Based on one preview frame')
         if loc['stars'] or loc['flag']: lines.append(f"{loc['stars']} ★  {loc['flag']}")
         for key in ('capture','camera','event','tags'):
             if loc[key]: lines.append(key.title()+' · '+loc[key])
@@ -177,9 +187,9 @@ def show(w):
             prev.setEnabled(page>0)
             nxt.setEnabled((page+1)*library.PAGE<total)
             position.setText(f'Page {page+1} / {max(1,(total+library.PAGE-1)//library.PAGE)}')
-            if args[2]=='Backup review':
+            if not summary and args[2]=='Backup review':
                 summary = 'Fewer than two indexed volumes online. Verify copies to check physical disks.'
-            elif args[2]=='Outside projects':
+            elif not summary and args[2]=='Outside projects':
                 summary = 'No link to a saved production revision. Editing history in other apps is unknown.'
             w.status.setText(summary or ('Online indicates drive presence. Select a location to inspect its metadata.'
                             if items else 'Index a media folder or clear the filters to find assets.'))

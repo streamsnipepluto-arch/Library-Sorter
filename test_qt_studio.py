@@ -843,6 +843,36 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
             self.assertTrue((src/'shot.jpg').exists())
 
+    def test_visual_tags(self):
+        import media_catalog,visual_tags
+        from PySide6.QtWidgets import QCheckBox,QPushButton
+        from PySide6.QtCore import QTimer
+        folder = self.root/'Visual'
+        folder.mkdir()
+        path = folder/'test.jpg'
+        path.write_bytes(b'original')
+        media_catalog.cache_folder(self.folder,folder,lambda *_:b'preview',str)
+        self.button('Asset library').click()
+        self.wait()
+        self.assertFalse(self.button('Review tags…').isEnabled())
+        with patch.object(self.w,'confirm',return_value=True), \
+             patch.object(visual_tags,'PACKAGES',{}),patch.object(visual_tags,'prepare'), \
+             patch.object(visual_tags,'Classifier',return_value=lambda _:['workshop']):
+            self.button('Auto-tag…').click()
+            self.wait()
+        self.assertTrue(self.button('Review tags…').isEnabled())
+        def change():
+            box = self.app.activeModalWidget()
+            box.findChild(QCheckBox).click()
+            next(b for b in box.findChildren(QPushButton) if b.text()=='Save changes').click()
+        for count in (0,1):
+            QTimer.singleShot(50,change)
+            self.button('Review tags…').click()
+            self.wait()
+            import asset_library
+            self.assertEqual(asset_library.search(self.folder,'visual:workshop')[0],count)
+        self.assertEqual(path.read_bytes(),b'original')
+
     def test_smart_collections(self):
         import qt_collections as ui
         self.button('Asset library').click()
