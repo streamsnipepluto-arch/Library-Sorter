@@ -281,7 +281,7 @@ class Browser(QDialog):
                         continue
                     pix = picture(frame['jpeg'])
                     pane.setPixmap(pix.scaled(pane.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
-                    times.append(name+(' · Proxy   ' if frame.get('proxy') else '   ')+stamp(frame['at']))
+                    times.append(name+' · '+frame.get('decoder','CPU')+(' · Proxy   ' if frame.get('proxy') else '   ')+stamp(frame['at']))
                 self.status.setText(self.audio.source.currentText()+'   /   '+'     ·     '.join(times))
         except Exception as exc:
             return self.fail(str(exc))

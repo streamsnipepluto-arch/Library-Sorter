@@ -254,8 +254,8 @@ class Production(QDialog):
                             if not frame: pane.setText(self.names[i]+' · Outside recording')
                             elif 'jpeg' not in frame: pane.setText(self.names[i]+' · WAV · '+timecode(round(frame['at']*1000)))
                             else:
-                                name = badge.fontMetrics().elidedText(self.names[i],Qt.ElideMiddle,max(40,pane.width()-120))
-                                badge.setText(name+(' · Proxy   ' if frame.get('proxy') else '   ')+timecode(round(frame['at']*1000)))
+                                name = badge.fontMetrics().elidedText(self.names[i],Qt.ElideMiddle,max(40,pane.width()-190))
+                                badge.setText(name+' · '+frame.get('decoder','CPU')+(' · Proxy   ' if frame.get('proxy') else '   ')+timecode(round(frame['at']*1000)))
                                 badge.adjustSize()
                                 pix = picture(frame['jpeg'])
                                 pane.setPixmap(pix.scaled(pane.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))

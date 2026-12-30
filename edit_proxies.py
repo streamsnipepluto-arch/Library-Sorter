@@ -3,7 +3,6 @@ from array import array
 from contextlib import ExitStack
 from fractions import Fraction
 from hashlib import sha256
-from itertools import chain
 import json
 from pathlib import Path
 import shutil
@@ -17,6 +16,7 @@ if sys.flags.isolated:
 import archive_index
 import sorter as fs
 import volumes
+from video_acceleration import DecodeFailure
 
 FOLDER = 'Library Sorter Proxies'
 BASE = Fraction(1,90000)
@@ -103,13 +103,13 @@ def encode(reader,stack,path,limit,report):
                 frame.sample_rate,frame.time_base,frame.pts = hz,Fraction(1,hz),samples
                 samples += frame.samples
                 for packet in audio.encode(frame): out.mux(packet)
-        for frame in chain([reader.frame],reader.frames):
+        for frame in reader.sequence():
             if frame.pts is None or (frame.width,frame.height)!=(info['width'],info['height']):
                 raise ValueError('Missing timestamps or variable dimensions.')
             tick = round((frame.pts-reader.origin)*reader.track.time_base/BASE)
             if ticks and tick<=ticks[-1]: raise ValueError('Non-increasing camera timestamps.')
             ticks.append(tick)
-            report('Encoding',min(1,tick/90000/reader.duration))
+            report('Encoding · '+reader.backend,min(1,tick/90000/reader.duration))
             if rotation:
                 pic = frame.reformat(width=width,height=height,format='rgb24').to_image()
                 frame = av.VideoFrame.from_image(pic.rotate(rotation,expand=True))
@@ -152,6 +152,15 @@ def encode(reader,stack,path,limit,report):
 
 
 def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False,*,directory=None):
+    try:
+        return _generate(item,parent,limit,progress,cancel,directory,True)
+    except DecodeFailure:
+        if cancel(): raise Cancelled()
+        progress('Restarting on CPU',0)
+        return _generate(item,parent,limit,progress,cancel,directory,False)
+
+
+def _generate(item,parent,limit,progress,cancel,directory,accelerate):
     import media_cache
     from footage_worker import Reader
     if limit not in (0,960,1280,1920): raise ValueError('Unknown proxy size.')
@@ -159,7 +168,7 @@ def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False,*,dir
     root = parent/FOLDER/"Proxies"
     if cancel(): raise Cancelled()
     with ExitStack() as stack:
-        r = Reader(item,stack)
+        r = Reader(item,stack,accelerate=accelerate)
         if r.mic: return 'External audio',None
         if FOLDER in r.path.parts: raise ValueError('Select the original, not a proxy.')
         if not limit and max(r.track.width,r.track.height)<=1280: return 'Already small',None
@@ -192,7 +201,7 @@ def generate(item,parent,limit,progress=lambda *_:None,cancel=lambda:False,*,dir
             r.verify()
             link = location(stage/filename)
             link['rel'] = volumes.key(dest/filename)[1]
-            receipt = dict(version=1,source=item,proxy=link,limit=limit,**details)
+            receipt = dict(version=1,source=item,proxy=link,limit=limit,decoder=r.backend,**details)
             with (stage/'receipt.json').open('x',encoding='utf8') as f:
                 json.dump(receipt,f,indent=2)
             if directory:

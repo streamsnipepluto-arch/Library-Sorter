@@ -16,6 +16,7 @@ import archive_index
 import media_decoder
 import sorter as fs
 import volumes
+import video_acceleration as accel
 
 
 def readable_audio(streams):
@@ -29,15 +30,45 @@ def readable_audio(streams):
 
 
 class Reader:
-    def __init__(self,item,stack):
+    def __init__(self,item,stack,*,accelerate=False,preference=None):
         self.item = item
         self.path = archive_index.locate(item,fs)
         self.sig = tuple(json.loads(item['signature']))
-        self.stream = stack.enter_context(self.path.open('rb'))
-        self.verify()
         self.mic = self.path.suffix.lower()=='.wav'
-        self.container = stack.enter_context(av.open(self.stream,mode='r',
-            format="wav" if self.mic else media_decoder.VIDEO[self.path.suffix.lower()],options={'protocol_whitelist':'pipe'}))
+        self.resources = stack.enter_context(ExitStack())
+        self.fallback = []
+        self._open()
+        if self.mic: return
+        choices = accel.candidates(self.track.codec_context.name,preference) if accelerate else []
+        self._start()
+        if choices:
+            # PyAV 16 hardware transfers can drop frame side data such as rotation.
+            if self.frame.rotation: return
+            reference = self.origin,self.track.time_base,self.frame.width,self.frame.height
+            for name in choices:
+                self.verify()
+                try:
+                    self._open(name)
+                    self._start()
+                    if self.frame.rotation or reference!=(self.origin,self.track.time_base,self.frame.width,self.frame.height):
+                        raise ValueError('Hardware frame does not match source timing or geometry.')
+                    self.verify()
+                    return
+                except Exception:
+                    self.fallback.append(name)
+                    self._open()
+            self._start()
+
+    def _open(self,name=None):
+        self.resources.close()
+        self.cached = None
+        self.backend = 'CPU'
+        self.stream = self.resources.enter_context(self.path.open('rb'))
+        self.verify()
+        options = {'hwaccel':accel.device(name)} if name else {}
+        self.container = self.resources.enter_context(av.open(self.stream,mode='r',
+            format="wav" if self.mic else media_decoder.VIDEO[self.path.suffix.lower()],
+            options={'protocol_whitelist':'pipe'},**options))
         self.audio = readable_audio(self.container.streams.audio)
         if self.mic:
             if not self.audio: raise ValueError('No supported audio stream.')
@@ -47,9 +78,15 @@ class Reader:
             return
         self.track = t = next(t for t in self.container.streams.video if not t.disposition & av.stream.Disposition.attached_pic)
         if not 0<t.width*t.height<=40000000: raise ValueError('Invalid video dimensions.')
-        t.thread_count = 2
+        if name:
+            if not t.codec_context.is_hwaccel: raise ValueError('No compatible hardware decoder.')
+            self.backend = name.upper()
+        else:
+            t.thread_count = 2
         self.duration = float(t.duration*t.time_base) if t.duration else (self.container.duration or 0)/av.time_base
-        self.frames = self.container.decode(t)
+
+    def _start(self):
+        self.frames = self.container.decode(self.track)
         self.frame = next(self.frames)
         self.origin = self.frame.pts
         if self.origin is None: raise ValueError('Clip has no usable timestamps.')
@@ -80,6 +117,25 @@ class Reader:
     def render(self,seconds,limit):
         self.verify()
         if not isfinite(seconds) or seconds<0: raise ValueError('Invalid preview time.')
+        try:
+            return self._render(seconds,limit)
+        except Exception:
+            if self.backend=='CPU': raise
+            self.verify()
+            self.fallback.append(self.backend.lower())
+            self._open()
+            self._start()
+            return self._render(seconds,limit)
+
+    def sequence(self):
+        yield self.frame
+        try:
+            yield from self.frames
+        except Exception as exc:
+            if self.backend=='CPU': raise
+            raise accel.DecodeFailure() from exc
+
+    def _render(self,seconds,limit):
         if self.duration>0: seconds = min(seconds,max(0,self.duration-.001))
         if seconds<self.position()-.00001 or seconds-self.position()>1.5:
             target = self.origin+int(seconds/self.track.time_base)
@@ -98,13 +154,18 @@ class Reader:
             self.frame,self.following = self.following,None
         f = self.frame
         if not 0<f.width*f.height<=40000000: raise ValueError('Frame too large.')
+        if self.cached and self.cached[0] is f and self.cached[1]==limit:
+            self.verify()
+            return self.cached[2].copy()
         scale = min(1,limit/max(f.width,f.height))
         pic = f.reformat(width=max(1,int(f.width*scale)),height=max(1,int(f.height*scale)),format='rgb24').to_image()
         if f.rotation in (90,-90,180,-180): pic = pic.rotate(f.rotation,expand=True)
         out = BytesIO()
         pic.save(out,'JPEG',quality=84)
         self.verify()
-        return dict(at=self.position(),jpeg=base64.b64encode(out.getvalue()).decode('ascii'))
+        result = dict(at=self.position(),jpeg=base64.b64encode(out.getvalue()).decode('ascii'),decoder=self.backend)
+        self.cached = (f,limit,result)
+        return result.copy()
 
 
 def serve():
@@ -130,7 +191,7 @@ def serve():
                 if 'items' in req:
                     stack.close()
                     attached = None
-                    readers = [Reader(item,stack) for item in req['items']]
+                    readers = [Reader(item,stack,accelerate=True) for item in req['items']]
                 if req.get('proxies',[])!=attached:
                     attached = req.get('proxies',[])
                     proxies.close()
