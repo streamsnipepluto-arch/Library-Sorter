@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QFileDialog,QSpinBox,QWidget
 import json
 from time import monotonic
 
-from PySide6.QtCore import Qt,QProcess,QTimer
+from PySide6.QtCore import Qt,QProcess,QTimer,QEvent
 from PySide6.QtGui import QPixmap,QShortcut
 from PySide6.QtWidgets import QDialog,QCheckBox,QLabel,QSlider,QVBoxLayout,QSizePolicy
 
@@ -51,6 +51,7 @@ class Preview(QDialog):
         header.addStretch()
         self.angle = label(header,'','brand')
         self.canvas = QLabel()
+        self.canvas.installEventFilter(self)
         self.canvas.setAlignment(Qt.AlignCenter)
         self.canvas.setStyleSheet('background:black;color:#dddddf;font-size:18px;')
         self.canvas.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
@@ -106,6 +107,7 @@ class Preview(QDialog):
         sync.setContentsMargins(0,0,0,0)
         w.button(sync,'Auto sync…',self.synchronize,'primary')
         self.correction = label(sync,'')
+        self.correction.setWordWrap(False)
         sync.addStretch()
         self.reset = w.button(sync,'Clear drift',lambda:self.configure(dict(self.mix,ppm=0)))
         actions = row(body)
@@ -206,9 +208,10 @@ class Preview(QDialog):
         if warnings-{'peak'}: note += ' Some camera audio unavailable.'
         self.status.setText('Exported '+Path(path).name+'.'+note+' Place at cut start and mute XML camera audio.')
 
-    def resizeEvent(self,event):
-        super().resizeEvent(event)
-        if not self.image.isNull(): self.paint_frame()
+    def eventFilter(self,obj,event):
+        if obj is self.canvas and event.type()==QEvent.Resize and not self.image.isNull():
+            self.paint_frame()
+        return super().eventFilter(obj,event)
 
     def paint_frame(self):
         self.canvas.setPixmap(self.image.scaled(self.canvas.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))

@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.73 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.74 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.73 · Qt desktop
+## 04.00–04.74 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -88,11 +88,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.71 · Persistent Rough Cut Projects | Save unfinished cuts, continue offline and restore earlier revisions without losing newer edits. |
 | 04.72 · Rough Cut Playback & Visual Preview | Watch the assembly, jump between shots and listen to the selected camera before export. |
 | 04.73 · Continuous Master Audio & Audio Mixing | Keep one WAV running through camera changes, save its alignment and export a stereo mix. |
+| 04.74 · Intelligent Master Audio Synchronization | Match camera sound to an external WAV and review a proposed offset and linear clock correction. |
+
+### Sync an external microphone
+
+1. Open **Rough cut assembly → Master audio…** and choose the continuous WAV. For an existing recording choose **Edit mix…**. Select **Auto sync…**. NumPy is required for matching and drift compensation. Camera sound can stay muted in the mix.
+2. Review the number of matching windows, their time span, median correlation, offset and drift. Correlation measures waveform similarity. It is not a probability. Accept to replace the current timing or decline to leave it alone. A fixed-offset proposal clears any previous drift.
+3. Turn on **Listen to mix**. Check a clap or speech at both ends of the cut. Positive drift adds delay as playback progresses. For example, +100 ppm adds 360 ms in an hour. **Clear drift** keeps the initial offset. **Back to cut → Save revision** preserves timing. Repeat the check if you change the chosen angles.
+4. **Export WAV…** uses the same corrected timing as playback. The original files stay untouched. Import the mix separately at the start of your timeline.
+
+**Matching limits.** The app samples up to 13 camera windows of 2.2 seconds each. It searches about 20 seconds either side of the current timing. If the recorder rolled much earlier, set a rough offset first. Silent, repeated or conflicting sounds can prevent a match. Try longer shots with distinctive shared audio. A single strong match can set an offset only for cuts up to six seconds long.
+
+Drift requires at least four consistent matches spanning at least 30 seconds and half the cut, with at least 3 ms of measured change. Correction is linear and limited to ±500 ppm. A recorder stop, dropped section or changing clock rate may need separate cuts. Check the result before delivery.
 
 ### Mix a continuous recording
 
 1. In **Rough cut assembly**, choose **Master audio…** and select a local WAV. To revisit the mix, choose **Edit mix…**. You can also open **Preview cut… → Choose WAV…**. Choosing a new WAV resets the offset and levels.
-2. The recording starts at cut time zero, even if preview opens halfway through. Line up a clap using **Offset**. If the clap is at 2.300 seconds in the WAV and 2.100 seconds in the picture, enter **−200 ms**. A positive value delays the recording. This is manual alignment with a fixed offset. It does not correct recorder drift.
+2. The recording starts at cut time zero, even if preview opens halfway through. Line up a clap using **Offset**. If the clap is at 2.300 seconds in the WAV and 2.100 seconds in the picture, enter **−200 ms**. A positive value delays the recording. Manual offset changes preserve any applied drift. Choose **Clear drift** for a fixed offset.
 3. Enable **Listen to mix** and play. The master continues through camera changes and picture gaps. Its uncovered head and tail are silent. Camera sound follows the selected shot. Start with master at 0 dB and camera muted. Try −3 dB master and −18 dB camera for a little room sound. Reduce levels if peaks clip. Each control goes from −60 to +12 dB, with Mute below −60. Changes pause playback.
 4. **Back to cut → Save revision** stores the file reference, offset and levels. Keep the original WAV available. Older revisions open with camera audio alone. **Remove** detaches the master without deleting the file.
 5. **Export WAV…** writes the entire cut, independent of the playhead and listening checkbox. Choose a new filename. Output is 48 kHz, 16-bit stereo PCM within the standard WAV size limit (about 6 hours 12 minutes). The app reports clipping and unavailable camera audio. Check these warnings before delivery. A missing or changed active master blocks export.
@@ -931,7 +943,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.73
+### Reviewing a weekly plan in 04.74
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -958,7 +970,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.73
+### Finding tools in 04.74
 
 | Workspace | How to use it |
 |---|---|
