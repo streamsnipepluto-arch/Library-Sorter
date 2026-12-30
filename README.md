@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.63 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.64 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.63 · Qt desktop
+## 04.00–04.64 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -78,6 +78,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.61 · Intelligent Background Indexing | Watch a video folder for new and changed clips while the PC is idle. |
 | 04.62 · Multi-Folder Background Indexing | Give each watched folder its own priority, interval and pause control. |
 | 04.63 · Real-Time File System Monitoring | Queue stable video arrivals from Windows notifications between scheduled scans. |
+| 04.64 · Intelligent Media Ingest Automation | Group watched videos by shoot, time and camera, then review a scoped copy plan. |
+
+### Review incoming shoots
+
+1. In **Indexing dashboard → Watched folders**, add a folder or use **Check now** on an existing watch. Scheduled and live passes save capture details locally by video version. Existing watches need one pass with 04.64 to populate older footage.
+2. Choose **Command center → Incoming shoots**. Select a group to inspect filenames, timestamp evidence and the proposed folder. Hover over a file to see its full path. The list shows 100 groups per page and previews up to 100 clips per group. The final review lists every planned copy.
+3. Choose **Plan selected shoot**. Edit the shoot name, camera label, clock correction or layout if needed. Select a primary destination outside watched folders and optionally a backup on another volume. Use the regular Ingest center for unrestricted camera imports and proxy workflows.
+4. Choose **Preview shoot**, then **Review & approve**. Check all paths, companions, capacity and notes. Only **Start verified ingest** approves copies. The app rechecks the watched root, source versions, protected project boundaries and destinations. Keep the originals for receipt-based undo in Recovery.
+
+**How grouping works.** Each watch is separate. Suggestions use a folder name, embedded camera model and the camera's recorded calendar day. A gap of at least three hours starts another session. Two devices reporting the same camera model can end up together. Unknown cameras and undated clips stay separated by parent folder. Missing, conflicting or estimated dates appear as Undated. The app does not substitute file modification time. A clock correction changes routing during preview without regrouping the selection.
+
+For example, footage under LA COMIC CON suggests the Convention layout with a folder such as `Event - LA COMIC CON/01_Event/2026-09-26/Video/Canon EOS R50`. Source subfolders may follow. Other groups default to Standard. Only selected videos and their supported same-stem companions enter the plan. A matching still can determine routing for a Live Photo. A different unselected video with the same stem requires manual review.
+
+**Previous imports.** An exact source version with a completed camera copy receipt is hidden by default, even if only one destination received a copy. Use **Include previous imports** to plan another destination or recheck matches. A receipt records past work and does not establish that a backup still exists. Protected or unavailable footage can appear as a suggestion and fail preview. This feature organizes watched video groups. Standalone photo and audio imports remain available in Ingest center.
 
 ### Follow incoming footage
 
@@ -349,7 +363,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.63. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.64. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -814,7 +828,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.63
+### Reviewing a weekly plan in 04.64
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -841,7 +855,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.63
+### Finding tools in 04.64
 
 | Workspace | How to use it |
 |---|---|
