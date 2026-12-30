@@ -324,3 +324,39 @@ Only regular files are packaged. Empty folders, original timestamps and full fil
 permissions are omitted. Links, nested mounts, unsafe paths and case collisions in eligible
 inputs can stop the review. The entry cap is 250,000. The package does not install tools,
 download dependencies, restore history or guarantee a successful build.
+
+## 05.17 · Intelligent migration package importer
+
+On the receiving computer, open **Storage → Import ZIP**. Select a trusted 05.16 migration
+package, a private local parent folder outside backup storage and a new folder name.
+Keep the ZIP and destination connected during review and import.
+
+1. The preview checks the directory layout, file names, both guides and each project file
+   against SHA256SUMS. The file list shows all source paths. Searching only changes the view.
+2. Check the project size, available space and destination name. Choose **Change destination**
+   if the name is in use or the volume lacks space. Allow extra room for filesystem overhead.
+3. Optionally use **Check this PC**. Requirements come from packaged declarations.
+   Review the executable paths before authorizing version checks. Select a result for details.
+   A tool mismatch can prevent a build. You can still copy the files to inspect them.
+4. Choose **Import copy** and confirm the new location. The importer rechecks the ZIP fingerprint,
+   streams project files into private staging, verifies each written file and publishes the
+   completed directory with an exclusive rename. Errors and cancellation before publication
+   discard staging. No merge or overwrite option is available.
+5. The selected folder contains the contents of project/. RESTORE.txt, ENVIRONMENT.txt and
+   SHA256SUMS stay in the ZIP. Review scripts and settings before opening an IDE or building.
+   Recreate any required execution permissions, external assets and protected configuration.
+   Keep independent backups and Git history until the project has passed a real trial.
+
+### Integrity and limits
+
+Checksums detect corruption. A sender who can change the ZIP can also replace the checksums.
+Confirm its origin separately. Import runs no packaged commands, installs no dependencies and
+does not preserve executable bits. Version checks are a separate opt-in action.
+
+The importer accepts the builder's single-volume, comment-free ZIP and ZIP64 layout.
+It rejects unsafe paths, special file types, encrypted entries, duplicate or incomplete
+checksum lists, conflicting folder names and case or Unicode normalization collisions.
+Limits include 250,000 project files, 512 GiB total logical data, 64 MiB each for the
+central directory and metadata files, 128 path components and 4,096 UTF-8 bytes per path.
+Actual destination filesystem limits may be lower. Exclusive folder publication requires
+Windows, Linux with renameat2 or macOS with renamex_np and a supporting filesystem.
