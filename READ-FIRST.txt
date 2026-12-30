@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.51 QT DESKTOP
+04.52 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -24,6 +24,10 @@ After copying, leave both disks connected. Check the mounted DCIM cards
 in Ingest center and choose Check cards. This inspects the entire volumes.
 Keep originals if anything needs review. Check the reported disk identities
 and open sample footage. The app never formats a card.
+For missing copies, choose Preview repairs in the card check result.
+Review paths across all pages and filters before choosing Repair missing
+copies. Keep the original card connected. Existing files stay untouched.
+The app rechecks coverage after repair. Use Recovery for repair receipts.
 Insert a card with a DCIM folder and open Devices. Check the suggested
 workflow and choose Review import. Remember card saves preferences only.
 For cameras without a drive letter use a card reader or a local export.
@@ -179,7 +183,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.51 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.52 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
