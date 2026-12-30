@@ -1,4 +1,5 @@
 """Incremental project snapshots in a local, trusted, private vault."""
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -205,6 +206,21 @@ def publish(part, target):
         part.unlink()
 
 
+@contextmanager
+def writer(vault):
+    """Serialize snapshot publication and explicit retention across app instances."""
+    directory(vault)
+    lock = vault/'.writer-lock'
+    try:
+        lock.mkdir(mode=0o700)
+    except FileExistsError:
+        raise ValueError('Vault writer lock present. Check for an active or interrupted operation.') from None
+    try:
+        yield
+    finally:
+        lock.rmdir()
+
+
 def create(plan, progress=lambda msg: None, cancel=None):
     def validate():
         if (roots(plan.source, plan.destination) != plan.identities or
@@ -220,7 +236,7 @@ def create(plan, progress=lambda msg: None, cancel=None):
     objects = folder_at(vault, 'objects')
     snapshots = folder_at(vault, 'snapshots')
     target_ids = tuple(directory(d) for d in (vault, objects, snapshots))
-    with tempfile.TemporaryDirectory(dir=vault, prefix='.incomplete-') as temp:
+    with writer(vault), tempfile.TemporaryDirectory(dir=vault, prefix='.incomplete-') as temp:
         temp = Path(temp)
         for i, f in enumerate({f.digest: f for f in plan.files}.values()):
             checkpoint(cancel)
