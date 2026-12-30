@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.83 QT DESKTOP
+04.84 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -46,6 +46,11 @@ Rough cuts > Search dialogue searches transcribed edits by phrase and
 speaker, including offline projects. Edit line corrects text and labels
 speakers manually. History restores earlier versions. Back up
 rough-cuts.sqlite3 with the app closed. It contains readable captions.
+Edit by text > Create shorts suggests up to two 30-second drafts by default.
+Review the recorded words and check the 9:16 framing in Preview short.
+Save checked stores drafts in Saved edits. Export MP4 in the preview writes
+one vertical video to a new filename. Export captions separately.
+
 Edit by text > Assemble story proposes an order from the full transcript.
 Set a target in seconds or use Full length, then choose Rebuild draft.
 Review sections, check the replies and choose Preview story. Use draft
@@ -300,7 +305,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.83 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.84 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

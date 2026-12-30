@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.83 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.84 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.83 · Qt desktop
+## 04.00–04.84 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -98,6 +98,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.81 · Intelligent Jump Cut Smoothing & Audio Crossfades | Compare joins, smooth audio and optionally cover a jump with a synchronized second camera. |
 | 04.82 · Intelligent B-Roll Selection & Automatic Placement | Match dialogue to indexed shots and place approved inserts over the original soundtrack. |
 | 04.83 · Intelligent Story Assembly & Narrative Sequencing | Draft a sequence from a saved transcript. Review grouped questions, demonstrations and results before using the draft. |
+| 04.84 · Intelligent Short-Form Content Generation | Find distinct excerpts, save multiple drafts and export a vertical MP4 with the reviewed audio mix. |
+
+### Create shorts
+
+1. Open **Rough cuts → Open revision → Preview cut → Transcript → Edit by text… → Create shorts…** with a saved transcript. The planner uses the full transcript even when you have filtered the editor or selected a subset of lines.
+2. Start with two drafts up to 30 seconds each. You can request 1–10 drafts with a maximum of 15, 30, 60 or 90 seconds. Changing the length or count rebuilds the selection and checks every draft. The planner may find fewer excerpts. It keeps groups intact, skips excerpts shorter than three seconds and counts selected dialogue time with gaps removed.
+3. Select a row and check the opening, reply and ending. **Source** shows where the line came from and **Short time** shows its position in the draft. **Preview short** opens the player. Enable sound and check the cuts. Choose **9:16 fit** to keep the full frame with black padding or **9:16 center crop** to fill the screen. Check faces, hands and text near the edges. Cropping is fixed and does not track subjects.
+4. **Save checked** keeps separate local dialogue edits with the framing chosen in Create shorts. Reopen them through **Saved edits…**. **Use selected** replaces the working line order and resets B-roll and transition choices. **Undo** restores the prior edit. Review any new B-roll or smoothing before export.
+5. In the preview, select a portrait mode and **Export MP4…**. Pick a fresh filename for each short. The local encoder writes 1080 × 1920 H.264 at 30 fps with stereo AAC at 48 kHz. A final frame may extend beyond the audio by less than one frame. Resolve gaps and missing recordings before exporting. Cancel discards the staged render. Existing files and source recordings are preserved. Export SRT or VTT separately for captions.
+
+The planner scores recorded openings using English phrases, question and reply groups, punctuation and result cues. It selects a set of drafts without reusing transcript lines. Similar ideas may still recur and a quote may lose context. Review each excerpt before sharing. No dialogue is synthesized and nothing is posted.
 
 ### Assemble a story
 
@@ -1056,7 +1067,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.83
+### Reviewing a weekly plan in 04.84
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1083,7 +1094,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.83
+### Finding tools in 04.84
 
 | Workspace | How to use it |
 |---|---|
