@@ -1034,6 +1034,40 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_dialogue_edit(self):
+        import qt_dialogue_edit,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
+        from PySide6.QtWidgets import QLineEdit
+        fixture = test_cut_projects.CutProjects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        state = fixture.state
+        rev = cuts.save(self.w.directory,'Interview',state)
+        parts = lib.assembly(state)
+        source = lib.key(lib.Sequence(state.bundle,parts).rows,None)
+        t = lib.save(self.w.directory,rev,source,'en',0,[[0,600,'Slate'],[750,1500,'Camera two']],['','Guest'],None)
+        p = qt_cut_playback.Preview(self.w,self.w,state.bundle,parts,0)
+        p.transcript.bind(rev)
+        p.open()
+        box = qt_dialogue_edit.editor(p.transcript)
+        box.findChild(QLineEdit).setText('camera')
+        self.button('Add line',box).click()
+        box.findChild(QLineEdit).clear()
+        self.button('Add line',box).click()
+        self.button('Remove line',box).click()
+        self.button('Undo',box).click()
+        with patch('qt_dialogue_edit.QInputDialog.getText',return_value=('Edit',True)):
+            self.button('Save edit…',box).click()
+        self.button('Preview edit',box).click()
+        self.app.processEvents()
+        viewer = self.app.activeModalWidget()
+        self.assertEqual(viewer.transcript.cues,[[0,750,'Camera two'],[750,1350,'Slate']],self.errors)
+        self.assertEqual(viewer.transcript.speakers,['Guest',''])
+        self.assertEqual(p.transcript.record,t)
+        viewer.reject()
+        box.reject()
+        p.reject()
+        self.app.processEvents()
+
     def test_speaker_review(self):
         import qt_speakers
         from types import SimpleNamespace as Obj

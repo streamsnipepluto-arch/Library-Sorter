@@ -25,7 +25,7 @@ def clock(ms):
 
 
 class Preview(QDialog):
-    def __init__(self,w,parent,bundle,parts,index,mix=None,changed=None):
+    def __init__(self,w,parent,bundle,parts,index,mix=None,changed=None,edit=None):
         super().__init__(parent)
         self.w = w
         self.seq = Sequence(bundle,parts)
@@ -49,7 +49,7 @@ class Preview(QDialog):
         header.addWidget(logo)
         label(header,'BERSERK\nS T U D I O S','brand').setWordWrap(False)
         header.addSpacing(16)
-        label(header,'Rough cut playback','title')
+        label(header,'Dialogue preview' if edit else 'Rough cut playback','title')
         header.addStretch()
         self.angle = label(header,'','brand')
         self.canvas = QLabel()
@@ -88,7 +88,7 @@ class Preview(QDialog):
         self.changed = changed
         self.mix = None
         mixer = row(body)
-        w.button(mixer,'Choose WAV…',self.choose)
+        if not edit: w.button(mixer,'Choose WAV…',self.choose)
         self.track = label(mixer,'Continuous master audio')
         mixer.addStretch()
         self.panel = QWidget()
@@ -111,7 +111,7 @@ class Preview(QDialog):
         self.offset = knob('Offset',86400000,' ms')
         self.offset.setToolTip('Positive delays the master. Negative skips the beginning of the WAV.')
         w.button(controls,'Export WAV…',self.export_mix)
-        w.button(controls,'Remove',lambda:self.configure(None))
+        if not edit: w.button(controls,'Remove',lambda:self.configure(None))
         self.sync_panel = QWidget()
         body.addWidget(self.sync_panel)
         sync = QHBoxLayout(self.sync_panel)
@@ -154,6 +154,17 @@ class Preview(QDialog):
         self.finished.connect(self.shutdown)
         self.finished.connect(self.deleteLater)
         self.configure(mix,False)
+        if edit:
+            self.sync_panel.hide()
+            self.voice.hide()
+            for knob in (self.master,self.camera,self.offset): knob.setEnabled(False)
+            self.transcript.replace(edit.cues,0,edit.speakers)
+            self.transcript.start.hide()
+            self.transcript.correct.hide()
+            self.transcript.assemble.hide()
+            self.transcript.note.setText('Dialogue edit · Export captions for this sequence.')
+            self.captions.click()
+            self.status.setText('Enable sound to review transitions. Check picture gaps before export.')
         self.display(parts[index].start-self.seq.origin)
 
     def choose(self):

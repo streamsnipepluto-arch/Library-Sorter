@@ -95,6 +95,8 @@ class Panel(QWidget):
         tools = row(body)
         self.voices = preview.w.button(tools,'Group speakers…',lambda:analyze(self))
         preview.w.button(tools,'Voice profiles…',lambda:manage(preview))
+        from qt_dialogue_edit import editor
+        self.assemble = preview.w.button(edit,'Edit by text…',lambda:editor(self))
         self.list.currentRowChanged.connect(lambda i:self.correct.setEnabled(i>=0))
         self.replace([],0)
 
@@ -115,6 +117,7 @@ class Panel(QWidget):
         self.replace(record.cues,record.missing,record.speakers)
         self.record = record
         self.voices.setEnabled(True)
+        self.assemble.setEnabled(True)
         self.previous = library.latest(self.preview.w.directory,self.revision.project,self.source(),record.id)
         self.undo.setEnabled(bool(self.previous))
         self.language.setCurrentIndex(max(0,self.language.findData(record.language)))
@@ -161,6 +164,7 @@ class Panel(QWidget):
         self.record = self.previous = None
         self.undo.setEnabled(False)
         self.voices.setEnabled(False)
+        self.assemble.setEnabled(False)
         self.correct.setEnabled(False)
         self.start.setText('Transcribe')
         self.speakers = speakers or ['']*len(cues)

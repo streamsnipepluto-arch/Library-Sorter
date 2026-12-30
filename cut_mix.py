@@ -74,6 +74,22 @@ def bed(settings,start,end):
         reader.verify()
 
 
+def edited_bed(settings,start,end):
+    # Keep delay and drift anchored to the original recording through every splice.
+    ranges = settings.get('dialogue_ranges')
+    if ranges is None:
+        yield from bed(settings,start,end)
+        return
+    for left,right,source in ranges:
+        a,b = max(left,start),min(right,end)
+        if a>=b: continue
+        first,last = source+a-left,source+b-left
+        if settings['offset']>=last*(1-settings.get('ppm',0)/1e6):
+            yield from zeros(b-a)
+        else:
+            yield from bed(settings,first,last)
+
+
 def blocks(chunks):
     buf = bytearray()
     size = STRIDE*50
@@ -93,7 +109,7 @@ def mix(rows,start,settings,warning,overload):
     camera = settings['camera']
     profile = settings.get('profile','Off')
     origin = max(0,(start//500-1)*500) if profile!='Off' else start
-    a = bed(settings,origin,end) if master>-61 else zeros(end-origin)
+    a = edited_bed(settings,origin,end) if master>-61 else zeros(end-origin)
     b = soundtrack(rows,origin,warning) if camera>-61 else zeros(end-origin)
     ga,gb = (0 if n==-61 else 10**(n/20) for n in (master,camera))
     clipped = False
