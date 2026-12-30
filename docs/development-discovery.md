@@ -563,3 +563,15 @@ Use this route when the source and destination have separate Library Sorter data
 Only the latest export for the current lifecycle revision can be accepted. Exporting again supersedes the previous transfer even for the same ZIP. A lost receipt can be generated again by rechecking the existing destination. A different ZIP, changed source, stale transfer or reused receipt requires review.
 
 Checksums detect changes. The records are unsigned and cannot establish who created them. The completion record includes the request fingerprint, destination check time and manual confirmation. It has no automatic expiration. **Reported** stages describe a past check on another PC. For current evidence, validate again on that PC.
+
+## 05.27 · Native Windows migration end-to-end verification
+
+On Windows, run **Migration-Audit.cmd** from the checkout with Python 3.10 or newer. No project selection, administrator access or additional packages are required. For unattended runs use `python -I -B audit.py --windows-migration --ci`. The audit creates disposable folders under the user profile and writes a new `migration-audit-*.txt` under `%LOCALAPPDATA%\LibrarySorter\Reports`. Keep error reports private because tracebacks can include local paths.
+
+The audit creates a synthetic project with Unicode filenames, binary bytes, an empty file and a deliberate omission. It restores the full backup independently, builds the smaller transfer, disconnects the sender folder, restores on a separate local database and checks the exact files. It edits one file and removes another, checks that receipt creation fails, repairs, rolls back, repairs again and returns completion evidence. After disconnecting the receiver it reopens the source case, signs off and checks that all original bytes remain. Additional checks exercise a late case-insensitive collision, a wrong fingerprint, an exclusive Windows ZIP lock and retry, and the lifecycle and handoff regression suites.
+
+Exit 0 means all selected checks passed. Exit 1 indicates a failure or error. Exit 2 indicates incomplete coverage, including skipped checks or a non-Windows host. Manual approvals are simulated for the fixture. No transferred code runs.
+
+**CI.** The Windows migration verification workflow runs the full local exercise on separate Windows Server 2022 jobs with Python 3.10 and 3.14. Only the synthetic ZIP and handoff JSON cross via a one-day artifact. The receiving job checks the fingerprint from the source job output, verifies restored bytes and generates a matching receipt. The cross-job step ends there. Source acceptance runs in each single-host audit.
+
+**Physical PC check.** Before relying on the workflow with real projects, use the 05.26 procedure above with disposable files on two PCs. Compare both fingerprints independently, test build and launch manually, return the receipt, confirm the source shows Reported, and compare original files. Record both Windows versions, commit, transfer medium and any failures. A CI pass does not exercise a physical drive, desktop dialogs or a real project's dependencies.
