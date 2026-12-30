@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.70 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.71 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.70 · Qt desktop
+## 04.00–04.71 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -85,13 +85,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.68 · Intelligent Multi-Camera Timeline Alignment | Arrange checked groups on one timeline and inspect gaps and overlapping angles before ingest. |
 | 04.69 · Intelligent Camera Angle Selection | Compare picture and audio samples, override camera suggestions and export local angle decisions. |
 | 04.70 · Intelligent Rough Cut Assembly | Build a sequential cut from angle decisions, review continuity and export trimmed XML or FCPXML. |
+| 04.71 · Persistent Rough Cut Projects | Save unfinished cuts, continue offline and restore earlier revisions without losing newer edits. |
+
+### Save and reopen a rough cut
+
+1. In **Rough cut assembly**, select **Save revision** or press **Ctrl+S**. Name the project on the first save. You can save with unresolved windows. Each save adds a revision. **Save as new project** creates an independent history and switches the editor to that copy.
+2. Open **Command center → Rough cuts** or **Production dashboard → Rough cuts**. Search by project name or ID. Select a revision and choose **Open revision**. The editor restores the selected window, minimum shot length, timeline rate, XML format, camera timing, angle scores and decisions, manual choices and gaps. Unresolved windows remain available for manual review.
+3. **Restore as new revision** copies the selected older revision to the top of the history. The **Based on** column identifies the source revision. For example, restoring #2 after #3 creates #4 based on #2. You can still open #3. Saving after opening an older revision also creates a new revision based on that version.
+4. Save explicitly to keep the initial assembly or a changed selection. Closing with changed choices or settings prompts you to save, discard or cancel. Exporting XML and saving a project are separate actions.
+
+**Local storage and offline work.** The app stores the project library in `rough-cuts.sqlite3` in the local reports directory. Back up that database with the app closed. It contains file paths, volume identities and recorded versions. Video, audio and thumbnail images stay outside the database. Opening and saving can work offline. Reconnect the originals before reopening for export so drive letters can be resolved by volume identity. Export checks selected source versions. A damaged revision can be skipped by opening an earlier one. This history is separate from the older stacked production timeline and its backup tools.
 
 ### Assemble a rough cut
 
 1. Choose **Command center → Incoming shoots → Compare cameras → Align timeline → Compare angles**. Check camera clocks and analyze the overlapping windows. **Analyze remaining** covers any pages you skipped. Choose **Rough cut**.
 2. Review the strip and click a shot to select its underlying window. The strip joins adjacent windows from the same recording. The table keeps each decision editable and shows timeline and source positions in minutes and seconds. The sequence starts at the first recording with a known duration. Unknown lengths are excluded. Gaps between usable recordings stay empty.
 3. Set **Minimum shot** from 0 to 30 seconds (default 3). During automatic selection, the current recording stays on screen if the new angle leads by less than eight points, the current shot is shorter than the target or the proposed source ends too soon. These checks apply only while the current source is available. Source boundaries, manual picks and gaps take priority.
-4. Choose **Next review** to find an unresolved window. Choose a recording or **Leave gap**, then **Apply choice**. **Reset window** restores the underlying decision, including a manual choice made in angle review. A single available source is included automatically. Unanalyzed and ambiguous overlaps require a decision before export. Changes in this dialog are temporary. Export before closing it.
+4. Choose **Next review** to find an unresolved window. Choose a recording or **Leave gap**, then **Apply choice**. **Reset window** restores the underlying decision, including a manual choice made in angle review. A single available source is included automatically. Unanalyzed and ambiguous overlaps require a decision before export. Choose **Save revision** to keep this cut, including any pending decisions.
 5. Choose the editor and frame rate (default 30 fps), then **Export rough cut**. Select a new filename. The app checks the selected source versions and reads stream metadata before writing. Existing files are protected. A missing or changed source, unsupported audio layout or shot shorter than one frame can block export. Refresh changed media or revise the affected window.
 
 **Editor handoff.** Legacy XML uses one video track and linked source audio channels. FCPXML places the trimmed shots and gaps on the primary storyline. Audio follows the chosen camera, so check for abrupt microphone changes. The first chosen camera determines sequence dimensions. Frame boundaries round to the chosen sequence rate and source trims to native rates. Check mixed rates, variable-rate footage, rotation, sync and relinking in the editor. The local paths in the XML refer to original media. Export creates an edit list without rendering video or moving originals. Use the separate stacked production export when you need all recordings on individual tracks.
@@ -100,7 +110,7 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 1. Open **Command center → Incoming shoots → Compare cameras**. Check the groups, choose **Align timeline**, then **Compare angles**. The table opens near the selected time. You need at least two distinct cameras with overlapping known durations. Correct clock differences first.
 2. **Analyze page** reads up to 12 windows. **Analyze remaining** processes all pending windows after confirmation. Approve optional PyAV and Pillow installation if prompted. Local analysis uses the indexed file versions. Stop discards the unfinished batch. Reanalyze a page to regenerate its thumbnails.
-3. Select a window to compare scores and sampled frames. Select a camera row to see the source path and in point. **Use selected angle** overrides the suggested angle for that window. **Reset choice** restores the suggestion or review state. Reanalysis retains valid overrides. Closing the timeline clears this session.
+3. Select a window to compare scores and sampled frames. Select a camera row to see the source path and in point. **Use selected angle** overrides the suggested angle for that window. **Reset choice** restores the suggestion or review state. Reanalysis retains valid overrides. Closing the timeline clears the angle review session. To keep these choices in an editable cut, open **Rough cut** and select **Save revision**.
 4. **Export analyzed** writes a new JSON file with local paths, scores, decisions and source in/out points in milliseconds. The end is exclusive. Timeline values use the displayed clock basis, so local wall times must not be treated as UTC. The report contains only analyzed overlaps. It omits thumbnails and pending windows. Review paths before sharing. Angle choices leave all footage, ingest selections and editing projects untouched.
 
 **How the ranking works.** Clip boundaries split each overlap, followed by even windows of up to ten seconds. The decoder compares five frames and up to one second of sound around each midpoint. The visual score weights high-frequency detail at 40%, luminance exposure at 35% and frame stability at 25%. When every clip supplies audio, visual scores contribute 90% and audio contributes 10%. Audio checks for very low levels and near-clipping. Missing sound switches the comparison to visual only.
@@ -898,7 +908,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.70
+### Reviewing a weekly plan in 04.71
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -925,7 +935,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.70
+### Finding tools in 04.71
 
 | Workspace | How to use it |
 |---|---|

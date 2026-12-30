@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.70 QT DESKTOP
+04.71 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -29,11 +29,14 @@ to see adjusted starts. Unknown lengths can leave coverage uncertain.
 Zoom to selection for a closer look. For overlapping angles choose
 Compare angles > Analyze page. Inspect the sample frames and scores.
 Use selected angle changes the pick for one window. Export analyzed
-saves a JSON report with local paths. Closing the timeline clears picks.
+saves a JSON report with local paths. Save your picks in Rough cut.
 Choose Rough cut for a sequential edit. Set a minimum shot length.
 Use Next review to choose a recording or leave a gap, then Apply choice.
-Choose your frame rate and Export rough cut to a new XML or FCPXML
-before closing. Check cuts and audio in the editor. Originals stay in place.
+Press Ctrl+S or Save revision to keep unfinished edits and settings.
+Open Command center > Rough cuts to reopen a saved revision offline.
+Restore as new revision keeps newer work. Reconnect the original media
+before reopening to export. Choose a frame rate and Export rough cut
+to a new XML or FCPXML. Check cuts and audio in the editor. Originals stay in place.
 Back on the timeline, choose Plan combined shoot.
 The plan includes every clip in those groups. Verify clock corrections.
 If times disagree, choose Calibrate clocks before checking groups.
@@ -247,7 +250,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.70 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.71 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
