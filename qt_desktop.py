@@ -24,6 +24,7 @@ import adaptive_performance as performance
 from workload_schedule import IdleGate
 import import_sessions
 import qt_camera
+import qt_batch, media_batch
 import qt_ingest
 import camera_devices, qt_devices
 import live_sources
@@ -330,6 +331,7 @@ class Studio(Tools,QMainWindow):
         if os.name=='nt' and self.devices.thread.ident is None:
             self.devices.thread.start()
         self.tray = qt_tray.Tray(self)
+        QTimer.singleShot(1200,self.check_batch)
         self.tray_button.setMenu(self.tray.menu)
         self.tray_button.show()
         if not hidden or not self.tray.hide():
@@ -403,7 +405,14 @@ class Studio(Tools,QMainWindow):
     def schedule_page(self):
         return self.current_page in (0,2,3) and self.title.text()==self.pages[self.current_page]
 
+    def check_batch(self):
+        if (self.worker or not (self.isVisible() or (self.tray and self.tray.hidden))
+                or not self.schedule_page() or QApplication.activeModalWidget() or QApplication.activePopupWidget()):
+            return False
+        return qt_batch.resume_if_ready(self)
+
     def check_schedule(self):
+        if self.check_batch(): return
         if (self.worker or not (self.isVisible() or (self.tray and self.tray.hidden))
                 or not self.schedule_page()
                 or QApplication.activeModalWidget() or QApplication.activePopupWidget()): return
@@ -627,14 +636,21 @@ class Studio(Tools,QMainWindow):
             except (ValueError,OSError) as exc: self.activity.append('Schedule status unavailable · '+str(exc))
             self.schedule_caption()
         if self.background:
+            batch_active = self.task_name==media_batch.TASK
+            if batch_active and not w.error:
+                if w.result['state']!='complete': outcome = w.result['state'].capitalize()
+                elif w.result['failed']: outcome = 'Finished with issues'
+                self.activity[-1] = self.task_name+'   '+outcome
             if self.tray:
                 if not w.error and isinstance(w.result,list) and w.result: outcome = 'Drives skipped'
                 self.tray.notify(self.task_name,outcome)
             self.background = False
             self.safe(lambda:self.page(self.current_page))
-            saved = scan_jobs.read(self.directory) is not None
+            saved = scan_jobs.read(self.directory) is not None or batch_active
             self.status.setText(('Scan saved · Resume in Command center' if saved else 'Scan stopped') if w.error
                                 else self.task_name+' complete')
+            if batch_active and w.error:
+                self.status.setText('Video indexing stopped. Check Batch index in Command center.')
             if self.exit_after_scan:
                 self.exit_after_scan = False
                 if not w.error or (saved and isinstance(w.error,Cancelled)):
@@ -765,6 +781,7 @@ class Studio(Tools,QMainWindow):
         side.addSpacing(12)
         label(side,'NEXT ACTIONS','eyebrow')
         if pending: self.button(side,'Review interrupted transfers',lambda:self.page(6),'primary')
+        self.button(side,'Batch index…',lambda:qt_batch.show(self))
         self.button(side,'Review storage savings',lambda:self.page(9))
         self.button(side,'Check quarantine',lambda:self.page(8))
         self.updates = self.button(side,'',self.toggle_updates)
@@ -774,6 +791,12 @@ class Studio(Tools,QMainWindow):
         label(side,history[0]['batch'] if history else 'No recorded file operations')
         self.button(side,'Operation history',lambda:self.page(6))
         self.body.setStretch(1,1)
+        batch = media_batch.read(self.directory)
+        if batch and not self.worker and batch['state']!='complete':
+            bar = row(self.body)
+            caption = 'Reconnect the original drive' if batch['uid'] not in drives else batch['note'][:85]
+            label(bar,'Video batch · '+caption+' · '+media_batch.summary(batch))
+            self.button(bar,'View batch',lambda:qt_batch.show(self))
         job = scan_jobs.read(self.directory)
         if job is not None and not self.worker:
             bar = row(self.body)

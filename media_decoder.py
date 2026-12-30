@@ -19,8 +19,7 @@ import av
 register_heif_opener(thumbnails=False)
 Image.MAX_IMAGE_PIXELS = 64000000
 av.logging.set_level(av.logging.ERROR)
-VIDEO = {'.mov':'mov','.mp4':'mov','.m4v':'mov','.mkv':'matroska','.webm':'matroska',
-         '.avi':'avi','.mts':'mpegts','.m2ts':'mpegts','.mxf':'mxf','.mpg':'mpeg','.mpeg':'mpeg'}
+from video_analysis import VIDEO
 PHOTO = {'.jpg','.jpeg','.jpe','.heic','.heif','.png','.webp','.bmp','.tif','.tiff','.avif','.gif'}
 
 

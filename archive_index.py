@@ -108,13 +108,15 @@ def archive_blocked(name,fs):
             n in fs.BLOCK-{'backup','backups'})
 
 
-def index_folder(directory,root,fs,progress=lambda msg:None,cancel=None,expected=None):
+def index_folder(directory,root,fs,progress=lambda msg:None,cancel=None,expected=None,*,expected_folder=None):
     fs.ensure(root)
     uid,rel=volumes.key(root)
     if expected and expected!=(uid,rel): raise ValueError('Volume changed. Reconnect the original drive.')
     if root==Path(root.anchor) or any(archive_blocked(n,fs) for n in root.parts[1:]):
         raise ValueError('Choose a local data folder outside system or synced locations.')
     identity=fs.folder_id(root)
+    if expected_folder is not None and identity!=expected_folder:
+        raise ValueError("Source folder changed. Select it again.")
     mounts=volumes.online()
     if volumes.resolve(uid,rel,mounts)!=root: raise ValueError('Volume unavailable or ambiguous')
     stack=[root]

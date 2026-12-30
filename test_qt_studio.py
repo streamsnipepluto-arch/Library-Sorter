@@ -1637,6 +1637,41 @@ class StudioTests(unittest.TestCase):
         updated = dict(item,signature=json.dumps(q.fs.stamp(path)))
         self.assertEqual(footage.ranges(self.folder,updated,1000),[])
 
+    def test_batch_index_and_automatic_resume(self):
+        import media_batch as batch,qt_batch,qt_video,visual_tags,scan_jobs
+        import test_scene_tags
+        folder = self.root/'Shoot'
+        folder.mkdir()
+        (folder/'take.mp4').write_bytes(b'original')
+        self.button('Asset library').click()
+        self.wait()
+        self.button('Batch index…').click()
+        self.app.processEvents()
+        box = self.app.activeModalWidget()
+        with patch.object(qt_batch.QFileDialog,'getExistingDirectory',return_value=str(folder)), \
+             patch.object(self.w,'confirm',return_value=True),patch.object(visual_tags,'PACKAGES',{}), \
+             patch.object(visual_tags,'prepare') as prepare,patch.object(qt_video,'clip',side_effect=test_scene_tags.decode), \
+             patch.object(visual_tags,'Classifier',return_value=lambda _:['helmet']):
+            self.button('Choose folder…',box).click()
+            self.assertTrue(self.w.background)
+            self.wait()
+            saved = batch.read(self.folder)
+            self.assertEqual((saved['new'],saved['state']),(1,'complete'),saved)
+            self.assertFalse(self.w.check_batch())
+            for state,auto in [('stopped',True),('waiting',False),('attention',True)]:
+                scan_jobs.write(self.folder,dict(saved,state=state,auto=auto),batch.MARK)
+                self.assertFalse(self.w.check_batch())
+            (folder/'new.mp4').write_bytes(b'another')
+            scan_jobs.write(self.folder,dict(saved,state='waiting'),batch.MARK)
+            with patch.object(q.volumes,'online',return_value={}):
+                self.assertFalse(self.w.check_batch())
+            self.assertTrue(self.w.check_batch())
+            self.wait()
+            self.assertFalse(prepare.call_args.kwargs['download'])
+            result = batch.read(self.folder)
+            self.assertEqual((result['new'],result['reused']),(1,1))
+        self.assertEqual((folder/'take.mp4').read_bytes(),b'original')
+
     def test_find_footage(self):
         import media_catalog,scene_tags,asset_library,visual_tags
         import test_semantic_video,test_scene_tags

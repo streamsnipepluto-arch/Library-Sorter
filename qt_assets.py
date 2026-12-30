@@ -15,6 +15,7 @@ import smart_collections as smart
 import qt_media
 import qt_visual_tags
 import qt_scenes
+import qt_batch
 import qt_semantic
 from qt_tools import combo,field,label,panel,row,size_text
 import sorter as fs
@@ -44,6 +45,7 @@ def show(w):
     scope = combo(top,smart.SCOPES)
     w.button(top,'Search',lambda:refresh())
     w.button(top,'Find footage…',lambda:qt_semantic.open_search(w,query.text(),lambda:refresh(page)))
+    w.button(top,'Batch index…',lambda:qt_batch.show(w))
     w.button(top,'Index media…',lambda:index(),'primary')
     qt_collections.install(w,query,kind,scope,lambda:refresh())
     stats = row(w.body)

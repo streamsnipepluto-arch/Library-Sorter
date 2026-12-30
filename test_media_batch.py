@@ -1,0 +1,126 @@
+"""Disposable video batches with simulated drive removal and remounting."""
+import threading
+import unittest
+from unittest.mock import patch
+
+import asset_library
+import duplicates
+import media_batch as batch
+import test_camera_import
+import test_scene_tags
+
+
+class Batch(unittest.TestCase):
+    def setUp(self):
+        self.f = f = test_camera_import.Camera()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        self.directory = f.root
+        self.job = batch.choose(f.card)
+        self.a = f.card/'a.mp4'
+        self.b = f.folder/'b.MOV'
+        self.a.write_bytes(b'a')
+        self.b.write_bytes(b'b')
+        self.seen = []
+        self.models = 0
+
+    def setup_model(self,*args):
+        self.models += 1
+        return lambda picture:[picture.decode()]
+
+    def decode(self,item,*args,**kwargs):
+        self.seen.append(item['rel'])
+        return test_scene_tags.decode(item,*args,**kwargs)
+
+    def execute(self,previous=None,decode=None,stop=None,**kwargs):
+        return batch.run(self.directory,previous or self.job,previous,str,stop,self.setup_model,
+                         decode or self.decode,**kwargs)
+
+    def test_incremental(self):
+        one = self.execute()
+        self.assertEqual((one['state'],one['new'],self.models),('complete',2,1),one)
+        two = self.execute(one)
+        self.assertEqual((two['new'],two['reused'],self.models),(0,2,1))
+        self.a.write_bytes(b'replacement')
+        (self.f.folder/'extra.mkv').write_bytes(b'new')
+        (self.f.folder/'unsupported.braw').touch()
+        (self.f.card/'.ignore.mp4').touch()
+        three = self.execute(two)
+        self.assertEqual((three['total'],three['new'],three['reused'],three['failed']),(4,2,1,1))
+        self.assertEqual(len(self.seen),4)
+        self.assertIn('unsupported.braw',three['issues'][0])
+        self.assertEqual(self.a.read_bytes(),b'replacement')
+        batch.forget(self.directory,three)
+        self.assertIsNone(batch.read(self.directory))
+        self.assertEqual(asset_library.search(self.directory,'scene:flowers')[0],3)
+
+    def test_stop_and_resume(self):
+        stop = threading.Event()
+        def interrupt(*a,**kw):
+            if self.seen: stop.set()
+            return self.decode(*a,**kw)
+        with self.assertRaises(duplicates.Cancelled): self.execute(decode=interrupt,stop=stop)
+        job = batch.read(self.directory)
+        self.assertEqual((job['state'],job['new']),('stopped',1))
+        result = self.execute(job)
+        self.assertEqual((result['new'],result['reused']),(1,1))
+        self.assertEqual(self.seen[1],self.seen[2])
+        self.assertNotEqual(self.seen[0],self.seen[2])
+
+    def test_exit_resume_policy(self):
+        stop = threading.Event()
+        stop.set()
+        with self.assertRaises(duplicates.Cancelled): self.execute(stop=stop,closing_app=lambda:True)
+        saved = batch.read(self.directory)
+        self.assertEqual(saved['state'],'running')
+        batch.forget(self.directory,saved)
+        self.job['auto'] = False
+        with self.assertRaises(duplicates.Cancelled): self.execute(stop=stop,closing_app=lambda:True)
+        self.assertEqual(batch.read(self.directory)['state'],'stopped')
+
+    def test_disconnect_remap(self):
+        def remove(*a,**kw):
+            if self.seen: self.f.mounts.pop('card')
+            return self.decode(*a,**kw)
+        job = self.execute(decode=remove)
+        self.assertEqual((job['state'],job['new']),('waiting',1))
+        root = self.f.card.parent
+        self.f.mounts['wrong'] = root
+        self.assertEqual(self.execute(job)['state'],'waiting')
+        self.f.mounts.pop('wrong')
+        new = root.with_name('mounted')
+        root.rename(new)
+        self.f.mounts['card'] = new
+        final = self.execute(batch.read(self.directory))
+        self.assertEqual((final['state'],final['reused'],final['new']),('complete',1,1),final)
+        self.assertEqual(final['path'],str(new/'DCIM'))
+
+    def test_replaced_root_and_stale_job(self):
+        self.f.card.rename(self.f.card.with_name('old'))
+        self.f.card.mkdir()
+        self.a.touch()
+        job = self.execute()
+        self.assertEqual(job['state'],'attention')
+        self.assertFalse(self.seen)
+        with self.assertRaises(ValueError): self.execute()
+        with self.assertRaises(ValueError): batch.forget(self.directory,self.job)
+
+    def test_errors_isolated_and_no_sibling(self):
+        sibling = self.f.card.with_name('DCIM-other')
+        sibling.mkdir()
+        (sibling/'excluded.mp4').touch()
+        batch.archive_index.index_folder(self.directory,sibling,batch.fs)
+        def broken(item,*args,**kw):
+            if item['rel'].endswith('a.mp4'): return dict(error='Bad video')
+            return self.decode(item,*args,**kw)
+        job = self.execute(decode=broken)
+        self.assertEqual((job['total'],job['new'],job['failed']),(2,1,1))
+        self.assertIn('Bad video',job['issues'][0])
+        self.assertEqual(self.execute(job)['reused'],1)
+
+    def test_large_pagination(self):
+        for i in range(202): (self.f.folder/f'clip_{i}.mp4').touch()
+        with patch.object(batch.scene_tags,'scan') as scan:
+            job = self.execute()
+        self.assertEqual((job['total'],scan.call_count),(204,204))
+        self.assertEqual(len({call.args[1]['rel'] for call in scan.call_args_list}),204)

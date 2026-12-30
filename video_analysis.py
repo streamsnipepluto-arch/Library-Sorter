@@ -5,6 +5,8 @@ from math import isfinite
 from pathlib import Path
 from time import monotonic
 
+VIDEO = {'.mov':'mov','.mp4':'mov','.m4v':'mov','.mkv':'matroska','.webm':'matroska',
+         '.avi':'avi','.mts':'mpegts','.m2ts':'mpegts','.mxf':'mxf','.mpg':'mpeg','.mpeg':'mpeg'}
 INTERVAL = .25
 MAX_SCENES = 120
 PREVIEW_BYTES = 2*1024*1024
