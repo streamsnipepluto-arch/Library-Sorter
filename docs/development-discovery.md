@@ -675,3 +675,15 @@ From **Migration history & recovery**, select the original copy and open **Build
 * **Restart review** checks the original tracked restore and ZIP again, asks for any previously used baseline package folder and discovers the current tool. Review the inputs before approving execution. Select the repair again if the failure recurs. Historical data never replays a command or stores a source patch.
 
 Run python -B -m unittest test_migration_build_history for persistence, interruption, cancellation, matching and isolation checks.
+
+## 05.35 · Intelligent cross-project repair knowledge base
+
+Open **Migration history & recovery → Repair knowledge** for local patterns across tracked migrations. Search by tool, stage, signal, action or result and filter for repeated issues or conflicting outcomes. Existing 05.34 repair trials contribute automatically. For a tracked project, optionally select **Record recognized failure signals** before running Build checks to include observations without a completed trial, such as SDK incompatibilities. Each observation keeps the latest timestamp for that signature. Unknown failures and timeouts have no specific signature.
+
+After a recognized failure, **Compare projects** excludes the current restored path and ZIP fingerprint. Matching requires the same tool family, stage, category and failure signal. The view separates identical executable hashes and package setup mode from different modes or executables. Setup mode means the presence or absence of prepared dependencies. It does not establish identical packages, versions or operating systems.
+
+Within each match group, actions with more distinct ZIPs passing launch come first. Counts distinguish repeated attempts from unique ZIP fingerprints. Two revisions of one project can be two ZIPs. Build-only passes, regressions, later failures and continued failures stay separate. Incomplete, cancelled and stopped trials never count as successes. Inconsistent evidence is excluded. Observations without matching trials carry no repair outcome.
+
+The view reads the local migration database on demand. It does not open project files, copy patches, recommend a specific package from another project or execute commands. Forgetting a tracked migration removes its contributions on the next load. Recheck any proposed change independently on the intended project.
+
+Run python -B -m unittest test_migration_knowledge for matching, scope, privacy and outcome checks.

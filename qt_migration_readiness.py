@@ -6,6 +6,7 @@ import os
 from PySide6.QtWidgets import QCheckBox, QDialog, QInputDialog, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget
 
 import migration_readiness as engine
+import qt_migration_knowledge as knowledge
 from qt_project_backup import destination
 from qt_tools import label, panel, row
 
@@ -42,7 +43,7 @@ def show(w,review,result=None):
     box.resize(min(w.width(),1020),min(w.height(),650))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(24,20,24,20)
-    label(layout,'STORAGE   /   MIGRATIONS   /   05.32','eyebrow')
+    label(layout,'STORAGE   /   MIGRATIONS   /   05.35','eyebrow')
     label(layout,'Build and launch readiness','title')
     label(layout,f'{review.kind}    /    {review.entry}')
     cards = row(layout)
@@ -94,6 +95,8 @@ def show(w,review,result=None):
             if folder:
                 w.report('Receipt saved',str(engine.setup.save(result,folder)))
         w.button(actions,'Save receipt',save,'primary')
+        if getattr(w,'directory',None) and knowledge.engine.identify(result):
+            w.button(actions,'Compare projects',lambda:knowledge.launch(w,result))
         import qt_migration_build_repair as repairs
         if repairs.engine.options(result):
             w.button(actions,'Try repair',lambda:repairs.choose(w,box,result),'primary')
@@ -103,15 +106,27 @@ def show(w,review,result=None):
         trust = QCheckBox('I trust this project, tool and package files.')
         layout.addWidget(run)
         layout.addWidget(trust)
+        remember = QCheckBox('Record recognized failure signals for local cross-project comparison')
+        directory = getattr(w,'directory',None)
+        if directory and knowledge.engine.history.tracked(directory,review.report):
+            layout.addWidget(remember)
         actions = row(layout)
         def start():
             execute = run.isChecked()
             if not trust.isChecked() or not w.confirm('Run trusted project code?',
                     WARNING+'\n\n'+'\n'.join(commands if execute else commands[:-1])):
                 return
+            record = remember.isChecked()
+            def finished(outcome):
+                if record and knowledge.engine.identify(outcome):
+                    try:
+                        knowledge.engine.remember(directory,outcome)
+                    except (OSError,ValueError,knowledge.engine.history.sqlite3.Error):
+                        w.warn('Checks finished. The failure signal could not be recorded.')
+                show(w,review,outcome)
             box.accept()
             w.job('Verify build and launch',lambda p,c:engine.verify(review,p,c,approved=True,launch=execute),
-                  lambda outcome:show(w,review,outcome),True)
+                  finished,True)
         button = w.button(actions,'Run checks',start,'primary')
         button.setEnabled(False)
         trust.toggled.connect(button.setEnabled)
