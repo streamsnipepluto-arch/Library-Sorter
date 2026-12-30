@@ -1159,3 +1159,32 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_handoff_trust_and_manual_checks(self):
+        import qt_migration_handoff as ui
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QCheckBox
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.directory = Path('local')
+        w.job = Mock()
+        packet = ui.engine.Packet(Path('handoff.json'),Path('project.zip'),dict(transfer='a'*32,package='b'*64,files=3,omitted=1))
+        report = Mock(root=Path('project'),integrity='Files match',matched=3,expected=3,pending=0,issues=(),interrupted=(),declarations=Mock(blockers=(),gaps=()))
+        seen=[]
+        def inspect(dialog):
+            btn = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Export completion receipt')
+            seen.append(btn.isEnabled())
+            for check in dialog.findChildren(QCheckBox):
+                check.setChecked(True)
+                seen.append(btn.isEnabled())
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,packet,report)
+            report.interrupted=(Path('pending.json'),)
+            ui.show(w,packet,report)
+        self.assertEqual(seen,[False,False,True,False,False,False])
+        w.job.assert_not_called()
+        w.close()

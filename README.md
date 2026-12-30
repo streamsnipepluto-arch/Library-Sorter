@@ -58,6 +58,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.25 · [Intelligent migration lifecycle management](docs/development-discovery.md#0525--intelligent-migration-lifecycle-management)** — Open **Storage → Migrations → Lifecycle** to start or resume a guided migration. Verify a protected snapshot, build or link a package, inspect the destination and record a manual retirement decision. The source stays in place.
 
+**05.26 · [Intelligent cross-device migration handoff](docs/development-discovery.md#0526--intelligent-cross-device-migration-handoff)** — Transfer a verified package privately to another PC, validate the destination and return a completion receipt for source-side review. Compare fingerprints independently and keep the original project.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.

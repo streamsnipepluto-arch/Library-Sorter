@@ -47,6 +47,7 @@ def imported(w,case,plan,path):
 
 def show(w,plan):
     import qt_migration_history as dashboard
+    import qt_migration_handoff as handoff
     import qt_migration_validation as validation
     import qt_migration_import as importer
     import qt_migration_package as packaging
@@ -62,11 +63,13 @@ def show(w,plan):
     label(header,'Migration lifecycle','title').setWordWrap(False)
     header.addStretch()
     count = sum(s.state=='Verified' for s in plan.stages)
-    label(header,f'{count} OF {len(plan.stages)} VERIFIED','eyebrow').setWordWrap(False)
+    remote = any(s.state=='Reported' for s in plan.stages)
+    caption = 'SIGNED OFF   ·   DESTINATION REPORTED' if remote else f'{count} OF {len(plan.stages)} VERIFIED'
+    label(header,caption,'eyebrow').setWordWrap(False)
     label(layout,f'#{case.key}   ·   {case.source}')
     progress = QProgressBar()
     progress.setRange(0,len(plan.stages))
-    progress.setValue(count)
+    progress.setValue(len(plan.stages) if remote else count)
     progress.setTextVisible(False)
     progress.setFixedHeight(8)
     layout.addWidget(progress)
@@ -159,6 +162,7 @@ def show(w,plan):
         if step==2:
             w.button(actions,'Build ZIP',build,'primary')
         else:
+            w.button(actions,'Cross-device handoff',lambda:handoff.send(w,box,plan))
             w.button(actions,'Import ZIP',lambda:importer.launch(w,box,case.archive,case=case),'primary')
         w.button(actions,'Link tracked copy',link)
     if plan.report:
