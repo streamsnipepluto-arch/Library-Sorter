@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.65 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.66 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.65 · Qt desktop
+## 04.00–04.66 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -80,6 +80,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.63 · Real-Time File System Monitoring | Queue stable video arrivals from Windows notifications between scheduled scans. |
 | 04.64 · Intelligent Media Ingest Automation | Group watched videos by shoot, time and camera, then review a scoped copy plan. |
 | 04.65 · Cross-Camera Shoot Intelligence | Compare recorded intervals across cameras and review one verified ingest plan. |
+| 04.66 · Intelligent Camera Clock Calibration | Estimate a clock correction from shared sound and review it before ingest. |
+
+### Calibrate camera clocks
+
+1. Open **Command center → Incoming shoots**. Pick the camera whose clock you trust, then **Compare cameras → Calibrate clocks**. Choose the other camera and check its folder and date. Even groups outside the two-minute matching window can be sampled. Use a matching event folder name if either camera lacks a time zone.
+2. Choose **Analyze audio**. Approve the optional decoder and NumPy installation if prompted. Audio stays local. Listen for distinctive shared sounds when picking footage, such as a slate or speech. Reused music can produce misleading matches.
+3. Read the signed correction. For example, if the target timestamp is 17 seconds ahead and the cameras started together, the correction is **−17 s**. **Use once** applies it to the selected group in this comparison. **Save correction** requires confirmation and reuses it for this ordered pair of models, watched folders, volumes and clock basis. **Clear correction** removes the current group override and any saved setting for the pair. Returning to comparison clears group checkboxes.
+4. Check the adjusted tracks and select the groups again. The reference stays at zero. Confirm the editable whole seconds in **Plan combined shoot**. The correction affects matching and local ingest names and folders. Original timestamps, camera hardware and media stay unchanged. A correction cannot establish a match without timing evidence.
+
+**How to read the evidence.** The app samples up to eight pairs across the shoot, trying nearby and corresponding clips and using successful measurements to predict later matches. It compares up to the first 120 seconds of each recording with up to 60 seconds of audio lag. Shared time is the aligned analysis window. The score measures waveform correlation, not probability. The correction is reference start minus target start minus audio lag (target elapsed time minus reference elapsed time at the same sound). Both starts use UTC when possible and wall time otherwise. The result is the median rounded to seconds, limited to ±24 hours.
+
+**Confidence and limits.** One accepted pair gives medium confidence. High requires at least two pairs using distinct recordings with scores of 0.55 or above and a total spread of at most one second. Larger disagreements block both actions. Weak, silent or ambiguous audio cannot supply a measurement. Failed analysis leaves previous settings intact. Check for drift, changed time zones and duplicate exports. Use once if camera bodies share a model and folder. Profiles in local `camera-clocks.json` cannot identify serial numbers or track drift. Calibrate again after resetting either clock. For frame-level editing use the separate audio synchronization workflow.
 
 ### Combine footage from multiple cameras
 
@@ -90,7 +102,7 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Timing evidence.** Library Sorter compares individual clip start times and indexed durations. It merges overlapping spans within each camera before totaling simultaneous recording time. Gaps between clips contribute nothing. For matching event names it also suggests starts within two minutes, including footage without a usable duration. A nearby start is weaker evidence than an overlap. If an event name is generic, both sides need explicit offsets and actual overlap. Conflicting named events are excluded.
 
-**Limits.** This compares capture metadata. It does not perform audio synchronization or correct camera drift. Manual clock corrections affect routing and names during preview. They do not rerun candidate matching. Camera identity uses model labels. Unknown models, undated groups and additional groups from the same model need separate review. Use **Plan selected shoot** when times disagree or a camera is missing.
+**Limits.** Comparison uses capture metadata and any approved clock corrections. Audio analysis runs only on request. Manual clock corrections affect routing and names during preview. They do not rerun candidate matching. Camera identity uses model labels. Unknown models, undated groups and additional groups from the same model need separate review. Use **Plan selected shoot** when times disagree or a camera is missing.
 
 ### Review incoming shoots
 
@@ -840,7 +852,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.65
+### Reviewing a weekly plan in 04.66
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -867,7 +879,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.65
+### Finding tools in 04.66
 
 | Workspace | How to use it |
 |---|---|
