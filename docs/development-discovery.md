@@ -126,3 +126,14 @@ The Storage tab displays the global pending count. Tray alerts follow the existi
 - **Mark reviewed** acknowledges the selected event without clearing history or a newer event. Stopping a watch keeps pending reviews. Forgetting a folder removes its watch, records and reviews.
 
 Run `python -B -m unittest -v test_project_monitor test_project_registry test_qt_development`. On Windows, use a disposable workspace, enable a one-minute watch, close the registry, edit a script and verify the Storage count and tray behavior. Restart the app, review the change, then test disconnection and reconnection with a removable drive.
+
+## 05.07 · Development project risk assessment
+
+Open **Risk assessment** from the project dashboard or **Storage → Project registry**. The assessment includes the current filtered selection across pages. Search or narrow it by priority and finding. Select a row to review all its findings and suggested next steps. The strongest finding determines the project’s priority.
+
+- **Protect first** covers uncommitted work or evidence from a live comparison that the corresponding GitHub branch is absent, behind local work or diverged. Preserve wanted changes before cleanup.
+- **Investigate** includes missing Git markers or remotes, cached signs of unpublished work and registry alerts. A missing path at the last complete scan may reflect a moved project or disconnected drive.
+- **Verify** means further evidence is needed. Offline, incomplete or failed checks cannot establish current alignment.
+- **Tips aligned** requires matching same-name branch tips from a live comparison and a checked worktree with no higher-priority finding. Ignored assets, other branches and external files may still need separate backups.
+
+The dialog reads the existing snapshot. It does not scan folders, contact GitHub, modify files or acknowledge alerts. Refresh the underlying dashboard or registry and reopen the assessment to see new evidence.

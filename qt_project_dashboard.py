@@ -170,6 +170,12 @@ def show(w, dashboard):
         import qt_project_registry
         qt_project_registry.track(w, box, inventory.root)
 
+    def risk_review():
+        import qt_project_risk
+        refresh()
+        qt_project_risk.dashboard_review(w, box, dashboard, filtered)
+
+    w.button(heading, 'Risk assessment', risk_review, 'primary')
     w.button(footer, 'Track folder', track)
     previous = w.button(footer, 'Previous', lambda: render(offset - PAGE))
     following = w.button(footer, 'Next', lambda: render(offset + PAGE))

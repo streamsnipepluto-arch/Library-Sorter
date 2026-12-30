@@ -89,7 +89,9 @@ class Local(unittest.TestCase):
         self.commit('third')
         self.assertEqual(self.check().state, 'Diverged')
         self.git('checkout', '--detach')
-        self.assertEqual(self.check().state, 'Detached or unborn')
+        detached = self.check()
+        self.assertEqual(detached.state, 'Detached or unborn')
+        self.assertIn('Diverged', detached.issues)
 
     def test_all_branches(self):
         self.git('branch', 'feature/example')

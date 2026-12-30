@@ -224,6 +224,12 @@ def show(w, roots, projects, mounts, selected=None):
         search.clear()
         kind.setCurrentText('To review')
 
+    def risk_review():
+        import qt_project_risk
+        filter_rows()
+        qt_project_risk.registry_review(w, box, matches, paths, status, alerts)
+
+    w.button(bar, 'Risk assessment', risk_review)
     review = w.button(footer, 'To review', review_scope)
     mark = w.button(footer, 'Mark reviewed', acknowledge)
     previous = w.button(footer, 'Previous', lambda: render(offset-PAGE))
