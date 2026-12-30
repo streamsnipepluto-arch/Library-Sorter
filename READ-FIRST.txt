@@ -1,10 +1,12 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.59 QT DESKTOP
+04.60 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
+Open Indexing dashboard in the header to see searchable videos by drive,
+follow a running scan or pause it. The finish estimate needs three timed clips.
 Choose Command center > Batch index > Choose folder to scan videos in
 subfolders for Find footage. Keep the PC awake. Automatic resume checks
 the original drive and folder while idle on Command center, Storage or
@@ -208,7 +210,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.59 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.60 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
