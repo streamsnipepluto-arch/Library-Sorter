@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.82 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.83 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.82 · Qt desktop
+## 04.00–04.83 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -97,6 +97,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.80 · Intelligent Silence & Filler Word Removal | Compare quiet gaps, fillers and repeated speech before cutting checked intervals from a saved rough cut. |
 | 04.81 · Intelligent Jump Cut Smoothing & Audio Crossfades | Compare joins, smooth audio and optionally cover a jump with a synchronized second camera. |
 | 04.82 · Intelligent B-Roll Selection & Automatic Placement | Match dialogue to indexed shots and place approved inserts over the original soundtrack. |
+| 04.83 · Intelligent Story Assembly & Narrative Sequencing | Draft a sequence from a saved transcript. Review grouped questions, demonstrations and results before using the draft. |
+
+### Assemble a story
+
+1. Open **Rough cuts → Open revision → Preview cut → Transcript → Edit by text… → Assemble story…**. Start from a saved transcript. The draft considers the entire transcript, including lines hidden by search or speaker filters.
+2. Choose **Story order** to bring openings and setup forward, keep the middle in source order and move results and closing lines toward the end. Choose **Source order** for interviews and time-sensitive sequences. Set **Target** to zero for full length or enter seconds for a shorter draft. Choose **Rebuild draft** to reset the proposal. The target measures selected caption time with gaps omitted.
+3. Select a section to inspect the wording and the reason for its initial selection. Possible slates, standalone hesitations, repeated wording by the same speaker and questions without a clear reply may start unchecked. Check any section to restore it. Use **Move up** and **Move down** to reorder sections. Manual choices can exceed the target.
+4. Choose **Preview story** and enable sound. Check for missing context, mismatched replies and steps in the wrong order. **Cancel** keeps the current edit. **Use draft** replaces its working order. A changed order clears the working B-roll and transition settings to avoid moving them to unrelated lines. **Undo** in Edit by text restores the prior order and settings.
+5. Adjust individual lines in Edit by text, then review smoothing and B-roll. Choose **Save edit…** to store a named version. **Saved edits…** reopens the chosen line sequence, not the temporary planning controls. Existing source media, transcript history and saved plans are preserved.
+
+The planner uses local English phrase rules, punctuation, speaker labels and recurring words. It can group sentence fragments and a question with a nearby reply. A short draft prioritizes substantive material, then tries to fit an opening, result and closing. No section is split to fit the target. The planner cannot verify meaning or chronology. It never generates dialogue or downloads a model.
 
 ### Add B-roll to dialogue
 
@@ -1045,7 +1056,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.82
+### Reviewing a weekly plan in 04.83
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1072,7 +1083,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.82
+### Finding tools in 04.83
 
 | Workspace | How to use it |
 |---|---|
