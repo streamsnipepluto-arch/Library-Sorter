@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.43 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.44 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.43 · Qt desktop
+## 04.00–04.44 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -58,6 +58,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.41 · Full production workflow audit & stress testing | Rehearse a shoot from camera import through offline recovery. Check the entire staged archive before publication. |
 | 04.42 · Real-world production testing | Rehearse a shoot with selected MOV or MP4 files. Use a readable mix when an unsupported audio track precedes it. |
 | 04.43 · Hardware acceleration & performance | Try hardware video decoding in footage review, multicam and proxy creation. Compare with CPU on your own system. |
+| 04.44 · Adaptive performance manager | Adjust background drive scans, duplicate comparison and proxy generation while editing. |
+
+### Keep editing while Library Sorter works
+
+In the Qt desktop, select **Performance** beside **Operations**, choose a mode and press **Apply**. During a slowdown the same button reads **Easing off**. Open it to see the current scan's latest readings. Your choice applies to an active background scan and becomes the local default for future scans and proxy batches. In **Editing proxies**, use **Batch performance** before starting to override the default for that batch. Hover over the proxy progress bar for the latest readings.
+
+| Mode | Behavior |
+| --- | --- |
+| Auto (default) | Samples available Windows counters about every two seconds. At 85% load the worker waits 60 ms per 100 ms of work. At 95% it waits 150 ms. Two readings below 75% clear the delay. |
+| Editing | Uses the longer delay even without Windows counters. Try this while scrubbing or rendering in another app. |
+| Full speed | Removes the manager's delays and sampling. Scheduled low priority still applies when enabled. |
+
+Auto uses the highest reading across CPU, physical memory in use, busiest physical disk and busiest GPU engine. Some drivers and Windows installations omit counters. Missing readings are ignored. Two consecutive empty samples clear throttling. Readings stay local and include other programs and Library Sorter itself.
+
+Workers yield at checkpoints, so long individual reads and frames can take longer. These modes do not cap memory or reserve hardware. They leave interactive playback, transfers, recovery, cleanup and Classic unchanged. The mode is stored in `performance.json` in the local Reports folder. A missing or invalid preference defaults to Auto.
+
+To check on your workstation, create a proxy for the same clip in two separate empty output folders, once in Full speed and once in Editing. Using the same destination can reuse an existing proxy. Compare editing responsiveness as well as elapsed time. For Auto, watch the readings during another workload and after it stops.
 
 ### Check video acceleration
 
@@ -68,7 +85,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.43. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.44. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -533,7 +550,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.43
+### Reviewing a weekly plan in 04.44
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -560,7 +577,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.43
+### Finding tools in 04.44
 
 | Workspace | How to use it |
 |---|---|
