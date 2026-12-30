@@ -1278,3 +1278,34 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_readiness_decline(self):
+        import qt_migration_readiness as ui
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QCheckBox
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        review = ui.engine.Review(SimpleNamespace(root=Path('project')),'main.js','Node',Path('node'),
+                                  'a'*64,None,None,1,ui.engine.commands('Node','main.js',False))
+        def inspect(dialog):
+            button = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Run checks')
+            run,trust = dialog.findChildren(QCheckBox)
+            self.assertFalse(run.isChecked())
+            self.assertFalse(button.isEnabled())
+            trust.setChecked(True)
+            button.click()
+            self.assertEqual(w.confirm.call_args.args[1].count('main.js'),1)
+            run.setChecked(True)
+            button.click()
+            self.assertEqual(w.confirm.call_args.args[1].count('main.js'),2)
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,review)
+        w.job.assert_not_called()
+        w.close()

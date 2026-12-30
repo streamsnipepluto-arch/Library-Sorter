@@ -1,0 +1,36 @@
+"""Real one-shot launches with synthetic projects only. Requires installed SDKs."""
+import subprocess
+import unittest
+import migration_readiness as engine
+from test_migration_multi import Fixture
+
+
+class Launch(Fixture,unittest.TestCase):
+    def check(self,plan,entry,folder=None):
+        review = engine.preview(plan,entry,folder)
+        result = engine.verify(review,approved=True,launch=True)
+        self.assertTrue(all(s.state=='Passed' for s in result.steps),result.steps)
+        self.assertFalse(self.validate().issues)
+
+    def test_node(self):
+        (self.source/'web').mkdir()
+        (self.source/'web/main.js').write_text('if(require("demo")!==42)process.exit(2)')
+        folder = engine.multi.install(self.node(),approved=True)
+        self.check(self.plan,'web/main.js',folder)
+        review = engine.preview(self.plan,'web/main.js',folder)
+        (folder/'node_modules/demo/index.js').write_text('throw Error()')
+        with self.assertRaisesRegex(ValueError,'evidence changed'):
+            engine.verify(review,approved=True,launch=True)
+
+    def test_dotnet(self):
+        major = int(subprocess.check_output(['dotnet','--version'],text=True).strip().splitlines()[-1].split('.')[0])
+        report = self.project({'demo.csproj':f'<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
+                               f'<TargetFramework>net{major}.0</TargetFramework><OutputType>Exe</OutputType>'
+                               '</PropertyGroup></Project>','Program.cs':'System.Console.WriteLine(42);'})
+        self.check(engine.setup.Plan(report,()),'demo.csproj')
+
+    def test_cargo(self):
+        report = self.project({'Cargo.toml':'[package]\nname="demo"\nversion="0.1.0"\nedition="2021"',
+                               'Cargo.lock':'version = 3\n[[package]]\nname = "demo"\nversion = "0.1.0"\n',
+                               'src/main.rs':'fn main(){ println!("hello"); }'})
+        self.check(engine.setup.Plan(report,()),'Cargo.toml')

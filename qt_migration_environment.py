@@ -84,6 +84,9 @@ def show(w,plan):
     controls.addStretch()
     import qt_migration_provision as provision
     import qt_migration_multi as multi
+    import qt_migration_readiness as readiness
+    verify = w.button(controls,'Build checks',lambda:readiness.launch(w,box,plan))
+    verify.setEnabled(not plan.holds)
     locked = w.button(controls,'Locked packages',lambda:multi.launch(w,box,plan))
     locked.setEnabled(not plan.holds and bool(multi.engine.choices(plan)))
     locked.setToolTip('Requires a clean copy and a supported Node, Cargo or NuGet lockfile.')
