@@ -167,7 +167,7 @@ def check_project(p,phone_row=None,phone_scan=False):
             raise ValueError(f'Project or companion files in {parent}. Use Copy project folder.')
 
 
-def transfer(row,move,journal,project=False):
+def transfer(row,move,journal,project=False,*,before_copy=None):
     if not project:
         if row.volume and (volumes.key(row.src)[0]!=row.volume or volumes.key(row.dst)[0]!=row.volume):
             raise ValueError('Drive changed since preview. Scan again.')
@@ -185,6 +185,7 @@ def transfer(row,move,journal,project=False):
     ensure(row.src.parent)
     if stamp(row.src)!=row.sig: raise ValueError('Source changed - rescan')
     sha=digest(row.src).hex()
+    if before_copy is not None: before_copy(sha)
     if not project and row.volume and volumes.key(row.src)[0]!=row.volume:
         raise ValueError('Source volume changed')
     base=row.parent if project else row.src.parent

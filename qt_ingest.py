@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox,QDialog,QFileDialog,QLineEdit,QProgress
                                QSpinBox,QTableWidgetItem,QVBoxLayout,QWidget)
 from PySide6.QtGui import QPixmap
 import berserk_brand as brand
+import backup_repair
 import card_readiness
 import qt_readiness
 import camera_devices
@@ -140,7 +141,27 @@ class Center(QDialog):
         self.status.setText('Last check · '+report.checked+' · '+report.filename)
         self.summary.setText('Two separate copies verified per file at last check. Rerun after changes.'
                              if report.covered else 'Keep your originals. Resolve review items and check again.')
-        qt_readiness.show(self,report)
+        if qt_readiness.show(self,report):
+            self.start('Planning backup repair',
+                       lambda p,c:backup_repair.prepare(self.directory,report,p,c),self.review_repair)
+
+    def review_repair(self,plan):
+        if not plan.ready:
+            self.window.report('Repair unavailable',plan.review())
+            return
+        if not self.window.review_text('Review missing copies',plan.review(),'Repair missing copies'):
+            self.status.setText('Repair declined. No copies made.')
+            return
+        self.invalidate()
+        self.meter = None
+        def finished(batch):
+            self.window.devices.wake.set()
+            self.window.staged = None
+            self.status.setText(f'{len(plan.copies):,} repairs verified · Recovery / {batch}')
+            self.summary.setText('Checking all cards again. Keep your originals.')
+            sources = tuple(camera.Source(Path(root)/'DCIM',uid,'Card') for uid,root in plan.report.roots.items())
+            self.start('Card readiness',lambda p,c:card_readiness.audit(self.directory,sources,p,c),self.checked)
+        self.start('Backup repair',lambda p,c:backup_repair.execute(self.directory,plan,p,c),finished)
 
     def history(self):
         rows = ingest.recent(self.directory,25)
@@ -229,7 +250,7 @@ class Center(QDialog):
             self.running = None
             self.busy(False)
             done(result)
-        self.window.job(title,fn,complete,True,verification=title in ('Shoot workflow','Card readiness'))
+        self.window.job(title,fn,complete,True,verification=title in ('Shoot workflow','Card readiness','Planning backup repair','Backup repair'))
         self.refresh_progress()
 
     def refresh_progress(self):

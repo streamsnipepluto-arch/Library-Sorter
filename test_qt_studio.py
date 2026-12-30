@@ -843,6 +843,36 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
             self.assertTrue((src/'shot.jpg').exists())
 
+    def test_backup_repair_review_and_followup(self):
+        import test_camera_import
+        import camera_import
+        from unittest.mock import Mock
+        f = test_camera_import.Camera()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        plan = camera_import.prepare(self.folder,f.req,str)
+        camera_import.execute(self.folder,plan,str)
+        missing = plan.copies[1].dst
+        missing.unlink()
+        self.w.devices.poll()
+        desk = q.qt_ingest.Center(self.w)
+        self.addCleanup(desk.reject)
+        desk.show()
+        desk.view.item(0,0).setCheckState(q.Qt.Checked)
+        seen = Mock(side_effect=[True,True,False])
+        with patch('card_readiness.disks',return_value=dict(card=0,studio=1,archive=2)), \
+             patch.object(self.w,'confirm',return_value=True),patch('qt_readiness.show',seen), \
+             patch.object(self.w,'review_text',side_effect=[False,True]) as review:
+            desk.check_cards()
+            self.wait()
+            self.assertFalse(missing.exists())
+            desk.check_cards()
+            self.wait()
+        self.assertEqual(review.call_count,2)
+        self.assertIn(str(missing),review.call_args.args[1])
+        self.assertEqual(missing.read_bytes(),f.jpg)
+        self.assertTrue(seen.call_args.args[1].covered)
+
     def test_readiness_decline_then_review(self):
         import test_camera_import
         from PySide6.QtWidgets import QComboBox,QTableWidget,QPlainTextEdit

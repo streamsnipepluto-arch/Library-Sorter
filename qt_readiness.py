@@ -17,6 +17,8 @@ def show(center,report):
     label(top,'').setPixmap(QPixmap(str(brand.LOGO)).scaled(44,44,Qt.KeepAspectRatio,Qt.SmoothTransformation))
     label(top,'Two copies verified per file' if report.covered else 'Keep the card · review required','title')
     top.addStretch()
+    if not report.covered:
+        center.window.button(top,'Preview repairs…',box.accept,'primary').setAutoDefault(False)
     label(top,report.checked,'eyebrow')
     cards = row(layout)
     verified = sum(f.status=='Verified' for f in report.findings)
@@ -27,7 +29,7 @@ def show(center,report):
         label(part,f'{value:,}','metric')
     label(layout,'Verification requires two SHA-256 matches on separate reported disks away from the cards. '
                  'This is a snapshot. Check your physical drives and rerun after changes.' if report.covered else
-                 'Reconnect missing drives or preview the same shoot with a separate backup. '
+                 'Preview repairs checks all unresolved entries across pages and filters. Reconnect missing drives first. '
                  'Handle unrecognized files and protected folders separately. Then check again.','guide')
     controls = row(layout)
     mode = QComboBox()
@@ -75,5 +77,6 @@ def show(center,report):
     search.textChanged.connect(lambda:render())
     mode.currentIndexChanged.connect(lambda:render())
     render()
-    box.exec()
+    result = box.exec()
     box.deleteLater()
+    return result==QDialog.Accepted and not report.covered
