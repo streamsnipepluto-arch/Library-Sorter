@@ -37,6 +37,8 @@ def plan(state,descriptions,rate):
         item = state['items'][i]
         path = archive_index.locate(item,fs)
         info = descriptions[i]
+        if not info['streams'] and info.get('skipped_audio'):
+            raise ValueError(f'{path.name} has no readable audio mix. Check the original in your editor.')
         if info['streams']>1 or (info['streams'] and not (info['channels'] and info['hz'])):
             raise ValueError(f'{path.name} needs a single readable audio stream or no audio.')
         if 'width' in info and not info['rate']:

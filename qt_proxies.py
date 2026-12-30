@@ -26,7 +26,7 @@ class Batch(QDialog):
         body = QVBoxLayout(self)
         label(body,'Generate ProRes Proxy files','title')
         label(body,'Choose a folder outside your weekly sources. MOV proxies can be larger than compressed originals. '
-                   'Each recording gets a separate folder and receipt. Originals stay in place.','guide')
+                   'A proxy uses the readable audio mix. Unsupported extra tracks stay in the original.','guide')
         self.profile = QComboBox()
         for title,value in [('Auto · 1280 px maximum · skip smaller clips',0),
                             ('Compact · 960 px',960),('Standard · 1280 px',1280),('Detail · 1920 px',1920)]:

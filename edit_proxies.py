@@ -64,6 +64,8 @@ def encode(reader,stack,path,limit,report):
     from footage_worker import Reader
     info = reader.description()
     if not info['rate'] or reader.duration<=0: raise ValueError('Missing timing information.')
+    if not info['streams'] and info.get('skipped_audio'):
+        raise ValueError('No readable audio stream. Refusing to create a silent proxy.')
     if info['streams']>1 or (info['streams'] and not 1<=info['channels']<=8):
         raise ValueError('Expected one audio stream with up to eight channels or silent video.')
     rate = Fraction(info['rate'])
@@ -80,11 +82,13 @@ def encode(reader,stack,path,limit,report):
         v.pix_fmt = 'yuv422p10le'
         v.codec_context.time_base = BASE
         v.thread_count = 2
+        for field in ('colorspace','color_trc','color_primaries','color_range'):
+            setattr(v.codec_context,field,getattr(reader.track.codec_context,field))
         audio = None
         if info['streams']:
             other = Reader(reader.item,stack)
             hz = info['hz']
-            layout = other.container.streams.audio[0].layout.name
+            layout = other.audio[0].layout.name
             audio = out.add_stream('pcm_s16le',rate=hz)
             audio.layout = layout
             blocks = pcm(other,0,duration,hz,layout)

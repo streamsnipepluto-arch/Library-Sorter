@@ -20,7 +20,7 @@ STEP = 50
 def pcm(reader,start,stop,rate,layout):
     """Yield packed signed 16-bit PCM, including track delays and timestamp gaps."""
     import av
-    stream = reader.container.streams.audio[0]
+    stream = reader.audio[0]
     origin = reader.origin*reader.track.time_base
     target = max(stream.start_time or 0,int((origin+start/1000-1)/stream.time_base))
     reader.container.seek(target,stream=stream,backward=True)
@@ -153,10 +153,10 @@ def main():
     req = json.loads(sys.stdin.buffer.readline())
     with ExitStack() as stack:
         reader = Reader(req['item'],stack)
-        if not reader.container.streams.audio:
+        if not reader.audio:
             reply(error='No audio track')
             return
-        stream = reader.container.streams.audio[0]
+        stream = reader.audio[0]
         if 'reference' in req:
             from audio_sync import match
             reference = Reader(req['reference'],stack)

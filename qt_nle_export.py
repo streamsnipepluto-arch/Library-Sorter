@@ -37,6 +37,8 @@ def show(view):
     label(body,'Starts round to the nearest timeline frame. The file includes full source paths. '
                'Keep the originals connected and relink them if editing on another computer. '
                'Check sync and mute unwanted microphones after import.','guide')
+    if any(view.descriptions[i].get('skipped_audio') for i,_ in view.rows):
+        label(body,'Extra audio tracks could not be decoded. Check the editor’s channel mapping against the stereo mix.','guide')
     controls = QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel)
     controls.button(QDialogButtonBox.Save).setText('Choose destination…')
     controls.accepted.connect(dialog.accept)

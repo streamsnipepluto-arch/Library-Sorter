@@ -6,8 +6,8 @@ MAX_MS = 120000
 def signal(reader,duration):
     import numpy as np
     from audio_review import pcm
-    if not reader.container.streams.audio: raise ValueError('Both sources need audio.')
-    stream = reader.container.streams.audio[0]
+    if not reader.audio: raise ValueError('Both sources need audio.')
+    stream = reader.audio[0]
     channels = len(stream.layout.channels)
     if not 1<=channels<=8: raise ValueError('Sync supports up to eight channels.')
     blocks = pcm(reader,0,min(MAX_MS,duration),RATE,stream.layout.name)

@@ -18,6 +18,16 @@ import sorter as fs
 import volumes
 
 
+def readable_audio(streams):
+    """PyAV can expose an audio stream with no decoder before the stereo mix."""
+    usable = []
+    for stream in streams:
+        codec = stream.codec_context
+        if codec is not None and codec.sample_rate and codec.layout and codec.layout.channels:
+            usable.append(stream)
+    return sorted(usable,key=lambda stream:not bool(stream.disposition & av.stream.Disposition.default))
+
+
 class Reader:
     def __init__(self,item,stack):
         self.item = item
@@ -28,8 +38,10 @@ class Reader:
         self.mic = self.path.suffix.lower()=='.wav'
         self.container = stack.enter_context(av.open(self.stream,mode='r',
             format="wav" if self.mic else media_decoder.VIDEO[self.path.suffix.lower()],options={'protocol_whitelist':'pipe'}))
+        self.audio = readable_audio(self.container.streams.audio)
         if self.mic:
-            self.track = t = self.container.streams.audio[0]
+            if not self.audio: raise ValueError('No supported audio stream.')
+            self.track = t = self.audio[0]
             self.origin = t.start_time or 0
             self.duration = float(t.duration*t.time_base) if t.duration else (self.container.duration or 0)/av.time_base
             return
@@ -45,9 +57,10 @@ class Reader:
         self.eof = False
 
     def description(self):
-        audio = self.container.streams.audio
+        audio = self.audio
         info = dict(channels=len(audio[0].layout.channels) if audio else 0,
-                    hz=audio[0].rate if audio else 0,streams=len(audio))
+                    hz=audio[0].rate if audio else 0,streams=len(audio),
+                    skipped_audio=len(self.container.streams.audio)-len(audio))
         if not self.mic:
             t = self.track
             rate = t.guessed_rate or t.average_rate or t.base_rate
