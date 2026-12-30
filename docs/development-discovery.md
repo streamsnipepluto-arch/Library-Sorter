@@ -442,3 +442,17 @@ the package SHA-256, validation and planning times, tool results when available,
 step with its evidence. The preview shows up to 100 findings per step. Treat the full
 export as private because it contains relative paths and package names. A saved plan
 is a record of recommendations and grants no authorization to change files.
+
+## 05.20 · Intelligent migration repair execution
+
+1. Close editors, builds and sync tools for the restored project. Keep the original migration ZIP. From **Storage → Validate copy**, choose the ZIP and restored folder, then **Repair plan → Review file repairs**.
+2. Check individual missing or changed files. Selection starts empty and persists across pages. Use **Selected only** to inspect all choices before confirming **Repair selected**. The limit is 5,000 files per operation. Resolve a plan on hold manually. Folder conflicts, unreadable paths, dependency installs and configuration tasks stay manual.
+3. Review the new validation report. A successful batch verifies the selected files. Unselected differences can remain. No build or project code runs.
+
+The engine checks free space for staged data and backup copies. Leave extra room for filesystem overhead and receipts. It verifies the ZIP, stages selected files, copies and checks existing targets, then writes a pending receipt before modifying the project. It rechecks each target against the reviewed state, holds displaced originals and refuses to replace an intervening file. It validates the project and verifies the selected results and backups before publishing a completed receipt. These checks do not lock the tree against concurrent writers.
+
+### Undo and recovery
+
+Keep the **unencrypted** sibling directory named `Migration-repair-…` private and intact. It may contain sensitive project files in `before/`, `held/` and `incoming/`. To undo later, validate the same project with the same ZIP, open **Repair plan → Roll back files**, choose the original trusted `completed-<sha256>.json` and approve the desired subset. A checksum detects corruption. It cannot authenticate a receipt supplied by another person. Rollback checks for later edits, restores previous contents or withdraws files that were missing, and produces its own backup and validation. Empty parent directories may remain. Rollback receipts cannot be used for redo.
+
+Cancellation or a handled error triggers reverse-order recovery of applied changes where safe. If a conflict prevents recovery, preserve both versions for manual review. A crash or power loss can leave a partial repair. Preserve the project and the entire sibling directory, including `pending.json`, and reconcile each affected path manually before retrying. The pending receipt records intent and cannot establish which changes finished.
