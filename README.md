@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.81 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.82 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.81 · Qt desktop
+## 04.00–04.82 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -96,6 +96,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.79 · Intelligent Dialogue-Based Editing | Select spoken lines, reorder them and preview or export a separate sequence. |
 | 04.80 · Intelligent Silence & Filler Word Removal | Compare quiet gaps, fillers and repeated speech before cutting checked intervals from a saved rough cut. |
 | 04.81 · Intelligent Jump Cut Smoothing & Audio Crossfades | Compare joins, smooth audio and optionally cover a jump with a synchronized second camera. |
+| 04.82 · Intelligent B-Roll Selection & Automatic Placement | Match dialogue to indexed shots and place approved inserts over the original soundtrack. |
+
+### Add B-roll to dialogue
+
+1. In **Command center → Asset library**, select a connected video and run **Scan scenes**. Use **Batch index** for a folder. Choose separate B-roll recordings. The matcher excludes recordings from the current camera bundle. A normal file index alone is insufficient.
+2. Open **Preview cut → Transcript**. Assemble lines in **Edit by text…** or check removals in **Clean up dialogue…**. Apply any **Smooth cuts…** decisions first. Choose **B-roll…**.
+3. Review the suggested placements. For example, “We poured silicone into the mold” might match a shot named silicone-pour.mov. The table shows the dialogue, matching words or visual similarity, and proposed edit times. Select a row to see the source in-point and a cached frame when available. **Preview inserts** plays the edit with the checked shots. Uncheck any weak matches. The suggestions start checked for review.
+4. Choose **Apply B-roll**, then **Save edit…** or **Save cleanup…**. This stores references alongside the plan without copying or changing recordings. **Cancel** leaves prior choices intact. To remove all inserts, choose **B-roll… → Clear checks → Apply B-roll** and save another version. Review again after changing the dialogue, timing or camera decisions. Reconnect missing drives or refresh changed files before previewing or exporting.
+5. Export XML or FCPXML for picture, then **Export WAV…** from the edited preview for audio. Place the WAV at zero and mute linked clip audio in your video editor. This preserves the dialogue and crossfades even when an insert carries its own sound.
+
+**How it chooses.** Matching uses the connected scene catalog, visible scene tags, manual tags and filenames. When the local visual model and compatible saved frame vectors are available, the matcher also compares dialogue with sampled images. It does not download a model during placement. Similarity is a ranking signal, not a probability. Confirm the subject, framing, privacy and continuity before sharing an edit.
+
+The planner favors short shots near the spoken line, shifts them to cover nearby jumps when possible, leaves at least 400 ms between inserts and uses each file at most once. Existing cutaways and unresolved camera windows are protected. The sampled frame cannot guarantee that the whole insert stays within one scene. Review the full motion before approving.
 
 ### Smooth cuts
 
@@ -1032,7 +1045,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.81
+### Reviewing a weekly plan in 04.82
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1059,7 +1072,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.81
+### Finding tools in 04.82
 
 | Workspace | How to use it |
 |---|---|
