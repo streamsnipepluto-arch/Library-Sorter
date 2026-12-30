@@ -177,4 +177,5 @@ def track(p):
     uncertain = [pt for pt in points if pt[3] not in ('Face','Motion')]
     note = (f'Check {len(uncertain)} of {len(points)} samples, starting at {stamp(uncertain[0][0])}.'
             if uncertain else 'Review the crop before exporting.')
-    p.status.setText(f'Tracked {len(p.paths)} shots. {note} Switch framing to compare.')
+    shots = '1 shot' if len(p.paths)==1 else f'{len(p.paths)} shots'
+    p.status.setText(f'Tracked {shots}. {note} Switch framing to compare.')

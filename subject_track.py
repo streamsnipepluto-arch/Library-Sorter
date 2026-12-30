@@ -21,6 +21,11 @@ def motion(previous,gray):
     for (_,_,_,_,area),(x,y) in zip(stats[1:],centers[1:]):
         if .006<area/(w*h)<.42:
             candidates.append((float(x/w),float(y/h),float(area/(w*h))))
+    # A translating solid object can produce two narrow edge bands.
+    if len(candidates)==2:
+        a,b = candidates
+        if dist(a[:2],b[:2])<.22 and .55<a[2]/b[2]<1.8:
+            candidates = [((a[0]+b[0])/2,(a[1]+b[1])/2,a[2]+b[2])]
     return candidates,False
 
 
@@ -54,7 +59,7 @@ def follow(samples):
             target,mode = last,'Hold'
         else:
             target,mode = (.5,.5),'Center'
-        if last is None or (pool and seen==ms and len(points)==1 and points[0][3]=='Center'):
+        if last is None or (pool and len(points)==1 and points[0][3]=='Center'):
             last = target
         else:
             last = tuple(a+max(-.10,min(.10,(b-a)*.68)) if abs(b-a)>.015 else a
@@ -63,7 +68,21 @@ def follow(samples):
     # Start on the first moving subject when the first pair reveals it.
     if len(points)>1 and points[0][3]=='Center' and points[1][3].startswith('Motion') and not points[1][4]:
         points[0][1:4] = points[1][1:4]
-    return points
+    # Frame differences measure the midpoint of the preceding interval.
+    # Look ahead within the same motion run to offset that and filter lag.
+    if len(points)>=3 and points[-3][3]=='Motion' and all(p[3]=='Motion' and not p[4] for p in points[-2:]):
+        # Extend steady movement by at most two sample intervals at the tail.
+        a,b,c = points[-3:]
+        if dist(a[1:3],b[1:3])<.09 and dist(b[1:3],c[1:3])<.09:
+            dx,dy = c[1]-b[1],c[2]-b[2]
+            if dist((dx,dy),(b[1]-a[1],b[2]-a[2]))<.025:
+                for step in (1,2):
+                    points.append([c[0]+200*step,min(1,max(0,c[1]+dx*step)),
+                                   min(1,max(0,c[2]+dy*step)),'Motion',False])
+    for left,right in zip(points,points[1:]):
+        if left[3]==right[3]=='Motion' and not right[4]:
+            left[1:3] = right[1:3]
+    return points[:len(samples)+1]
 
 
 def at(points,ms):

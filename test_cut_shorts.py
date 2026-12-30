@@ -89,6 +89,7 @@ class Reframing(unittest.TestCase):
         points = track.follow(samples)
         self.assertLess(points[0][1],.3)
         self.assertGreater(points[-1][1],.65)
+        self.assertAlmostEqual(track.at(points,2100)[0],.83125,delta=.04)
         self.assertEqual(track.motion(previous,255-previous),([],True))
 
     def test_tracked_video(self):

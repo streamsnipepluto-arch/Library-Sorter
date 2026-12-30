@@ -149,6 +149,7 @@ class Preview(QDialog):
             self.framing = QComboBox()
             self.framing.addItems(['Original',short_render.FIT,short_render.CROP])
             self.framing.setCurrentText(edit.framing)
+            self.framing.setSizeAdjustPolicy(QComboBox.AdjustToContents)
             actions.addWidget(self.framing)
             track = w.button(header,'Track subject',lambda:qt_shorts.track(self))
             track.setEnabled(self.seq.duration<=90000)
