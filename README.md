@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.60 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.61 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.60 · Qt desktop
+## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -75,6 +75,21 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.58 · Semantic Video Search & Natural Language Retrieval | Describe a shot in **Find footage** and open its closest sampled frames across scanned videos. |
 | 04.59 · Intelligent Batch Media Indexing | Index a video folder in the background, reuse completed scene scans and resume on the original drive. |
 | 04.60 · Intelligent Media Indexing Dashboard | Check search coverage by drive and follow the active batch from any workspace. |
+| 04.61 · Intelligent Background Indexing | Watch a video folder for new and changed clips while the PC is idle. |
+
+### Watch a video folder
+
+1. In **Command center → Batch index**, choose a folder and finish one manual pass. Pick a stable import folder such as a camera inbox. The app checks all its subfolders.
+2. Open **Indexing dashboard → Watch folder** and confirm the displayed path. Watching is off by default. The setting follows one saved batch across restarts and drive reconnections. Choosing a new batch folder replaces the old watch.
+3. Leave Library Sorter running on Command center, Storage or Duplicates, with no modal windows open. The tray also works on those pages. Windows must stay awake. The first check is due immediately and subsequent checks are due 15 minutes after each pass finishes.
+
+The app checks eligibility every 30 seconds. Scheduled scans take priority. After five minutes without keyboard or mouse input, a low-priority worker checks for two quiet resource samples. A reported load of 85% or more delays startup by two minutes. Missing counters are ignored. The selected Performance mode controls pacing during the scan. Input returns the worker to you at a checkpoint. The next idle pass refreshes inventory and reuses finished clips. An interrupted clip may start over.
+
+Each check reads the folder inventory, even if nothing changed. Only unscanned video versions need decoding. Files modified within two minutes are deferred to a later pass. This delay cannot guarantee that a copy has finished, especially when copying preserves older timestamps. Keep active transfers in a staging folder outside the watch when possible. Original files stay in place. Automatic passes use installed tools and local models only.
+
+- **Check again** runs a manual pass and retries previously failed versions. Automatic passes keep failures for review until the file changes or a manual retry succeeds.
+- **Stop scan** suspends the watch until you resume the batch manually. **Stop watching** in the dashboard disables recurring checks when the worker is idle. Both preserve indexed clips.
+- A disconnected drive can resume when the original volume and folder return. A changed folder identity or missing tools need manual attention.
 
 ### Check indexing progress
 
@@ -314,7 +329,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.60. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.61. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -779,7 +794,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.60
+### Reviewing a weekly plan in 04.61
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -806,7 +821,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.60
+### Finding tools in 04.61
 
 | Workspace | How to use it |
 |---|---|
