@@ -9,6 +9,7 @@ import wave
 
 import audio_review
 import duplicates
+import dialogue
 import sorter
 import volumes
 
@@ -23,6 +24,8 @@ def source(path):
 
 def validate(settings):
     if settings is None: return None
+    if settings.get('profile','Off') not in ('Off',*dialogue.PROFILES):
+        raise ValueError('Unknown dialogue profile.')
     item = settings['item']
     rel = Path(item['rel'])
     sig = json.loads(item['signature'])
@@ -88,11 +91,19 @@ def mix(rows,start,settings,warning,overload):
     end = rows[-1]['end']
     master = settings['master']
     camera = settings['camera']
-    a = bed(settings,start,end) if master>-61 else zeros(end-start)
-    b = soundtrack(rows,start,warning) if camera>-61 else zeros(end-start)
+    profile = settings.get('profile','Off')
+    origin = max(0,(start//500-1)*500) if profile!='Off' else start
+    a = bed(settings,origin,end) if master>-61 else zeros(end-origin)
+    b = soundtrack(rows,origin,warning) if camera>-61 else zeros(end-origin)
     ga,gb = (0 if n==-61 else 10**(n/20) for n in (master,camera))
     clipped = False
     count = 0
+    if profile!='Off':
+        for out in dialogue.process(blocks(a),blocks(b),ga,gb,profile,(start-origin)*48):
+            count += len(out)
+            yield out
+        if count!=(end-start)*STRIDE: raise ValueError('Incomplete enhanced mix.')
+        return
     from itertools import zip_longest
     for x,y in zip_longest(blocks(a),blocks(b),fillvalue=b''):
         if len(x)!=len(y): raise ValueError('Incomplete mix.')

@@ -192,3 +192,58 @@ class Playback(unittest.TestCase):
             self.assertRaises(ValueError,master_sync.fit,pts,105000)
         for v in (501,True,float('nan')):
             self.assertRaises(ValueError,cut_mix.validate,dict(mix,ppm=v))
+
+    def test_dialogue_noise_rumble_and_level(self):
+        import numpy as np
+        import dialogue,cut_mix
+        t = np.arange(96000)/48000
+        def process(x):
+            raw = np.column_stack((x,-x)).astype('int16').tobytes()
+            data = b''.join(dialogue.process(cut_mix.blocks([raw]),cut_mix.zeros(2000),1,0,'Dialogue',0))
+            out = np.frombuffer(data,'int16').reshape(-1,2).astype(float)
+            self.assertTrue(np.array_equal(out[:,0],-out[:,1]))
+            return out[:,0]
+        noise = np.random.default_rng(474).normal(0,200,len(t))
+        self.assertLess(process(noise).std(),noise.std()*.7)
+        rumble = 4000*np.sin(2*np.pi*30*t)
+        self.assertLess(process(rumble).std(),rumble.std()*.12)
+        voice = np.where(t<1,2000,15000)*np.sin(2*np.pi*480*t)
+        leveled = process(voice)
+        self.assertGreater(leveled[12000:36000].std(),voice[12000:36000].std()*1.5)
+        self.assertLess(leveled[-36000:-12000].std(),voice[-36000:-12000].std()*.7)
+        self.assertFalse(process(t*0).any())
+
+    def test_dialogue_limiter_and_preview(self):
+        import cut_mix,dialogue,numpy as np,wave
+        from threading import Event
+        path,settings = self.master()
+        with wave.open(str(path),'wb') as f:
+            f.setparams((2,2,48000,0,'NONE','NONE'))
+            data = np.random.default_rng(475).normal(0,8000,(48000,2)).astype('int16')
+            data[23999:24001] = 32000
+            f.writeframes(data.tobytes())
+        settings.update(item=cut_mix.source(path),master=12,camera=6,profile='Dialogue')
+        def render(at):
+            return b''.join(cut_mix.mix(self.seq.rows,at,settings,lambda _:None,self.fail))
+        full = render(0)
+        self.assertEqual(len(full),192000)
+        self.assertEqual(abs(np.frombuffer(full,'int16').astype(float)).max(),dialogue.CEILING)
+        for t in (0,405,515,999):
+            self.assertEqual(render(t),full[t*192:])
+        path_out = path.with_name('dialogue.wav')
+        cut_mix.export(path_out,self.seq.rows,settings,str,Event())
+        with wave.open(str(path_out)) as f:
+            self.assertEqual(f.readframes(48000),full)
+        self.assertRaises(ValueError,cut_mix.validate,dict(settings,profile='invalid'))
+
+    def test_dialogue_streaming_seek(self):
+        import numpy as np,cut_mix,dialogue
+        raw = np.random.default_rng(481).normal(0,3000,(48*3207,2)).astype('int16').tobytes()
+        def render(at):
+            origin = max(0,(at//500-1)*500)
+            return b''.join(dialogue.process(cut_mix.blocks([raw[origin*192:]]),
+                cut_mix.zeros(3207-origin),1,0,'Wind reduction',(at-origin)*48))
+        full = render(0)
+        self.assertEqual(len(full),len(raw))
+        self.assertEqual(render(1827),full[1827*192:])
+        self.assertEqual(render(3101),full[3101*192:])

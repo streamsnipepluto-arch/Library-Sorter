@@ -2,6 +2,8 @@
 import base64
 from pathlib import Path
 import cut_mix
+import dialogue
+from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QFileDialog,QSpinBox,QWidget
 import json
 from time import monotonic
@@ -110,6 +112,21 @@ class Preview(QDialog):
         self.correction.setWordWrap(False)
         sync.addStretch()
         self.reset = w.button(sync,'Clear drift',lambda:self.configure(dict(self.mix,ppm=0)))
+        self.voice = QWidget()
+        body.addWidget(self.voice)
+        voice = QHBoxLayout(self.voice)
+        voice.setContentsMargins(0,0,0,0)
+        label(voice,'Master dialogue').setWordWrap(False)
+        self.profile = QComboBox()
+        self.profile.addItems(['Off',*dialogue.PROFILES])
+        self.profile.currentTextChanged.connect(self.set_profile)
+        voice.addWidget(self.profile)
+        self.details = label(voice,'')
+        self.details.setWordWrap(False)
+        voice.addStretch()
+        self.bypass = QCheckBox('Bypass in preview')
+        self.bypass.toggled.connect(self.compare)
+        voice.addWidget(self.bypass)
         actions = row(body)
         w.button(actions,'Back to cut',self.reject)
         actions.addStretch()
@@ -141,6 +158,18 @@ class Preview(QDialog):
         self.mix = cut_mix.validate(mix)
         self.panel.setVisible(bool(mix))
         self.sync_panel.setVisible(bool(mix))
+        self.voice.setVisible(bool(mix))
+        name = (mix or {}).get('profile','Off')
+        self.profile.blockSignals(True)
+        self.profile.setCurrentText(name)
+        self.profile.blockSignals(False)
+        self.bypass.setEnabled(name!='Off')
+        if name=='Off':
+            self.bypass.setChecked(False)
+            self.details.setText('Original mix')
+        else:
+            hz,_,boost = dialogue.PROFILES[name]
+            self.details.setText(f'{hz} Hz low cut   ·   Auto gain up to +{boost} dB   ·   −1 dBFS limiter')
         if mix:
             ppm = mix.get('ppm',0)
             self.reset.setEnabled(bool(ppm))
@@ -168,6 +197,32 @@ class Preview(QDialog):
             self.configure(self.mix,False)
             self.status.setText('Keep one track audible. Uncheck Listen to mix to mute playback.')
         else: self.configure(values)
+
+    def set_profile(self,name):
+        self.pause()
+        if name!='Off' and not self.audio_tools():
+            self.configure(self.mix,False)
+            return
+        self.bypass.setChecked(False)
+        self.configure(dict(self.mix,profile=name))
+        self.status.setText('WAV export uses the selected profile. Save a revision to keep this setting.')
+
+    def compare(self,original):
+        playing = self.timer.isActive()
+        self.pause()
+        self.status.setText('Preview bypassed · Export still uses the selected profile.'
+                            if original else 'Preview follows the export settings.')
+        if playing: self.toggle()
+
+    def audio_tools(self):
+        return qt_audio_review.install(self.w,self,self.status,'numpy','master audio processing')
+
+    def preview_settings(self):
+        if self.mix and self.bypass.isChecked(): return dict(self.mix,profile='Off')
+        return self.mix
+
+    def needs_numpy(self):
+        return self.mix and (self.mix.get('ppm') or self.mix.get('profile','Off')!='Off')
 
     def sync_tools(self):
         return qt_audio_review.install(self.w,self,self.status,'numpy','master audio sync')
@@ -197,7 +252,7 @@ class Preview(QDialog):
     def export_mix(self):
         from qt_camera_angles import background
         self.pause()
-        if self.mix.get('ppm') and not self.sync_tools(): return
+        if self.needs_numpy() and not self.audio_tools(): return
         path,_ = QFileDialog.getSaveFileName(self,'Export stereo mix','Rough-cut-mix.wav','WAV (*.wav)',
                                             options=QFileDialog.DontConfirmOverwrite)
         if not path: return
@@ -287,7 +342,7 @@ class Preview(QDialog):
 
     def monitor(self,enabled):
         self.pause()
-        if enabled and ((self.mix and self.mix.get('ppm') and not self.sync_tools()) or
+        if enabled and ((self.needs_numpy() and not self.audio_tools()) or
                         not qt_audio_review.install(self.w,self,self.status,'miniaudio','audio playback',audio_review.VERSION)):
             self.sound.setChecked(False)
 
@@ -309,7 +364,11 @@ class Preview(QDialog):
         if self.sound.isChecked():
             self.silent.clear()
             p = self.launch('player')
-            p.write(json.dumps(dict(rows=self.seq.rows[self.shot:],start=self.pos,mix=self.mix)).encode()+b'\n')
+            settings = self.preview_settings()
+            first = self.shot
+            if settings and settings.get('profile','Off')!='Off':
+                first = self.seq.locate(max(0,(self.pos//500-1)*500))[0]
+            p.write(json.dumps(dict(rows=self.seq.rows[first:],start=self.pos,mix=settings)).encode()+b'\n')
 
     def tick(self):
         if self.player: return
