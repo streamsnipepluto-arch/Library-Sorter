@@ -116,8 +116,11 @@ def review(w, plan):
 
 def recover(w, box):
     index, _ = QFileDialog.getOpenFileName(box, 'Choose a trusted project snapshot', '', 'Snapshot (*.json)')
-    if not index:
-        return
+    if index:
+        restore_selected(w, box, index)
+
+
+def restore_selected(w, box, index):
     target = destination(box, 'Choose a parent for a new recovered project folder')
     if target and w.confirm('Restore trusted snapshot?', f'{index}\n\nCreate a separate verified folder in {target}? '
                             'Only restore your own trusted data. Inspect Git settings before opening the project.'):

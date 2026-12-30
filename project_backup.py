@@ -258,28 +258,57 @@ def create(plan, progress=lambda msg: None, cancel=None):
     return result
 
 
+def read_index(index, cancel=None):
+    """Validate one snapshot for both dashboard review and recovery."""
+    directory(index.parent)
+    if (index.parent.name != 'snapshots' or index.parent.parent.name != VAULT
+            or checked(index, False).st_size > MAX_MANIFEST):
+        raise ValueError('Select a project snapshot.')
+    checkpoint(cancel)
+    with index.open('rb') as handle:
+        raw = handle.read(MAX_MANIFEST + 1)
+    if len(raw) > MAX_MANIFEST or not index.name.endswith('-'+sha256(raw).hexdigest()+'.json'):
+        raise ValueError('Snapshot index verification failed.')
+    try:
+        data = json.loads(raw)
+        if (not isinstance(data, dict) or type(data['version']) is not int or data['version'] != 1
+                or not isinstance(data['source'], str) or not data['source']
+                or not isinstance(data['folders'], list) or not isinstance(data['files'], list)
+                or not data['files'] or len(data['files'])+len(data['folders']) > LIMIT):
+            raise ValueError('Invalid snapshot.')
+        folders, names, files = {''}, set(), []
+
+        def register(name):
+            checkpoint(cancel)
+            valid_name(name)
+            if name.casefold() in names or name.rpartition('/')[0] not in folders:
+                raise ValueError('Duplicate path or missing parent in snapshot.')
+            names.add(name.casefold())
+
+        for name in data['folders']:
+            register(name)
+            folders.add(name)
+        for row in data['files']:
+            f = File(**row)
+            register(f.name)
+            if (not re.fullmatch('[0-9a-f]{64}', f.digest)
+                    or any(type(n) is not int for n in (f.mode, f.mtime, f.size))
+                    or not 0 <= f.mode <= 0o777 or not 0 <= f.size < 2**63):
+                raise ValueError('Invalid file record.')
+            files.append(f)
+    except (KeyError, TypeError, RecursionError) as exc:
+        raise ValueError('Malformed project snapshot.') from exc
+    return data['source'], data['folders'], files
+
+
 def restore(index, destination, progress=lambda msg: None, cancel=None):
     """Reconstruct checked content in a new folder. Never write into an existing tree."""
     index, destination = Path(index), Path(destination)
     vault = index.parent.parent
-    directory(index.parent)
     identity = directory(destination)
-    if (index.parent.name != 'snapshots' or vault.name != VAULT or vault in destination.parents
-            or destination == vault or checked(index, False).st_size > MAX_MANIFEST):
-        raise ValueError('Select a project snapshot and a folder outside the vault.')
-    raw = index.read_bytes()
-    if not index.name.endswith('-'+sha256(raw).hexdigest()+'.json'):
-        raise ValueError('Snapshot index verification failed.')
-    data = json.loads(raw)
-    if data['version'] != 1 or not data['files'] or len(data['files'])+len(data['folders']) > LIMIT:
-        raise ValueError('Invalid snapshot.')
-    files = [File(**row) for row in data['files']]
-    for name in data['folders']:
-        valid_name(name)
-    for f in files:
-        valid_name(f.name)
-        if not re.fullmatch('[0-9a-f]{64}', f.digest) or not 0 <= f.mode <= 0o777 or f.size < 0:
-            raise ValueError('Invalid file record.')
+    if vault in destination.parents or destination == vault:
+        raise ValueError('Select a folder outside the vault.')
+    _, folders, files = read_index(index, cancel)
     if shutil.disk_usage(destination).free < sum(f.size for f in files):
         raise ValueError('Insufficient restore space.')
     checkpoint(cancel)
@@ -287,7 +316,7 @@ def restore(index, destination, progress=lambda msg: None, cancel=None):
     with tempfile.TemporaryDirectory(dir=destination, prefix='.incomplete-') as temp:
         root = Path(temp)/'project'
         root.mkdir(mode=0o700)
-        for name in data['folders']:
+        for name in folders:
             checkpoint(cancel)
             (root/name).mkdir()
         for i, f in enumerate(files):
