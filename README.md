@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.41 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.42 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.41 · Qt desktop
+## 04.00–04.42 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -56,6 +56,22 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.39 · Production backup intelligence & redundancy | Track verified archive locations, check disk coverage and copy a complete package to another drive. |
 | 04.40 · Unified production management dashboard | Search revisions, inspect media and proxy links, review backup gaps and open the relevant tools. |
 | 04.41 · Full production workflow audit & stress testing | Rehearse a shoot from camera import through offline recovery. Check the entire staged archive before publication. |
+| 04.42 · Real-world production testing | Rehearse a shoot with selected MOV or MP4 files. Use a readable mix when an unsupported audio track precedes it. |
+
+### Rehearse a shoot with your own clips
+
+Choose **Production-Pilot.cmd** from your installation folder. Start with two to eight short, trusted local MOV or MP4 clips. On a fresh installation, open **Start.cmd** first and install media tools through Browse footage and NumPy through Group by audio. Select the clips and confirm the temporary rehearsal. No files go to GitHub.
+
+The pilot uses temporary storage under your Windows profile. It checks for four times the total input size plus 2 GiB before starting. Allow extra room for ProRes proxies, especially for long, highly compressed footage. Keep the drive connected. The pilot writes a dated text report under **Open reports** and removes its temporary media on normal exit. A forced shutdown may leave a StudioPilot- folder in your profile. Inspect it before cleanup.
+
+1. The pilot stages numbered copies. It imports them into a temporary production and checks that repeating the import creates zero additional files.
+2. It samples the first and middle frames, reads capture metadata, generates and verifies compact proxies, checks reuse, and runs audio grouping. Separate takes can legitimately remain separate. Confirm sync using a slate or shared sound.
+3. It saves a temporary timeline, checks the recordings, writes both timeline XML formats at 29.97 fps, parses the exports and checks media references. Those files belong to the temporary rehearsal.
+4. It verifies a local archive, takes the temporary working paths offline, restores the project, opens the restored clips and compares their hashes with the inputs. It also rechecks the selected sources. Only the report is retained. Use Archive revision separately to make a lasting backup.
+
+**Phone audio.** A MOV can list an unsupported audio stream before a usable stereo mix. Preview, audio analysis, sync and proxy generation now choose a supported track, preferring the default. If audio exists but none can be read, export and proxy generation stop. Multiple readable streams still require separate review. Unsupported extra channels stay in the original. Check channel mapping after XML import. Color tags are passed to the proxy encoder. Compare color against the originals in a color-managed editor.
+
+**Limits.** The rehearsal checks file integrity and XML structure on one machine. It cannot certify editor import, playback quality, alignment of unrelated takes, independent disks or camera-card hardware. A failure report may contain local paths. Review before sharing.
 
 ### Run the production audit
 
@@ -503,7 +519,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.41
+### Reviewing a weekly plan in 04.42
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -530,7 +546,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.41
+### Finding tools in 04.42
 
 | Workspace | How to use it |
 |---|---|
