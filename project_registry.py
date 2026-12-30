@@ -30,6 +30,12 @@ def database(directory):
             CREATE TABLE IF NOT EXISTS events(
               id INTEGER PRIMARY KEY, project INTEGER REFERENCES projects ON DELETE CASCADE,
               stamp INTEGER, action TEXT, files INTEGER, kind TEXT);
+            CREATE TABLE IF NOT EXISTS project_watch(
+              root INTEGER PRIMARY KEY REFERENCES roots ON DELETE CASCADE,
+              minutes INTEGER NOT NULL, generation INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS project_alert(
+              project INTEGER PRIMARY KEY REFERENCES projects ON DELETE CASCADE,
+              event INTEGER NOT NULL REFERENCES events ON DELETE CASCADE);
             CREATE INDEX IF NOT EXISTS project_events ON events(project,id);
         """)
         with db:
@@ -115,9 +121,13 @@ def collect(root, progress, cancel):
 def apply(db, rid, rows, status, stamp, cancel):
     previous = {os.path.normcase(r['path']): r for r in db.execute('SELECT * FROM projects WHERE root=?', (rid,))}
 
+    watched = db.execute('SELECT 1 FROM project_watch WHERE root=?', (rid,)).fetchone()
+
     def event(pid, action, files, kind):
-        db.execute('INSERT INTO events(project,stamp,action,files,kind) VALUES(?,?,?,?,?)',
-                   (pid, stamp, action, files, kind))
+        event_id = db.execute('INSERT INTO events(project,stamp,action,files,kind) VALUES(?,?,?,?,?)',
+                              (pid, stamp, action, files, kind)).lastrowid
+        if watched:
+            db.execute('INSERT OR REPLACE INTO project_alert VALUES(?,?)', (pid, event_id))
 
     for path, (kind, languages, files, signature) in rows.items():
         checkpoint(cancel)
@@ -145,7 +155,7 @@ def apply(db, rid, rows, status, stamp, cancel):
                 event(old['id'], 'Missing', old['files'], old['kind'])
 
 
-def refresh(directory, progress=lambda message: None, cancel=None, *, root_id=None):
+def refresh(directory, progress=lambda message: None, cancel=None, *, root_id=None, generation=None):
     """Commit each completed root independently. Offline roots retain prior evidence."""
     checkpoint(cancel)
     for record in roots(directory):
@@ -153,6 +163,15 @@ def refresh(directory, progress=lambda message: None, cancel=None, *, root_id=No
         if root_id is not None and root_id != rid:
             continue
         checkpoint(cancel)
+
+        def authorized(db):
+            return generation is None or db.execute(
+                'SELECT 1 FROM project_watch WHERE root=? AND generation=?', (rid, generation)).fetchone()
+
+        if generation is not None:
+            with database(directory) as db:
+                if not authorized(db):
+                    continue
         try:
             root = location(record, volumes.online())
             identity = fs.folder_id(root)
@@ -163,7 +182,7 @@ def refresh(directory, progress=lambda message: None, cancel=None, *, root_id=No
             with database(directory) as db:
                 db.execute('BEGIN IMMEDIATE')
                 current = db.execute('SELECT * FROM roots WHERE id=?', (rid,)).fetchone()
-                if current is None or current['scanned'] != record['scanned']:
+                if not authorized(db) or current is None or current['scanned'] != record['scanned']:
                     continue
                 stamp = time.time_ns()
                 apply(db, rid, rows, status, stamp, cancel)
@@ -175,6 +194,9 @@ def refresh(directory, progress=lambda message: None, cancel=None, *, root_id=No
                            (stamp, status, root.anchor, rid))
         except (OSError, ValueError):
             with database(directory) as db:
+                db.execute('BEGIN IMMEDIATE')
+                if not authorized(db):
+                    continue
                 db.execute("""UPDATE roots SET status='Unavailable'
                               WHERE id=? AND scanned IS ?""", (rid, record['scanned']))
     checkpoint(cancel)

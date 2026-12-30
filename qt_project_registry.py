@@ -7,6 +7,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QDialog, QFileDialog, QLineEdit, QPlainTextEdit, QVBoxLayout
 
 import project_registry as registry
+import project_monitor as monitoring
 from qt_tools import combo, fill, label, panel, row, search_shortcut, table
 import volumes
 
@@ -40,12 +41,16 @@ def track(w, parent, root):
 
 
 def show(w, roots, projects, mounts, selected=None):
+    rules, alerts = monitoring.snapshot(w.directory)
+    monitor = getattr(w, 'project_monitor', None)
+    if monitor:
+        monitor.reload()
     box = QDialog(w)
     box.setWindowTitle('Development project registry')
     box.resize(min(w.width(), 1160), min(w.height(), 800))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(18, 14, 18, 14)
-    label(layout, 'STORAGE   /   DEVELOPMENT   /   05.05', 'eyebrow')
+    label(layout, 'STORAGE   /   DEVELOPMENT   /   05.06', 'eyebrow')
     header = row(layout)
     label(header, 'Project registry', 'title')
     header.addStretch()
@@ -88,9 +93,28 @@ def show(w, roots, projects, mounts, selected=None):
         card = panel(cards)
         label(card, title, 'eyebrow')
         metrics.append(label(card, '—', 'metric'))
-    scope = combo(layout, ['All tracked folders'])
+    controls = row(layout)
+    scope = combo(controls, ['All tracked folders'])
+    controls.setStretch(0, 1)
+    interval = combo(controls, [f'{n} min' for n in monitoring.INTERVALS])
+    interval.setCurrentIndex(1)
+
+    def toggle():
+        rid = scope.currentData()
+        if rid is None:
+            return
+        minutes = 0 if rid in rules else monitoring.INTERVALS[interval.currentIndex()]
+        monitoring.configure(w.directory, rid, minutes)
+        if monitor:
+            monitor.reload()
+        box.accept()
+        open_registry(w, rid)
+
+    toggle_button = w.button(controls, 'Start monitoring', toggle)
+
     for rid, path in paths.items():
-        scope.addItem(f'{path}   ·   {status[rid]}', rid)
+        watch = f' · Every {rules[rid][0]} min' if rid in rules else ''
+        scope.addItem(f'{path}   ·   {status[rid]}{watch}', rid)
     if selected in paths:
         scope.setCurrentIndex(scope.findData(selected))
     summary = label(layout, '')
@@ -99,8 +123,8 @@ def show(w, roots, projects, mounts, selected=None):
     search.setPlaceholderText('Search saved path, project type or language')
     search_shortcut(search)
     bar.addWidget(search, 1)
-    kind = combo(bar, ['All states', 'New', 'Modified', 'Missing', 'Returned', 'Unchanged', 'Offline'])
-    view = table(layout, ['Project', 'Last state', 'Folder scan', 'Files', 'Main language', 'Last seen'],
+    kind = combo(bar, ['All states', 'To review', 'New', 'Modified', 'Missing', 'Returned', 'Unchanged', 'Offline'])
+    view = table(layout, ['Project', 'Review', 'Last state', 'Folder scan', 'Files', 'Main language', 'Last seen'],
                  'No matching records.' if roots else 'Track a folder to create your first snapshot.')
     details = QPlainTextEdit()
     details.setReadOnly(True)
@@ -115,6 +139,7 @@ def show(w, roots, projects, mounts, selected=None):
 
     def selection():
         i = view.currentRow()
+        mark.setEnabled(0 <= i < len(page) and page[i]['id'] in alerts)
         if not 0 <= i < len(page):
             details.clear()
             return
@@ -122,6 +147,13 @@ def show(w, roots, projects, mounts, selected=None):
         path = paths[p['root']]/p['path']
         lines = [str(path), f'{p["kind"]}   ·   First seen {date(p["first_seen"])}',
                  '   ·   '.join(f'{name} {n}' for name, n in json.loads(p['languages']))]
+        if p['id'] in alerts:
+            if alerts[p['id']]['action'] == 'Missing':
+                lines.insert(1, 'Check the saved path for a move, rename or change in project markers.')
+            elif p['kind'] in ('Loose source', 'Project'):
+                lines.insert(1, 'No Git marker detected. Review where this work is backed up.')
+            else:
+                lines.insert(1, 'Review recent edits. Git status and backups are unchecked.')
         for event in registry.history(w.directory, p['id']):
             lines.append(f'{date(event["stamp"])}   ·   {event["action"]}   ·   '
                          f'{event["files"]} files   ·   {event["kind"]}')
@@ -132,7 +164,8 @@ def show(w, roots, projects, mounts, selected=None):
         offset = start
         page[:] = matches[start:start+PAGE]
         view.blockSignals(True)
-        fill(view, [((paths[p['root']]/p['path']).name or str(paths[p['root']]), p['state'],
+        fill(view, [((paths[p['root']]/p['path']).name or str(paths[p['root']]),
+                     alerts[p['id']]['action'] if p['id'] in alerts else '—', p['state'],
                      status[p['root']], p['files'], (json.loads(p['languages']) or [['—']])[0][0],
                      date(p['last_seen'])) for p in page])
         if page:
@@ -147,27 +180,57 @@ def show(w, roots, projects, mounts, selected=None):
         rid = scope.currentData()
         remove.setEnabled(rid is not None)
         scan.setText('Refresh folder' if rid else 'Refresh all')
+        toggle_button.setEnabled(bool(rid and (rid in rules or by_id[rid]['scanned'])))
+        toggle_button.setText('Stop monitoring' if rid in rules else 'Start monitoring')
+        interval.setEnabled(bool(rid and rid not in rules))
+        if rid in rules:
+            interval.setCurrentIndex(monitoring.INTERVALS.index(rules[rid][0]))
         if rid:
-            summary.setText(f'{status[rid]}   ·   Last scan {date(by_id[rid]["scanned"])}')
+            state = f'Every {rules[rid][0]} min' if rid in rules else 'Monitoring off'
+            summary.setText(f'{state}   ·   {status[rid]}   ·   Last scan {date(by_id[rid]["scanned"])}')
         else:
             issues = sum(s != 'Complete' for s in status.values())
-            summary.setText(f'{len(roots)} tracked folders   ·   {issues} offline or incomplete')
+            summary.setText(f'{len(rules)} of {len(roots)} monitored   ·   {issues} offline or incomplete'
+                            '   ·   Select a folder to change monitoring.')
         term = search.text().strip().casefold()
         state = kind.currentText()
         matches[:] = [p for p in projects if (not rid or p['root'] == rid)
                       and (not kind.currentIndex() or p['state'] == state
+                           or (state == 'To review' and p['id'] in alerts)
                            or (state == 'Offline' and status[p['root']] == state))
                       and (not term or term in f"{paths[p['root']]/p['path']} {p['kind']} {p['languages']}".casefold())]
+        visible = sum(p['id'] in alerts for p in projects if not rid or p['root'] == rid)
+        review.setText(f'To review · {visible:,}')
         metrics[0].setText(f'{len(matches):,}')
         for metric, value in zip(metrics[1:], ('New', 'Modified', 'Missing', 'Returned')):
             metric.setText(f'{sum(p["state"] == value for p in matches):,}')
         render(0)
 
+    def acknowledge():
+        i = view.currentRow()
+        if not 0 <= i < len(page):
+            return
+        pid = page[i]['id']
+        if pid in alerts:
+            monitoring.acknowledge(w.directory, pid, alerts[pid]['event'])
+            _, current = monitoring.snapshot(w.directory)
+            alerts.clear()
+            alerts.update(current)
+            if monitor:
+                monitor.reload()
+            filter_rows()
+
+    def review_scope():
+        search.clear()
+        kind.setCurrentText('To review')
+
+    review = w.button(footer, 'To review', review_scope)
+    mark = w.button(footer, 'Mark reviewed', acknowledge)
     previous = w.button(footer, 'Previous', lambda: render(offset-PAGE))
     following = w.button(footer, 'Next', lambda: render(offset+PAGE))
     w.button(footer, 'Close', box.reject)
-    label(layout, 'Last observed states across filtered records. Offline and incomplete scans retain previous '
-          'evidence. Missing means no longer discovered at the saved path.')
+    label(layout, 'Monitoring checks metadata while the app is open and idle between tasks. '
+          'Close this dialog to resume checks. Missing means no longer discovered at the saved path.')
     delay = QTimer(box)
     delay.setSingleShot(True)
     delay.timeout.connect(filter_rows)

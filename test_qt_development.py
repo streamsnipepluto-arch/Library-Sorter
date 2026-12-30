@@ -265,14 +265,16 @@ class DesktopDiscovery(unittest.TestCase):
 
             def inspect(dialog):
                 view = dialog.findChild(QTableWidget)
-                seen.append(view.item(0, 1).text() if view.rowCount() else 'Empty')
+                state = next(i for i in range(view.columnCount())
+                             if view.horizontalHeaderItem(i).text() == 'Last state')
+                seen.append(view.item(0, state).text() if view.rowCount() else 'Empty')
                 if len(seen) == 1:
                     click(dialog, 'Track folder')
                 elif len(seen) == 2:
                     script.write_text('changed contents')
                     click(dialog, 'Refresh folder')
                 elif len(seen) == 3:
-                    group = dialog.findChildren(QComboBox)[1]
+                    group = next(b for b in dialog.findChildren(QComboBox) if b.findText('Missing') >= 0)
                     group.setCurrentText('Missing')
                     seen.append(view.rowCount())
                     group.setCurrentText('Modified')
@@ -286,3 +288,92 @@ class DesktopDiscovery(unittest.TestCase):
             self.assertEqual(seen, ['Empty', 'New', 'Modified', 0, True, 'Empty'])
             self.assertTrue(script.exists())
             w.close()
+
+    def test_monitor_review_and_stop(self):
+        import qt_desktop as q
+        import qt_project_registry as ui
+        import project_registry as registry
+        import project_monitor
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget
+
+        app = q.QApplication.instance() or q.QApplication([])
+        seen = []
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+            def job(self, name, fn, done, cancellable):
+                done(fn(lambda msg: None, None))
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as temp:
+            w = Window()
+            w.directory = Path(temp).resolve()
+            root = w.directory/'Code'
+            root.mkdir()
+            script = root/'sample.py'
+            script.write_text('pass')
+            rid = registry.register(w.directory, root)
+            registry.refresh(w.directory)
+            w.project_monitor = project_monitor.Monitor(w.directory)
+
+            def click(d, name):
+                next(b for b in d.findChildren(QPushButton) if b.text() == name).click()
+
+            def inspect(d):
+                view = d.findChild(QTableWidget)
+                if not seen:
+                    seen.append('start')
+                    click(d, 'Start monitoring')
+                elif len(seen) == 1:
+                    seen.append(w.project_monitor.rules[rid][0])
+                    script.write_text('modified')
+                    click(d, 'Refresh folder')
+                elif len(seen) == 2:
+                    click(d, 'To review · 1')
+                    seen.append(view.rowCount())
+                    click(d, 'Mark reviewed')
+                    seen.append(view.rowCount())
+                    click(d, 'Stop monitoring')
+                return ui.QDialog.Rejected
+
+            with patch.object(ui.QDialog, 'exec', inspect):
+                ui.open_registry(w, rid)
+            self.assertEqual(seen, ['start', 5, 1, 0])
+            self.assertEqual(project_monitor.snapshot(w.directory), ({}, {}))
+            w.close()
+
+    def test_studio_project_tick_and_notification(self):
+        import qt_desktop as q
+        import project_monitor
+        import project_registry
+        from unittest.mock import Mock
+
+        app = q.QApplication.instance() or q.QApplication([])
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as temp:
+            directory = Path(temp).resolve()
+            root = directory/'Tracked'
+            root.mkdir()
+            source = root/'private-name.py'
+            source.write_text('pass')
+            rid = project_registry.register(directory, root)
+            project_registry.refresh(directory)
+            project_monitor.configure(directory, rid, 1)
+            source.write_text('new content')
+            with patch.object(q.fs, 'logdir', return_value=directory), \
+                    patch.object(q.fs, 'defaults', return_value=[]), \
+                    patch.dict(os.environ, LOCALAPPDATA=str(directory)):
+                w = q.Studio()
+                try:
+                    w.tray = Mock()
+                    w.check_projects()
+                    w.project_monitor.thread.join(5)
+                    w.check_projects()
+                    self.assertIn('Storage · 1', w.tabs[2].text())
+                    w.tray.notify.assert_called_once_with('Project registry', '1 project to review')
+                    self.assertIsNone(w.worker)
+                finally:
+                    w.tray = None
+                    w.close()
