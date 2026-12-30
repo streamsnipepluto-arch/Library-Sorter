@@ -1,6 +1,7 @@
 """Advisory review only. Running a project still requires the normal approval flow."""
 from PySide6.QtWidgets import QDialog, QPlainTextEdit, QVBoxLayout
 
+import qt_migration_preventative as planner
 from qt_tools import fill, label, panel, row, table
 
 
@@ -51,5 +52,6 @@ def show(w,forecast):
     actions = row(layout)
     label(actions,'Advisory only. These checks cannot guarantee a successful build or launch.')
     actions.addStretch()
-    w.button(actions,'Back to review',box.accept,'primary')
+    w.button(actions,'Plan repairs',lambda:planner.show(w,forecast),'primary')
+    w.button(actions,'Back to review',box.accept)
     box.exec()

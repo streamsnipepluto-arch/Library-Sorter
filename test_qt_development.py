@@ -1476,3 +1476,37 @@ class DesktopDiscovery(unittest.TestCase):
             ui.show(w,report)
         w.job.assert_not_called()
         w.close()
+
+    def test_preventative_plan_review(self):
+        import qt_migration_prevention as ui
+        import migration_prevention as engine
+        import qt_desktop as q
+        from PySide6.QtWidgets import QApplication, QWidget, QTableWidget, QPlainTextEdit, QPushButton
+        from unittest.mock import Mock
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        f = engine.Finding('Conflict','web','npm version drift','Evidence','Check lock','lock','Node')
+        seen = []
+        def inspect(box):
+            seen.append(box.windowTitle())
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            if 'Plan repairs' in buttons:
+                buttons['Plan repairs'].click()
+            else:
+                view = box.findChild(QTableWidget)
+                detail = box.findChild(QPlainTextEdit)
+                self.assertIn('Check lock',detail.toPlainText())
+                view.selectRow(view.rowCount()-1)
+                self.assertIn('build receipt',detail.toPlainText())
+                buttons['Save private plan'].click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect),patch.object(ui.planner,'destination',return_value=''), \
+                patch.object(ui.planner.engine,'save') as save:
+            ui.show(w,engine.Forecast((f,),''))
+            save.assert_not_called()
+        self.assertEqual(seen,['Build risks','Preventative repair plan'])
+        w.job.assert_not_called()
+        w.close()
