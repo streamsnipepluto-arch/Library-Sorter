@@ -46,6 +46,7 @@ def launch(w,focus=None):
 def show(w,entries,states=None,*,focus=None):
     states = states or {}
     import qt_migration_execution as execution
+    import qt_migration_retention as retention
     import qt_migration_validation as validation
     box = QDialog(w)
     box.setWindowTitle('Migration history & recovery')
@@ -166,6 +167,7 @@ def show(w,entries,states=None,*,focus=None):
 
     remove = w.button(footer,'Forget',forget)
     footer.addStretch()
+    cleanup = w.button(footer,'Evidence retention',lambda:retention.options(w,box,current()))
     rollback = w.button(footer,'Check rollback',undo)
     review = w.button(footer,'Revalidate',check,'primary')
     w.button(footer,'Close',box.reject)
@@ -186,6 +188,9 @@ def show(w,entries,states=None,*,focus=None):
         schedule.setText(('Next '+timestamp(state.due) if state.due else 'Due when free')
                          if state.minutes else 'Manual only')
         remove.setEnabled(bool(entry))
+        cleanup.setEnabled(bool(entry and entry.status=='Available' and entry.receipts
+                                and not entry.pending and not entry.warnings))
+        cleanup.setToolTip('Requires a tracked copy, ZIP and closed receipts without recovery warnings.')
         review.setEnabled(bool(entry and entry.status in ('Available','Recovery review')))
         review.setText('Revalidate for recovery' if entry and entry.pending else 'Revalidate')
         detail.clear()

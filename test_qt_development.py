@@ -1091,3 +1091,39 @@ class DesktopDiscovery(unittest.TestCase):
         ack.assert_called_once_with(w.directory,1,7)
         launch.assert_called_once_with(w,1)
         w.close()
+
+    def test_migration_retention_decline(self):
+        import qt_migration_retention as ui
+        import migration_history as h
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QTableWidget
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        receipt = h.Receipt(Path('history/receipt.json'),'2026-11-01T12:00','Repair',1)
+        item = ui.engine.Payload(Path('history/held/app.py'),h.execution.Version('a'*64,23,384),
+                                 (),Path('history/before/app.py'),())
+        rows = (ui.engine.Decision(receipt,'Newest operation',False,(),()),
+                ui.engine.Decision(receipt,'',True,(),(item,)))
+        plan = ui.engine.Plan(Mock(root=Path('copy')),ui.engine.Policy(),0,(),rows)
+        seen = []
+
+        def inspect(dialog):
+            btn = next(b for b in dialog.findChildren(QPushButton) if b.text()=='Remove selected…')
+            seen.append(btn.isEnabled())
+            view = dialog.findChild(QTableWidget)
+            view.item(1,0).setCheckState(Qt.Checked)
+            seen.append(btn.isEnabled())
+            btn.click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,plan)
+        self.assertEqual(seen,[False,True])
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()
