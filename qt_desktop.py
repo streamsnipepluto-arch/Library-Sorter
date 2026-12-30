@@ -218,7 +218,8 @@ class Studio(Tools,QMainWindow):
         self.scheduler.start(30000)
         self.schedule_caption()
 
-        import project_monitor
+        import project_monitor, migration_health
+        self.migration_monitor = migration_health.Monitor(self.directory)
         self.project_monitor = project_monitor.Monitor(self.directory)
         self.monitor = None
         self.live_timer = QTimer(self)
@@ -230,12 +231,17 @@ class Studio(Tools,QMainWindow):
     def check_projects(self):
         monitor = self.project_monitor
         busy = bool(self.worker or QApplication.activeModalWidget() or QApplication.activePopupWidget())
-        notice = monitor.tick(busy)
+        health = self.migration_monitor
+        message = health.tick(busy or monitor.thread is not None)
+        if message and self.tray:
+            self.tray.notify('Migration health',message)
+        notice = monitor.tick(busy or health.thread is not None)
         if notice and self.tray:
             self.tray.notify('Project registry', notice)
         tab = self.tabs[2]
-        tab.setText('02    Storage' + (f' · {monitor.pending:,}' if monitor.pending else ''))
-        tab.setToolTip(monitor.error or f'{len(monitor.rules)} monitored folders · '
+        total = monitor.pending+health.pending
+        tab.setText('02    Storage' + (f' · {total:,}' if total else ''))
+        tab.setToolTip(monitor.error or health.error or f'{health.pending} migration alerts · {len(monitor.rules)} monitored folders · '
                        f'{monitor.pending} projects to review')
 
     def restart_live(self):
@@ -583,6 +589,7 @@ class Studio(Tools,QMainWindow):
     def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False,watch_pass=False,backup_idle=False):
         if self.worker: return
         self.project_monitor.interrupt()
+        self.migration_monitor.interrupt()
         self.background = background
         self.sidebar.setEnabled(background)
         self.production_button.setEnabled(False)
@@ -734,6 +741,7 @@ class Studio(Tools,QMainWindow):
         self.devices.close()
         self.live_timer.stop()
         self.project_monitor.interrupt()
+        self.migration_monitor.interrupt()
         if self.monitor: self.monitor.stop.set()
         self.scheduler.stop()
         if self.tray: self.tray.shutdown()

@@ -1055,3 +1055,39 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_migration_health_actions(self):
+        import qt_migration_history as ui
+        from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QComboBox, QTableWidget
+        from unittest.mock import Mock
+        import qt_desktop as q
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        w.directory = Path('local')
+        event = ui.engine.Event('UTC','Validated','Files match',4,4)
+        entries = tuple(ui.engine.Entry(i,Path(name),Path('atlas.zip'),'a'*64,(),(event,),'Available',(),(),())
+                        for i,name in enumerate(['First','Second']))
+        state = ui.health.Health(1440,1,1000,87400,'Files differ','1 missing','key',7)
+        seen = []
+        def inspect(dialog):
+            buttons = {b.text():b for b in dialog.findChildren(QPushButton)}
+            combos = dialog.findChildren(QComboBox)
+            seen.append(buttons['Acknowledge'].isEnabled())
+            combos[0].setCurrentText('Health alerts')
+            seen.append(dialog.findChildren(QTableWidget)[0].rowCount())
+            seen.append(combos[-1].currentText())
+            buttons['Set interval'].click()
+            buttons['Acknowledge'].click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect),patch.object(ui.health,'configure') as configure, \
+                patch.object(ui.health,'acknowledge') as ack,patch.object(ui,'launch') as launch:
+            ui.show(w,entries,{1:state},focus=1)
+        self.assertEqual(seen,[True,1,'Daily'])
+        configure.assert_not_called()
+        ack.assert_called_once_with(w.directory,1,7)
+        launch.assert_called_once_with(w,1)
+        w.close()

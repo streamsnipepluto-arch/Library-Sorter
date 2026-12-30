@@ -60,6 +60,11 @@ def database(directory):
             CREATE TABLE IF NOT EXISTS events(
                 id INTEGER PRIMARY KEY, copy INTEGER REFERENCES copies ON DELETE CASCADE,
                 stamp TEXT, action TEXT, integrity TEXT, matched INTEGER, expected INTEGER, receipt TEXT);
+            CREATE TABLE IF NOT EXISTS migration_health(
+                copy INTEGER PRIMARY KEY REFERENCES copies ON DELETE CASCADE,
+                minutes INTEGER NOT NULL DEFAULT 0, generation INTEGER NOT NULL,
+                checked INTEGER DEFAULT 0, due INTEGER DEFAULT 0, status TEXT DEFAULT 'Unchecked',
+                detail TEXT DEFAULT '', signature TEXT DEFAULT '', alert INTEGER DEFAULT 0);
             CREATE INDEX IF NOT EXISTS timeline ON events(copy,id);
         """)
         with db:
@@ -85,6 +90,7 @@ def record(directory,report,action='Validated',receipt=None,*,track=False):
         row = db.execute('SELECT id FROM copies WHERE root=? AND digest=? AND identity=?',key).fetchone()
         if not row:
             return False
+        db.execute("UPDATE migration_health SET generation=generation+1,due=0 WHERE copy=?",(row[0],))
         integrity = 'Recovery review' if report.interrupted else report.integrity
         db.execute('INSERT INTO events(copy,stamp,action,integrity,matched,expected,receipt) VALUES(?,?,?,?,?,?,?)',
                    (row[0],report.checked,action,integrity,report.matched,report.expected,str(receipt or '')))
@@ -126,13 +132,13 @@ def receipts(root,identity,digest,cancel):
     return tuple(sorted(found,key=lambda r:r.stamp,reverse=True)),warnings
 
 
-def dashboard(directory,progress=lambda msg:None,cancel=None):
+def dashboard(directory,progress=lambda msg:None,cancel=None,*,only=None):
     with database(directory) as db:
         rows = db.execute("""SELECT copies.* FROM copies JOIN events ON copies.id=events.copy
-                             GROUP BY copies.id ORDER BY MAX(events.id) DESC""").fetchall()
+                             WHERE ? IS NULL OR copies.id=? GROUP BY copies.id ORDER BY MAX(events.id) DESC""",(only,only)).fetchall()
         events = {}
         for key,*values in db.execute("""SELECT copy,stamp,action,integrity,matched,expected,receipt
-                                        FROM events ORDER BY id DESC"""):
+                                        FROM events WHERE ? IS NULL OR copy=? ORDER BY id DESC""",(only,only)):
             events.setdefault(key,[]).append(Event(*values))
     entries = []
     for i,(key,root,archive,digest,identity) in enumerate(rows,1):

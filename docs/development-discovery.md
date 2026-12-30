@@ -491,3 +491,22 @@ The app keeps an unencrypted SQLite timeline in `migration-history.sqlite3` unde
 The timeline begins when tracking is approved. Subsequent completed desktop validations, repairs, rollbacks and recovery outcomes append summaries. Interrupted operations are detected from journals on refresh. Earlier receipts can appear through discovery without reconstructing earlier validation results. Receipt dates are file modification times. Missing or malformed sibling histories can trigger warnings even when their owner cannot be identified. Treat an incomplete history as a reason to inspect the original evidence.
 
 If the ZIP moves, validate it at the new location and track again to update the saved path for the same fingerprint and copy. A replacement folder or different package has a separate history. If the local database is unavailable, keep the original project, ZIP and repair folders and use **Validate copy** directly.
+
+## 05.23 · Intelligent migration health monitoring
+
+Select a tracked copy in **Storage → Migrations**. **Check now** runs once. For background checks choose **Hourly**, **Daily** or **Weekly**, then **Set interval** and confirm. Monitoring defaults to **Off**. Choose **Off → Set interval** to stop without clearing the last result. **Forget** removes the copy's schedule and local history.
+
+The first scheduled check runs when Library Sorter is open and free. Close the dashboard to let background checks start. The desktop checks one migration at a time, yields to the project registry and pauses for jobs and dialogs. Interrupted checks restart from the beginning when free. Due times persist across restarts. After a tracked validation or repair, the next scheduled check becomes due immediately. Large ZIPs and projects can require substantial disk reads.
+
+| Finding | Next step |
+| --- | --- |
+| Interrupted | Revalidate for recovery. Review the pending journal before starting a repair. |
+| Unavailable, Folder changed or ZIP unavailable | Reconnect the drive. Validate a replacement location separately. |
+| Validation failed | Check the original ZIP fingerprint and access to the project. Preserve both copies. |
+| Files differ or Additions | Revalidate to see affected paths. Local edits and extra files can be intentional. |
+| Receipt review or Backup review | Inspect the history folder. Use Check rollback with a trusted receipt for a full preflight. |
+| Healthy | The packaged files matched and the checks found no outstanding issues at the displayed time. |
+
+The dashboard shows the last health result alongside current path access. **Refresh** reloads summaries. **Check now** reads the ZIP and compares the project, checks pending journals, and checks available completed repair receipts for stale versions and damaged pre-repair copies. Missing evidence can only be flagged if a record of it remains. Health checks do not authenticate receipts, guarantee rollback, install dependencies, run builds, repair files or delete anything.
+
+The Storage badge combines project and migration alerts. Filter **Health alerts** to review findings. **Acknowledge** clears the badge for the current finding while preserving its details. The same finding stays quiet until it changes or clears. A clean check clears the alert. Scheduled tray alerts omit paths. The local unencrypted migration database retains the latest summary, time, schedule and a fingerprint of the findings. Health checks do not append duplicate validation events.
