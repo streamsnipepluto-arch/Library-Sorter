@@ -37,9 +37,14 @@ def identity(item):
     return item['uid'],item['pathkey'],item['signature']
 
 
-def cache_folder(directory,root,decode,progress,cancel=None):
+def cache_folder(directory,root,decode,progress,cancel=None,*,indexed=None):
     uid,rel = volumes.key(root)
-    _,skipped = index.index_folder(directory,root,fs,progress,cancel,(uid,rel))
+    if indexed is None:
+        _,skipped = index.index_folder(directory,root,fs,progress,cancel,(uid,rel))
+    else:
+        if (uid,rel,fs.folder_id(root))!=indexed:
+            raise ValueError('Indexed folder changed. Choose it again.')
+        skipped = 0
     prefix = index.key(rel)+('/' if os.name=='nt' else os.sep)
     scanned = created = reused = unavailable = 0
     with closing(receipts.connect(directory)) as db:

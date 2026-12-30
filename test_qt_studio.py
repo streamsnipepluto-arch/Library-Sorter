@@ -843,6 +843,33 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(len(list((dest/'Photo - Demo').rglob('*.jpg'))),1)
             self.assertTrue((src/'shot.jpg').exists())
 
+    def test_asset_library_navigation_and_offline(self):
+        import qt_assets
+        folder = self.root/'Library'
+        folder.mkdir()
+        (folder/'one.jpg').write_bytes(b'photo')
+        (folder/'two.jpg').write_bytes(b'photo')
+        self.button('Asset library').click()
+        self.wait()
+        grid = self.w.content.findChild(qt_assets.QListWidget)
+        with patch.object(qt_assets.QFileDialog,'getExistingDirectory',return_value=str(folder)), \
+             patch.object(self.w,'confirm',side_effect=[True,False]):
+            self.button('Index media…').click()
+            self.wait()
+        self.assertEqual(grid.count(),1)
+        self.assertIn('2 locations',grid.item(0).text())
+        self.assertTrue(self.button('Verify copies').isEnabled())
+        with patch.object(q.volumes,'online',return_value={}):
+            self.button('Search').click()
+            self.wait()
+            self.assertIn('Offline',grid.item(0).text())
+            self.assertFalse(self.button('Show folder').isEnabled())
+            self.assertFalse(self.button('Verify copies').isEnabled())
+        self.button('Archives').click()
+        self.button('Asset library').click()
+        self.wait()
+        self.assertEqual(self.w.title.text(),'Asset library')
+
     def test_media_identity_opt_in_preview(self):
         import test_camera_import
         import media_identity

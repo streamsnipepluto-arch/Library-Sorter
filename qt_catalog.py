@@ -59,10 +59,10 @@ class Decoder:
         return base64.b64decode(reply.get('data',''),validate=True)
 
 
-def build(directory,root,install,previews,progress,cancel):
+def build(directory,root,install,previews,progress,cancel,*,indexed=None):
     if install: qt_media.prepare([],True,progress,cancel)
     decoder = Decoder() if previews else None
-    try: return catalog.cache_folder(directory,root,decoder,progress,cancel)
+    try: return catalog.cache_folder(directory,root,decoder,progress,cancel,indexed=indexed)
     finally:
         if decoder: decoder.close()
 

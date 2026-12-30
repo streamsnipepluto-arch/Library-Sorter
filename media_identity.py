@@ -40,6 +40,8 @@ def schema(db):
     db.executescript("""
         CREATE TABLE IF NOT EXISTS indexed_media(
           uid TEXT,pathkey TEXT,rel TEXT,digest TEXT,PRIMARY KEY(uid,pathkey));
+        CREATE TABLE IF NOT EXISTS media_versions(
+          uid TEXT,pathkey TEXT,signature TEXT,digest TEXT,PRIMARY KEY(uid,pathkey,signature));
         CREATE INDEX IF NOT EXISTS media_digest ON indexed_media(digest);
         CREATE INDEX IF NOT EXISTS receipt_digest ON entries(sha256)
           WHERE kind IN ('copy','move') AND state='done';
@@ -57,7 +59,7 @@ def index(directory,root,expected,progress,stop):
     mounts = dict(volumes.online())
     with closing(receipts.connect(directory)) as db:
         schema(db)
-        db.execute('CREATE TEMP TABLE measured AS SELECT * FROM indexed_media WHERE 0')
+        db.execute('CREATE TEMP TABLE measured(uid,pathkey,rel,digest,signature)')
         rows = db.execute("""SELECT pathkey,rel,signature,ext FROM catalog
             WHERE uid=? AND missing=0 AND substr(pathkey,1,?)=?""",(uid,len(prefix),prefix))
         with db:
@@ -68,7 +70,7 @@ def index(directory,root,expected,progress,stop):
                 if not path.is_relative_to(root): raise ValueError('Folder changed. Index again.')
                 progress(f'Fingerprinting {count+1:,} · {path.name}')
                 digest = fingerprint(path,uid,tuple(json.loads(signature)),stop)
-                db.execute('INSERT INTO measured VALUES(?,?,?,?)',(uid,key,name,digest))
+                db.execute('INSERT INTO measured VALUES(?,?,?,?,?)',(uid,key,name,digest,signature))
                 count += 1
             checkpoint(stop)
             if (fs.folder_id(root)!=identity or volumes.key(root)!=expected or
@@ -76,7 +78,8 @@ def index(directory,root,expected,progress,stop):
                 raise ValueError('Drive or folder changed. Index again.')
             db.execute('DELETE FROM indexed_media WHERE uid=? AND substr(pathkey,1,?)=?',
                        (uid,len(prefix),prefix))
-            db.execute('INSERT INTO indexed_media SELECT * FROM measured')
+            db.execute('INSERT INTO indexed_media SELECT uid,pathkey,rel,digest FROM measured')
+            db.execute('INSERT OR REPLACE INTO media_versions SELECT uid,pathkey,signature,digest FROM measured')
     return f'{count:,} media fingerprints · {skipped:,} skipped entries · {root}'
 
 

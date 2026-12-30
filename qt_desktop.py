@@ -684,7 +684,7 @@ class Studio(Tools,QMainWindow):
         if self.tray: self.tray.shutdown()
         event.accept()
 
-    def page(self,n,*,catalog=False):
+    def page(self,n,*,catalog=False,assets=False):
         if self.worker and not self.background: return
         self.current_page = n
         if self.content:
@@ -698,6 +698,10 @@ class Studio(Tools,QMainWindow):
         self.body.setSpacing(12)
         self.title.setText(self.pages[n])
         for j,btn in enumerate(self.tabs): btn.setChecked(n==j)
+        if assets:
+            import qt_assets
+            qt_assets.show(self)
+            return
         if catalog:
             import qt_catalog
             qt_catalog.show(self)
@@ -721,6 +725,7 @@ class Studio(Tools,QMainWindow):
         top = row(visual)
         label(top,'STORAGE   /   LIVE CAPACITY','eyebrow')
         top.addStretch()
+        self.button(top,'Asset library',lambda:self.page(4,assets=True))
         self.button(top,'Ingest center',lambda:qt_ingest.show(self),'primary')
         self.button(top,'Explore drives  →',lambda:self.page(2))
         graph = qt_space.explorer()
@@ -1211,6 +1216,7 @@ class Studio(Tools,QMainWindow):
         self.button(bar,'Search',find,'primary')
         self.button(bar,'Index folder',add)
         self.button(bar,'Media catalog',lambda:self.page(4,catalog=True))
+        self.button(bar,'Asset library',lambda:self.page(4,assets=True),'primary')
         self.archive_page = 0
         prev = self.button(bar,'Previous',lambda:find(self.archive_page-1))
         nxt = self.button(bar,'Next',lambda:find(self.archive_page+1))
