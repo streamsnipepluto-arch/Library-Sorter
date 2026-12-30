@@ -39,6 +39,7 @@ class Report:
     review: tuple
     gaps: tuple
     snapshot_bytes: int | None = None
+    snapshot_index: Path | None = None
 
     @property
     def status(self):
@@ -244,7 +245,7 @@ class Inventory:
         except (OSError, ValueError, TypeError, AttributeError, RecursionError, OverflowError, ET.ParseError):
             self.gaps.add('Unreadable, changed or unsupported configuration · check declarations manually.')
 
-    def report(self, source, origin, snapshot_bytes=None):
+    def report(self, source, origin, snapshot_bytes=None, snapshot_index=None):
         node_locks = ('package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock')
         if any(not any(folder+'/'+lock in self.seen for lock in node_locks) for folder in self.node):
             self.review.add('Node manifest without adjacent lockfile · confirm workspace or package versions.')
@@ -260,7 +261,7 @@ class Inventory:
         if self.runtime.intersection({'Python', 'Node.js', 'Rust', 'Unity', '.NET SDK'}):
             self.review.add('Confirm runtime versions on the original PC before installing tools.')
         return Report(str(source), origin, *(tuple(sorted(items)) for items in
-            (self.runtime,self.dependencies,self.locks,self.git,self.blockers,self.review,self.gaps)), snapshot_bytes)
+            (self.runtime,self.dependencies,self.locks,self.git,self.blockers,self.review,self.gaps)), snapshot_bytes, snapshot_index)
 
 
 def ignored(relative):
@@ -364,7 +365,7 @@ def snapshot(item, progress=lambda msg: None, cancel=None):
             progress(f'Checking snapshot entries · {i:,}')
         if not ignored(f.name):
             inv.inspect(f.name, False, f.size, lambda: load(f))
-    return inv.report(source, "Verified snapshot", sum(f.size for f in files))
+    return inv.report(source, "Verified snapshot", sum(f.size for f in files), item.index)
 
 
 def save(report, destination):

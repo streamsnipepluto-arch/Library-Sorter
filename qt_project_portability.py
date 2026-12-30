@@ -16,6 +16,7 @@ def launch(w, parent, target, archived=False):
 
 def show(w, report):
     import qt_destination_compatibility as compatibility
+    import qt_migration_package as packaging
     box = QDialog(w)
     box.setWindowTitle('Project portability')
     box.resize(min(w.width(), 1100), min(w.height(), 775))
@@ -70,6 +71,7 @@ def show(w, report):
             path = engine.save(report, folder)
             message.setText('Saved '+path.name)
 
+    w.button(footer, 'Preview package', lambda: packaging.launch(w, box, report))
     w.button(footer, 'Check destination', lambda: compatibility.launch(w, box, report), 'primary')
     w.button(footer, 'Save checklist', save)
     w.button(footer, 'Close', box.reject)
