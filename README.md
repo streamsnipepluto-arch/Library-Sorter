@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.45 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.46 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.45 · Qt desktop
+## 04.00–04.46 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -60,6 +60,25 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.43 · Hardware acceleration & performance | Try hardware video decoding in footage review, multicam and proxy creation. Compare with CPU on your own system. |
 | 04.44 · Adaptive performance manager | Adjust background drive scans, duplicate comparison and proxy generation while editing. |
 | 04.45 · Intelligent workload scheduling | Wait for Windows inactivity and spare capacity, pause on input and resume automatically. |
+| 04.46 · Persistent workload queue | Save and reorder jobs in Operations. Resume interrupted work after reopening the app. |
+
+### Queue a production session
+
+Open **Operations** in the Qt footer. Add **Inventory** first if you want a fresh index, then **Duplicates** and any media work. Use **Up** and **Down** to change the order of waiting jobs. Select a row to review the scope and latest result. **Run queue** starts one worker. The current Performance and idle settings apply. A waiting queue occupies the worker. Keep Library Sorter open while it runs.
+
+| Job | Scope and restart behavior |
+| --- | --- |
+| Inventory | Index connected drives. Reuse the job's saved drive checkpoints when drives and index still match. The current unfinished drive may repeat. |
+| Duplicates | Compare files on connected indexed drives at the chosen minimum size. Rebuild groups using eligible cached hashes. The latest completed comparison replaces the previous report. |
+| Proxies | Choose source videos, a size and a destination outside weekly sources. Completed proxies with matching receipts and file identities are reused. An unfinished clip starts again. A changed destination or source can fail the job. A hard shutdown can leave a partial folder. |
+| Archive | Select a package containing production.json. Recheck the entire interrupted archive to establish current integrity. Completed queue entries are historical. |
+| Backups | Recheck all registered copies of a saved revision. Missing or unverified locations need review in Projects → Backups. |
+
+**Stop queue** stops at a checkpoint and keeps pending work. Reopen **Operations** after a restart and press **Run queue**. A previous running entry becomes **Interrupted** once the worker lock is free. Nothing starts solely because the app reopened. A failed job lets other jobs proceed. Fix the issue, choose **Retry** and run the queue again. **Remove** forgets the entry only. An associated scan checkpoint must be resolved first. Use the queue to resume queued scans. Manually completing or discarding their checkpoint in Command center can cause the queue to start the scan again.
+
+Jobs added here persist locally in `workloads.sqlite3` under Reports, including selected paths and file identities. Keep this database private. The queue stores no shell commands. It excludes deletion, cleanup, transfers and restores. Immediate actions outside Operations remain separate. Queued proxy creation leaves saved project revisions unchanged. To attach generated proxies, choose the same size and folder in the project's proxy dialog and reuse them.
+
+**Restart check.** Queue two disposable clips as one proxy job. Stop during the second clip, reopen Operations, and run again. Check the reuse count and both proxy receipts. Test archive integrity with a separate disposable package.
 
 ### Save heavy work for idle time
 
@@ -69,7 +88,7 @@ In **Performance**, check **Wait for 5 idle minutes and available resources**, t
 2. When input returns, work waits at the next eligible checkpoint. It resumes after inactivity and another resource check. Long reads can delay a pause. During processing, the selected performance mode controls speed. High load alone can slow Auto without repeatedly suspending a job because of its own usage.
 3. **Run now** bypasses the idle and resource checks for the current job only. A manual pause still requires **Resume**. **Stop** or **Cancel** remains available while waiting. A stopped proxy batch keeps completed proxies. Run the batch again to reuse verified outputs.
 
-This works in the current session. A waiting job occupies its worker and a paused scan can hold the scan lock. There is no persistent queue for proxies or archive checks. A scan stopped before its first checkpoint may have no saved work. Library Sorter does not schedule file moves, cleanup, archive creation, backup copies or restores through this option. Adding a backup location still verifies it immediately.
+This works in the current session. A waiting job occupies its worker and a paused scan can hold the scan lock. Use **Operations** to persist proxy or verification jobs across restarts. A scan stopped before its first checkpoint may have no saved work. Library Sorter does not schedule file moves, cleanup, archive creation, backup copies or restores through this option. Adding a backup location still verifies it immediately.
 
 **Quick test.** Enable idle waiting on a small proxy batch. Confirm that the dialog shows a wait message, then select **Run now**. Repeat without overriding, leave the PC alone and check that processing starts. On a longer batch, return to the keyboard and watch for the wait message before canceling.
 
@@ -98,7 +117,7 @@ Open **Browse footage** and install the optional media tools first. Run **Video-
 - If a device cannot start, the reader can fall back to CPU. A hardware preview failure retries the requested time on CPU. An accelerated frame read failure during proxy creation discards the partial attempt and starts again on CPU. A cancellation or output error does not trigger this retry.
 - For troubleshooting, close the app, set `$env:LIBRARY_SORTER_DECODE = "cpu"` in PowerShell and run `.\Start.cmd` from the same window. Other choices are `cuda`, `d3d11va` and `auto`. A device preference still allows CPU fallback. Use `Remove-Item Env:LIBRARY_SORTER_DECODE` to restore automatic selection.
 
-**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.45. This measures cached worker responses only. GPU throughput still needs a hardware run.
+**04.43 local measurement.** Six local clips, 40 repeated requests per clip for the first frame after warm-up, 960 px limit. Median of the six per-clip mean render times on a Linux CPU was 7.18 ms in 04.42 and 0.14 ms in 04.46. This measures cached worker responses only. GPU throughput still needs a hardware run.
 
 ### Rehearse a shoot with your own clips
 
@@ -553,7 +572,7 @@ For a media workstation, start with Sunday at 02:00, low CPU priority and a five
 
 ### Leaving a scan and coming back
 
-Use **Pause** for a short break. You can switch pages in the sidebar and browse saved Storage and Duplicates results. Other workspaces are view-only during the scan. **Operations** shows the current session. Only one scan checkpoint is saved at a time.
+Use **Pause** for a short break. You can switch pages in the sidebar and browse saved Storage and Duplicates results. Other workspaces are view-only during the scan. **Operations → Session history** shows the current session. Only one scan checkpoint is saved at a time.
 
 Choose **Stop scan** or confirm **Save and close** when quitting from the tray or closing the window with Close to tray off. Wait for the current checkpoint. Scanning stops when the app exits. On the next launch, choose **Resume scan** to continue or **Discard scan** to remove the checkpoint and private inventory copy. Discarding keeps published results, fingerprints and your files. No cleanup, transfer or weekly plan starts automatically.
 
@@ -563,7 +582,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.45
+### Reviewing a weekly plan in 04.46
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -590,7 +609,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.45
+### Finding tools in 04.46
 
 | Workspace | How to use it |
 |---|---|
@@ -607,7 +626,7 @@ To check a real installation, compare two completed **Storage → Scan all drive
 
 **Quarantine and purge.** Storage → **Move files to bin** accepts selected eligible personal files. Quarantine frees no space. Use **Cleanup** to inspect keepers and restore one entry or a batch. For duplicates past their review date, run the Windows purge check first. Select up to 100 entries from one batch and choose **Preview purge**. Review eligible and blocked paths. Only the exact confirmation phrase for the eligible count enables permanent deletion. Purge bypasses the Recycle Bin and cannot be reversed. A matching hash alone does not establish that a catalog variant, application resource or project asset is expendable.
 
-**Operations.** The footer shows session history. One job runs at a time. Pause and stop take effect at safe checkpoints. For interrupted cross-drive transfers check **Recovery** before starting another job. The Qt interface uses the existing local engine, which still imports Tk. The Classic layout and its saved node positions are separate from the Qt orbit view.
+**Operations.** The footer opens the workload queue and session history. One job runs at a time. Pause and stop take effect at safe checkpoints. For interrupted cross-drive transfers check **Recovery** before starting another job. The Qt interface uses the existing local engine, which still imports Tk. The Classic layout and its saved node positions are separate from the Qt orbit view.
 
 **First-run smoke test.** Add a disposable event folder with dated photos from two cameras. Exclude one subfolder, preview the event, stage timeline names and cancel the final review. Confirm the originals are unchanged. Then copy a disposable file, verify its receipt, undo the copy and confirm the original remains. Test external-drive behavior with expendable copies before moving production projects.
 
