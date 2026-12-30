@@ -52,6 +52,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.22 · [Intelligent migration history & recovery dashboard](docs/development-discovery.md#0522--intelligent-migration-history--recovery-dashboard)** — Choose **Track migration** after validating a copy. Open **Storage → Migrations** for its local timeline, pending recovery and receipt checks.
 
+**05.23 · [Intelligent migration health monitoring](docs/development-discovery.md#0523--intelligent-migration-health-monitoring)** — Choose **Storage → Migrations → Check now** or set an hourly, daily or weekly interval for a tracked copy. Review alerts before deciding on repairs.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.

@@ -1,8 +1,19 @@
 """Local tracked copies, validation timeline and verified recovery handoff."""
+from datetime import datetime, timezone
 from PySide6.QtWidgets import QDialog, QLineEdit, QPlainTextEdit, QVBoxLayout
 
 from qt_tools import combo, fill, label, panel, row, search_shortcut, table
 import migration_history as engine
+import migration_health as health
+
+
+def reload_monitor(w):
+    if hasattr(w,'migration_monitor'):
+        w.migration_monitor.reload()
+
+
+def timestamp(value):
+    return datetime.fromtimestamp(value,timezone.utc).strftime('%b %d, %H:%M UTC')
 
 
 def remember(w,report,action,receipt=None):
@@ -10,6 +21,7 @@ def remember(w,report,action,receipt=None):
     if hasattr(w,'directory'):
         try:
             engine.record(w.directory,report,action,receipt)
+            reload_monitor(w)
         except (OSError,ValueError,engine.sqlite3.Error) as exc:
             w.warn(f'The project check finished. History could not be updated. {exc}')
 
@@ -24,13 +36,15 @@ def track(w,box,report,action):
         launch(w)
 
 
-def launch(w):
+def launch(w,focus=None):
     directory = w.directory
-    w.job('Load migration history',lambda p,c:engine.dashboard(directory,p,c),
-          lambda entries:show(w,entries),True)
+    reload_monitor(w)
+    w.job('Load migration history',lambda p,c:(engine.dashboard(directory,p,c),health.snapshot(directory)),
+          lambda result:show(w,*result,focus=focus),True)
 
 
-def show(w,entries):
+def show(w,entries,states=None,*,focus=None):
+    states = states or {}
     import qt_migration_execution as execution
     import qt_migration_validation as validation
     box = QDialog(w)
@@ -38,14 +52,15 @@ def show(w,entries):
     box.resize(min(w.width(),1160),min(w.height(),825))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(20,16,20,16)
-    label(layout,'STORAGE   /   DEVELOPMENT   /   05.22','eyebrow')
+    label(layout,'STORAGE   /   DEVELOPMENT   /   05.23','eyebrow')
     heading = row(layout)
     label(heading,'Migration history & recovery','title').setWordWrap(False)
     heading.addStretch()
 
     def refresh():
+        selected = current()
         box.accept()
-        launch(w)
+        launch(w,selected.key if selected else None)
 
     def add():
         box.accept()
@@ -55,7 +70,7 @@ def show(w,entries):
     w.button(heading,'Validate copy',add,'primary')
     cards = row(layout)
     for title,n in [('TRACKED COPIES',len(entries)),('PENDING REVIEW',sum(bool(e.pending) for e in entries)),
-                    ('RECEIPTS',sum(len(e.receipts) for e in entries)),
+                    ('HEALTH ALERTS',sum(bool(v.alert) for v in states.values())),
                     ('UNAVAILABLE',sum(e.status not in ('Available','Recovery review') for e in entries))]:
         card = panel(cards)
         label(card,title,'eyebrow')
@@ -65,11 +80,11 @@ def show(w,entries):
     search.setPlaceholderText('Search project, ZIP or fingerprint')
     search_shortcut(search)
     filters.addWidget(search,1)
-    scope = combo(filters,['All copies','Pending recovery','Repair receipts','Unavailable','Warnings'])
+    scope = combo(filters,['All copies','Pending recovery','Repair receipts','Unavailable','Warnings','Health alerts','Monitored'])
     columns = row(layout)
     left,right = panel(columns,6),panel(columns,5)
     label(left,'TRACKED PROJECTS','eyebrow')
-    view = table(left,['Project','Last result','Access'],'Validate a copy and choose Track migration.')
+    view = table(left,['Project','Last health check','Access'],'Validate a copy and choose Track migration.')
     label(right,'RECOVERY DETAILS','eyebrow')
     detail = QPlainTextEdit()
     detail.setReadOnly(True)
@@ -77,16 +92,48 @@ def show(w,entries):
     receipts = combo(right,[])
     receipts.setMinimumContentsLength(20)
     receipts.setSizeAdjustPolicy(receipts.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+    controls = row(layout)
+    label(controls,'HEALTH CHECKS','eyebrow')
+    interval = combo(controls,list(health.INTERVALS))
+    schedule = label(controls,'')
+    controls.addStretch()
     label(layout,'LOCAL TIMELINE   /   UTC','eyebrow')
     timeline = table(layout,['Event','Time','Files matched','Result'],'Select a tracked project.')
-    timeline.setMaximumHeight(165)
-    info = label(layout,'Access checks paths only. Rollback requires a fresh ZIP, file and backup check.')
+    timeline.setMaximumHeight(135)
+    info = label(layout,'Health reflects the last check. Access checks paths only. Revalidate before recovery.')
     footer = row(layout)
     matches = []
 
     def current():
         i = view.currentRow()
         return matches[i] if 0<=i<len(matches) else None
+
+    def configure():
+        entry = current()
+        minutes = health.INTERVALS[interval.currentText()]
+        if entry and (not minutes or w.confirm('Schedule migration checks?',
+                f'{entry.root}\n\nRead the ZIP, project files and repair backups {interval.currentText().lower()} '
+                'while Library Sorter is open? The first check runs when free. Only local summaries are saved.')):
+            health.configure(w.directory,entry.key,minutes)
+            refresh()
+
+    def run_now():
+        entry = current()
+        if entry:
+            directory = w.directory
+            box.accept()
+            w.job('Check migration health',lambda p,c:health.check(directory,entry.key,p,c),
+                  lambda _:launch(w,entry.key),True)
+
+    def dismiss():
+        entry = current()
+        if entry and entry.key in states:
+            health.acknowledge(w.directory,entry.key,states[entry.key].alert)
+            refresh()
+
+    apply = w.button(controls,'Set interval',configure)
+    now = w.button(controls,'Check now',run_now)
+    ack = w.button(controls,'Acknowledge',dismiss)
 
     def forget():
         entry = current()
@@ -131,6 +178,13 @@ def show(w,entries):
 
     def selection():
         entry = current()
+        state = states.get(entry.key,health.Health()) if entry else health.Health()
+        for control in (apply,now,interval):
+            control.setEnabled(bool(entry))
+        ack.setEnabled(bool(state.alert))
+        interval.setCurrentText(next(k for k,v in health.INTERVALS.items() if v==state.minutes))
+        schedule.setText(('Next '+timestamp(state.due) if state.due else 'Due when free')
+                         if state.minutes else 'Manual only')
         remove.setEnabled(bool(entry))
         review.setEnabled(bool(entry and entry.status in ('Available','Recovery review')))
         review.setText('Revalidate for recovery' if entry and entry.pending else 'Revalidate')
@@ -138,7 +192,10 @@ def show(w,entries):
         receipts.clear()
         timeline.setRowCount(0)
         if entry:
-            lines = [str(entry.root),str(entry.archive),'SHA-256   '+entry.digest[:20]+'…','']
+            lines = []
+            if state.checked:
+                lines = [state.status+'   ·   '+timestamp(state.checked),state.detail,'']
+            lines.extend([str(entry.root),str(entry.archive),'SHA-256   '+entry.digest[:20]+'…',''])
             lines.extend(entry.warnings)
             if entry.pending:
                 lines.append('Pending work · revalidate before recovery')
@@ -165,10 +222,12 @@ def show(w,entries):
         term = search.text().strip().casefold()
         mode = scope.currentIndex()
         matches[:] = [e for e in entries if term in f'{e.root} {e.archive} {e.digest}'.casefold()
-                      and (True,e.pending,e.candidates,e.status not in ('Available','Recovery review'),e.warnings)[mode]]
-        fill(view,[(e.root.name,e.events[0].integrity,e.status) for e in matches])
+                      and (True,e.pending,e.candidates,e.status not in ('Available','Recovery review'),e.warnings,
+                           states.get(e.key,health.Health()).alert,states.get(e.key,health.Health()).minutes)[mode]]
+        fill(view,[(e.root.name,('● ' if states.get(e.key,health.Health()).alert else '')
+                    +states.get(e.key,health.Health()).status,e.status) for e in matches])
         if matches:
-            view.selectRow(0)
+            view.selectRow(next((i for i,e in enumerate(matches) if e.key==focus),0))
         selection()
         if not entries:
             info.setText('Choose Validate copy, then Track migration in the validation report to start a timeline.')
