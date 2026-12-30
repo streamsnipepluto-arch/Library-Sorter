@@ -147,6 +147,19 @@ class StudioTests(unittest.TestCase):
             self.w.close()
             self.assertFalse(self.w.scheduler.isActive())
 
+    def test_operations_queue(self):
+        import workload_queue as jobs
+        def choose():
+            dlg = q.QApplication.activeModalWidget()
+            buttons = {b.text():b for b in dlg.findChildren(q.QPushButton)}
+            buttons['+ Inventory'].click()
+            buttons['Run queue'].click()
+        with patch.object(jobs,'execute',return_value='ok'):
+            q.QTimer.singleShot(0,choose)
+            self.w.operations()
+            self.wait()
+        self.assertEqual(jobs.rows(self.folder)[0]['state'],'Done')
+
     def test_waiting_job_controls(self):
         self.w.idle_only = True
         ran = []

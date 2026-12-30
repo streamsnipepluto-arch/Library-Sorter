@@ -482,6 +482,10 @@ class Studio(Tools,QMainWindow):
         dialog.deleteLater()
 
     def operations(self):
+        import qt_workloads
+        qt_workloads.show(self)
+
+    def session_history(self):
         lines = list(reversed(self.activity))
         if self.worker: lines.insert(0,self.task_name+'   '+self.status.text())
         self.report('Operations this session','\n'.join(lines) or 'No operations yet.')
@@ -630,7 +634,8 @@ class Studio(Tools,QMainWindow):
             else: self.safe(lambda:done(w.result))
             return
         if w.error:
-            self.status.setText('Stopped. Check Recovery if any transfers started.')
+            self.status.setText('Queue stopped. Open Operations to resume.' if self.task_name=='Workload queue'
+                                else 'Stopped. Check Recovery if any transfers started.')
             if not isinstance(w.error,(Cancelled,InterruptedError)): self.warn(str(w.error))
             return
         self.status.setText('Complete')

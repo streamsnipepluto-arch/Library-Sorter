@@ -74,7 +74,7 @@ def discard(directory,expected):
         (directory/MARK).unlink(missing_ok=True)
 
 
-def run(directory,fs,notify,cancel,kind,args=(),resume=None):
+def run(directory,fs,notify,cancel,kind,args=(),resume=None,*,owner_id=None):
     with transfer_recovery.exclusive(directory):
         existing = read(directory)
         mounts = volumes.online()
@@ -87,7 +87,7 @@ def run(directory,fs,notify,cancel,kind,args=(),resume=None):
             if kind not in ('index','compare'): raise ValueError('Unsupported scan.')
             if kind=='compare' and not active.exists(): raise ValueError('Scan all drives first.')
             clear_stage(directory)
-            job = dict(version=1,id=uuid.uuid4().hex,kind=kind,args=list(args),mounts=roots,
+            job = dict(version=1,id=owner_id or uuid.uuid4().hex,kind=kind,args=list(args),mounts=roots,
                        base=stamp(active),completed=[],progress='Starting')
             write(directory,job)
         else:
