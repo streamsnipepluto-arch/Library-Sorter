@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.67 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.68 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.67 · Qt desktop
+## 04.00–04.68 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -82,6 +82,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.65 · Cross-Camera Shoot Intelligence | Compare recorded intervals across cameras and review one verified ingest plan. |
 | 04.66 · Intelligent Camera Clock Calibration | Estimate a clock correction from shared sound and review it before ingest. |
 | 04.67 · Intelligent Camera Clock Drift Compensation | Review how the time difference changes and apply a correction to each clip start within one shoot. |
+| 04.68 · Intelligent Multi-Camera Timeline Alignment | Arrange checked groups on one timeline and inspect gaps and overlapping angles before ingest. |
+
+### Align selected cameras
+
+1. Open **Command center → Incoming shoots**. Select the reference group, choose **Compare cameras**, and calibrate clocks if needed. Check one group per additional model and choose **Align timeline**.
+2. Read the coverage strip above the camera tracks. The totals show minutes and seconds. **Overlap** counts time with at least two distinct cameras once, even if three or more are recording. **Single** counts one camera. **Gap** marks time between recordings with no coverage from the selected groups. Adjacent starts and ends leave no gap.
+3. Click a bar to inspect the original path, adjusted start and correction. Click the strip to see which cameras were active. Filter the table by coverage type or choose **Clips**. Select a row and choose **Zoom to selection**, then **Fit all** to return. The table pages through 100 entries at a time.
+4. Choose **Back to comparison** to change the selection or **Plan combined shoot** to preview ingest. Filters and zoom only affect the display. All clips in the checked groups and reference stay in the plan. Review the destinations before approving any copy.
+
+**Unknown duration.** A tick indicates a known start with no usable duration. After the first such start, intervals with fewer than two confirmed angles are **Uncertain** because the clip might still be recording. Overlap remains a lower bound. The timeline ends at the latest known endpoint or marker.
+
+**Clock basis.** The timeline places clip starts to the nearest millisecond using recorded times and any approved fixed or drift corrections. All-zoned footage uses UTC. Local comparisons use wall time. When mixed with UTC comparisons, the reference offset translates those UTC placements to the reference wall clock. Review the groups separately if that offset changes. Check local clocks and time zones against a known cue. The display precision does not guarantee frame accuracy. This review reads indexed metadata and leaves recordings untouched. Use the production timeline for audio sync and editor export.
 
 ### Compensate for drift across a shoot
 
@@ -863,7 +875,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.67
+### Reviewing a weekly plan in 04.68
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -890,7 +902,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.67
+### Finding tools in 04.68
 
 | Workspace | How to use it |
 |---|---|
