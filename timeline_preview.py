@@ -10,12 +10,12 @@ if sys.flags.isolated:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 
 
-def tiles(start,stop,width,video):
+def tiles(start,stop,width,video,cell=80):
     """Divide a visible source interval into bounded jobs, aligned to pixel edges."""
     duration = stop-start
     if duration<=0 or width<1: return
     if video:
-        count = max(1,(width+40)//80)
+        count = max(1,(width+cell//2)//cell)
         for i in range(0,count,6):
             j = min(i+6,count)
             yield i*width//count,j*width//count,[start+(2*k+1)*duration//(2*count) for k in range(i,j)],False

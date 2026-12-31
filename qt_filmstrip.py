@@ -3,7 +3,7 @@ from collections import OrderedDict,deque
 import base64
 import json
 from math import log10
-from PySide6.QtCore import QObject,QProcess,QTimer,QRect,Qt
+from PySide6.QtCore import QObject,QProcess,QTimer,QPoint,QRect,Qt
 from PySide6.QtGui import QColor,QPixmap,QPainter
 import multitrack as mt
 import qt_media
@@ -59,6 +59,8 @@ class Artwork(QObject):
         data = t.p.data
         for c in data['clips']:
             y = t.top(mt.TRACKS.index(c['track']))
+            height = t.row_height(c['track'])
+            if height<36: continue
             if y>=t.height() or y+t.row_height(c['track'])<=25: continue
             a = max(left,c['start'])
             b = min(left+t.span,c['start']+c['length'])
@@ -69,7 +71,7 @@ class Artwork(QObject):
             mix = data['mix'] if c['origin'] is not None else None
             source = json.dumps([c['item'],c['trim'],c['origin'],mix,c['gain'],video],sort_keys=True)
             pieces = self.visible[c['id']] = []
-            for lo,hi,times,sampled in tiles(a-c['start'],b-c['start'],width,video):
+            for lo,hi,times,sampled in tiles(a-c['start'],b-c['start'],width,video,max(24,round((height-22)*16/9))):
                 key = source,tuple(times),hi-lo
                 pieces.append((x+lo,hi-lo,key,sampled))
                 if key in self.cache:
@@ -165,5 +167,16 @@ class Artwork(QObject):
                 g.setPen(Qt.lightGray)
                 g.drawText(rect,Qt.AlignCenter,'Unavailable' if w>90 else '–')
             else:
-                g.drawPixmap(rect,self.current[key])
+                image = self.current[key]
+                if c['track'] in mt.VIDEO:
+                    # Keep the original proportions even at fractional zoom.
+                    size = image.size().scaled(rect.size(),Qt.KeepAspectRatioByExpanding)
+                    target = QRect(QPoint(),size)
+                    target.moveCenter(rect.center())
+                    g.save()
+                    g.setClipRect(rect,Qt.IntersectClip)
+                    g.drawPixmap(target,image)
+                    g.restore()
+                else:
+                    g.drawPixmap(rect,image)
         g.restore()

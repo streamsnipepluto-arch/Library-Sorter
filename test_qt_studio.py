@@ -393,6 +393,7 @@ class StudioTests(unittest.TestCase):
         parent = q.QDialog(self.w)
         parent.w = self.w
         box = qt_layers.Layers(parent,rev,0,data)
+        box.resize(1190,860)
         box.open()
         p = box.player
         def wait(condition):
@@ -414,8 +415,33 @@ class StudioTests(unittest.TestCase):
             t.visual.click()
             self.assertFalse(art.visible)
             self.assertIsNone(art.worker)
-            self.assertEqual(t.height(),277)
+            self.assertEqual(t.top(12)-t.top(0),252)
             t.visual.click()
+            desk = box.workspace
+            y = t.top(4)-1
+            QTest.mousePress(t,Qt.LeftButton,pos=QPoint(18,y))
+            QTest.mouseRelease(t,Qt.LeftButton,pos=QPoint(18,y+41))
+            self.assertEqual(t.row_height('V1'),107)
+            self.assertEqual(t.lane(t.top(4)+1),4)
+            monitor = box.monitor
+            for panel in (desk.inspector,desk.timeline):
+                panel.button.click()
+                self.app.processEvents()
+                self.assertIs(panel.window(),panel.floating)
+                panel.floating.close()
+                self.app.processEvents()
+                self.assertIs(panel.window(),box)
+            self.assertIs(box.monitor,monitor)
+            self.assertEqual(p.current,0)
+            self.assertFalse(box.model.undo)
+            desk.save()
+            desk.preset('Audio')
+            self.assertEqual(t.row_height('A1'),116)
+            desk.restore()
+            self.assertEqual(t.row_height('V1'),107)
+            desk.preset('Balanced')
+            self.assertEqual(t.row_height('V1'),66)
+            self.assertFalse(t.vertical.value())
             t.zoom(2,600)
             self.assertLessEqual(abs(t.ms(t.x(600))-600),2)
             self.assertEqual(t.span,1250)

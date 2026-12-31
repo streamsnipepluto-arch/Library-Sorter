@@ -330,7 +330,8 @@ class Player(QObject):
         self.bench.setToolTip('Time up to 10 seconds of video from here. Auto uses 540p. Audio is excluded.')
         self.stats = QLabel()
         self.stats.setObjectName('sub')
-        p.layout().insertWidget(p.layout().count()-1,self.stats)
+        layout = getattr(p,'transport_body',p.layout())
+        layout.insertWidget(layout.count()-1,self.stats)
         for key,action in [('Space',self.toggle),('Left',lambda:self.step(-1)),('Right',lambda:self.step(1))]:
             QShortcut(key,p).activated.connect(lambda fn=action:p.w.safe(fn))
         for key,action in [('J',lambda:self.shuttle(-1)),('K',self.stop_navigation),
@@ -578,7 +579,7 @@ class Player(QObject):
         if isinstance(view,GL) and view.isVisible() and not view.isValid():
             if self.native: return self.fallback('OpenGL context unavailable.')
             replacement = Raster()
-            self.p.layout().replaceWidget(view,replacement)
+            view.parentWidget().layout().replaceWidget(view,replacement)
             view.hide()
             view.deleteLater()
             self.p.monitor = view = replacement

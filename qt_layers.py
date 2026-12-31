@@ -12,8 +12,9 @@ import cut_mix
 import multitrack as mt
 import qt_media
 from qt_filmstrip import Artwork
+from qt_track_workspace import Workspace
 from qt_cut_playback import clock
-from qt_tools import row,label,panel
+from qt_tools import row,label
 
 
 class ScrubPreview(QWidget):
@@ -117,11 +118,15 @@ class Tracks(QWidget):
         self.art = Artwork(self)
         self.snapshot = None
         self.occupied = set()
+        self.heights = {}
+        self.resizing = None
+        self.setMinimumHeight(132)
+        self.setSizePolicy(QSizePolicy.Expanding,QSizePolicy.Expanding)
         self.visual.toggled.connect(self.toggle_previews)
         self.vertical.valueChanged.connect(self.art.invalidate)
         self.scroll.valueChanged.connect(self.art.invalidate)
         self.reflow()
-        self.setToolTip('Drag the ruler to scrub. Click L to lock edits. H hides video. M mutes audio. S solos audio. Drag clips to move.')
+        self.setToolTip('Drag below a track name to resize. Double-click to reset. Drag the ruler to scrub. Click L to lock edits. H hides video. M mutes audio. S solos audio. Drag clips to move.')
         self.setAccessibleName('Four video and eight audio tracks')
 
     def toggle_previews(self,*_):
@@ -129,7 +134,9 @@ class Tracks(QWidget):
         self.reflow()
 
     def row_height(self,t):
-        if t not in self.occupied or not self.visual.isChecked(): return self.step
+        if not self.visual.isChecked(): return self.step
+        if t in self.heights: return self.heights[t]
+        if t not in self.occupied: return self.step
         return 66 if t in mt.VIDEO else 56
 
     def top(self,j):
@@ -143,16 +150,15 @@ class Tracks(QWidget):
         self.snapshot = self.p.data
         self.occupied = {c['track'] for c in self.snapshot['clips']}
         total = sum(self.row_height(t) for t in mt.TRACKS)
-        limit = min(total,342)
-        self.setFixedHeight(25+limit)
-        self.vertical.setRange(0,total-limit)
+        limit = max(1,self.height()-25)
+        self.vertical.setRange(0,max(0,total-limit))
         self.vertical.setPageStep(limit)
         self.vertical.setVisible(total>limit)
         self.art.invalidate()
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
-        self.art.invalidate()
+        self.reflow()
 
     def span_px(self):
         return max(1,self.width()-self.left)
@@ -213,10 +219,33 @@ class Tracks(QWidget):
             return c,None
         return None,None
 
+    def grip(self,x,y):
+        if x>=self.left or y<25 or not self.visual.isChecked(): return None
+        for i,t in enumerate(mt.TRACKS):
+            if abs(y-self.top(i+1))<=3: return t
+
+    def mouseDoubleClickEvent(self,e):
+        t = self.grip(*e.position().toTuple())
+        if t and e.button()==Qt.LeftButton:
+            self.resizing = None
+            self.heights.pop(t,None)
+            self.reflow()
+            return
+        super().mouseDoubleClickEvent(e)
+
+    def resize_lane(self,y):
+        t,origin,height = self.resizing
+        self.heights[t] = max(self.step,min(200,round(height+y-origin)))
+        self.reflow()
+
     def mousePressEvent(self,e):
         if e.button()!=Qt.LeftButton: return
         p = self.p
         x,y = e.position().toTuple()
+        grip = self.grip(x,y)
+        if grip:
+            self.resizing = grip,y,self.row_height(grip)
+            return
         i = self.lane(y)
         if i<0:
             if x<self.left: return
@@ -287,6 +316,7 @@ class Tracks(QWidget):
         return value,value+n,j,guide,delta
 
     def mouseMoveEvent(self,e):
+        if self.resizing: return self.resize_lane(e.position().y())
         if self.scrubbing: return self.p.player.scrub(self.ms(e.position().x()))
         if self.drag:
             self.ghost = self.proposal(e)
@@ -294,11 +324,16 @@ class Tracks(QWidget):
             return
         x,y = e.position().toTuple()
         i = self.lane(y)
+        if self.grip(x,y): return self.setCursor(Qt.SizeVerCursor)
         edge = x>=self.left and 0<=i<12 and self.hit(x,i)[1]
         self.setCursor(Qt.SizeHorCursor if edge else Qt.ArrowCursor)
 
     def mouseReleaseEvent(self,e):
         if e.button()!=Qt.LeftButton: return
+        if self.resizing:
+            self.resize_lane(e.position().y())
+            self.resizing = None
+            return
         if self.scrubbing:
             self.scrubbing = False
             self.p.player.scrub(self.ms(e.position().x()),True)
@@ -333,6 +368,8 @@ class Tracks(QWidget):
                 g.fillRect(0,y,self.width(),self.row_height(t)-1,QColor('#202022' if j%2 else '#19191b'))
                 g.setPen(QColor('white'))
                 g.drawText(9,y+15,t)
+                if self.visual.isChecked():
+                    g.fillRect(8,self.top(j+1)-3,22,2,QColor('#69696e'))
                 for x,k,s in [(42,'locked','L'),(75,'muted','H' if t in mt.VIDEO else 'M'),(108,'solo','S')]:
                     if k=='solo' and t in mt.VIDEO: continue
                     on = t in p.data[k]
@@ -352,7 +389,7 @@ class Tracks(QWidget):
                 active = p.selected==c['id']
                 color = '#f1f1f1' if active else '#373739' if not mt.enabled(p.data,t) else '#626269' if t in mt.VIDEO else '#494950'
                 g.fillRect(x,y,w,height-2,QColor(color))
-                if height>self.step:
+                if height>=36:
                     g.fillRect(x,y+19,w,height-22,QColor('#18181b'))
                     self.art.paint(g,c,y+19,height-22,mt.enabled(p.data,t))
                 if b-a>=16:
@@ -418,14 +455,20 @@ class Layers(QDialog):
         w.button(top,'History',self.load)
         w.button(top,'Save layers',self.save,'primary')
         w.button(top,'Close',self.reject)
-        middle = row(body)
-        body.setStretchFactor(middle,1)
+        self.workspace = desk = Workspace(self,body,top)
+        self.transport_body = desk.upper
         self.gpu_profile = w.gpu.profile() if hasattr(w,'gpu') else {}
         self.monitor = live.monitor(self.gpu_profile.get('software',False))
         self.monitor.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
-        middle.addWidget(self.monitor,3)
-        props = panel(middle,2)
-        self.title = label(props,'','brand')
+        desk.screen.addWidget(self.monitor)
+        props = QVBoxLayout(desk.inspector)
+        desk.inspector.setObjectName('panel')
+        heading = row(props)
+        label(heading,"INSPECTOR","eyebrow").setWordWrap(False)
+        self.title = label(heading,'','brand')
+        self.title.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+        heading.setStretch(1,1)
+        heading.addWidget(desk.inspector.button)
         self.title.setWordWrap(False)
         place = row(props)
         self.track = QComboBox()
@@ -453,7 +496,7 @@ class Layers(QDialog):
         self.link = w.button(edits,'Link',self.pair)
         w.button(edits,'Split',lambda:self.change('split',at=self.slider.value()))
         w.button(edits,'Remove',lambda:self.change('remove'))
-        line = row(body)
+        line = row(desk.upper)
         self.time = label(line,'','brand')
         self.time.setWordWrap(False)
         self.slider = Playhead(self)
@@ -466,7 +509,8 @@ class Layers(QDialog):
         self.slider.setToolTip('Drag to scrub · J reverse · K stop · L forward · Repeat for 2× or 4× · Home / End')
         w.button(line,'Preview 5 s',lambda:self.output(True))
         self.tracks = Tracks(self)
-        tools = row(body)
+        tools = row(desk.lower)
+        label(tools,'TIMELINE','eyebrow').setWordWrap(False)
         for title,factor in [('−',.5),('+',2),('Fit',0)]:
             button = w.button(tools,title,lambda f=factor:self.tracks.zoom(f))
             button.setAccessibleName({.5:'Zoom out',2:'Zoom in',0:'Fit timeline'}[factor])
@@ -478,10 +522,11 @@ class Layers(QDialog):
         self.trim_out = w.button(tools,'Trim out',lambda:self.trim_at('tail'))
         self.trim_in.setToolTip('Start the selection at the playhead frame')
         self.trim_out.setToolTip('Keep the playhead frame and cut after it')
-        lanes = row(body)
+        tools.addWidget(desk.timeline.button)
+        lanes = row(desk.lower)
         lanes.addWidget(self.tracks,1)
         lanes.addWidget(self.tracks.vertical)
-        bar = row(body)
+        bar = row(desk.lower)
         self.undo = w.button(bar,'Undo',self.replay)
         self.redo = w.button(bar,'Redo',lambda:self.replay(True))
         w.button(bar,'Add media…',self.add)
@@ -502,11 +547,12 @@ class Layers(QDialog):
         self.ripple_delete.setToolTip('Remove the selection and shift later clips on every track. Undo restores them.')
         bar.addStretch()
         w.button(bar,'Export MP4…',lambda:self.output(False),'primary')
-        self.note = label(body,'Wheel to zoom · Shift + wheel to pan · Drag an edge to trim · Hold Shift to bypass Snap · J / K / L to search','sub')
+        self.note = label(body,'Drag below a track name to resize · Double-click to reset · Wheel to zoom · Shift + wheel to pan · J / K / L to search','sub')
         self.tool.currentIndexChanged.connect(self.tool_changed)
         self.slider.valueChanged.connect(self.player.seek)
         for key,fn in [('Ctrl+Z',self.replay),('Ctrl+Y',lambda:self.replay(True)),('Ctrl+S',self.save)]:
             QShortcut(key,self).activated.connect(lambda f=fn:w.safe(f))
+        desk.restore()
         self.finished.connect(self.shutdown)
         self.finished.connect(self.deleteLater)
         self.sync()
@@ -515,6 +561,7 @@ class Layers(QDialog):
     def data(self): return self.model.data
 
     def shutdown(self):
+        self.workspace.save()
         self.tracks.art.shutdown()
         self.player.shutdown()
         self.preview_dir.cleanup()
@@ -551,7 +598,7 @@ class Layers(QDialog):
         self.trim_in.setEnabled(chosen and mode not in ('slip','slide'))
         self.trim_out.setEnabled(self.trim_in.isEnabled())
         self.note.setText({
-            '':'Wheel to zoom · Shift + wheel to pan · Drag an edge to trim · Hold Shift to bypass Snap',
+            '':'Drag below a track name to resize · Double-click to reset · Wheel to zoom · Shift + wheel to pan',
             'ripple':'Drag an edge or nudge In / Out. Later clips on every track shift with the cut.',
             'roll':'Drag a shared cut or nudge In / Out. Both clips need to touch.',
             'slip':'Drag right for later source frames or left for earlier ones. The timeline position stays fixed.',
