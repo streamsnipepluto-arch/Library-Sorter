@@ -1959,7 +1959,7 @@ class DesktopDiscovery(unittest.TestCase):
         w = QWidget()
         w.button = q.Studio.button.__get__(w)
         w.safe = lambda fn:fn()
-        targets = """development.launch project_registry.open_registry project_schedule.show
+        targets = """development.launch project_registry.open_registry workspace_consolidation.launch project_schedule.show
             migration_lifecycle.launch migration_history.launch migration_knowledge.launch
             project_recovery_center.launch backup_dashboard.launch recovery_drills.show
             recovery_policies.launch recovery_effectiveness.launch recovery_optimization.launch""".split()
@@ -2112,4 +2112,53 @@ class DesktopDiscovery(unittest.TestCase):
             self.assertEqual(seen, [('test.txt','Earlier')])
             self.assertEqual(receipt.call_args.args[-1].read_bytes(), b'old')
             self.assertFalse((project/'test.txt').exists())
+        w.close()
+
+    def test_consolidation_primary_and_confirmations(self):
+        import qt_desktop as q
+        import qt_workspace_consolidation as ui
+        from PySide6.QtWidgets import QWidget,QPushButton,QTableWidget
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        w.job = Mock()
+        w.confirm = Mock(return_value=False)
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name=='nt' else None) as tmp:
+            root = Path(tmp).resolve()
+            w.directory = root
+            ws = root/'workspace'
+            for name in ('first','second'):
+                path = ws/name
+                path.mkdir(parents=True)
+                (path/'package.json').write_bytes(b'{}')
+            dest = root/'vaults'
+            dest.mkdir()
+            groups,notes = ui.engine.scan(ws)
+            lead,other = groups[0]
+            ui.engine.backup.create(ui.engine.backup.preview(lead.path,dest))
+            def inspect(box):
+                view = box.findChild(QTableWidget)
+                buttons = {b.text():b for b in box.findChildren(QPushButton)}
+                self.assertFalse(buttons['Check full backup…'].isEnabled())
+                view.selectRow(1)
+                buttons['Use as primary'].click()
+                self.assertEqual(view.item(1,3).text(),'Primary')
+                self.assertTrue(buttons['Check full backup…'].isEnabled())
+                buttons['Check full backup…'].click()
+                return ui.QDialog.Accepted
+            with patch.object(ui.QDialog,'exec',inspect),patch.object(ui,'choose',return_value=str(dest)):
+                ui.show(w,str(ws),groups,notes)
+            w.job.assert_called_once()
+            _,run,done,_ = w.job.call_args.args
+            plan = run(lambda msg:None,None)
+            self.assertEqual(plan.pair.primary,other)
+            done(plan)
+            w.confirm.assert_called_once()
+            w.confirm.return_value = True
+            with patch.object(ui.QInputDialog,'getText',return_value=('wrong',True)),patch.object(ui,'notice'):
+                done(plan)
+            w.job.assert_called_once()
+            self.assertTrue(lead.path.exists())
         w.close()
