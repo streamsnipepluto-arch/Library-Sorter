@@ -100,12 +100,19 @@ class Cadence:
             self.longest = max(self.longest,now-self.time)
         self.index,self.time = index,now
 
-    def choose(self,level,fps,now):
+    def overloaded(self,now,layers=1,latency=None):
         gap = max(self.longest,now-self.time if self.time is not None else 0)
-        if fps<27 or self.missed>=2 or gap>=.100:
+        # At 30 fps, a 30 ms decode leaves very little time for composition.
+        pressure = layers>=2 and latency is not None and latency>=.030
+        return self.missed>=2 or gap>=.100 or (pressure and (self.missed>0 or gap>=.075))
+
+    def choose(self,level,fps,now,*,layers=1,latency=None):
+        gap = max(self.longest,now-self.time if self.time is not None else 0)
+        if fps<27 or self.overloaded(now,layers,latency):
             level = min(2,level+1)
             self.clean = 0
-        elif fps>=29 and self.index is not None and not self.missed and gap<.060:
+        elif (fps>=29 and self.index is not None and not self.missed and gap<.060
+              and (layers<2 or latency is None or latency<.020)):
             self.clean += 1
             if self.clean>=4:
                 level = max(0,level-1)
@@ -136,7 +143,16 @@ class Cache:
         capacity = self.budget//max(1,self.largest.get(width,1))
         return max(1,min(target,capacity-3))
 
-    def add(self,key,layers,focus=None,device=''):
+    def ready(self,index,width,end):
+        """Prime layered playback only. Respect the end of the timeline and the cache budget."""
+        current = self.frames.get((index,width))
+        if current is None: return False
+        layers = len(current[0])
+        if layers<2: return True
+        ahead = min(layers,self.horizon(width,True),end-index)
+        return all((i,width) in self.frames for i in range(index+1,index+ahead+1))
+
+    def add(self,key,layers,focus=None,device='',adaptive=False):
         size = sum(img.sizeInBytes() for img,*_ in layers)
         if key in self.frames: self.used -= self.frames.pop(key)[1]
         self.frames[key] = layers,size,device
@@ -150,7 +166,7 @@ class Cache:
                 # Prefer the current resolution, then upcoming frames over history.
                 def priority(k):
                     distance = k[0]-focus[0]
-                    return (k[1]!=focus[1],distance<0,abs(distance))
+                    return (not adaptive and k[1]!=focus[1],distance<0,abs(distance))
                 victim = max(self.frames,key=priority)
             self.used -= self.frames.pop(victim)[1]
 
@@ -260,6 +276,7 @@ class Player(QObject):
         line.addWidget(self.sound)
         self.quality = QComboBox()
         self.quality.addItems(['Auto','540p','360p','270p'])
+        self.quality.setToolTip('Auto adapts to stalls and layer load. Benchmark uses a fixed quality. Export stays at 1080p.')
         self.quality.currentIndexChanged.connect(self.quality_changed)
         line.addWidget(self.quality)
         self.audit = None
@@ -361,7 +378,7 @@ class Player(QObject):
             layers = future.result()
         except Exception as exc:
             return self.fallback(str(exc))
-        if width!=self.sizes[self.level] or (not self.playing and abs(frame-self.current)>2):
+        if not self.wanted(frame,width):
             return self.pump()
         if self.audit and layers: self.audit.devices.add('CUDA')
         self.accept_frame(frame,width,layers,'CUDA · GL texture' if layers else '')
@@ -429,7 +446,7 @@ class Player(QObject):
             self.timeout.stop()
             frame = h['index']
             width = h['width']
-            if width!=self.sizes[self.level] or (not self.playing and abs(frame-self.current)>2):
+            if not self.wanted(frame,width):
                 return self.pump()
             layers = decode(h,raw,hold)
             if device: device += ' · '+transport
@@ -440,10 +457,25 @@ class Player(QObject):
         except Exception as ex:
             self.fail(str(ex))
 
+    def adaptive(self):
+        return self.playing and not self.audit and self.quality.currentIndex()==0
+
+    def wanted(self,frame,width):
+        if width!=self.sizes[self.level] and not self.adaptive(): return False
+        if self.waiting: return self.current<=frame<=self.current+12
+        return self.playing or abs(frame-self.current)<=2
+
+    def cached_width(self,index,width):
+        if (index,width) in self.cache.frames: return width
+        if self.adaptive():
+            # Consume read-ahead at its original size instead of seeking backward.
+            return next((w for w in self.sizes if (index,w) in self.cache.frames),None)
+        return None
+
     def accept_frame(self,frame,width,layers,device):
         if self.sent is not None:
             self.cache.observe(monotonic()-self.sent)
-        self.cache.add((frame,width),layers,(self.current,width),device)
+        self.cache.add((frame,width),layers,(self.current,width),device,self.adaptive())
         if self.audit: self.audit.peak = max(self.audit.peak,self.cache.used)
         advancing = self.displayed is None or self.displayed[0]<frame
         if (frame,width) in self.cache.frames and (
@@ -455,6 +487,8 @@ class Player(QObject):
     def present(self,index,width):
         k = index,width
         if self.displayed==k: return
+        if self.waiting and not self.native and not self.cache.ready(index,width,self.last):
+            return
         view = self.p.monitor
         if isinstance(view,GL) and view.isVisible() and not view.isValid():
             if self.native: return self.fallback('OpenGL context unavailable.')
@@ -483,12 +517,16 @@ class Player(QObject):
         if self.playing:
             self.shown += 1
             elapsed = monotonic()-self.sample
-            if elapsed>=1:
+            # Respond to a real stall early, but allow time to settle after each change.
+            urgent = (elapsed>=.35 and self.adaptive() and
+                      self.cadence.overloaded(monotonic(),len(view.layers),self.cache.latency))
+            if elapsed>=1 or urgent:
                 self.fps = self.shown/elapsed
                 self.shown = 0
                 self.sample = monotonic()
                 if not self.audit and self.quality.currentIndex()==0:
-                    self.level = self.cadence.choose(self.level,self.fps,monotonic())
+                    self.level = self.cadence.choose(
+                        self.level,self.fps,monotonic(),layers=len(view.layers),latency=self.cache.latency)
         # Changing a QLabel on every frame can trigger layout of the whole dialog.
         now = monotonic()
         if self.playing and now-self.stats_at<.20: return
@@ -498,18 +536,19 @@ class Player(QObject):
 
     def pump(self):
         width = self.sizes[self.level]
-        if (self.current,width) in self.cache.frames and not (
+        available = self.cached_width(self.current,width)
+        if available is not None and not (
                 self.playing and self.displayed and self.displayed[0]==self.current):
-            self.present(self.current,width)
+            self.present(self.current,available)
         if self.pending is not None: return
         width = self.sizes[self.level]
-        ahead = self.cache.horizon(width,self.playing)
+        ahead = self.cache.horizon(width,self.playing or self.waiting)
         first = self.current
         if self.playing and self.displayed and self.displayed[0]==first:
             first += 1
         limit = self.audit.stop-1 if self.audit else self.last
         for index in range(first,min(self.current+ahead,limit)+1):
-            if (index,width) in self.cache.frames: continue
+            if self.cached_width(index,width) is not None: continue
             if self.native:
                 try:
                     self.sent = monotonic() if self.decoder is not None else None

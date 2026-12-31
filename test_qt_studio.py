@@ -182,6 +182,47 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(c.choose(2,10,6),2)
         self.assertEqual(c.choose(0,25,7),1)
 
+    def test_layer_pressure_and_recovery(self):
+        from qt_layer_live import Cadence
+        c = Cadence()
+        c.paint(0,0)
+        c.paint(2,.080)
+        self.assertFalse(c.overloaded(.081,1,.032))
+        self.assertFalse(c.overloaded(.081,3,.012))
+        self.assertTrue(c.overloaded(.081,3,.032))
+        self.assertEqual(c.choose(0,29,.081,layers=3,latency=.032),1)
+        for i in range(8):
+            for n in range(30):
+                c.paint(3+i*30+n,.080+i+(n+1)/30)
+            level = c.choose(1,30,1.080+i,layers=3,latency=.025 if i<4 else .010)
+            self.assertEqual(level,1 if i<7 else 0)
+
+    def test_layer_start_buffer_and_transition(self):
+        from qt_layer_live import Cache,Player
+        from PySide6.QtGui import QImage
+        from types import SimpleNamespace
+        frame = QImage(16,9,QImage.Format_RGB32)
+        layers = [(frame,50,50,100)]*3
+        cache = Cache()
+        for i in range(3): cache.add((i,960),layers)
+        self.assertFalse(cache.ready(0,960,30))
+        self.assertTrue(cache.ready(0,960,2))
+        cache.add((3,960),layers)
+        self.assertTrue(cache.ready(0,960,30))
+        cache.add((4,960),layers[:1])
+        self.assertTrue(cache.ready(4,960,30))
+        p = SimpleNamespace(cache=cache,sizes=Player.sizes,current=0,playing=False,
+                            waiting=True,level=0,adaptive=lambda:False)
+        self.assertTrue(Player.wanted(p,3,960))
+        p.waiting = False
+        self.assertFalse(Player.wanted(p,3,960))
+        self.assertIsNone(Player.cached_width(p,1,640))
+        p.adaptive = lambda:True
+        p.level,p.playing = 1,True
+        self.assertEqual(Player.cached_width(p,1,640),960)
+        self.assertTrue(Player.wanted(p,2,960))
+        self.assertIsNone(Player.cached_width(p,5,640))
+
     def test_playback_priority_and_budget(self):
         from qt_layer_live import Cache
         from PySide6.QtGui import QImage
@@ -276,6 +317,7 @@ class StudioTests(unittest.TestCase):
             wait(lambda:p.displayed==(30,480))
             self.assertTrue(box.monitor.layers)
             box.slider.setValue(0)
+            box.change('add',clips=[mt.clip('V2',0,500,item)])
             with patch('playback_audit.show_report') as report:
                 p.benchmark()
                 p.pause()
