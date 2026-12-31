@@ -113,9 +113,12 @@ class Worktrees(unittest.TestCase):
         with self.assertRaises(ValueError):
             actions.recreate(self.logs,record)
         self.link.rmdir()
+        self.git('config','core.autocrlf','true')
         self.assertEqual(actions.recreate(self.logs,record),self.link)
         self.assertEqual(self.git('branch','--show-current',at=self.link),'topic')
         self.assertEqual((self.link/'code.py').read_bytes(),b'print(1)')
+        self.assertEqual((self.link/'.gitignore').read_bytes(),b'node_modules/\n.env\n')
+        self.assertEqual(self.git('diff','--cached','--name-only',at=self.link),'')
 
     def test_branch_moved_or_receipt_changed(self):
         plan = self.plan()

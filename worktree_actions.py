@@ -4,10 +4,12 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import os
+import tempfile
 from pathlib import Path
 from uuid import uuid4
 
 from duplicates import checkpoint
+from migration_import import publish
 import project_backup as backup
 import quarantine
 import worktree_review as review
@@ -256,15 +258,29 @@ def recreate(directory, record, progress=lambda msg:None, cancel=None):
     review.run(host,'check-ref-format','refs/heads/'+branch)
     if review.run(host,'rev-parse','--verify','refs/heads/'+branch) != data['head']:
         raise ValueError('Branch tip changed. Recover files separately.')
-    original,_,files = backup.read_index(index,cancel)
-    if original != str(source):
+    original,folders,files = backup.read_index(index,cancel)
+    if original != str(source) or '.git' not in {f.name for f in files}:
         raise ValueError('Receipt and backup disagree.')
-    checkpoint(cancel)
-    review.run(host,'worktree','add','--',str(source),branch)
-    if (review.common(source)!=host/'.git' or review.run(source,'rev-parse','HEAD')!=data['head']
-            or review.run(source,'symbolic-ref','HEAD')!='refs/heads/'+branch):
-        raise ValueError('Review newly created checkout and receipt before continuing.')
+    if any('.git' in name.casefold().split('/') for name in folders):
+        raise ValueError('Unexpected Git administration folder in backup.')
+    # Git owns the registration and index. Restore the original bytes independently
+    # of checkout filters, autocrlf and any new global Git settings.
+    with tempfile.TemporaryDirectory(dir=source.parent,prefix='.worktree-recovery-') as staging:
+        copy = backup.restore(index,staging,progress,cancel,omit_git_pointer=True)
+        checkpoint(cancel)
+        if os.path.lexists(source) or review.run(host,'rev-parse','--verify','refs/heads/'+branch)!=data['head']:
+            raise ValueError('Path occupied or branch changed during recovery.')
+        review.run(host,'worktree','add','--no-checkout','--',str(source),branch)
+        if (review.common(source)!=host/'.git' or review.run(source,'rev-parse','HEAD')!=data['head']
+                or review.run(source,'symbolic-ref','HEAD')!='refs/heads/'+branch):
+            raise ValueError('Review newly created checkout and receipt before continuing.')
+        identity = backup.directory(source)
+        review.run(source,'read-tree',data['head'])
+        for entry in copy.iterdir():
+            if backup.directory(source)!=identity or entry.name.casefold()=='.git':
+                raise ValueError('Unexpected destination. Review the new checkout.')
+            publish(entry,source/entry.name)
     for f in files:
         if f.name!='.git' and backup.stream(source/f.name,cancel)!=f.digest:
-            raise ValueError('Git recreated the checkout but file bytes differ. Recover files separately.')
+            raise ValueError('Recovered file bytes differ. Inspect the checkout and recover separately.')
     return source

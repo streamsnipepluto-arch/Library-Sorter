@@ -1084,8 +1084,10 @@ Preserve the entire vault and trust only your own receipts and repositories.
   pointer. Review the contents before reconnecting dependencies. This also works
   when the original branch has moved.
 - **Recreate checkout** uses Git worktree add for retirement receipts. It requires
-  the original host identity, an unoccupied path and the same branch tip. The app
-  checks the new checkout against the saved file digests. Changed filters or line
-  endings can produce different bytes. Inspect any mismatch and recover separately.
+  the original host identity, an unoccupied path and the same branch tip. Git creates
+  the registration and index without checking out files. The app restores verified
+  snapshot bytes so changed Git filters or line endings cannot rewrite the copy.
+  If interrupted after registration, inspect the new checkout and recover separately.
+  A changed Git configuration can still cause Git to report working changes.
 
 See the [development roadmap](backup-roadmap.md) for pilot acceptance.
