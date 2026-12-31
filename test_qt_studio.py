@@ -1048,6 +1048,18 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(view.item(0,4).text(),'Ready')
         self.button('Add this batch',box).click()
         self.assertEqual(view.rowCount(),3)
+        self.button('Generate copy…',box).click()
+        self.app.processEvents()
+        draft = self.app.activeModalWidget()
+        versions = draft.findChild(QTableWidget)
+        self.assertEqual(versions.rowCount(),3)
+        versions.selectRow(1)
+        self.button('Use draft',draft).click()
+        self.assertEqual(box.findChild(QComboBox).currentText(),'Draft')
+        self.assertEqual(view.item(0,4).text(),'Ready')
+        self.button('Save changes',box).click()
+        self.assertEqual(view.item(0,4).text(),'Draft')
+        self.assertIn('Berserk Studios',view.item(0,0).text())
         box.reject()
 
     def test_hook_versions(self):

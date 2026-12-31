@@ -66,7 +66,7 @@ def show(w,parent=None,receipt=None):
     def current(): return posts[view.currentRow()]
     def select():
         active = 0<=view.currentRow()<len(posts)
-        for widget in (title,description,day,time,state,save,remove,folder): widget.setEnabled(active)
+        for widget in (title,description,day,time,state,save,remove,folder,generate): widget.setEnabled(active)
         if not active:
             title.clear()
             description.clear()
@@ -122,6 +122,17 @@ def show(w,parent=None,receipt=None):
     remove = w.button(actions,'Remove entry',drop)
     folder = w.button(actions,'Open batch folder',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(current()['batch'])))
     actions.addStretch()
+    def copy():
+        import qt_post_copy
+        if current()['state']=='Published' or state.currentText()=='Published':
+            raise ValueError('Return the entry to Draft and save before preparing new copy.')
+        def apply(new_title,new_body):
+            title.setText(new_title)
+            description.setPlainText(new_body)
+            state.setCurrentText('Draft')
+            note.setText('Post copy applied. Review and save before switching rows. Mark Ready when approved.')
+        return qt_post_copy.show(w,box,current(),title.text() or current()['title'],description.toPlainText(),apply)
+    generate = w.button(actions,'Generate copy…',copy)
     save = w.button(actions,'Save changes',update)
     export = w.button(actions,'Export ready week…',prepare,'primary')
     view.itemSelectionChanged.connect(select)
