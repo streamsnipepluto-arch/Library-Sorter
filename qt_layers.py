@@ -132,7 +132,8 @@ class Layers(QDialog):
         w.button(top,'Close',self.reject)
         middle = row(body)
         body.setStretchFactor(middle,1)
-        self.monitor = live.monitor()
+        self.gpu_profile = w.gpu.profile() if hasattr(w,'gpu') else {}
+        self.monitor = live.monitor(self.gpu_profile.get('software',False))
         self.monitor.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
         middle.addWidget(self.monitor,3)
         props = panel(middle,2)

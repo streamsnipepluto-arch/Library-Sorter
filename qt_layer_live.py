@@ -7,7 +7,7 @@ from weakref import WeakSet
 from uuid import uuid4
 from time import monotonic
 
-from PySide6.QtCore import Signal,QObject,Qt,QProcess,QTimer,QRectF,QSharedMemory
+from PySide6.QtCore import QProcessEnvironment,Signal,QObject,Qt,QProcess,QTimer,QRectF,QSharedMemory
 from PySide6.QtGui import QImage,QOpenGLContext,QPainter,QShortcut,QTransform
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QApplication,QWidget,QCheckBox,QComboBox,QLabel
@@ -80,8 +80,8 @@ class GL(QOpenGLWidget):
             self.audit.painted(self.audit_index,len(self.layers),self.backend)
 
 
-def monitor():
-    if QApplication.platformName() not in ('offscreen','minimal') and not os.getenv('LIBRARY_SORTER_SOFTWARE'):
+def monitor(software=False):
+    if not software and QApplication.platformName() not in ('offscreen','minimal') and not os.getenv('LIBRARY_SORTER_SOFTWARE'):
         probe = QOpenGLContext()
         if probe.create(): return GL()
     return Raster()
@@ -220,8 +220,10 @@ class Player(QObject):
     def __init__(self,p,line):
         super().__init__(p)
         self.p = p
+        self.profile = getattr(p,'gpu_profile',{})
+        self.transfer = self.profile.get('mode',os.getenv('LIBRARY_SORTER_TRANSFER','').lower())
         self.native = (isinstance(p.monitor,GL) and
-                       os.getenv('LIBRARY_SORTER_TRANSFER','').lower()=='texture' and
+                       self.transfer=='texture' and
                        os.getenv('LIBRARY_SORTER_DECODE','auto').lower() in ('auto','cuda'))
         self.decoder = self.future = None
         self.poll = QTimer(self)
@@ -303,6 +305,7 @@ class Player(QObject):
 
     def finish_audit(self):
         result = self.audit.result(self.epoch,monotonic())
+        if self.profile: result['automatic_profile'] = self.profile
         self.pause()
         self.p.note.setText(result['assessment'])
         playback_audit.show_report(self.p,result)
@@ -379,6 +382,10 @@ class Player(QObject):
     def start(self,key,request):
         import qt_media
         worker = QProcess(self)
+        if key=='video' and self.profile:
+            environment = QProcessEnvironment.systemEnvironment()
+            environment.insert('LIBRARY_SORTER_DECODE',self.profile['decode'])
+            worker.setProcessEnvironment(environment)
         setattr(self,key,worker)
         worker.setStandardErrorFile(QProcess.nullDevice())
         def failed(*_):
@@ -516,7 +523,7 @@ class Player(QObject):
                 return
             self.sent = monotonic() if self.video is not None else None
             if self.video is None:
-                cuda = (os.getenv('LIBRARY_SORTER_TRANSFER','').lower()=='cuda' and
+                cuda = (self.transfer in ('cuda','mapped') and (not self.profile or self.transfer=='mapped') and
                         os.getenv('LIBRARY_SORTER_DECODE','auto').lower() in ('auto','cuda'))
                 self.start('video',dict(data=self.snapshot,cuda=cuda,
                                          shared=self.shared.key() if self.shared.isAttached() else None))

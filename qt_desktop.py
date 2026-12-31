@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QLabel,QPushButt
 from operations import ScanControl
 from operation_metrics import WorkMeter
 import adaptive_performance as performance
+import qt_gpu
 from workload_schedule import IdleGate
 import import_sessions
 import qt_camera
@@ -132,6 +133,7 @@ class Studio(Tools,QMainWindow):
         self.setMinimumSize(1000,650)
         self.resize(1320,820)
         self.directory = fs.logdir()
+        self.gpu = qt_gpu.Diagnostics(self)
         self.tray = None
         self.worker = None
         self.background = False
@@ -338,6 +340,7 @@ class Studio(Tools,QMainWindow):
             self.week(changes=shown)
 
     def launch(self,hidden=False):
+        self.gpu.startup()
         if os.name=='nt' and self.devices.thread.ident is None:
             self.devices.thread.start()
         self.tray = qt_tray.Tray(self)
@@ -510,6 +513,7 @@ class Studio(Tools,QMainWindow):
             self.set_performance(modes.currentText(),idle.isChecked())
             dialog.accept()
         self.button(layout,'Apply',apply)
+        self.button(layout,'GPU diagnostics…',lambda:qt_gpu.show(self))
         dialog.exec()
         dialog.deleteLater()
 
@@ -709,6 +713,7 @@ class Studio(Tools,QMainWindow):
             self.shutdown(event)
 
     def shutdown(self,event):
+        self.gpu.stop()
         self.devices.close()
         self.live_timer.stop()
         self.video_monitor.stop.set()

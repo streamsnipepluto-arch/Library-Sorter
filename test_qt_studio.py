@@ -236,6 +236,9 @@ class StudioTests(unittest.TestCase):
         data = mt.initial([dict(start=0,end=2500,item=item,trim=0)],None)
         data['clips'].append(dict(mt.clip('V3',0,600,item,1200),opacity=50))
         rev = SimpleNamespace(name='Transport',number=1,project='live')
+        self.w.gpu.enabled = True
+        self.w.gpu.results = {'cpu':{'status':'Passed'}}
+        self.w.gpu.stamp = 'checked'
         parent = q.QDialog(self.w)
         parent.w = self.w
         box = qt_layers.Layers(parent,rev,0,data)
@@ -251,6 +254,8 @@ class StudioTests(unittest.TestCase):
             wait(lambda:p.displayed==(0,960))
             self.assertEqual(len(box.monitor.layers),2)
             worker = p.video
+            if not q.qt_gpu.manual():
+                self.assertEqual(worker.processEnvironment().value('LIBRARY_SORTER_DECODE'),'cpu')
             p.step(1)
             wait(lambda:p.displayed==(1,960))
             self.assertEqual(box.slider.value(),34)
@@ -766,6 +771,67 @@ class StudioTests(unittest.TestCase):
             self.assertIsNone(self.w.worker.stop.gate)
             self.wait()
             self.assertEqual(ran,[1,3])
+
+    def test_gpu_priority_and_messages(self):
+        from qt_gpu import choose,parse
+        results = {key:dict(status='Passed') for key in q.qt_gpu.NAMES}
+        for mode in ('texture','mapped','cuda','d3d11va','cpu'):
+            self.assertEqual(choose(results),mode)
+            results[mode]['status'] = 'Failed'
+        self.assertIsNone(choose(results))
+        results['texture']['status'] = results['cpu']['status'] = 'Passed'
+        results['gl']['status'] = 'Failed'
+        self.assertEqual(choose(results),'cpu')
+        report = b'{"probe":"gl","passed":true,"detail":"ok"}'
+        self.assertEqual(parse('gl',0,report)['status'],'Passed')
+        for name,rc,data in [('gl',1,report),('cuda',0,report),('gl',0,b''),('gl',0,b'invalid')]:
+            self.assertEqual(parse(name,rc,data)['status'],'Failed')
+
+    def test_gpu_preferences_and_override(self):
+        d = self.w.gpu
+        with patch.object(q.qt_gpu,'manual',return_value=False):
+            d.stamp = 'checked'
+            d.results = dict(cpu=dict(status='Passed'),mapped=dict(status='Passed'))
+            d.configure(True)
+            self.assertEqual(d.profile(),dict(mode='mapped',decode='cuda',software=True))
+            again = q.qt_gpu.Diagnostics(self.w)
+            self.assertTrue(again.enabled)
+            self.assertEqual(again.profile()['mode'],'cpu')
+            self.assertIsNone(again.report()['recommendation'])
+            d.configure(False)
+            self.assertFalse(d.marker.exists())
+            self.assertEqual(d.profile(),{})
+        with patch.dict(os.environ,LIBRARY_SORTER_DECODE='cpu'):
+            self.assertEqual(again.profile(),{})
+            self.assertIn('Manual',again.active())
+
+    def test_gpu_isolated_reference(self):
+        d = self.w.gpu
+        with patch.object(q.qt_gpu,'NAMES',{'cpu':'CPU reference'}):
+            d.start()
+            deadline = time.monotonic()+20
+            while d.process and time.monotonic()<deadline:
+                self.app.processEvents()
+                time.sleep(.01)
+            self.assertEqual(d.report()['recommendation'],'cpu',d.results)
+            d.start()
+            d.timeout()
+            self.assertIn('Timed out',d.results['cpu']['detail'])
+            d.start()
+            d.stop()
+            self.assertFalse(d.process)
+            self.assertFalse(d.results)
+            self.assertIsNone(d.stamp)
+
+    def test_gpu_diagnostics_dialog(self):
+        def check():
+            dialog = q.QApplication.activeModalWidget()
+            self.gpu_buttons = [b.text() for b in dialog.findChildren(q.QPushButton)]
+            dialog.reject()
+        q.QTimer.singleShot(0,check)
+        q.qt_gpu.show(self.w)
+        self.assertIn('Use automatic',self.gpu_buttons)
+        self.assertIn('Save report…',self.gpu_buttons)
 
     def test_scan_performance_dialog(self):
         def choose():
