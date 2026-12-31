@@ -359,6 +359,26 @@ class StudioTests(unittest.TestCase):
             cache.add((i,960),[(image,0,0,100)],(10,960),direction=-1)
         self.assertEqual(set(cache.frames),{(i,960) for i in (8,9,10)})
 
+    def test_timeline_artwork(self):
+        from array import array
+        from timeline_preview import tiles,peaks
+        # A transient in either channel must survive a block or column boundary.
+        block = array('h',[0,0,1,-32768,25,12,-2,0,0,0]).tobytes()
+        self.assertEqual(peaks([block[:4],block[4:12],block[12:]],5,3),[32768,25,0])
+        with self.assertRaises(ValueError): peaks([block],6,3)
+        for video in (False,True):
+            pieces = list(tiles(100,70100,1024,video))
+            self.assertEqual((pieces[0][0],pieces[-1][1]),(0,1024))
+            self.assertTrue(all(a[1]==b[0] for a,b in zip(pieces,pieces[1:])))
+            for left,right,times,sampled in pieces:
+                self.assertFalse(sampled)
+                if video:
+                    self.assertLessEqual(len(times),6)
+                    self.assertTrue(all(100<=ms<70100 for ms in times))
+                else:
+                    self.assertLessEqual(times[1]-times[0],15000)
+        self.assertTrue(next(tiles(0,1000000,10,False))[-1])
+
     def test_live_transport(self):
         from types import SimpleNamespace
         import qt_layers,multitrack as mt,cut_playback,test_cut_playback
@@ -387,11 +407,20 @@ class StudioTests(unittest.TestCase):
             from PySide6.QtCore import QPoint,Qt
             from PySide6.QtTest import QTest
             t = box.tracks
+            art = t.art
+            wait(lambda:len(art.visible)==3 and not art.jobs and art.pending is None)
+            self.assertTrue(all(art.current.get(k) for pieces in art.visible.values() for _,_,k,_ in pieces))
+            self.assertEqual(t.lane(t.top(3)+1),3)
+            t.visual.click()
+            self.assertFalse(art.visible)
+            self.assertIsNone(art.worker)
+            self.assertEqual(t.height(),277)
+            t.visual.click()
             t.zoom(2,600)
             self.assertLessEqual(abs(t.ms(t.x(600))-600),2)
             self.assertEqual(t.span,1250)
             t.zoom(0)
-            y = 25+mt.TRACKS.index('V1')*t.step+9
+            y = t.top(mt.TRACKS.index('V1'))+9
             QTest.mousePress(t,Qt.LeftButton,pos=QPoint(t.left+2,y))
             QTest.mouseRelease(t,Qt.LeftButton,pos=QPoint(t.x(600)+6,y))
             self.assertEqual([c['start'] for c in box.data['clips'][:2]],[600,600])
