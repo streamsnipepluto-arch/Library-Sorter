@@ -248,3 +248,42 @@ class BackupTests(TestCase):
             forged.write_bytes(raw)
             with self.assertRaises(ValueError):
                 b.restore(forged, self.dest)
+
+    def test_directory_link_at_rule_boundary_stays_blocked(self):
+        outside = self.home/'external'
+        outside.mkdir()
+        (outside/'unique.py').write_bytes(b'private')
+        link = self.src/'node_modules'
+        if os.name == 'nt':
+            import subprocess
+            subprocess.run(['cmd.exe', '/c', 'mklink', '/J', str(link), str(outside)], check=True)
+            self.addCleanup(link.rmdir)
+        else:
+            link.symlink_to(outside, target_is_directory=True)
+        plan = b.preview(self.src, self.dest, diagnostic=True, exclusions=b.GENERATED)
+        self.assertEqual(plan.blockers, ('node_modules',))
+        self.assertEqual(plan.omitted, ())
+        with self.assertRaises(ValueError):
+            b.create(plan)
+        self.assertFalse(list(self.dest.iterdir()))
+
+    def test_generated_estimate_respects_budget_and_cancel(self):
+        generated = self.src/'.next'
+        generated.mkdir()
+        (generated/'file.js').write_bytes(b'compiled')
+        self.assertEqual(b.estimate(generated, lambda msg: None, None, 0), (0, 0, 1))
+        stop = Event()
+        stop.set()
+        with self.assertRaises(Cancelled):
+            b.estimate(generated, lambda msg: None, stop, 5)
+
+    def test_full_and_source_vaults_are_independent(self):
+        import backup_dashboard
+        (self.src/'.next').mkdir()
+        (self.src/'.next'/'file.js').write_bytes(b'compiled')
+        full = b.create(self.preview())
+        source = b.create(b.preview(self.src, self.dest, exclusions=b.GENERATED))
+        self.assertEqual(backup_dashboard.scan(self.dest).snapshots[0].index, full)
+        self.assertEqual(backup_dashboard.scan(source.parent.parent).snapshots[0].index, source)
+        self.assertTrue((b.restore(full, self.dest)/'.next'/'file.js').exists())
+        self.assertFalse((b.restore(source, self.dest)/'.next').exists())
