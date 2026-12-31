@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.90 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.91 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.90 · Qt desktop
+## 04.00–04.91 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -105,6 +105,15 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.88 · Intelligent Hook Generation & Alternative Opening Variants | Compare up to five alternate openings from the selected draft and save separate versions. |
 | 04.89 · Intelligent Short-Form Batch Production & Multi-Platform Export | Render checked shorts and alternate openings for multiple destinations. Share matching videos and review the delivery receipt. |
 | 04.90 · Intelligent Content Calendar & Automated Publishing Preparation | Plan two shorts per day and prepare a local posting checklist and calendar for reviewed clips. |
+| 04.91 · Intelligent Title, Description & Hashtag Generation | Draft and review post copy from a selected short’s caption file, working title and production notes. |
+
+### Draft a title, description and hashtags
+
+1. In **Content calendar…**, select one short and choose **Generate copy…**. A published entry must first be saved as Draft. The subject starts with the current title, including unsaved edits.
+2. Check the source. The tool reads one unchanged local SRT or VTT listed in the batch receipt. It compares file size and modification time and skips unavailable or oversized files. If the clip has no usable subtitle file, type what happens in the notes field. Include the exact names of props, people or events you want mentioned.
+3. Edit the subject and notes, then choose **Regenerate**. This replaces the three suggestions. **Highlight** favors a short recorded line, **Studio** features the Berserk Studios name, and **Question** uses a recorded question when available. You can edit each version independently while switching rows. Suggestions use local English wording rules and a topic list. They do not analyze images or fetch trending keywords.
+4. Check the title, description and space-separated hashtags. Leave **Keep existing description and links** selected to include the current text below the draft. Hashtags already present in the description are skipped when adding tags. Review repeated sentences, spelling and claims before approval. **Cancel** leaves the calendar fields alone.
+5. **Use draft** puts the selected copy into the calendar fields as Draft. Click **Save changes** before switching rows. The calendar uses a single title and description across the short's platforms. Hashtags appear at the end of the description. Mark the entry Ready and save after review to include the new copy in the weekly export. No content is published automatically.
 
 ### Plan a publishing week
 
@@ -1125,7 +1134,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.90
+### Reviewing a weekly plan in 04.91
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1152,7 +1161,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.90
+### Finding tools in 04.91
 
 | Workspace | How to use it |
 |---|---|
