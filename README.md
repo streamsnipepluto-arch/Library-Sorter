@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.88 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.89 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.88 · Qt desktop
+## 04.00–04.89 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -103,6 +103,15 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.86 · Intelligent Dynamic Captions & Automated Subtitle Styling | Preview timed monochrome subtitles, highlight the current word or show one word at a time. Burn the selected style into a vertical MP4. |
 | 04.87 · Intelligent Short-Form Pacing & Audience Retention Optimization | Compare a short with a tighter revision and decide which dialogue to keep. |
 | 04.88 · Intelligent Hook Generation & Alternative Opening Variants | Compare up to five alternate openings from the selected draft and save separate versions. |
+| 04.89 · Intelligent Short-Form Batch Production & Multi-Platform Export | Render checked shorts and alternate openings for multiple destinations. Share matching videos and review the delivery receipt. |
+
+### Export a batch of shorts
+
+1. Check the **Save** column for the drafts in **Create shorts…** or versions in **Compare openings…**. Click **Batch export…** before leaving the selection. You can export without saving local edits.
+2. Select YouTube Shorts, Instagram Reels or TikTok. Choose framing, burned captions and caption position for each. Framing starts from the short selector and captions start off. Batch settings are separate from individual previews. Check framing and caption placement in an individual preview before committing to a large batch.
+3. Compare the video count with the delivery count. The batch renders each distinct line order and active settings once. For two shorts, shared clean YouTube and Instagram exports plus highlighted TikTok exports produce four MP4s covering six destinations. With captions off, position is ignored. All videos use 1080 × 1920 at 30 fps with H.264 and stereo AAC. Local destination labels do not validate platform requirements, sign in or upload anything.
+4. Leave **Include editable SRT and VTT files** on to get both subtitle formats beside each video. Click **Export batch…** and choose a parent folder. Each run creates a new Shorts folder. The local worker renders sequentially and reuses tracking paths across settings for the same edit. Cancel stops the current job and leaves earlier completed deliveries in place. Errors stop the batch. A new run starts fresh, so select only what you still need.
+5. Choose **Open batch folder** and check **Deliveries.csv** for filenames, destinations, duration, framing, subtitle files and review warnings. Check estimated caption times, audio peaks and uncertain tracking before publishing. Watch each version to catch framing and timing issues. Delete the generated folder to discard an export. Original recordings and saved edits are unchanged.
 
 ### Compare openings
 
@@ -1106,7 +1115,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.88
+### Reviewing a weekly plan in 04.89
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1133,7 +1142,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.88
+### Finding tools in 04.89
 
 | Workspace | How to use it |
 |---|---|
