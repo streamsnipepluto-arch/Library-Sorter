@@ -37,6 +37,7 @@ def review(w,parent,state,parts,record,key,draft,framing,use):
         play.setEnabled(valid)
         accept.setEnabled(valid)
         save_button.setEnabled(bool(checked()))
+        batch_button.setEnabled(save_button.isEnabled())
         if not valid: return
         v = current()
         detail.setText(v.note)
@@ -57,6 +58,10 @@ def review(w,parent,state,parts,record,key,draft,framing,use):
     selected,_ = outputs(w,box,state,lambda:build(current()),status)
     w.button(actions,'Close',box.reject)
     actions.addStretch()
+    def batch_export():
+        import qt_short_batch
+        return qt_short_batch.review(w,box,state,parts,record,[(v.kind+' '+v.text,v.lines) for v in checked()],framing)
+    batch_button = w.button(actions,'Batch export…',batch_export)
     w.button(actions,'Preview current',original)
     play = w.button(actions,'Preview version',selected)
     accept = w.button(actions,'Use opening',choose)

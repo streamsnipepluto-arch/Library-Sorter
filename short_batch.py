@@ -1,0 +1,110 @@
+"""Plan unique vertical renders and publish them with a local delivery receipt."""
+import csv
+from dataclasses import dataclass
+from pathlib import Path
+import re
+import tempfile
+
+import cut_speech
+import dynamic_captions as captions
+import short_render
+import subject_track
+
+TARGETS = ('YouTube Shorts','Instagram Reels','TikTok')
+MODES = (short_render.FIT,short_render.CROP,subject_track.TRACK)
+
+
+@dataclass(frozen=True)
+class Job:
+    number: int
+    lines: tuple
+    targets: tuple
+    framing: str
+    style: str
+    position: str
+    stem: str
+
+
+def plan(selections,profiles):
+    groups = {}
+    for target,mode,style,position in profiles:
+        if (target not in TARGETS or mode not in MODES or style not in captions.STYLES
+                or position not in captions.POSITIONS):
+            raise ValueError('Unknown export setting.')
+        key = mode,style,position if style!='Off' else ''
+        groups.setdefault(key,[]).append(target)
+    jobs = []
+    seen = set()
+    for title,lines in selections:
+        lines = tuple(lines)
+        if lines in seen: continue
+        seen.add(lines)
+        slug = re.sub(r'[^\w-]+','-',title)[:40].strip('-_') or 'Short'
+        for n,((mode,style,position),targets) in enumerate(groups.items(),1):
+            jobs.append(Job(len(seen),lines,tuple(targets),mode,style,position,
+                            f'{len(seen):02d}-{slug}-{n:02d}'))
+    return jobs
+
+
+def start(folder):
+    import sorter
+    sorter.ensure(folder)
+    return Path(tempfile.mkdtemp(prefix='Shorts-',dir=folder))
+
+
+def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None):
+    """Stop on cancellation or error. Keep a receipt for each completed output."""
+    import sorter
+    sorter.ensure(root)
+    complete = warnings = 0
+    previous = None
+    with (root/'Deliveries.csv').open('x',encoding='utf-8-sig',newline='') as out:
+        receipt = csv.writer(out)
+        receipt.writerow(['File','Platforms','Duration ms','Framing','Caption style','Position',
+                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review'])
+        out.flush()
+        for i,job in enumerate(jobs):
+            message = f'{i+1} / {len(jobs)}   ·   {job.stem}'
+            notify(i,'Preparing')
+            if previous!=job.lines:
+                edit,request,evidence = prepare(job.lines)
+                previous = job.lines
+                paths = None
+                words,estimated = captions.plan(edit,evidence)
+            track = job.framing==subject_track.TRACK
+            if track and paths is None:
+                notify(i,'Tracking')
+                result = worker(dict(rows=request['rows'],track=True),'Tracking   '+message)
+                if not result:
+                    notify(i,'Cancelled')
+                    break
+                paths = result['paths']
+            uncertain = sum(pt[3] not in ('Face','Motion') for path in paths for pt in path) if track else 0
+            spec = None if job.style=='Off' else dict(words=words,style=job.style,position=job.position)
+            notify(i,'Rendering')
+            with tempfile.TemporaryDirectory(dir=root) as tmp:
+                staged = Path(tmp)/(job.stem+'.mp4')
+                req = dict(request,staged=str(staged),framing=job.framing,captions=spec,
+                           paths=paths if track else None)
+                result = worker(req,'Rendering   '+message)
+                if not result:
+                    notify(i,'Cancelled')
+                    break
+                sidecars = []
+                if subtitles:
+                    for suffix in ('.srt','.vtt'):
+                        path = staged.with_suffix(suffix)
+                        cut_speech.export(path,edit.cues)
+                        sidecars.append(path)
+                for path in sidecars+[staged]:
+                    short_render.publish(path,root/path.name)
+                peak = result['peaks']
+                receipt.writerow([staged.name,' / '.join(job.targets),request['rows'][-1]['end'],
+                                  job.framing,job.style,job.position,estimated if spec else 0,
+                                  ' / '.join(p.name for p in sidecars),'Yes' if peak else 'No',uncertain])
+                out.flush()
+                complete += 1
+                review = bool(peak or uncertain or (spec and estimated))
+                warnings += int(review)
+                notify(i,'Check receipt' if review else 'Done')
+    return complete,warnings

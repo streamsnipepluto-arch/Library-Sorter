@@ -55,6 +55,7 @@ def review(w,parent,state,parts,record,key,apply):
         selected = checked()
         total.setText(f'{len(drafts)} DRAFTS    /    {len(selected)} CHECKED')
         save_button.setEnabled(bool(selected))
+        batch_button.setEnabled(save_button.isEnabled())
         valid = 0<=view.currentRow()<len(drafts)
         for btn in (preview_button,use_button,pace_button,hook_button): btn.setEnabled(valid)
         if not valid:
@@ -110,6 +111,10 @@ def review(w,parent,state,parts,record,key,apply):
     def hooks():
         import qt_hooks
         return qt_hooks.review(w,box,state,parts,record,key,current(),framing.currentText(),apply)
+    def batch_export():
+        import qt_short_batch
+        return qt_short_batch.review(w,box,state,parts,record,[(d.title,d.lines) for d in checked()],framing.currentText())
+    batch_button = w.button(actions,'Batch export…',batch_export)
     hook_button = w.button(actions,'Compare openings…',hooks)
     pace_button = w.button(actions,'Review pacing…',pace)
     preview_button = w.button(actions,'Preview short',preview)
