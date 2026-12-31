@@ -38,6 +38,7 @@ def launch(w,parent,extra=()):
 
 def show(w,plans,extra=()):
     import qt_adaptive_recovery as adaptive
+    import qt_recovery_execution as execution
     import qt_recovery_drift as drift
     box = QDialog(w)
     box.setWindowTitle('Recovery policy repair plans')
@@ -48,6 +49,7 @@ def show(w,plans,extra=()):
     header = row(layout)
     label(header,'Recovery repair plans','title')
     header.addStretch()
+    w.button(header,'Receipts',lambda:execution.launch(w,box))
     w.button(header,'Compliance',lambda:drift.launch(w,box,extra))
     w.button(header,'Adaptive scheduling',lambda:adaptive.launch(w,box))
     w.button(header,'Refresh',lambda:launch(w,box,extra))
@@ -82,6 +84,7 @@ def show(w,plans,extra=()):
         plan = current()
         detail.setPlainText(describe(plan) if plan else '')
         approve.setEnabled(bool(plan and not plan.holds))
+        execute.setEnabled(bool(plan and execution.engine.actions(plan)))
         approve.setText('Revoke approval' if plan and plan.approved else 'Approve plan')
     def refresh():
         term = search.text().casefold().strip()
@@ -101,6 +104,7 @@ def show(w,plans,extra=()):
             show(w,tuple(updated if p.source==updated.source else p for p in plans),extra)
         w.job('Review recovery plan',lambda p,c:engine.review(directory,plan,not plan.approved,p,c,confirmed=True),done,True)
     approve = w.button(footer,'Approve plan',review,'primary')
+    execute = w.button(footer,'Review changes',lambda:execution.launch(w,box,current()))
     w.button(footer,'Close',box.reject)
     view.itemSelectionChanged.connect(select)
     scope.currentIndexChanged.connect(refresh)
