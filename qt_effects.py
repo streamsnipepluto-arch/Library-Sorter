@@ -65,6 +65,22 @@ def show(w,parent,current,apply,rows=None):
     duration = knob('Maximum duration','duration',150,900,50,' ms')
     label(form,'Auto skips rapid cuts and chooses a zoom, shutter or dip based on shot length and source changes.','guide')
     look = combo('Color treatment',fx.LOOKS,'look')
+    grade = spec.get('grade')
+    def set_grade(value):
+        nonlocal grade
+        grade = value
+        grade_button.setText('Color grading ✓' if grade else 'Color grading…')
+        update()
+    def choose_grade():
+        stop()
+        import qt_audio_review,qt_media,qt_grade
+        if not qt_audio_review.install(w,box,report,'Pillow','color grading',qt_media.PACKAGES['Pillow']): return
+        source = getattr(parent,'image',None)
+        if isinstance(source,QPixmap) and not source.isNull():
+            qt_grade.show(w,box,grade,set_grade,source.toImage(),'PAUSED FRAME')
+        else:
+            qt_grade.show(w,box,grade,set_grade,images[int(scrub.value()>=45)],'STUDIO SAMPLE')
+    grade_button = w.button(form,'Color grading ✓' if grade else 'Color grading…',choose_grade)
     vignette = knob('Edge darkening','vignette',0,80,5,'%')
     push = knob('Slow push-in per shot','push',0,12,1,'%')
     form.addStretch()
@@ -101,7 +117,7 @@ def show(w,parent,current,apply,rows=None):
     demo = [dict(start=i*1500,end=(i+1)*1500,item=str(i),trim=0) for i in range(2)]
     def values():
         return fx.settings(dict(transition=transition.currentText(),duration=duration.value(),
-                                look=look.currentText(),vignette=vignette.value(),push=push.value()))
+                                look=look.currentText(),grade=grade,vignette=vignette.value(),push=push.value()))
     def draw(*_):
         ms = scrub.value()*1000/30
         result = engine.paint(images[int(ms>=1500)],ms)

@@ -52,6 +52,10 @@ Content calendar > Brand kit lets you try a preset based on the title.
 Name any edits, then Save and activate. Reopen the cover, post copy,
 short preview or batch tool to use it. Review caption settings before
 export. Select Berserk Studios to restore defaults with captions off.
+Pause a representative frame. Open Effects > Color grading, then Auto
+correct or choose a preset. Use grade and Apply to short. Save grade
+creates a JSON preset for Batch export. Check the reference label and
+select a still if you see Studio sample. One grade covers the full export.
 Preview short > Effects lets you test transitions and color treatments.
 Auto uses shot lengths and source changes. Apply and review the vertical
 crop. Clear effects restores clean picture. Batch export has separate

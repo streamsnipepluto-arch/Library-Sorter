@@ -110,7 +110,7 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.50 · [Recovery policy optimization](docs/development-discovery.md#0550--intelligent-recovery-policy-optimization)** — Compare backup and drill limits against recent schedule recommendations and retained outcomes before saving an unassigned policy copy.
 
-## 04.00–04.98 · Qt desktop
+## 04.00–04.99 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -215,6 +215,16 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.96 · Intelligent Music Integration & Automatic Beat Synchronization | Compare music beats with shot starts, adjust gain and lower music during dialogue. |
 | 04.97 · Intelligent Beat-Driven Video Editing & Dynamic Montage Generation | Cut picture to the music grid, compare three takes and restore the original picture at any time. |
 | 04.98 · Intelligent Cinematic Transitions & Automated Visual Effects | Preview transitions, adjust the look and apply effects to portrait exports. |
+| 04.99 · Intelligent Color Correction & Cinematic Color Grading | Correct from a reference frame, compare before and after, and reuse fixed grades across short exports. |
+
+### Correct and grade a short
+
+1. Pause **Preview short** on a representative frame with midtones and some neutral detail. Choose **Effects… → Color grading…**. The app may offer to install Pillow. Check the reference label. **Paused frame** uses the source preview before vertical framing. **Studio sample** appears if no frame is available, including in Batch export. Choose **Reference still…** to use a local JPEG or PNG up to 64 megapixels instead.
+2. Select **Auto correct** for a starting point based on the displayed reference. It samples the brightness distribution, adjusts exposure by at most 0.9 EV and estimates white balance only when enough nearly neutral pixels are present. Avoid black frames, strong intentional color casts and transitions. Auto uses one fixed set of controls for the whole short or batch, so changes in lighting may need separate exports.
+3. Alternatively, choose **Teal & amber**, **Soft film**, **Cool steel** or **Silver print**. Choosing a preset, Auto or Reset replaces all eight controls. Fine-tune exposure, contrast, shadows, highlights, warmth, tint, saturation and split tone. Positive split tone cools shadows and warms highlights. Negative values reverse the effect.
+4. Drag the divider to compare the original on the left and graded image on the right. The histogram and endpoint percentages describe the graded reference at preview resolution. They show luma, so also check individual colors by eye. These controls work on decoded 8-bit SDR RGB. They do not convert camera log or HDR, recover clipped detail or perform calibrated color management.
+5. Choose **Use grade**, then **Apply to short**. Review the vertical crop and other shots. The grade runs before the existing color treatment, transitions, captions and watermarks. Choose **Natural** in Effects to avoid stacking a second color treatment. Intro and outro cards remain unchanged. **Reset → Use grade** removes grading alone. **Clear effects** removes the full effect stack.
+6. Use **Save grade…** to write a new JSON preset. It contains the eight controls only. In **Batch export → Effects… → Color grading…**, choose **Load grade… → Use grade → Apply to batch**. Every selected delivery uses those settings. Check the **Color grade** field in Deliveries.csv. The original footage and reference still stay unchanged.
 
 ### Style a short
 
@@ -1302,7 +1312,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.98
+### Reviewing a weekly plan in 04.99
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1329,7 +1339,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.98
+### Finding tools in 04.99
 
 | Workspace | How to use it |
 |---|---|

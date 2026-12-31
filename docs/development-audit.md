@@ -1,6 +1,6 @@
 # 05.51 · Unified development intelligence integration and system audit
 
-RC1 combines the 05.50 development branch (d010f16) with the 04.98 desktop (f8c77ee).
+RC1 combines the 05.50 development branch (d010f16) with the 04.99 desktop (50f7a7f).
 Both had added background jobs at the same startup and shutdown points.
 The integrated desktop keeps the video, project and migration monitors together.
 The two lines also shared the same README insertion point. Both guides remain available.
