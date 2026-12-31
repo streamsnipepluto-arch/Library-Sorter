@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.94 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.95 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.94 · Qt desktop
+## 04.00–04.95 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -109,6 +109,15 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.92 · Intelligent Thumbnail Generation & Automatic Cover Frame Selection | Compare frames from a delivered video and attach a portrait or square JPEG to the matching publishing rows. |
 | 04.93 · Intelligent Brand Kit & Reusable Content Templates | Save shared defaults for JPEG covers, burned captions and publishing drafts. |
 | 04.94 · Intelligent Watermarking & Automated Brand Overlays | Preview a logo, studio name or both and apply them to individual and batch portrait MP4s. |
+| 04.95 · Intelligent Intro, Outro & Animated Brand Sequences | Preview silent title cards, reserve room for them and align audio and subtitles with the edit. |
+
+### Add an intro or outro
+
+1. In **Content calendar → Brand kit…**, choose the template, studio name, font and logo. Open **Brand sequences…** (the button shows timings once enabled). Both cards default to Off.
+2. Set each card independently. Fixed durations run from 0.5 to 2 seconds. Auto allows half a second per five full seconds of footage, capped at 1 second for the intro and 1.5 seconds for the outro. It reserves fixed durations first, then fits the automatic outro before the automatic intro. A short under five seconds gets no automatic cards. If fixed durations push a delivery over 90 seconds, reduce them or disable sequences. No footage is trimmed.
+3. Choose **Focus** for a slow zoom, **Rise** for vertical motion or **Curtain** for a center reveal. Add an optional closing line up to 64 characters. Check longer lines for truncation. Scrub or play the cards back to back. The editor uses a 15-second example for Auto timing.
+4. Select **Apply to template**, enter a new template name and **Save and activate**. Reopen Preview short or Batch export. The short player shows the underlying edit. Its export checkbox shows resolved card lengths. Clear it to omit both cards. The batch checkbox controls sequences independently of the watermark.
+5. The new portrait MP4 includes silent cards around the original edit. Audio, tracking, burned captions and watermarks stay on the edit. Batch SRT and VTT files shift by the actual intro length. Check **Deliveries.csv** for total duration, intro and outro milliseconds and animation. Existing source files stay untouched.
 
 ### Watermark a short
 
@@ -1162,7 +1171,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.94
+### Reviewing a weekly plan in 04.95
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1189,7 +1198,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.94
+### Finding tools in 04.95
 
 | Workspace | How to use it |
 |---|---|
