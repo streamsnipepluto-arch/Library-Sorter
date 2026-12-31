@@ -384,6 +384,24 @@ class StudioTests(unittest.TestCase):
         try:
             wait(lambda:p.displayed==(0,960))
             self.assertEqual(len(box.monitor.layers),2)
+            from PySide6.QtCore import QPoint,Qt
+            from PySide6.QtTest import QTest
+            t = box.tracks
+            t.zoom(2,600)
+            self.assertLessEqual(abs(t.ms(t.x(600))-600),2)
+            self.assertEqual(t.span,1250)
+            t.zoom(0)
+            y = 25+mt.TRACKS.index('V1')*t.step+9
+            QTest.mousePress(t,Qt.LeftButton,pos=QPoint(t.left+2,y))
+            QTest.mouseRelease(t,Qt.LeftButton,pos=QPoint(t.x(600)+6,y))
+            self.assertEqual([c['start'] for c in box.data['clips'][:2]],[600,600])
+            box.replay()
+            p.jump(30)
+            box.trim_out.click()
+            self.assertEqual(box.data['clips'][0]['length'],1034)
+            box.replay()
+            p.jump(0)
+            wait(lambda:p.displayed==(0,960))
             worker = p.video
             if not q.qt_gpu.manual():
                 self.assertEqual(worker.processEnvironment().value('LIBRARY_SORTER_DECODE'),'cpu')
@@ -450,6 +468,42 @@ class StudioTests(unittest.TestCase):
             box.reject()
         self.assertIsNone(p.video)
         self.assertIsNone(p.audio)
+
+    def test_trim_handles(self):
+        import multitrack as mt
+        base = mt.initial([dict(start=0,end=1000,item={'rel':'a'},trim=20)],
+                          {'master':0,'dialogue_ranges':[(0,1000,3000)]})
+        model = mt.Layers(base)
+        v,a = [c['id'] for c in base['clips']]
+        model.change('trim',v,edge='head',at=200)
+        model.change('trim',a,edge='tail',at=800)
+        video,audio = model.data['clips']
+        self.assertEqual((audio['origin'],video['trim'],audio['trim']),(3200,220,220))
+        self.assertEqual([c['length'] for c in model.data['clips']],[600,600])
+        model.replay()
+        self.assertEqual(model.data['clips'][0]['length'],800)
+        model.replay(True)
+        model.change('locked',track='A1')
+        before = model.data
+        with self.assertRaises(ValueError): model.change('trim',v,edge='tail',at=950)
+        self.assertIs(model.data,before)
+        model.replay()
+        model.change('move',v,track='V1',start=250)
+        for edge,at in [('tail',1051),('head',49),('tail',280)]:
+            with self.assertRaises(ValueError): model.change('trim',v,edge=edge,at=at)
+        model.replay()
+        model.change('split',v,at=500)
+        left,right = model.data['clips'][::2]
+        self.assertNotIn('tail',left)
+        self.assertNotIn('head',right)
+        self.assertEqual((left['head'],right['tail']),(200,200))
+        model.replay()
+        model.change('add',clips=[mt.clip('V1',0,150,{'rel':'b'})])
+        with self.assertRaises(ValueError): model.change('trim',a,edge='head',at=100)
+        model.replay()
+        model.change('trim',v,edge='head',at=0)
+        model.change('trim',a,edge='tail',at=1000)
+        self.assertEqual(model.data,base)
 
     def test_layer_model(self):
         import multitrack as mt

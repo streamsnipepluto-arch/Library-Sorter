@@ -6,7 +6,7 @@ from uuid import uuid4
 from PySide6.QtCore import Qt,QUrl,QPoint,QRect
 from PySide6.QtGui import QImage,QColor,QPainter,QPixmap,QDesktopServices,QShortcut
 from PySide6.QtWidgets import (QDialog,QLabel,QVBoxLayout,QComboBox,QSpinBox,QMessageBox,
-                               QWidget,QSizePolicy,QFileDialog,QInputDialog,QSlider)
+                               QWidget,QSizePolicy,QFileDialog,QInputDialog,QSlider,QScrollBar,QCheckBox)
 import berserk_brand as brand
 import cut_mix
 import multitrack as mt
@@ -94,18 +94,77 @@ class Tracks(QWidget):
     def __init__(self,p):
         super().__init__(p)
         self.p = p
-        self.drag = None
+        self.drag = self.ghost = None
+        self.setMouseTracking(True)
+        self.span = p.duration
+        self.previous = p.slider.value()
+        self.scroll = QScrollBar(Qt.Horizontal)
+        self.scroll.setAccessibleName('Timeline window')
+        self.scroll.setRange(0,0)
+        self.scroll.valueChanged.connect(self.update)
+        self.scale = QLabel('1.0×')
+        self.snap = QCheckBox('Snap')
+        self.snap.setChecked(True)
+        self.snap.setToolTip('Snap within 8 pixels of a cut or playhead. Hold Shift to bypass.')
         self.scrubbing = False
         self.setFixedHeight(25+12*self.step)
         self.setToolTip('Drag the ruler to scrub. Click L to lock edits. H hides video. M mutes audio. S solos audio. Drag clips to move.')
         self.setAccessibleName('Four video and eight audio tracks')
 
+    def span_px(self):
+        return max(1,self.width()-self.left)
+
     def x(self,t):
-        return self.left+round(t*(self.width()-self.left)/self.p.duration)
+        return self.left+round((t-self.scroll.value())*self.span_px()/self.span)
 
     def ms(self,x):
-        if x>=self.width()-1: return self.p.duration-1
-        return max(0,min(self.p.duration-1,round((x-self.left)*self.p.duration/max(1,self.width()-self.left))))
+        if x>=self.width()-1 and self.scroll.value()+self.span==self.p.duration:
+            return self.p.duration-1
+        value = self.scroll.value()+round((x-self.left)*self.span/self.span_px())
+        return max(0,min(self.p.duration-1,value))
+
+    def zoom(self,factor,anchor=None):
+        if self.drag or self.scrubbing: return
+        if anchor is None:
+            anchor = self.p.slider.value()
+            if not self.scroll.value()<=anchor<self.scroll.value()+self.span:
+                anchor = self.scroll.value()+self.span//2
+        ratio = (anchor-self.scroll.value())/self.span
+        duration = self.p.duration
+        self.span = min(duration,max(200,round(self.span/factor))) if factor else duration
+        self.scroll.setRange(0,duration-self.span)
+        self.scroll.setPageStep(self.span)
+        self.scroll.setSingleStep(max(1,self.span//10))
+        self.scroll.setValue(round(anchor-ratio*self.span))
+        self.scale.setText(f'{duration/self.span:.1f}×')
+        self.update()
+
+    def wheelEvent(self,e):
+        x = e.position().x()
+        dy = e.angleDelta().y()
+        if x<self.left or not dy: return e.ignore()
+        if e.modifiers() & Qt.ShiftModifier:
+            self.scroll.setValue(self.scroll.value()-round(dy*self.span/600))
+        else:
+            self.zoom(2 if dy>0 else .5,self.ms(x))
+        e.accept()
+
+    def follow(self,at):
+        if at!=self.previous and not self.drag and not self.scrubbing and not self.scroll.value()<=at<self.scroll.value()+self.span:
+            self.scroll.setValue(at-self.span//2)
+        self.previous = at
+        self.update()
+
+    def hit(self,x,i):
+        at = self.ms(x)
+        for c in self.p.data['clips']:
+            if c['track']!=mt.TRACKS[i] or not c['start']<=at<c['start']+c['length']: continue
+            a,b = self.x(c['start']),self.x(c['start']+c['length'])
+            if b-a>=16:
+                if x-a<=6: return c,'head'
+                if b-x<=6: return c,'tail'
+            return c,None
+        return None,None
 
     def mousePressEvent(self,e):
         if e.button()!=Qt.LeftButton: return
@@ -113,9 +172,11 @@ class Tracks(QWidget):
         x,y = e.position().toTuple()
         i = int((y-25)//self.step)
         if i<0:
+            if x<self.left: return
             self.scrubbing = True
             p.player.scrub(self.ms(x))
             return
+        if i>=len(mt.TRACKS): return
         t = mt.TRACKS[i]
         if x<self.left:
             if x<42: p.track.setCurrentText(t)
@@ -123,30 +184,75 @@ class Tracks(QWidget):
                 action = 'locked' if x<75 else 'muted' if x<108 else 'solo'
                 p.w.safe(lambda:p.change(action,track=t))
             return
-        at = self.ms(x)
-        c = next((c for c in p.data['clips'] if c['track']==t and c['start']<=at<c['start']+c['length']),None)
+        c,edge = self.hit(x,i)
         p.selected = c['id'] if c else None
-        p.slider.setValue(at)
+        if not c: p.slider.setValue(self.ms(x))
         p.sync()
         p.track.setCurrentText(t)
-        if c: self.drag = (c,at,x,i)
+        if c:
+            points = {0,p.duration,p.slider.value()}
+            for other in p.data['clips']:
+                if other['id'] not in (c['id'],c['link']):
+                    points.update((other['start'],other['start']+other['length']))
+            self.drag = (c,edge,x,i,points)
+
+    def proposal(self,e):
+        c,edge,x,i,points = self.drag
+        xx,yy = e.position().toTuple()
+        j = int((yy-25)//self.step)
+        if not 0<=j<12 or not self.left<=xx<self.width(): return
+        if edge: j = i
+        if i==j and abs(xx-x)<3: return
+        a,n = c['start'],c['length']
+        original = a+n if edge=='tail' else a
+        raw = original+round((xx-x)*self.span/self.span_px())
+        lo,hi = 0,self.p.duration-n
+        if edge=='head': lo,hi = max(0,a-c.get('head',0)),a+n-34
+        if edge=='tail': lo,hi = a+34,min(self.p.duration,a+n+c.get('tail',0))
+        if lo>hi: return
+        value = min(hi,max(lo,raw))
+        guide = None
+        if self.snap.isChecked() and not e.modifiers() & Qt.ShiftModifier:
+            candidates = [(abs(pt-off-value),pt-off,pt) for pt in points
+                          for off in ((0,) if edge else (0,n)) if lo<=pt-off<=hi]
+            if candidates:
+                distance,target,pt = min(candidates)
+                if distance*self.span_px()<=8*self.span:
+                    value,guide = target,pt
+        if edge and guide is None and lo<value<hi:
+            value = min(hi,max(lo,(round(value*30/1000)*1000+29)//30))
+        if edge=='head': return value,a+n,j,guide
+        if edge=='tail': return a,value,j,guide
+        return value,value+n,j,guide
 
     def mouseMoveEvent(self,e):
-        if self.scrubbing: self.p.player.scrub(self.ms(e.position().x()))
+        if self.scrubbing: return self.p.player.scrub(self.ms(e.position().x()))
+        if self.drag:
+            self.ghost = self.proposal(e)
+            self.update()
+            return
+        x,y = e.position().toTuple()
+        i = int((y-25)//self.step)
+        edge = x>=self.left and 0<=i<12 and self.hit(x,i)[1]
+        self.setCursor(Qt.SizeHorCursor if edge else Qt.ArrowCursor)
 
     def mouseReleaseEvent(self,e):
+        if e.button()!=Qt.LeftButton: return
         if self.scrubbing:
             self.scrubbing = False
             self.p.player.scrub(self.ms(e.position().x()),True)
             return
         if not self.drag: return
-        c,at,x,i = self.drag
-        self.drag = None
-        xx,yy = e.position().toTuple()
-        j = int((yy-25)//self.step)
-        if not 0<=j<12 or not self.left<=xx<self.width() or (i==j and abs(xx-x)<4): return
-        pos = max(0,min(self.p.duration-c['length'],c['start']+self.ms(xx)-at))
-        self.p.w.safe(lambda:self.p.change('move',track=mt.TRACKS[j],start=pos))
+        c,edge,*_ = self.drag
+        result = self.proposal(e)
+        self.drag = self.ghost = None
+        self.update()
+        if not result or self.p.selected!=c['id'] or mt.find(self.p.data,c['id']) is not c: return
+        start,end,j,_ = result
+        if edge:
+            self.p.w.safe(lambda:self.p.change('trim',edge=edge,at=start if edge=='head' else end))
+        else:
+            self.p.w.safe(lambda:self.p.change('move',track=mt.TRACKS[j],start=start))
 
     def paintEvent(self,event):
         p = self.p
@@ -154,8 +260,9 @@ class Tracks(QWidget):
         try:
             g.fillRect(self.rect(),QColor('#111113'))
             g.setPen(QColor('#c5c5ca'))
-            for i in range(6):
-                at = p.duration*i//6
+            ticks = max(1,self.span_px()//125)
+            for i in range(ticks):
+                at = self.scroll.value()+self.span*i//ticks
                 g.drawText(self.x(at),16,clock(at))
             for j,t in enumerate(mt.TRACKS):
                 y = 25+j*self.step
@@ -168,18 +275,36 @@ class Tracks(QWidget):
                     if on: g.fillRect(x,y,30,19,QColor('white'))
                     g.setPen(QColor('#111111' if on else '#bebec3'))
                     g.drawText(x+10,y+15,s)
+            g.setClipRect(self.left,0,self.span_px(),self.height())
             for c in p.data['clips']:
                 t = c['track']
                 y = 25+mt.TRACKS.index(t)*self.step
-                x = self.x(c['start'])
-                w = max(1,self.x(c['start']+c['length'])-x-1)
+                a,b = self.x(c['start']),self.x(c['start']+c['length'])
+                if b<=self.left or a>=self.width(): continue
+                x = max(self.left,a)
+                w = max(1,min(b,self.width())-x-1)
                 active = p.selected==c['id']
                 color = '#f1f1f1' if active else '#373739' if not mt.enabled(p.data,t) else '#626269' if t in mt.VIDEO else '#494950'
                 g.fillRect(x,y,w,19,QColor(color))
+                if b-a>=16:
+                    for line in (a+3,b-5):
+                        if self.left<=line<self.width():
+                            g.fillRect(line,y+4,2,11,QColor('#222222' if active else '#dddddd'))
                 if w>26:
                     g.setPen(QColor('black' if active else 'white'))
-                    g.drawText(x+4,y+15,g.fontMetrics().elidedText(('=  ' if c['link'] else '')+name(c),Qt.ElideMiddle,w-8))
-            g.fillRect(self.x(p.slider.value()),19,2,self.height(),QColor('#ffffff'))
+                    g.drawText(x+8,y+15,g.fontMetrics().elidedText(('=  ' if c['link'] else '')+name(c),Qt.ElideMiddle,w-16))
+            pos = self.x(p.slider.value())
+            if self.left<=pos<self.width(): g.fillRect(pos,19,2,self.height(),QColor('white'))
+            if self.ghost:
+                start,end,j,guide = self.ghost
+                x = max(self.left,self.x(start))
+                w = min(self.width(),self.x(end))-x
+                g.setPen(Qt.white)
+                if w>0: g.drawRect(x,25+j*self.step,w-1,18)
+                if guide is not None and self.left<=self.x(guide)<=self.width():
+                    g.fillRect(min(self.width()-2,self.x(guide)),0,2,self.height(),QColor('white'))
+                g.fillRect(self.left,0,self.span_px(),22,QColor('#111113'))
+                g.drawText(self.left+4,16,clock(start)+'   →   '+clock(end)+'     '+str(end-start)+' ms'+('    SNAP' if guide is not None else ''))
         finally: g.end()
 
 
@@ -261,6 +386,17 @@ class Layers(QDialog):
         self.slider.setToolTip('Drag to scrub · J reverse · K stop · L forward · Repeat for 2× or 4× · Home / End')
         w.button(line,'Preview 5 s',lambda:self.output(True))
         self.tracks = Tracks(self)
+        tools = row(body)
+        for title,factor in [('−',.5),('+',2),('Fit',0)]:
+            button = w.button(tools,title,lambda f=factor:self.tracks.zoom(f))
+            button.setAccessibleName({.5:'Zoom out',2:'Zoom in',0:'Fit timeline'}[factor])
+        tools.addWidget(self.tracks.scale)
+        tools.addWidget(self.tracks.scroll,1)
+        tools.addWidget(self.tracks.snap)
+        self.trim_in = w.button(tools,'Trim in',lambda:self.trim_at('head'))
+        self.trim_out = w.button(tools,'Trim out',lambda:self.trim_at('tail'))
+        self.trim_in.setToolTip('Start the selection at the playhead frame')
+        self.trim_out.setToolTip('Keep the playhead frame and cut after it')
         body.addWidget(self.tracks)
         bar = row(body)
         self.undo = w.button(bar,'Undo',self.replay)
@@ -269,7 +405,7 @@ class Layers(QDialog):
         label(bar,'L Lock    H Hide    M Mute    S Solo','sub').setWordWrap(False)
         bar.addStretch()
         w.button(bar,'Export MP4…',lambda:self.output(False),'primary')
-        self.note = label(body,'Drag the ruler to scrub · J reverse · K stop · L forward · Repeat for 2× or 4× · Space plays with optional audio.','sub')
+        self.note = label(body,'Wheel to zoom · Shift + wheel to pan · Drag an edge to trim · Hold Shift to bypass Snap · J / K / L to search','sub')
         self.slider.valueChanged.connect(self.player.seek)
         for key,fn in [('Ctrl+Z',self.replay),('Ctrl+Y',lambda:self.replay(True)),('Ctrl+S',self.save)]:
             QShortcut(key,self).activated.connect(lambda f=fn:w.safe(f))
@@ -286,12 +422,19 @@ class Layers(QDialog):
 
     def position(self):
         self.time.setText(clock(self.slider.value())+'   /   '+clock(self.duration))
-        self.tracks.update()
+        self.tracks.follow(self.slider.value())
+
+    def trim_at(self,edge):
+        self.player.pause()
+        frame = self.player.current+(edge=='tail')
+        self.change('trim',edge=edge,at=min(self.duration,(frame*1000+29)//30))
 
     def sync(self):
         c = mt.find(self.data,self.selected)
         self.badge.setText(f'LAYERS {self.version}'+('   ·   UNSAVED' if self.data!=self.saved else ''))
         self.title.setText(self.title.fontMetrics().elidedText(name(c),Qt.ElideMiddle,320) if c else 'Select a clip')
+        self.trim_in.setEnabled(bool(c))
+        self.trim_out.setEnabled(bool(c))
         self.undo.setEnabled(bool(self.model.undo))
         self.redo.setEnabled(bool(self.model.redo))
         self.link.setText('Unlink' if c and c['link'] else 'Link')

@@ -49,6 +49,11 @@ def validate(d):
         for key,lo,hi in [('start',0,d['duration']),('length',1,d['duration']),('trim',0,2147483647),
                           ('size',1,100),('opacity',0,100),('x',0,100),('y',0,100),('gain',-60,12)]:
             if type(c[key])!=int or not lo<=c[key]<=hi: raise ValueError('Invalid '+key)
+        for key in ('head','tail'):
+            handle = c.get(key,0)
+            if type(handle)!=int or not 0<=handle<=2147483647:
+                raise ValueError('Invalid trim allowance.')
+        if c.get('head',0)>c['trim']: raise ValueError('Invalid source in point.')
         if c['start']<ends[t]: raise ValueError(f'{t} already has a clip there.')
         ends[t] = c['start']+c['length']
         if ends[t]>d['duration']: raise ValueError('Clip extends past the sequence.')
@@ -109,14 +114,34 @@ class Layers:
                     if target[0]!=c['track'][0]: raise ValueError('Keep video and audio on their respective tracks.')
                     c['track'] = target
                     for part in group: part['start'] = values['start']
+                elif action=='trim':
+                    edge,at = values['edge'],values['at']
+                    if edge not in ('head','tail') or type(at)!=int:
+                        raise ValueError('Choose a clip edge and a whole millisecond.')
+                    delta = at-c['start'] if edge=='head' else c['start']+c['length']-at
+                    if c['length']-delta<34: raise ValueError('Keep at least 34 ms of the clip.')
+                    for part in group:
+                        # Only restore media previously shortened on this edge.
+                        available = part.get(edge,0)+delta
+                        if available<0: raise ValueError('Reached the original clip boundary.')
+                        if available: part[edge] = available
+                        else: part.pop(edge,None)
+                        part['length'] -= delta
+                        if edge=='head':
+                            part['start'] += delta
+                            part['trim'] += delta
+                            if part['origin'] is not None: part['origin'] += delta
                 elif action=='remove':
                     for part in group: d['clips'].remove(part)
                 elif action=='split':
                     offset = values['at']-c['start']
                     if min(offset,c['length']-offset)<34: raise ValueError('Keep at least one frame on each side.')
                     right = deepcopy(group)
-                    for part in group: part['length'] = offset
+                    for part in group:
+                        part['length'] = offset
+                        part.pop('tail',None)
                     for part in right:
+                        part.pop('head',None)
                         part.update(id=uuid.uuid4().hex,start=values['at'],length=part['length']-offset,trim=part['trim']+offset)
                         if part['origin'] is not None: part['origin'] += offset
                     if mate: right[0]['link'],right[1]['link'] = right[1]['id'],right[0]['id']
