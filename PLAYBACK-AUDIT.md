@@ -55,6 +55,8 @@ The local Linux offscreen test used the same three-layer eight-second sample at 
 
 These single runs compare the transport options under variable host load. They do not establish a speedup against 05.06. All three runs had gaps longer than 100 ms.
 
+A separate forced fallback test with the optional PyAV 19.1.0 and CuPy 14.3.0 packages loaded, but no GPU, painted 164 of 240 frames (20.50 fps). It used CPU and shared views. The normal CUDA launcher stops if the probe fails. Return to Start.cmd if the optional worker falls back or playback degrades.
+
 A separate CPU comparison rendered 90 three-layer frames across 540p, 360p and 270p. All 90 shared views matched the pixel output from copied images, including checks on earlier images retained through cache turnover. The OpenGL job also sampled a shared RGB surface under Mesa.
 
 NVRTC compiled the preview kernel for compute 7.5. A CPU harness checked the conversion math on limited-range BT.709 black, white, red, green and blue. The NVIDIA execution path still needs real hardware. Use [the CUDA launcher](README.md#playback-0507) and confirm the actual transport on camera footage. The probe tests a known synthetic sample and cannot establish driver stability, display timing or real-world throughput.
