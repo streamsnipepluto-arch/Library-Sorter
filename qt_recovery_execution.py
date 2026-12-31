@@ -24,6 +24,7 @@ def describe(action):
 
 
 def show(w,items,plan=None):
+    import qt_recovery_effectiveness as analytics
     box = QDialog(w)
     box.setWindowTitle('Recovery schedule changes')
     box.resize(min(w.width(),1220),min(w.height(),790))
@@ -33,6 +34,7 @@ def show(w,items,plan=None):
     header = row(layout)
     label(header,'Schedule corrections' if plan else 'Schedule receipts','title')
     header.addStretch()
+    w.button(header,'Effectiveness',lambda:analytics.launch(w,box))
     w.button(header,'Receipts',lambda:launch(w,box))
     actions = engine.actions(plan) if plan else ()
     if plan:
