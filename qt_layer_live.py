@@ -1,0 +1,299 @@
+"""Embedded 30 fps player, with an audio clock and a bounded read-ahead queue."""
+from collections import OrderedDict
+import json
+import os
+from uuid import uuid4
+from time import monotonic
+
+from PySide6.QtCore import QObject,Qt,QProcess,QTimer,QRectF,QSharedMemory
+from PySide6.QtGui import QImage,QOpenGLContext,QPainter,QShortcut,QTransform
+from PySide6.QtOpenGLWidgets import QOpenGLWidget
+from PySide6.QtWidgets import QApplication,QWidget,QCheckBox,QComboBox,QLabel
+
+
+def draw(painter,rect,layers,width):
+    painter.fillRect(rect,Qt.black)
+    scale = min(rect.width()/width,rect.height()/(width*9/16))
+    painter.setRenderHint(QPainter.SmoothPixmapTransform)
+    for image,x,y,opacity in layers:
+        w,h = image.width()*scale,image.height()*scale
+        left = (rect.width()-width*scale)/2+(width*scale-w)*x/100
+        top = (rect.height()-width*scale*9/16)/2+(width*scale*9/16-h)*y/100
+        painter.setOpacity(opacity/100)
+        painter.drawImage(QRectF(left,top,w,h),image)
+    painter.setOpacity(1)
+
+
+class Raster(QWidget):
+    backend = 'CPU'
+    layers = ()
+    resolution = 960
+
+    def paintEvent(self,event):
+        with QPainter(self) as painter: draw(painter,self.rect(),self.layers,self.resolution)
+
+
+class GL(QOpenGLWidget):
+    backend = 'OpenGL'
+    layers = ()
+    resolution = 960
+
+    def paintGL(self):
+        with QPainter(self) as painter: draw(painter,self.rect(),self.layers,self.resolution)
+
+
+def monitor():
+    if QApplication.platformName() not in ('offscreen','minimal') and not os.getenv('LIBRARY_SORTER_SOFTWARE'):
+        probe = QOpenGLContext()
+        if probe.create(): return GL()
+    return Raster()
+
+
+class Cache:
+    def __init__(self,budget=48*1024**2):
+        self.budget = budget
+        self.frames = OrderedDict()
+        self.used = 0
+
+    def add(self,key,layers):
+        size = sum(img.sizeInBytes() for img,*_ in layers)
+        if key in self.frames: self.used -= self.frames.pop(key)[1]
+        self.frames[key] = layers,size
+        self.used += size
+        while self.used>self.budget or len(self.frames)>32:
+            self.used -= self.frames.popitem(last=False)[1][1]
+
+
+def decode(header,raw):
+    layers = []
+    at = 0
+    for w,h,stride,angle,x,y,opacity,backend in header['rows']:
+        end = at+h*stride
+        image = QImage(raw[at:end],w,h,stride,QImage.Format_RGB888).copy()
+        if image.isNull(): raise ValueError('Invalid video surface.')
+        if angle: image = image.transformed(QTransform().rotate(-angle))
+        layers.append((image,x,y,opacity))
+        at = end
+    return layers
+
+
+class Player(QObject):
+    sizes = (960,640,480)
+
+    def __init__(self,p,line):
+        super().__init__(p)
+        self.p = p
+        self.shared = QSharedMemory('LibrarySorter'+uuid4().hex,self)
+        self.shared.create(8*1024*1024)
+        self.cache = Cache()
+        self.snapshot = None
+        self.video = self.audio = self.header = self.pending = None
+        self.playing = self.waiting = False
+        self.level = self.skipped = self.shown = self.fast = 0
+        self.fps = 0
+        self.device = ''
+        self.last = (p.duration*30-1)//1000
+        self.current = 0
+        self.displayed = None
+        self.tick = QTimer(self)
+        self.tick.setTimerType(Qt.PreciseTimer)
+        self.tick.timeout.connect(self.advance)
+        self.timeout = QTimer(self)
+        self.timeout.setSingleShot(True)
+        self.timeout.timeout.connect(lambda:self.fail('Video decoder timed out.'))
+        self.play = p.w.button(line,'Play',self.toggle,'primary')
+        p.w.button(line,'−1f',lambda:self.step(-1))
+        p.w.button(line,'+1f',lambda:self.step(1))
+        self.sound = QCheckBox('Audio')
+        self.sound.toggled.connect(self.pause)
+        line.addWidget(self.sound)
+        self.quality = QComboBox()
+        self.quality.addItems(['Auto','540p','360p','270p'])
+        self.quality.currentIndexChanged.connect(self.quality_changed)
+        line.addWidget(self.quality)
+        self.stats = QLabel()
+        self.stats.setObjectName('sub')
+        p.layout().insertWidget(p.layout().count()-1,self.stats)
+        for key,action in [('Space',self.toggle),('Left',lambda:self.step(-1)),('Right',lambda:self.step(1))]:
+            QShortcut(key,p).activated.connect(lambda fn=action:p.w.safe(fn))
+
+    def quality_changed(self,index):
+        self.level = max(0,index-1)
+        self.seek()
+
+    def close_worker(self,key):
+        worker = getattr(self,key)
+        if worker:
+            setattr(self,key,None)
+            worker.kill()
+            worker.waitForFinished(500)
+            worker.deleteLater()
+
+    def pause(self,*_):
+        self.tick.stop()
+        self.playing = self.waiting = False
+        self.play.setText('Play')
+        self.close_worker('audio')
+
+    def shutdown(self):
+        self.pause()
+        self.timeout.stop()
+        self.close_worker('video')
+        self.pending = self.header = None
+        self.cache = Cache()
+        self.displayed = None
+
+    def fail(self,message):
+        self.shutdown()
+        self.p.monitor.layers = ()
+        self.p.monitor.update()
+        self.p.note.setText(message)
+
+    def start(self,key,request):
+        import qt_media
+        worker = QProcess(self)
+        setattr(self,key,worker)
+        worker.setStandardErrorFile(QProcess.nullDevice())
+        def failed(*_):
+            if getattr(self,key) is worker: self.fail(key.title()+' worker stopped. Check source files and devices.')
+        worker.errorOccurred.connect(failed)
+        worker.finished.connect(failed)
+        worker.readyReadStandardOutput.connect(lambda:self.read(worker,key))
+        worker.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'layer_live.py')])
+        worker.write(json.dumps(request).encode()+b'\n')
+        return worker
+
+    def read(self,worker,key):
+        if getattr(self,key) is not worker: return
+        try:
+            if key=='audio':
+                while self.audio is worker and worker.canReadLine():
+                    event = json.loads(bytes(worker.readLine()))
+                    if 'error' in event: return self.fail(event['error'])
+                    if event['clipped']: self.p.note.setText('Audio clipping · Reduce track gain.')
+                    self.advance(event['ms'])
+                return
+            if self.header is None:
+                if not worker.canReadLine(): return
+                self.header = json.loads(bytes(worker.readLine()))
+                if 'error' in self.header: return self.fail(self.header['error'])
+            h = self.header
+            size = sum(r[1]*r[2] for r in h['rows'])
+            if h.get('shared'):
+                raw = self.shared.data()[:size]
+            else:
+                if worker.bytesAvailable()<size: return
+                raw = bytes(worker.read(size))
+            layers = decode(h,raw)
+            self.device = ' + '.join(sorted({r[-1] for r in h['rows']}))
+            self.header = self.pending = None
+            self.timeout.stop()
+            frame = h['index']
+            width = h['width']
+            self.cache.add((frame,width),layers)
+            if frame==self.current or (self.playing and frame<self.current and
+                    (self.displayed is None or self.displayed[0]<frame)):
+                self.present(frame,width)
+            self.pump()
+        except Exception as ex:
+            self.fail(str(ex))
+
+    def present(self,index,width):
+        k = index,width
+        if self.displayed==k: return
+        view = self.p.monitor
+        if isinstance(view,GL) and view.isVisible() and not view.isValid():
+            replacement = Raster()
+            self.p.layout().replaceWidget(view,replacement)
+            view.hide()
+            view.deleteLater()
+            self.p.monitor = view = replacement
+        if self.playing and self.displayed:
+            self.skipped += max(0,index-self.displayed[0]-1)
+        self.displayed = k
+        view.layers = self.cache.frames[k][0]
+        view.resolution = width
+        view.update()
+        if self.waiting:
+            self.waiting = False
+            self.playing = True
+            self.epoch = self.sample = monotonic()
+            self.offset = self.p.slider.value()
+            if self.sound.isChecked():
+                self.start('audio',dict(data=self.snapshot,audio=self.offset))
+            else: self.tick.start(8)
+        if self.playing:
+            self.shown += 1
+            elapsed = monotonic()-self.sample
+            if elapsed>=1:
+                self.fps = self.shown/elapsed
+                self.shown = 0
+                self.sample = monotonic()
+                if self.quality.currentIndex()==0:
+                    self.fast = self.fast+1 if self.fps>=29 else 0
+                    if self.fps<25: self.level = min(2,self.level+1)
+                    elif self.fast>=4:
+                        self.level = max(0,self.level-1)
+                        self.fast = 0
+        self.stats.setText(f'{view.backend} composition   /   {self.device or "Gap"}   /   {width*9//16}p   /   '
+                           f'{self.fps:.1f} fps   /   {self.skipped} skipped   /   {self.cache.used/1048576:.1f} MiB cache   /   Frame {index+1}')
+
+    def pump(self):
+        width = self.sizes[self.level]
+        if (self.current,width) in self.cache.frames:
+            self.present(self.current,width)
+        if self.pending is not None: return
+        ahead = 6 if self.playing else 2
+        for index in range(self.current,min(self.current+ahead,self.last)+1):
+            if (index,width) in self.cache.frames: continue
+            if self.video is None:
+                self.start('video',dict(data=self.snapshot,shared=self.shared.key() if self.shared.isAttached() else None))
+            self.pending = index,width
+            self.timeout.start(30000)
+            self.video.write(json.dumps(self.pending).encode()+b'\n')
+            break
+
+    def seek(self):
+        self.pause()
+        if self.snapshot is not self.p.data:
+            self.shutdown()
+            self.snapshot = self.p.data
+            self.p.monitor.layers = ()
+            self.p.monitor.update()
+        self.current = min(self.last,self.p.slider.value()*30//1000)
+        self.p.position()
+        self.pump()
+
+    def step(self,direction):
+        self.pause()
+        index = max(0,min(self.last,self.current+direction))
+        ms = min(self.p.duration-1,(index*1000+29)//30)
+        self.p.slider.setValue(ms)
+        self.current = index
+        self.pump()
+
+    def toggle(self):
+        if self.playing or self.waiting: return self.pause()
+        if self.sound.isChecked():
+            import audio_review,qt_audio_review
+            if not qt_audio_review.install(self.p.w,self.p,self.p.note,'miniaudio','audio playback',audio_review.VERSION): return
+        if self.p.slider.value()>=self.p.duration-1: self.p.slider.setValue(0)
+        self.play.setText('Pause')
+        self.waiting = True
+        self.displayed = None
+        self.fps = self.skipped = self.shown = self.fast = 0
+        self.pump()
+
+    def advance(self,ms=None):
+        if not self.playing: return
+        if ms is None: ms = self.offset+int((monotonic()-self.epoch)*1000)
+        end = ms>=self.p.duration
+        index = self.last if end else ms*30//1000
+        if index!=self.current or end:
+            self.current = index
+            self.p.slider.blockSignals(True)
+            self.p.slider.setValue(min(self.p.duration-1,ms))
+            self.p.slider.blockSignals(False)
+            self.p.position()
+            if end: self.pause()
+            self.pump()

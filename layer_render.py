@@ -22,16 +22,15 @@ def active(data,track):
 
 
 class Picture:
-    def __init__(self,data,stack):
+    def __init__(self,data,stack,*,accelerate=False):
+        self.accelerate = accelerate
         self.tracks = []
         for t in mt.VIDEO:
             clips = active(data,t)
             self.tracks.append((clips,[c['start'] for c in clips],stack.enter_context(ExitStack())))
         self.current = {}
 
-    def frame(self,at,size):
-        from PIL import Image,ImageOps
-        out = Image.new('RGB',size)
+    def layers(self,at):
         for clips,starts,stack in self.tracks:
             idx = bisect_right(starts,at)-1
             if idx<0: continue
@@ -39,12 +38,18 @@ class Picture:
             if at>=c['start']+c['length'] or not c['opacity']: continue
             if self.current.get(stack,(None,))[0]!=c['id']:
                 stack.close()
-                reader = cut_playback.open_source(c['item'],stack)
+                reader = cut_playback.open_source(c['item'],stack,accelerate=True) if self.accelerate else cut_playback.open_source(c['item'],stack)
                 if reader.mic or c['trim']+c['length']>round(reader.duration*1000):
                     raise ValueError('Picture outside recording on '+c['track'])
                 self.current[stack] = c['id'],reader
             reader = self.current[stack][1]
             frame = reader.frame_at((at-c['start']+c['trim'])/1000)
+            yield c,reader,frame
+
+    def frame(self,at,size):
+        from PIL import Image,ImageOps
+        out = Image.new('RGB',size)
+        for c,reader,frame in self.layers(at):
             source = short_render.oriented(frame).convert('RGB')
             reader.verify()
             tile = ImageOps.contain(source,tuple(max(1,round(n*c['size']/100)) for n in size))

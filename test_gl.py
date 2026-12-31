@@ -18,6 +18,26 @@ def main():
     print('Center',image.pixelColor(400,300).name())
     assert image.pixelColor(400,300).red()>45
     w.close()
+    import qt_layer_live as live
+    from PySide6.QtGui import QImage
+    monitor = live.monitor()
+    assert isinstance(monitor,live.GL)
+    monitor.resize(320,180)
+    a = QImage(320,180,QImage.Format_RGB32)
+    b = QImage(160,180,QImage.Format_RGB32)
+    a.fill(0xff0000ff)
+    b.fill(0xffff0000)
+    monitor.layers = [(a,50,50,100),(b,100,0,50)]
+    monitor.resolution = 320
+    monitor.show()
+    app.processEvents()
+    result = monitor.grabFramebuffer()
+    if errors: raise errors[0]
+    assert not result.isNull() and result.pixelColor(40,90).blue()>250
+    color = result.pixelColor(280,90)
+    print('GL layer blend',color.name())
+    assert abs(color.red()-128)<4 and abs(color.blue()-128)<4
+    monitor.close()
 
 
 if __name__=='__main__':

@@ -13,6 +13,99 @@ import launcher
 
 
 class StudioTests(unittest.TestCase):
+    def test_layer_live_audio_clock(self):
+        from types import SimpleNamespace
+        import io,json,miniaudio as ma,audio_review,layer_live,multitrack as mt
+        import test_cut_playback,cut_playback
+        bundle,parts = test_cut_playback.example(self.root)
+        item = cut_playback.Sequence(bundle,parts).rows[2]['item']
+        data = mt.initial([dict(start=0,end=400,item=item,trim=1100)],None)
+        data['clips'].append(mt.clip('A3',0,400,item,1100))
+        data['solo'] = ['A3']
+        request = json.dumps(dict(data=data,audio=100)).encode()+b'\n'
+        events = []
+        play = audio_review.play
+        def output(chunks,start,end,notify):
+            play(chunks,start,end,notify,[ma.Backend.NULL])
+        with patch.object(layer_live.sys,'stdin',SimpleNamespace(buffer=io.BytesIO(request))), \
+             patch.object(layer_live,'send',side_effect=events.append), \
+             patch.object(audio_review,'play',side_effect=output):
+            layer_live.serve()
+        times = [e['ms'] for e in events]
+        self.assertEqual(times,sorted(set(times)))
+        self.assertGreaterEqual(times[0],100)
+        self.assertEqual(times[-1],400)
+
+    def test_live_cache_and_composition(self):
+        from PySide6.QtGui import QImage,QPainter
+        import qt_layer_live as live
+        a = QImage(16,9,QImage.Format_RGB32)
+        a.fill(0xff0000ff)
+        b = QImage(8,9,QImage.Format_RGB32)
+        b.fill(0xffff0000)
+        layers = [(a,50,50,100),(b,100,0,50)]
+        out = QImage(160,90,QImage.Format_RGB32)
+        with QPainter(out) as painter: live.draw(painter,out.rect(),layers,16)
+        self.assertEqual(out.pixelColor(12,20).blue(),255)
+        self.assertLess(abs(out.pixelColor(140,20).red()-128),3)
+        cache = live.Cache(900)
+        for k in range(100): cache.add(k,layers)
+        self.assertEqual(list(cache.frames),[99])
+        self.assertEqual(cache.used,864)
+        for k in range(40): cache.add(k,[])
+        self.assertEqual(len(cache.frames),32)
+        self.assertEqual(cache.used,0)
+
+    def test_live_transport(self):
+        from types import SimpleNamespace
+        import qt_layers,multitrack as mt,cut_playback,test_cut_playback
+        bundle,parts = test_cut_playback.example(self.root)
+        item = cut_playback.Sequence(bundle,parts).rows[2]['item']
+        data = mt.initial([dict(start=0,end=2500,item=item,trim=0)],None)
+        data['clips'].append(dict(mt.clip('V3',0,600,item,1200),opacity=50))
+        rev = SimpleNamespace(name='Transport',number=1,project='live')
+        box = qt_layers.Layers(self.w,rev,0,data)
+        box.open()
+        p = box.player
+        def wait(condition):
+            deadline = time.monotonic()+20
+            while not condition() and time.monotonic()<deadline:
+                self.app.processEvents()
+                time.sleep(.003)
+            self.assertTrue(condition(),box.note.text())
+        try:
+            wait(lambda:p.displayed==(0,960))
+            self.assertEqual(len(box.monitor.layers),2)
+            worker = p.video
+            p.step(1)
+            wait(lambda:p.displayed==(1,960))
+            self.assertEqual(box.slider.value(),34)
+            p.toggle()
+            wait(lambda:box.slider.value()>650)
+            p.pause()
+            self.assertFalse(p.tick.isActive())
+            self.assertIs(p.video,worker)
+            box.slider.setValue(2000)
+            box.slider.setValue(1000)
+            wait(lambda:p.displayed==(30,960))
+            self.assertEqual(len(box.monitor.layers),1)
+            box.change('muted',track='V1')
+            wait(lambda:p.displayed==(30,960))
+            self.assertFalse(box.monitor.layers)
+            box.replay()
+            p.quality.setCurrentIndex(3)
+            wait(lambda:p.displayed==(30,480))
+            self.assertTrue(box.monitor.layers)
+            box.slider.setValue(2450)
+            p.toggle()
+            wait(lambda:not p.playing and not p.waiting)
+            self.assertEqual(box.slider.value(),2499)
+        finally:
+            box.saved = box.data
+            box.reject()
+        self.assertIsNone(p.video)
+        self.assertIsNone(p.audio)
+
     def test_layer_model(self):
         import multitrack as mt
         from types import SimpleNamespace

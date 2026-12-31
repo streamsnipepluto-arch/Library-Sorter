@@ -1,10 +1,9 @@
 """Berserk Studios multitrack editor, scoped to a fixed sequence version."""
-import base64
-import json
+import qt_layer_live as live
 from pathlib import Path
 import tempfile
 from uuid import uuid4
-from PySide6.QtCore import Qt,QProcess,QTimer,QUrl
+from PySide6.QtCore import Qt,QUrl
 from PySide6.QtGui import QColor,QPainter,QPixmap,QDesktopServices,QShortcut
 from PySide6.QtWidgets import (QDialog,QLabel,QVBoxLayout,QComboBox,QSpinBox,QMessageBox,
                                QWidget,QSizePolicy,QFileDialog,QInputDialog,QSlider)
@@ -115,7 +114,7 @@ class Layers(QDialog):
         self.model = mt.Layers(self.store.read(self.latest) if self.latest else base)
         self.saved = self.data
         self.duration = self.data['duration']
-        self.selected = self.proc = None
+        self.selected = None
         self.preview_dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.setWindowTitle(f'Berserk Studios   /   {rev.name}   /   Sequence V{version}')
         self.resize(min(w.width()-30,1190),min(w.height()-40,825))
@@ -133,10 +132,8 @@ class Layers(QDialog):
         w.button(top,'Close',self.reject)
         middle = row(body)
         body.setStretchFactor(middle,1)
-        self.monitor = QLabel()
-        self.monitor.setAlignment(Qt.AlignCenter)
+        self.monitor = live.monitor()
         self.monitor.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
-        self.monitor.setStyleSheet('background:black;color:white')
         middle.addWidget(self.monitor,3)
         props = panel(middle,2)
         self.title = label(props,'','brand')
@@ -175,6 +172,7 @@ class Layers(QDialog):
         self.slider.setAccessibleName('Layer playhead')
         self.slider.setStyleSheet('QSlider::groove:horizontal {height:3px;background:#333;} QSlider::sub-page:horizontal {background:white;} QSlider::handle:horizontal {background:white;width:9px;margin:-4px 0;}')
         line.addWidget(self.slider,1)
+        self.player = live.Player(self,line)
         w.button(line,'Preview 5 s',lambda:self.output(True))
         self.tracks = Tracks(self)
         body.addWidget(self.tracks)
@@ -186,10 +184,7 @@ class Layers(QDialog):
         bar.addStretch()
         w.button(bar,'Export MP4…',lambda:self.output(False),'primary')
         self.note = label(body,'Choose a destination track, position the playhead and add video or WAV. Drag a clip to move it.','sub')
-        self.timer = QTimer(self)
-        self.timer.setSingleShot(True)
-        self.timer.timeout.connect(self.frame)
-        self.slider.valueChanged.connect(self.seek)
+        self.slider.valueChanged.connect(self.player.seek)
         for key,fn in [('Ctrl+Z',self.replay),('Ctrl+Y',lambda:self.replay(True)),('Ctrl+S',self.save)]:
             QShortcut(key,self).activated.connect(lambda f=fn:w.safe(f))
         self.finished.connect(self.shutdown)
@@ -199,47 +194,13 @@ class Layers(QDialog):
     @property
     def data(self): return self.model.data
 
-    def stop(self):
-        if self.proc:
-            p,self.proc = self.proc,None
-            p.kill()
-            p.waitForFinished(500)
-            p.deleteLater()
-
     def shutdown(self):
-        self.timer.stop()
-        self.stop()
+        self.player.shutdown()
         self.preview_dir.cleanup()
 
-    def seek(self):
+    def position(self):
         self.time.setText(clock(self.slider.value())+'   /   '+clock(self.duration))
         self.tracks.update()
-        self.timer.start(160)
-        self.monitor.setText('Loading frame…')
-
-    def frame(self):
-        self.stop()
-        at = self.slider.value()
-        data = self.data
-        proc = self.proc = QProcess(self)
-        proc.setStandardErrorFile(QProcess.nullDevice())
-        def finish(*_):
-            if self.proc is not proc: return
-            self.proc = None
-            proc.deleteLater()
-            if self.data is not data or self.slider.value()!=at: return
-            try:
-                result = json.loads(bytes(proc.readAllStandardOutput()))
-                image = QPixmap()
-                if not image.loadFromData(base64.b64decode(result['image'])): raise ValueError()
-                self.monitor.setPixmap(image.scaled(self.monitor.size(),Qt.KeepAspectRatio,Qt.SmoothTransformation))
-            except (ValueError,KeyError):
-                self.monitor.setText('Frame unavailable · Check source media')
-        proc.finished.connect(finish)
-        proc.errorOccurred.connect(finish)
-        proc.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'layer_render.py')])
-        proc.write(json.dumps(dict(data=data,frame=at)).encode()+b'\n')
-        proc.closeWriteChannel()
 
     def sync(self):
         c = mt.find(self.data,self.selected)
@@ -252,7 +213,7 @@ class Layers(QDialog):
             if c: field.setValue(c[k])
             field.setEnabled(bool(c and (k=='start' or (k=='gain')==(c['track'] in mt.AUDIO))))
         if c: self.track.setCurrentText(c['track'])
-        self.seek()
+        self.player.seek()
 
     def change(self,action,**kw):
         self.model.change(action,self.selected,**kw)
@@ -268,6 +229,7 @@ class Layers(QDialog):
                     x=self.xx.value(),y=self.yy.value(),gain=self.gain.value())
 
     def pair(self):
+        self.player.pause()
         c = mt.find(self.data,self.selected)
         if not c: raise ValueError('Choose a clip.')
         if c['link']: return self.change('link')
@@ -278,6 +240,7 @@ class Layers(QDialog):
         if ok: self.change('link',other=options[key])
 
     def add(self):
+        self.player.pause()
         from qt_shorts import worker
         path,_ = QFileDialog.getOpenFileName(self,'Select local recording','','Media (*.mp4 *.mov *.mkv *.avi *.wav)')
         if not path: return
@@ -303,6 +266,7 @@ class Layers(QDialog):
         self.note.setText('Layer version saved locally.')
 
     def load(self):
+        self.player.pause()
         n,ok = QInputDialog.getInt(self,'Layer history','Version (0 opens the source sequence)',self.version,0,self.latest)
         if not ok or (self.saved!=self.data and not self.w.confirm('Load layers?','Discard unsaved layer changes?')): return
         self.model = mt.Layers(self.store.read(n) if n else self.base)
@@ -310,6 +274,7 @@ class Layers(QDialog):
         self.sync()
 
     def reject(self):
+        self.player.pause()
         if self.saved!=self.data:
             choice = QMessageBox.question(self,'Unsaved layers','Save a new layer version?',
                 QMessageBox.Save|QMessageBox.Discard|QMessageBox.Cancel,QMessageBox.Cancel)
@@ -320,6 +285,7 @@ class Layers(QDialog):
         super().reject()
 
     def output(self,preview):
+        self.player.pause()
         from qt_shorts import worker
         import short_render,sorter
         req = dict(data=self.data)

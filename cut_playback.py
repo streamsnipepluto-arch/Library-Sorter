@@ -37,10 +37,10 @@ class Sequence:
         return i,row,row.get('trim',0)+at-row['start']
 
 
-def open_source(item,stack):
+def open_source(item,stack,*,accelerate=False):
     from footage_worker import Reader
     import sorter
-    reader = Reader(item,stack)
+    reader = Reader(item,stack,accelerate=accelerate) if accelerate else Reader(item,stack)
     root = Path(reader.path.anchor)/item['root']
     if not reader.path.is_relative_to(root) or sorter.folder_id(root)!=tuple(item['identity']):
         raise ValueError('Source folder changed')
