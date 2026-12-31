@@ -1,0 +1,89 @@
+name: Windows migration verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/windows-migration-0527, feature/environment-reconstruction-0528, feature/migration-provisioning-0529, feature/migration-multi-0530, feature/migration-readiness-0531, feature/migration-diagnostics-0532, feature/migration-build-repair-0533, feature/build-repair-history-0534, feature/repair-knowledge-0535, feature/build-prevention-0536, feature/preventative-plans-0537, feature/preventative-execution-0538, feature/preventative-history-0539, feature/recovery-center-0540, feature/readiness-0541, feature/recovery-drills-0542, feature/recovery-analytics-0543, feature/adaptive-recovery-0544, feature/recovery-policies-0545, feature/recovery-drift-0546, feature/recovery-remediation-0547, feature/recovery-execution-0548, feature/recovery-effectiveness-0549, feature/recovery-optimization-0550, feature/development-audit-0551]
+    paths:
+      - '*migration*.py'
+      - '*project_recovery_center.py'
+      - '*project_recovery_assessment.py'
+      - '*recovery_drills.py'
+      - '*recovery_analytics.py'
+      - '*adaptive_recovery.py'
+      - '*recovery_policies.py'
+      - '*recovery_drift.py'
+      - '*recovery_remediation.py'
+      - '*recovery_execution.py'
+      - '*recovery_effectiveness.py'
+      - '*recovery_optimization.py'
+      - '*development*.py'
+      - 'project_backup.py'
+      - 'audit.py'
+      - 'Migration-Audit.cmd'
+      - '.github/workflows/windows-migration.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    outputs:
+      fingerprint: ${{ steps.export.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - run: python -I -B audit.py --windows-migration --ci
+      - name: Export disposable fixture
+        id: export
+        shell: python
+        run: |
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0,os.getcwd())
+          from test_migration_native import exchange
+          digest = exchange('send',Path.cwd()/'transfer')
+          with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf8') as output:
+              print('fingerprint='+digest,file=output)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: synthetic-transfer
+          path: |
+            transfer/project.zip
+            transfer/handoff.json
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+  destination:
+    needs: source
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: python -I -B audit.py --windows-migration --ci
+      - name: Verify Node, NuGet and Cargo fixtures with native tools
+        run: python -B -m unittest -v migration_consumers
+      - name: Build and launch disposable projects
+        run: python -B -m unittest -v migration_launch_checks
+      - uses: actions/download-artifact@v6
+        with:
+          name: synthetic-transfer
+          path: transfer
+      - name: Check sender fingerprint, restore, compare bytes and verify receipt
+        shell: python
+        env:
+          EXPECTED: ${{ needs.source.outputs.fingerprint }}
+        run: |
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0,os.getcwd())
+          from test_migration_native import exchange
+          print('Receipt fingerprint',exchange('receive',Path.cwd()/'transfer',os.environ['EXPECTED']))

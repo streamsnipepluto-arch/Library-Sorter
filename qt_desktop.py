@@ -31,6 +31,10 @@ import live_sources
 import qt_tray
 import scan_jobs, scan_schedule as schedule
 import manual_bin
+import project_schedule
+import recovery_drills
+import recovery_drift
+import qt_recovery_drift
 import sorter as fs
 import weekly, volumes, pipelines, receipts, filing_rules, archive_index
 import universal_index as index
@@ -85,6 +89,7 @@ class Worker(QThread):
         self.meter = live_transfer.Meter()
         self.work = WorkMeter()
         self.batch_snapshot = None
+        self.scheduled_backup = False
         self.fn = fn
         self.stop = ScanControl()
         self.transfer = transfer_recovery.Controls(self.notify,self.meter) if transfer else None
@@ -102,7 +107,9 @@ class Worker(QThread):
             progress.meter = self.meter
             progress.work = self.work
             progress.batch = lambda snapshot:setattr(self,"batch_snapshot",snapshot)
-            if self.stop.gate and not isinstance(self.stop.gate,media_batch.WatchGate) and self.stop.is_set(): raise Cancelled()
+            if (not self.scheduled_backup and self.stop.gate
+                    and not isinstance(self.stop.gate,media_batch.WatchGate) and self.stop.is_set()):
+                raise Cancelled()
             self.result = self.fn(self.transfer or progress,self.stop)
         except Exception as exc:
             self.error = exc
@@ -214,13 +221,33 @@ class Studio(Tools,QMainWindow):
         self.scheduler.start(30000)
         self.schedule_caption()
 
+        import project_monitor, migration_health
+        self.migration_monitor = migration_health.Monitor(self.directory)
+        self.project_monitor = project_monitor.Monitor(self.directory)
         import video_events
         self.video_monitor = video_events.Monitor(self.directory)
         self.monitor = None
         self.live_timer = QTimer(self)
         self.live_timer.timeout.connect(self.live_update)
+        self.live_timer.timeout.connect(self.check_projects)
         self.live_timer.start(2000)
         self.restart_live()
+
+    def check_projects(self):
+        monitor = self.project_monitor
+        busy = bool(self.worker or QApplication.activeModalWidget() or QApplication.activePopupWidget())
+        health = self.migration_monitor
+        message = health.tick(busy or monitor.thread is not None)
+        if message and self.tray:
+            self.tray.notify('Migration health',message)
+        notice = monitor.tick(busy or health.thread is not None)
+        if notice and self.tray:
+            self.tray.notify('Project registry', notice)
+        tab = self.tabs[2]
+        total = monitor.pending+health.pending
+        tab.setText('02    Storage' + (f' · {total:,}' if total else ''))
+        tab.setToolTip(monitor.error or health.error or f'{health.pending} migration alerts · {len(monitor.rules)} monitored folders · '
+                       f'{monitor.pending} projects to review')
 
     def restart_live(self):
         if self.monitor: self.monitor.stop.set()
@@ -433,6 +460,11 @@ class Studio(Tools,QMainWindow):
             self.status.setText('Scheduling paused · '+str(exc))
             return
         if started is None:
+            import qt_project_schedule
+            if qt_project_schedule.dispatch(self): return
+            import qt_recovery_drills
+            if qt_recovery_drills.dispatch(self): return
+            if qt_recovery_drift.dispatch(self): return
             qt_batch.watch_if_ready(self)
             return
         self.scheduled = started
@@ -566,8 +598,10 @@ class Studio(Tools,QMainWindow):
         else:
             self.content.setEnabled(False)
 
-    def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False,watch_pass=False):
+    def job(self,name,fn,done,cancellable=False,transfer=False,background=False,verification=False,watch_pass=False,backup_idle=False):
         if self.worker: return
+        self.project_monitor.interrupt()
+        self.migration_monitor.interrupt()
         self.background = background
         self.sidebar.setEnabled(background)
         self.production_button.setEnabled(False)
@@ -589,12 +623,15 @@ class Studio(Tools,QMainWindow):
         self.pause.setText('Pause')
         self.cancel.setVisible(cancellable or transfer)
         self.worker = Worker(fn,transfer)
+        self.worker.scheduled_backup = name in (project_schedule.TASK,recovery_drills.TASK)
+        if self.worker.scheduled_backup: self.cancel.setText('Stop backup')
+        if name==recovery_drills.TASK: self.cancel.setText('Stop drill')
         if background or verification:
             control = self.worker.stop
             if verification: self.cancel.setText('Stop check')
             if watch_pass:
                 control.gate = media_batch.WatchGate()
-            elif self.idle_only or (self.scheduled and self.scheduled.idle):
+            elif backup_idle or self.idle_only or (self.scheduled and self.scheduled.idle):
                 control.gate = IdleGate()
                 self.run_now.show()
             control.pacer = performance.Manager(self.mode,wait=control.stop.wait)
@@ -655,21 +692,32 @@ class Studio(Tools,QMainWindow):
                 if w.result['state']!='complete': outcome = w.result['state'].capitalize()
                 elif w.result['failed']: outcome = 'Finished with issues'
                 self.activity[-1] = self.task_name+'   '+outcome
+            drill = self.task_name==recovery_drills.TASK
+            if drill and not w.error:
+                outcome = w.result
             if self.tray:
                 if not w.error and isinstance(w.result,list) and w.result: outcome = 'Drives skipped'
                 quiet_watch = (batch_active and not w.error and w.result.get('watch_pass')
                                and not w.result['new'] and w.result['state'] in ('complete','waiting'))
+                if self.task_name==recovery_drift.TASK and not w.error:
+                    outcome = qt_recovery_drift.summary(w.result)
+                    quiet_watch = not (w.result.new or w.result.warnings)
                 if not quiet_watch: self.tray.notify(self.task_name,outcome)
             self.background = False
             self.safe(lambda:self.page(self.current_page))
             saved = scan_jobs.read(self.directory) is not None or batch_active
-            self.status.setText(('Scan saved · Resume in Command center' if saved else 'Scan stopped') if w.error
+            if drill:
+                self.status.setText('Drill stopped · review Recovery drills' if w.error else outcome)
+            elif w.scheduled_backup:
+                self.status.setText('Backup stopped · review Backup schedules' if w.error else 'Backup complete')
+            else:
+                self.status.setText(('Scan saved · Resume in Command center' if saved else 'Scan stopped') if w.error
                                 else self.task_name+' complete')
             if batch_active and w.error:
                 self.status.setText('Video indexing stopped. Check Batch index in Command center.')
             if self.exit_after_scan:
                 self.exit_after_scan = False
-                if not w.error or (saved and isinstance(w.error,Cancelled)):
+                if not w.error or ((saved or w.scheduled_backup) and isinstance(w.error,Cancelled)):
                     if self.tray: self.tray.quit()
                     else: self.close()
                     return
@@ -680,7 +728,8 @@ class Studio(Tools,QMainWindow):
             else: self.safe(lambda:done(w.result))
             return
         if w.error:
-            self.status.setText('Workflow stopped. Check Recovery and the workflow report.' if self.task_name=='Shoot workflow'
+            self.status.setText('Copy imported. Validation stopped. Use Storage → Validate copy.' if self.task_name=='Copy imported · validating files'
+                                else 'Workflow stopped. Check Recovery and the workflow report.' if self.task_name=='Shoot workflow'
                                 else 'Queue stopped. Open Operations to resume.' if self.task_name=='Workload queue'
                                 else 'Stopped. Check Recovery if any transfers started.')
             if not isinstance(w.error,(Cancelled,InterruptedError)): self.warn(str(w.error))
@@ -697,8 +746,11 @@ class Studio(Tools,QMainWindow):
             event.ignore()
             if self.background:
                 worker = self.worker
-                if not self.exit_after_scan and self.confirm('Save and close?',
-                        'Stop at a safe checkpoint and close? Resume later in Command center.'):
+                prompt = ('Stop the current backup and close? The schedule will retry next interval.'
+                          if worker.scheduled_backup else 'Stop at a safe checkpoint and close? Resume later in Command center.')
+                if self.task_name==recovery_drills.TASK:
+                    prompt = 'Stop the recovery drill and close after temporary cleanup?'
+                if not self.exit_after_scan and self.confirm('Save and close?', prompt):
                     if self.worker is worker:
                         self.exit_after_scan = True
                         self.request_stop()
@@ -711,6 +763,8 @@ class Studio(Tools,QMainWindow):
     def shutdown(self,event):
         self.devices.close()
         self.live_timer.stop()
+        self.project_monitor.interrupt()
+        self.migration_monitor.interrupt()
         self.video_monitor.stop.set()
         if self.monitor: self.monitor.stop.set()
         self.scheduler.stop()
@@ -1071,8 +1125,12 @@ class Studio(Tools,QMainWindow):
         self.status.setText(str(text))
 
     def storage(self):
+        import qt_development, qt_project_registry, qt_migration_import, qt_migration_validation, qt_migration_history
         bar = row(self.body)
         self.button(bar,'Scan all drives',lambda:self.scan_job('index'),'primary')
+        self.button(bar,'Code projects',lambda:qt_development.launch(self))
+        self.button(bar,'Project registry',lambda:qt_project_registry.open_registry(self))
+        self.button(bar,"Import ZIP",lambda:qt_migration_import.launch(self))
         choice = combo(bar,[])
         drives = index.drives(self.directory)
         online = volumes.online()
@@ -1152,7 +1210,15 @@ class Studio(Tools,QMainWindow):
             self.transfer_source = transfer_plan.endpoint(folder,fs,uid)
             self.page(5)
         self.button(tools,'Plan current folder',transfer)
-        address = label(self.body,'No saved index. Scan all drives for a read-only inventory.')
+        self.button(tools,'Validate copy',lambda:qt_migration_validation.launch(self))
+        self.button(tools,'Migrations',lambda:qt_migration_history.launch(self))
+        import qt_project_recovery_center
+        address_row = row(self.body)
+        address = label(address_row,'No saved index. Scan all drives for a read-only inventory.')
+        address_row.addStretch()
+        import qt_development_hub
+        self.button(address_row,'Development hub',lambda:qt_development_hub.launch(self))
+        self.button(address_row,'Recovery center',lambda:qt_project_recovery_center.launch(self))
         inventory = label(self.body,'','eyebrow')
         split = QSplitter()
         graph = qt_space.explorer()
