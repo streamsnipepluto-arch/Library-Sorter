@@ -106,6 +106,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.49 · [Recovery remediation effectiveness](docs/development-discovery.md#0549--intelligent-recovery-remediation-history--effectiveness-analytics)** — Check which schedule corrections cleared their interval gap and which need follow-up.
 
+**05.50 · [Recovery policy optimization](docs/development-discovery.md#0550--intelligent-recovery-policy-optimization)** — Compare backup and drill limits against recent schedule recommendations and retained outcomes before saving an unassigned policy copy.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.

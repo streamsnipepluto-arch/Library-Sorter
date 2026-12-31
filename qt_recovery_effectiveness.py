@@ -46,6 +46,7 @@ def launch(w,parent):
 
 def show(w,items):
     import qt_recovery_execution as execution
+    import qt_recovery_optimization as optimization
     import qt_recovery_drift as drift
     box = QDialog(w)
     box.setWindowTitle('Remediation effectiveness')
@@ -56,6 +57,7 @@ def show(w,items):
     header = row(layout)
     label(header,'Remediation effectiveness','title').setWordWrap(False)
     header.addStretch()
+    w.button(header,'Optimize',lambda:optimization.launch(w,box))
     w.button(header,'Receipts',lambda:execution.launch(w,box))
     w.button(header,'Refresh',lambda:launch(w,box))
     w.button(header,'Run compliance check',lambda:drift.launch(w,box),'primary')

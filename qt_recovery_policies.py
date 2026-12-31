@@ -60,6 +60,7 @@ def launch(w,parent,extra=(),focus=None):
 def show(w,report,extra=(),focus=None):
     import qt_adaptive_recovery as adaptive
     import qt_recovery_drift as drift
+    import qt_recovery_optimization as optimization
     box = QDialog(w)
     box.setWindowTitle('Recovery policies')
     box.resize(min(w.width(),1250),min(w.height(),830))
@@ -69,6 +70,7 @@ def show(w,report,extra=(),focus=None):
     header = row(layout)
     label(header,'Recovery policies','title')
     header.addStretch()
+    w.button(header,'Optimize',lambda:optimization.launch(w,box))
     w.button(header,'Compliance',lambda:drift.launch(w,box,extra))
     w.button(header,'Adaptive scheduling',lambda:adaptive.launch(w,box))
     w.button(header,'Refresh',lambda:launch(w,box,extra))
