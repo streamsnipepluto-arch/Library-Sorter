@@ -62,7 +62,7 @@ def describe(p, pair):
     elif pair:
         lines.append('Check full backup before considering quarantine. Generated files and Git data require full coverage.')
     else:
-        lines.append('Preserve this location. Suggestions favor independent copies, main or master, then recent edits.')
+        lines.append('Preserve this location. Suggestions favor worktree hosts, then independent copies, main or master and recent edits.')
     lines.extend(p.evidence)
     for name,size,count,unknown,stale in p.generated:
         lines.append(f'Generated candidate · {name} · {size_text(size)} · {count:,} entries · {unknown:,} unknown'
@@ -91,6 +91,11 @@ def show(w, root, groups, warnings):
     search.setPlaceholderText('Search path, origin or branch')
     bar.addWidget(search,1)
     scope = combo(bar,['All projects','Groups with copies','Worktrees','Generated folders'])
+    def worktrees():
+        import qt_git_worktrees
+        box.accept()
+        qt_git_worktrees.start(w,root)
+    w.button(bar,'Git worktrees',worktrees)
     if warnings:
         w.button(bar,'Scan notes',lambda:notes(box,warnings))
     view = table(layout,['Project','Type','Copies','Review','Matching bytes','Generated estimate'],

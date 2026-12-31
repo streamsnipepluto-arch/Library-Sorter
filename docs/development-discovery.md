@@ -1001,3 +1001,91 @@ do not authenticate an untrusted receipt.
 After interruption, inspect the receipt and both locations. **Original in place** can
 mean the move never happened or was undone. Check for active writers before investigating
 any remaining lock. No background task clears these locks or purges held projects.
+
+## 05.57 · Intelligent Git Worktree Management & Dependency Reclamation
+
+Open **Storage → Development hub → Git worktrees → Review worktrees**. Select a trusted
+parent containing your main checkout and the linked worktrees you want to review.
+You can also open **Git worktrees** from Workspace consolidation. The scan reads
+working files and invokes local Git. Configured filters may run. No fetch, push,
+branch deletion, force removal or prune is performed. Keep backup storage private.
+
+### Understand a worktree family
+
+- Each registered host heads its own group. An independent clone with an identical
+  GitHub origin has separate Git storage and appears separately. The 05.56 comparison
+  view also prefers a host when suggesting a primary. A suggestion does not establish
+  which branch your application uses.
+- Select the local **Integration branch** whose history should contain finished work.
+  The initial choice is main, master, then develop when present. Without one, select
+  a local branch. **Merged** means the tip is reachable from that baseline. A squash
+  or rebase can obscure original ancestry. Shallow histories block retirement.
+- **All local branches** includes branches without a checkout. **Cached origin**
+  compares the same branch name against local origin refs. Ahead, Behind, Diverged,
+  Same tip and No cached ref reflect the last locally available evidence. Check the
+  actual remote yourself before retirement. A 90-day commit age prompts review only.
+  It does not establish last use or authorize removal.
+- **Detached HEAD** lists local, remote-tracking and tag references containing the
+  commit. If there are none, preserve the commit before switching. A reachable tip
+  says nothing about uncommitted files. Detached worktrees remain protected.
+- Review **Scan notes** and each row for missing, locked, outside-scope, unsafe or
+  prunable locations. A missing registration is never pruned automatically.
+
+### Measure dependency storage
+
+Generated folders include common caches, virtual environments and build outputs.
+The scan hashes readable regular files without following links. The per-checkout
+Repeated column counts bytes whose SHA-256 and size occur in another checkout
+in this scan. Do not sum this column. **Extra logical copies** is scoped to one
+family. For each content digest it subtracts the largest occurrence count in any
+one checkout from the family total. It does not count repetition within one checkout
+alone. Partial measurements can undercount content. Repeated content can still be
+required by every checkout.
+
+The details show estimated file allocation where available. Compression, filesystem
+sharing and snapshot overhead affect the actual space freed. Shared hard links,
+unsupported links and unmeasured allocations block dependency release.
+
+### Approve one action
+
+Stop writers, review the exact source and choose private backup storage outside the
+projects, preferably on a different drive. Approving the first prompt creates a new
+full snapshot of the selected target. This can include secrets without encryption.
+Review the verified index and impact, confirm removal separately and type the exact
+phrase. Cancel to retain the backup without removing anything. After confirmation,
+the app rechecks Git, content, directory identities and backup objects under a writer
+lock. Keep writers stopped throughout. There is no atomic filesystem freeze.
+
+- **Preview dependency cleanup…** selects one ignored dependency or cache folder.
+  Release requires Windows. Supported names include node_modules, .next, .venv, venv,
+  .nuxt, .turbo and the standard source-backup Python caches. Tracked or non-ignored
+  files, detected private settings, nested Git data, modified checkouts and unsupported
+  entries block release. Build, dist, target and coverage are measurement-only.
+  Each reviewed file is checked again by Windows handle before deletion. No directory
+  sweep is used. A failure can leave a partially cleared directory. Recover from the
+  backup and inspect the result before trying again.
+- **Preview retirement…** requires a clean linked checkout on a named local branch
+  merged into the chosen integration branch, with a matching same-name cached tip.
+  Main, master, develop, the baseline, hosts, independent clones, locked worktrees,
+  detached checkouts, submodules, unsafe index entries, ignored files, generated
+  folders and local changes are protected. Git performs a single unforced worktree
+  removal. The local branch and host remain. The file snapshot is scoped to the
+  checkout. It does not preserve shared Git storage, private worktree reflogs or
+  external services. Back up important repository history separately.
+
+### Recover from a receipt
+
+Open **Git worktrees → Recovery receipts**. The app writes a hashed JSON receipt in
+the Reports folder under **Worktree receipts** before starting removal. A receipt
+records intent and the backup index. Check the actual paths after interruption.
+Preserve the entire vault and trust only your own receipts and repositories.
+
+- **Recover files** restores into a new folder and excludes the stale root .git
+  pointer. Review the contents before reconnecting dependencies. This also works
+  when the original branch has moved.
+- **Recreate checkout** uses Git worktree add for retirement receipts. It requires
+  the original host identity, an unoccupied path and the same branch tip. The app
+  checks the new checkout against the saved file digests. Changed filters or line
+  endings can produce different bytes. Inspect any mismatch and recover separately.
+
+See the [development roadmap](backup-roadmap.md) for pilot acceptance.
