@@ -15,6 +15,7 @@ import project_backup as backup
 import project_schedule as schedules
 import recovery_analytics as analytics
 import recovery_drills as drills
+import recovery_policies as policies
 
 DAY = 86400
 RESERVE = 256*1024**2
@@ -77,7 +78,7 @@ class Plan:
         return self.state in ('Increase','Reduce')
 
 
-def recommend(kind,current,active,outlook,editing):
+def recommend(kind,current,active,outlook,editing,policy=None,now=None):
     """Absolute targets prevent repeated approvals from ratcheting the same finding."""
     history = outlook.attempts if outlook else ()
     times = [r.elapsed for r in history if r.restored and r.elapsed is not None]
@@ -103,6 +104,20 @@ def recommend(kind,current,active,outlook,editing):
               and all(r.current and r.status=='Passed' and not r.regressed for r in history)):
             target = 7 if current==1 else 30
             notes.append('At least eight clean passes across seven dates. A longer interval delays detection of damage.')
+    if policy:
+        limit = policy.hours if kind=='Backup' else policy.days
+        units = schedules.INTERVALS if kind=='Backup' else drills.INTERVALS
+        notes.append(f'{policy.name} · maximum interval {units[limit]} · target {policy.minimum}/75')
+        target = min(limit,target)
+        if kind=='Drill':
+            reason = policies.readiness(history[-1] if history else None,policy,now if now is not None else time.time())
+            if reason:
+                notes.append(reason)
+                target = min(target,current)
+                if history:
+                    target = min(target,7 if heavy else 1)
+        if target<=current:
+            notes = [n for n in notes if not n.startswith('At least eight clean passes')]
     if current==target:
         notes.append('Keep the current interval. No supported change is justified.')
     return target,tuple(notes)
@@ -110,6 +125,7 @@ def recommend(kind,current,active,outlook,editing):
 
 def scan(directory,progress=lambda msg:None,cancel=None):
     now = time.time()
+    catalog = policies.load(directory)
     active = activity(directory,now,cancel)
     editing = performance.load(directory)=='Editing'
     rules = drills.rules(directory)
@@ -164,7 +180,7 @@ def scan(directory,progress=lambda msg:None,cancel=None):
         needed = max(s.size for s in matches)+RESERVE
         if free<needed:
             return plan('Hold',('Insufficient free space for the storage estimate.',),free=free,needed=needed)
-        target,notes = recommend(kind,current,active.get(src,Activity()),outlook,editing)
+        target,notes = recommend(kind,current,active.get(src,Activity()),outlook,editing,catalog.get(src),now)
         state = 'Increase' if target<current else 'Reduce' if target>current else 'Keep'
         return plan(state,notes,target,free,needed)
 
@@ -186,6 +202,11 @@ def scan(directory,progress=lambda msg:None,cancel=None):
 def apply(directory,proposal,progress=lambda msg:None,cancel=None,*,approved=False):
     if approved is not True or not proposal.actionable:
         raise ValueError('Explicit approval of one interval change is required.')
+    with drills.exclusive(directory):
+        return _commit(directory,proposal,progress,cancel)
+
+
+def _commit(directory,proposal,progress,cancel):
     fresh = scan(directory,progress,cancel)
     if proposal not in fresh:
         raise ValueError('Evidence or timing changed. Refresh and review the schedule again.')
@@ -193,7 +214,7 @@ def apply(directory,proposal,progress=lambda msg:None,cancel=None,*,approved=Fal
     now = int(time.time())
     key = proposal.key,proposal.generation,proposal.current
     if proposal.kind=='Drill':
-        with drills.exclusive(directory),drills.database(directory) as db:
+        with drills.database(directory) as db:
             result = db.execute("""UPDATE drills SET days=?,due=MIN(due,?),generation=generation+1
                 WHERE id=? AND generation=? AND days=? AND paused=0""",
                 (proposal.target,now+proposal.target*DAY,*key))

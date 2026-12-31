@@ -96,6 +96,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.44 · [Adaptive recovery scheduling](docs/development-discovery.md#0544--intelligent-adaptive-recovery-scheduling)** — Review evidence and approve individual changes to existing backup and drill intervals.
 
+**05.45 · [Recovery policy management](docs/development-discovery.md#0545--intelligent-recovery-policy-management)** — Assign shared protection targets to projects, review gaps and enforce minimum snapshot retention.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.

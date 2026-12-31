@@ -51,6 +51,8 @@ def show(w,report,locations=()):
             launch(w,box,(*locations,location))
 
     import qt_project_recovery_assessment as assessment
+    import qt_recovery_policies as policies
+    w.button(heading,'Policies',lambda:policies.launch(w,box,tuple({i.project for i in report.items if i.area=='Backup' and i.ref and i.status!='Invalid index'})))
     w.button(heading,'Assess readiness',lambda:assessment.launch(w,box))
     w.button(heading,'Add vault',add)
     verify = w.button(heading,'Verify vaults',lambda:launch(w,box,locations,True))

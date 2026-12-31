@@ -803,3 +803,21 @@ Open **Storage → Recovery center → Recovery drills → Analytics → Adaptiv
 - The review checks enrolled folder identities and snapshot indexes and sizes once per vault. A changed location, unreadable index, missing or damaged latest snapshot, nonempty scratch folder or low space puts the affected change on hold. Budget the largest recorded project snapshot plus 256 MiB on scratch storage for drills or the backup vault for backups. This conservative estimate cannot predict actual incremental writes or future project growth.
 
 On approval the app regenerates the proposals and checks the schedule generation before writing. If the recommendation changed, refresh and review again. The next run keeps its deadline or moves earlier to fit a shorter interval. Existing idle settings, pause state and history are preserved. No enrollment, restore or content cleanup occurs.
+
+## 05.45 · Intelligent recovery policy management
+
+Open **Storage → Recovery center → Policies**. Filter by path, policy or issue and select projects individually or use **Select visible**. Review the affected paths before confirming. Assignments use the exact source path across vaults. Reassign after moving a project. Unassigning removes these extra constraints and leaves existing schedules in place.
+
+| Preset | Maximum backup interval | Maximum drill interval | Newest snapshots kept | Days kept | Minimum score out of 75 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mission-critical | 1 hour | 1 day | 30 | 90 | 75 |
+| Active development | 6 hours | 7 days | 10 | 45 | 65 |
+| Experimental | 24 hours | 7 days | 5 | 30 | 55 |
+| Dormant | 168 hours | 30 days | 5 | 90 | 60 |
+| Long-term archive | 168 hours | 30 days | 12 | 365 | 65 |
+
+Use **New from policy** to customize these starting points. Editing a custom policy affects every assigned project. Only unused custom policies can be deleted. Refresh after another window changes the local catalog.
+
+**On target** reflects local schedule records and current drill receipts. Review missing, paused, mismatched or overdue protection and check the latest drill score. This view does not verify live files, count retained copies or guarantee a successful restore. Set up missing schedules separately. **Adaptive scheduling** applies policy interval limits to recommendations. Each timing change still needs approval.
+
+Retention previews protect both the newest required snapshots and all snapshots within the age window. Stricter manual settings still apply. A policy cannot recreate lost copies. Cleanup requires separate confirmation and rechecks the policy before removal. Assigning a policy alone starts no jobs and deletes no data.

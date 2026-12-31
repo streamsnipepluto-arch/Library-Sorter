@@ -8,6 +8,7 @@ from backup_dashboard import timestamp
 from duplicates import checkpoint
 import project_backup as backup
 import project_schedule
+import recovery_policies as policies
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,9 @@ def preview(directory, vault, source, policy, progress=lambda msg: None, cancel=
     vault = Path(vault)
     if vault.name != backup.VAULT or not source or not isinstance(policy, Policy):
         raise ValueError('Choose a project in a trusted backup vault.')
+    floor = policies.load(directory).get(source)
+    if floor:
+        policy = Policy(max(floor.newest,policy.newest),max(floor.age,policy.days),policy.duplicates_only)
     now = now or datetime.now(timezone.utc)
     ids = identities(vault)
     indexes = inventory(vault, now)
@@ -165,7 +169,7 @@ def apply(directory, plan, progress=lambda msg: None, cancel=None, *, approved=F
     checkpoint(cancel)
     if identities(vault) != plan.identities:
         raise ValueError('Vault identity changed.')
-    with backup.writer(vault):
+    with backup.writer(vault), policies.exclusive(directory):
         fresh = preview(directory, vault, plan.source, plan.policy, progress, cancel, now=plan.observed)
         if fresh != plan:
             raise ValueError('Retention preview changed. Review the vault again.')
