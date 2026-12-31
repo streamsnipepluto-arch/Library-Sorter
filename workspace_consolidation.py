@@ -188,7 +188,7 @@ def scan(root, progress=lambda msg: None, cancel=None):
         groups[project.key].append(project)
     # A suggestion only. The user can designate a different primary before reviewing a pair.
     def rank(p):
-        return (p.kind in ('Linked worktree','External Git directory'), p.branch not in ('main','master'),
+        return (p.kind != 'Worktree host', p.kind in ('Linked worktree','External Git directory'), p.branch not in ('main','master'),
                 -p.newest, len(p.path.parts), str(p.path))
     return tuple(tuple(sorted(group,key=rank)) for group in groups.values()), tuple(warnings)
 

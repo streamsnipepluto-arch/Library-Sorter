@@ -1959,7 +1959,7 @@ class DesktopDiscovery(unittest.TestCase):
         w = QWidget()
         w.button = q.Studio.button.__get__(w)
         w.safe = lambda fn:fn()
-        targets = """development.launch project_registry.open_registry workspace_consolidation.launch project_schedule.show
+        targets = """development.launch project_registry.open_registry workspace_consolidation.launch git_worktrees.launch project_schedule.show
             migration_lifecycle.launch migration_history.launch migration_knowledge.launch
             project_recovery_center.launch backup_dashboard.launch recovery_drills.show
             recovery_policies.launch recovery_effectiveness.launch recovery_optimization.launch""".split()
@@ -2161,4 +2161,43 @@ class DesktopDiscovery(unittest.TestCase):
                 done(plan)
             w.job.assert_called_once()
             self.assertTrue(lead.path.exists())
+        w.close()
+
+    def test_worktree_evidence_and_confirmation(self):
+        from unittest.mock import Mock
+        from PySide6.QtWidgets import QWidget,QComboBox,QPushButton,QTableWidget,QPlainTextEdit
+        import qt_desktop as q
+        import qt_git_worktrees as ui
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.directory = Path.home()
+        w.safe = lambda fn:fn()
+        w.job = Mock()
+        w.confirm = Mock(return_value=True)
+        root = Path.home()
+        branch = ui.engine.Branch('main','a'*40,True,'Same tip',140)
+        detached = ui.engine.Checkout(root/'demo','Linked','','b'*40,('refs/heads/main',),
+                                     'Clean',(),('Detached HEAD',),(1,))
+        group = ui.engine.Family(root/'host','sample/repo','main',(branch,),(detached,),(2,))
+        def inspect(box):
+            view = box.findChild(QTableWidget)
+            mode = box.findChildren(QComboBox)[-1]
+            mode.setCurrentText('Detached HEAD')
+            self.assertEqual(view.rowCount(),1)
+            self.assertIn('refs/heads/main',box.findChild(QPlainTextEdit).toPlainText())
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            self.assertFalse(buttons['Preview retirement…'].isEnabled())
+            self.assertFalse(buttons['Preview dependency cleanup…'].isEnabled())
+            mode.setCurrentText('All local branches')
+            self.assertIn('Review',view.item(0,4).text())
+            return ui.QDialog.Accepted
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,root,(group,),())
+        plan = Mock(output='',phrase='RETIRE sample',snapshot=Mock(identities=((1,),(2,)),total=10,additional=10,files=(),source=root,vault=root/'vault'))
+        ui.approve(w,plan)
+        w.job.assert_called_once()
+        with patch.object(ui.QInputDialog,'getText',return_value=('wrong',True)),patch.object(ui,'notice'):
+            w.job.call_args.args[2](root/'snapshot.json')
+        w.job.assert_called_once()
         w.close()

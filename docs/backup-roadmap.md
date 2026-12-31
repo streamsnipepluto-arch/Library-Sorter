@@ -8,8 +8,30 @@ production use independent milestone numbers.
 | 05.54 · Development backup compatibility | Pilot tested | Full preview surfaced four blocked entries. A source-only restore matched all 3,916 included files. The next restore added only the expected 38-byte test file. Three snapshots passed vault verification. |
 | 05.55 · Backup Reliability & Recovery Intelligence | Implemented in pilot | Parent discovery, mixed scope dashboard, remembered destinations, check history, file comparison and selective recovery. Disposable tests exercise missing and damaged content, interruption, low space and unavailable paths. |
 | 05.56 · [Intelligent Project Consolidation & Workspace Cleanup](development-discovery.md#0556--intelligent-project-consolidation--workspace-cleanup) | Implemented in pilot | Group candidate copies, compare files and Git evidence, check a full vault and restore one quarantined copy by receipt. No automatic deletion. |
-| Next · Windows field validation | Open | Run the 05.56 disposable trial below, then review a trusted multi-worktree project read-only. Test startup of a representative restored application. |
+| 05.57 · [Intelligent Git Worktree Management & Dependency Reclamation](development-discovery.md#0557--intelligent-git-worktree-management--dependency-reclamation) | Implemented in pilot | Git storage hierarchy, branch ancestry, detached commit protection, repeated dependency measurement, approved cleanup and recovery receipts. |
+| Next · Windows field validation | Open | Verify 05.57 on disposable worktrees, then review the active workspace without removing anything. Test startup of a representative restored application. |
 | Later · Recovery hardening | Proposed | Repeat the 100,000-file Linux exercise on physical Windows storage. Evaluate supervised recovery from abandoned locks and power loss on removable storage. |
+
+## Windows acceptance for 05.57
+
+1. In a trusted test workspace, compare the Git worktree list with the dashboard.
+   Confirm that the main checkout and linked worktrees share a family and an independent
+   clone of the same origin remains separate. Check a detached commit with containing
+   branches and another with no references. Neither may be retired.
+2. Select a local integration branch, compare the merged and unmerged lists and
+   inspect branch tips without checkouts. Test blockers for locks, a missing cached
+   remote tip, an untracked file and changed work after preview.
+3. On a disposable workspace only, create two ignored dependency folders with known
+   repeated bytes. Confirm the extra logical copies calculation, stop before the
+   second approval and check that the files remain. Approve one test folder,
+   recover a separate copy and compare the bytes. Measure actual free space separately.
+4. Retire a disposable clean merged linked checkout. Verify the branch remains, try
+   recovery with an occupied destination, then recreate at a free path. Verify that
+   moving the branch tip blocks recreation while separate file recovery still works.
+5. Review the active workspace read-only. The 05.56 pilot observed 30 checkouts
+   sharing an origin. Git reported 29 in the game family, including one detached
+   checkout. The independent website clone belongs in its own family. Multiple
+   branches contained the detached tip. This does not establish recovery of local edits.
 
 ## Windows acceptance for 05.56
 

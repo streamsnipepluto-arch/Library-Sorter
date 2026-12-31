@@ -447,7 +447,7 @@ def read_index(index, cancel=None, *, coverage=None):
     return data['source'], data['folders'], files
 
 
-def restore(index, destination, progress=lambda msg: None, cancel=None, *, filename=None):
+def restore(index, destination, progress=lambda msg: None, cancel=None, *, filename=None, omit_git_pointer=False):
     """Reconstruct checked content in a new folder. Never write into an existing tree."""
     index, destination = Path(index), Path(destination)
     vault = index.parent.parent
@@ -455,6 +455,8 @@ def restore(index, destination, progress=lambda msg: None, cancel=None, *, filen
     if any(part.casefold() == v.casefold() for part in destination.parts for v in VAULTS):
         raise ValueError('Select a folder outside the vault.')
     _, folders, files = read_index(index, cancel, coverage=[])
+    if omit_git_pointer:
+        files = [f for f in files if f.name != '.git']
     if filename is not None:
         # Only validated manifest records can become output paths.
         files = [f for f in files if f.name == filename]
