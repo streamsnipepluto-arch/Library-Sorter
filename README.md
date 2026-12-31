@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.07 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.08 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.07 · Qt desktop
+## 04.00–05.08 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -122,6 +122,21 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 05.05 · Real-World Playback Benchmark & Performance Audit | Measure painted frames and stalls on a chosen section of your timeline. Save a local JSON report. |
 | Playback 05.06 · Adaptive Playback Optimization & Intelligent Frame Caching | Respond to paint stalls and keep nearby frames ready within the preview cache budget. |
 | Playback 05.07 · GPU-Accelerated Video Decoding & Zero-Copy Frame Transfer | Share preview frames with Qt and optionally test NVIDIA mapped output with **Playback-CUDA.cmd**. |
+| Playback 05.08 · Native GPU Texture Sharing & Hardware Validation | Run **Playback-Textures.cmd** to check the actual NVDEC → CUDA → OpenGL path before using it in Tracks. |
+
+### Playback 05.08
+
+**Start.cmd** remains the default. Native textures are experimental and opt-in. Close the application and use the normal launcher once to create the private Python environment. For the native test, use an NVIDIA GPU with NVDEC on device 0, the CUDA 12 Toolkit with NVRTC, and an OpenGL display on the same GPU.
+
+1. From the checkout run `.\Playback-Textures.cmd`. The launcher reuses the optional packages from Playback 05.07 or offers to install them. It needs PyAV 19.1.0, CuPy CUDA 12.x 14.3.0 and the CUDA driver bindings installed with CuPy. A small window briefly shows a synthetic test pattern.
+2. Look for **PASS** following the renderer and GPU details. The test decodes a known H.264 sample on NVDEC, runs the conversion kernel, writes registered textures and checks pixels from the OpenGL framebuffer through three draws. A failed check stops this launcher. Keep the console output for troubleshooting. Use **Start.cmd** to return to standard playback.
+3. After a pass, open **Production studio → Sequence editor → Tracks…** and click **Benchmark** on a section with video. Look for **CUDA → GL texture** in the transport list. **Texture fallback** means the editor switched to the standard worker. The report may show both if the path changed mid-run. Compare the same footage and quality across launches before drawing conclusions about performance.
+
+**What stays on the GPU.** After an initial software reference check, supported NVDEC frames remain on the device. A decoder thread converts NV12 to scaled RGBA in device memory. The viewer copies the result on the GPU into a registered OpenGL texture for each layer. CUDA unmaps before OpenGL samples the texture. Textures are reused for matching sizes. The startup probe reads pixels back for validation. Ordinary native preview avoids a host pixel round trip, but still performs a device-to-device copy.
+
+**Limits.** The native path uses the 05.07 format restrictions. It runs the optional decoder in the desktop process, so driver faults can affect the application. Software-only decoding, unsupported clips, unavailable contexts and interop errors may prevent or end native playback. A recoverable failure switches the current editor to the standard preview worker. Close Tracks and reopen it to retry. The frame cache limit counts RGBA pixels, excluding extra graphics textures, CUDA allocations and decoder surfaces. The benchmark measures paint submission and does not measure physical presentation. Audio and master export retain their existing paths.
+
+[Playback 05.08 validation notes](PLAYBACK-AUDIT.md#playback-0508-native-textures)
 
 ### Playback 05.07
 
@@ -1299,7 +1314,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.07
+### Reviewing a weekly plan in 05.08
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1326,7 +1341,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.07
+### Finding tools in 05.08
 
 | Workspace | How to use it |
 |---|---|

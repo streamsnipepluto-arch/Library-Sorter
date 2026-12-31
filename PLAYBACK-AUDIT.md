@@ -60,3 +60,17 @@ A separate forced fallback test with the optional PyAV 19.1.0 and CuPy 14.3.0 pa
 A separate CPU comparison rendered 90 three-layer frames across 540p, 360p and 270p. All 90 shared views matched the pixel output from copied images, including checks on earlier images retained through cache turnover. The OpenGL job also sampled a shared RGB surface under Mesa.
 
 NVRTC compiled the preview kernel for compute 7.5. A CPU harness checked the conversion math on limited-range BT.709 black, white, red, green and blue. The NVIDIA execution path still needs real hardware. Use [the CUDA launcher](README.md#playback-0507) and confirm the actual transport on camera footage. The probe tests a known synthetic sample and cannot establish driver stability, display timing or real-world throughput.
+
+## Playback 05.08 native textures
+
+The hardware probe uses an in-memory BT.709 red frame and a blue overlay on the right half. Three framebuffer samples verify overlay opacity changes and texture reuse. The probe rejects incorrect colors and unavailable OpenGL. A passing local probe confirms this synthetic path on that machine. In Tracks the transport field separately records successful texture draws on the user's own footage.
+
+| Check | Observation |
+|---|---|
+| OpenGL under software Mesa | The right half sampled #7f0080, #ff0000 and #7f0080. Placement and vertical orientation checks passed. |
+| CUDA source | NVRTC compiled both RGB and RGBA kernels for compute 7.5. A CPU harness checked limited-range BT.709 black, white, red, green, blue and opaque alpha. |
+| Simulated driver errors | Unit tests exercised device mismatch and CUDA unmap after a failed copy. |
+| Three layers, eight seconds, 540p | The standard CPU path painted 240/240 frames. A forced fallback painted 237/240 and recorded both Texture fallback and Shared view. These Linux offscreen trials used a test file locator. |
+| Physical NVIDIA execution | Pending. No NVIDIA device was available on the build host. No native FPS or speedup claim is supported yet. |
+
+For a workstation comparison, record the renderer, CUDA device, GPU driver and Windows version. Run the [native launcher](README.md#playback-0508) and save three benchmark reports at the same fixed quality and playhead. Repeat with Start.cmd. Compare transports, missed frames and worst gaps. Include both a continuous single camera shot and overlapping layers. Keep mixed fallback results separate from fully native runs.
