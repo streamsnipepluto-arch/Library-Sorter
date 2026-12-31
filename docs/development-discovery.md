@@ -744,3 +744,22 @@ The report counts each project once at its highest priority. It uses full paths,
 **Refresh** rereads local records and performs quick checks of scheduled and lifecycle-linked vaults. Use **Add vault** for other backup locations in this session. **Verify vaults** reads file contents across the included vaults. **Verify snapshot** checks one snapshot in the backup dashboard. A subsequent quick scan reports unchecked snapshots again. Unavailable sources can leave gaps. An empty queue does not establish that a project is protected.
 
 Review opens the corresponding history or schedule. The center does not automatically restore files, retry repairs, publish copies, start builds or launch projects.
+
+## 05.41 · Intelligent recovery readiness assessment
+
+Open **Storage → Recovery center → Assess readiness** and choose a vault or its parent. The app verifies the vault and checks the newest verified recovery point for each exact source path. Registered and scheduled paths without a match appear as gaps. Other vaults, unregistered work and renamed paths can change the result. Check any coverage warnings. From the existing Recovery readiness screen, **Assessment** reuses that session’s verification and restore results.
+
+| Evidence | Points | Scope |
+| --- | ---: | --- |
+| Verified snapshot | 30 | Index and stored file hashes |
+| Latest verified | 10 | No newer damaged copy, date checks pass, age at most 30 whole days |
+| Live comparison | 25 | Exact file paths, SHA-256 content and folder inventory |
+| Restore passed | 20 | Temporary restore, contents and metadata checks |
+| Versioned runtime | 10 | All detected runtime labels include versions and static inspection has no gaps |
+| Adjacent lockfiles | 5 | Every supported manifest has a recognized adjacent lockfile |
+
+Unknown or inapplicable checks earn zero. The weights are a review heuristic. The score measures recorded evidence only. A missing verified copy or failed restore is critical regardless of score. Source differences, external inputs, blocking setup issues and old or fallback copies raise difficulty. A declared version can be a range. Lockfile presence does not prove a package can be obtained or that the lock is valid. Even a score of 100 cannot confirm physical independence, service access, installation, build or launch.
+
+**Compare source** asks you to select the original project directory. Pause edits during hashing. Differences include source-only files, changed content, backup-only files and folder counts. Up to ten relative filenames per category are shown. Comparison excludes permissions and timestamps. **Test restore** asks for a separate private scratch location and confirmation before writing temporary files. Neither action executes project code. Refresh to repeat verification after changes. Comparisons and drills are session-only.
+
+Before retiring a PC, keep a separate off-device copy and verify the restored project on the destination. Check external Git data, keys, services and private packages independently.

@@ -34,6 +34,8 @@ def show(w, review, focus=None):
         box.accept()
         qt_backup_dashboard.load(w, review.vault)
 
+    import qt_project_recovery_assessment as assessment
+    w.button(heading,'Assessment',lambda:assessment.launch(w,box,review,current().source if current() else None))
     portability = w.button(heading, 'Portability', lambda: mobility.launch(w, box, current().snapshot, True))
     w.button(heading, 'Backup dashboard', back)
     w.button(heading, 'Refresh', lambda: launch(w, box, review.vault))
@@ -127,21 +129,8 @@ def show(w, review, focus=None):
 
     def drill(single):
         targets = [current()] if single else available
-        target = actions.destination(box, 'Choose private scratch storage outside the vault and projects')
-        if not target:
-            return
-        message = targets[0].source if single else f'All {len(targets)} available projects across every page and filter'
-        largest = size_text(max(p.snapshot.size for p in targets))
-        if not w.confirm('Run temporary restore test?',
-                         f'{message}\nVault · {review.vault}\nTemporary storage · {target}\n'
-                         f'Largest restore · {largest} plus filesystem overhead.\n\n'
-                         'This writes private files and possible secrets without added encryption, one project at a time. '
-                         'Temporary copies are removed after testing. A crash may leave files behind. Use trusted storage.'):
-            return
-        index = targets[0].snapshot.index if single else None
-        box.accept()
-        w.job('Test project recovery', lambda p,c: engine.rehearse(review, target, p, c, selected=index),
-              lambda report: show(w, report, targets[0].source if single else None), True)
+        run_test(w,box,review,targets,single,
+                 lambda report: show(w, report, targets[0].source if single else None))
 
     previous = w.button(footer, 'Previous', lambda: render(offset-PAGE))
     following = w.button(footer, 'Next', lambda: render(offset+PAGE))
@@ -159,3 +148,21 @@ def show(w, review, focus=None):
     view.itemSelectionChanged.connect(selection)
     refresh()
     box.exec()
+
+
+def run_test(w,box,review,targets,single,done):
+    target = actions.destination(box, 'Choose private scratch storage outside the vault and projects')
+    if not target:
+        return
+    message = targets[0].source if single else f'All {len(targets)} available projects across every page and filter'
+    largest = size_text(max(p.snapshot.size for p in targets))
+    if not w.confirm('Run temporary restore test?',
+                     f'{message}\nVault · {review.vault}\nTemporary storage · {target}\n'
+                     f'Largest restore · {largest} plus filesystem overhead.\n\n'
+                     'This writes private files and possible secrets without added encryption, one project at a time. '
+                     'Temporary copies are removed after testing. A crash may leave files behind. Use trusted storage.'):
+        return
+    index = targets[0].snapshot.index if single else None
+    box.accept()
+    w.job('Test project recovery', lambda p,c: engine.rehearse(review, target, p, c, selected=index),
+          done, True)
