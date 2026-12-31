@@ -217,7 +217,8 @@ def decode(header,raw,hold=None):
 class Player(QObject):
     sizes = (960,640,480)
 
-    def __init__(self,p,line):
+    def __init__(self,p,line,on_result=None):
+        self.on_result = on_result
         super().__init__(p)
         self.p = p
         self.profile = getattr(p,'gpu_profile',{})
@@ -308,7 +309,8 @@ class Player(QObject):
         if self.profile: result['automatic_profile'] = self.profile
         self.pause()
         self.p.note.setText(result['assessment'])
-        playback_audit.show_report(self.p,result)
+        if self.on_result: self.on_result(result)
+        else: playback_audit.show_report(self.p,result)
 
     def pause(self,*_):
         if self.audit:
@@ -374,6 +376,7 @@ class Player(QObject):
         self.displayed = None
 
     def fail(self,message):
+        if self.on_result: self.on_result(None)
         self.shutdown()
         self.p.monitor.layers = ()
         self.p.monitor.update()

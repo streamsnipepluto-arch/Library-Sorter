@@ -4,6 +4,8 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
+import gpu_benchmark as bench
 
 from PySide6.QtCore import QObject,QProcess,QTimer,Signal,Qt
 from PySide6.QtGui import QPixmap
@@ -41,6 +43,11 @@ def parse(name,code,output):
         return dict(status='Failed',detail='Missing or invalid probe result.')
 
 
+def label(key):
+    mode,drawing = key.split(':')
+    return LABELS[mode]+(' + software' if drawing=='software' else ' + OpenGL')
+
+
 class Diagnostics(QObject):
     changed = Signal()
 
@@ -49,6 +56,9 @@ class Diagnostics(QObject):
         self.marker = window.directory/'playback-hardware-auto'
         self.enabled = self.marker.is_file() or os.getenv('LIBRARY_SORTER_GPU_AUTO')=='1'
         self.results = {}
+        self.measurements = {}
+        self.testing = False
+        self.temp = None
         self.stamp = None
         self.process = None
         self.queue = []
@@ -59,14 +69,13 @@ class Diagnostics(QObject):
     def startup(self):
         if self.enabled and not manual() and not self.stamp and not self.process: self.start()
 
+    def winner(self):
+        if self.process or not self.stamp: return None
+        return next(iter(bench.rank(self.measurements)),None)
+
     def profile(self):
         if not self.enabled or manual(): return {}
-        choice = choose(self.results) if not self.process and self.stamp else None
-        if not choice:
-            # Never open an unverified hardware path while probing or after a failed reference.
-            return dict(mode='cpu',decode='cpu',software=True)
-        return dict(mode=choice,decode='cuda' if choice in ('mapped','texture') else choice,
-                    software=self.results.get('gl',{}).get('status')!='Passed')
+        return bench.profile(self.winner() or 'cpu:software')
 
     def active(self):
         if manual(): return 'Manual override'
@@ -74,12 +83,12 @@ class Diagnostics(QObject):
         if not p: return 'Standard'
         if self.process: return 'Checking · CPU until ready'
         if not self.stamp: return 'Checks pending · CPU only'
-        if not choose(self.results): return 'No verified path · check media tools'
+        if not self.winner(): return 'CPU safety mode · no verified benchmark'
         return LABELS[p['mode']]+(' + software drawing' if p['software'] else ' + OpenGL')
 
     def configure(self,enabled):
         if enabled:
-            if manual() or self.process or not self.stamp or not choose(self.results):
+            if manual() or self.process or not self.stamp or not self.winner():
                 raise ValueError('Run diagnostics without manual overrides first.')
             if not self.marker.exists():
                 with self.marker.open('x',encoding='ascii') as f: f.write('auto\n')
@@ -91,11 +100,17 @@ class Diagnostics(QObject):
     def start(self):
         if self.process: return
         self.results = {}
+        self.measurements = {}
+        self.testing = False
+        self.temp = None
         self.stamp = None
         self.queue = list(NAMES)
         self.advance()
 
     def advance(self):
+        if not self.queue and not self.testing and not manual():
+            self.testing = True
+            self.queue = bench.candidates(self.results)
         while self.queue:
             name = self.queue.pop(0)
             skip = None
@@ -112,10 +127,18 @@ class Diagnostics(QObject):
             worker.setStandardErrorFile(QProcess.nullDevice())
             worker.finished.connect(lambda code,status,w=worker:self.complete(w,code,status))
             worker.errorOccurred.connect(lambda error,w=worker:self.failed(w,error))
-            self.timer.start(45000 if name in ('mapped','texture') else 15000)
+            if self.testing:
+                try: self.temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+                except OSError: return self.complete(worker,-1,None,'Temporary folder unavailable')
+                args = [str(ROOT/'gpu_benchmark.py'),name,self.temp.name]
+                self.timer.start(60000)
+            else:
+                args = [str(ROOT/'gpu_probe.py'),name]
+                self.timer.start(45000 if name in ('mapped','texture') else 15000)
             self.changed.emit()
-            worker.start(str(PYTHON),['-I','-B',str(ROOT/'gpu_probe.py'),name])
+            worker.start(str(PYTHON),['-I','-B',*args])
             return
+        if not self.testing and not manual(): return self.advance()
         self.stamp = datetime.now(timezone.utc).isoformat(timespec='seconds')
         self.changed.emit()
 
@@ -135,13 +158,28 @@ class Diagnostics(QObject):
         if self.process is not worker: return
         self.timer.stop()
         self.process = None
-        if status==QProcess.NormalExit and not reason:
+        if self.testing:
+            result = dict(status='Failed',detail=reason or 'Benchmark stopped early')
+            if status==QProcess.NormalExit and code==0 and not reason:
+                try:
+                    trials = json.loads(bytes(worker.readAllStandardOutput()).splitlines()[-1])
+                    result = bench.summarize(self.current,trials)
+                except (KeyError,IndexError,TypeError,ValueError,OverflowError) as exc:
+                    result['detail'] = str(exc)[:70] if type(exc) is ValueError else 'Invalid measurements'
+            self.measurements[self.current] = result
+            self.cleanup()
+        elif status==QProcess.NormalExit and not reason:
             result = parse(self.current,code,bytes(worker.readAllStandardOutput()))
         else:
             result = dict(status='Failed',detail=reason or 'Probe exited unexpectedly.')
-        self.results[self.current] = result
+        if not self.testing: self.results[self.current] = result
         worker.deleteLater()
         self.advance()
+
+    def cleanup(self):
+        if self.temp:
+            self.temp.cleanup()
+            self.temp = None
 
     def stop(self):
         self.timer.stop()
@@ -151,13 +189,18 @@ class Diagnostics(QObject):
             worker.kill()
             worker.waitForFinished(1000)
             worker.deleteLater()
+            self.cleanup()
+            self.measurements.clear()
             self.results.clear()
             self.stamp = None
             self.changed.emit()
 
     def report(self):
         return dict(version=brand.VERSION,checked_utc=self.stamp,checks=self.results,
-                    recommendation=choose(self.results) if self.stamp else None,
+                    recommendation=self.winner().split(':')[0] if self.winner() else None,
+                    selected_profile=self.winner(),benchmarks=self.measurements,
+                    workload='1080p H.264 / 2 layers / 540p preview / 3 x 60 frames at 30 fps',
+                    ranking=bench.rank(self.measurements) if self.stamp else [],
                     next_editor=self.active(),automatic=self.enabled)
 
 
@@ -165,7 +208,7 @@ def show(window):
     d = window.gpu
     box = QDialog(window)
     box.setWindowTitle('Berserk Studios  /  GPU diagnostics')
-    box.resize(710,475)
+    box.resize(780,540)
     body = QVBoxLayout(box)
     body.setContentsMargins(24,22,24,22)
     body.setSpacing(14)
@@ -197,9 +240,11 @@ def show(window):
             node.setWordWrap(j==2)
             grid.addWidget(node,i,j)
         rows[key] = parts[1:]
+    text(body,'brand').setText('TRACKS   /   540p   ·   2 layers   ·   3 trials per profile')
+    comparison = text(body)
     body.addStretch()
     advice = text(body)
-    text(body).setText('Checks use a synthetic H.264 clip. Test windows may appear briefly. Automatic mode repeats checks at startup and applies to newly opened Tracks editors.')
+    text(body).setText('Keep the sample visible. Automatic mode repeats tests at startup and applies to new Tracks editors. Confirm with Tracks → Benchmark on your footage.')
     buttons = QHBoxLayout()
     body.addLayout(buttons)
     run = window.button(buttons,'Run checks',lambda:d.stop() if d.process else d.start())
@@ -221,11 +266,20 @@ def show(window):
             status.setText(r.get('status','Running' if d.process and key==d.current else '—'))
             detail.setText(r.get('detail',''))
         run.setText('Cancel checks' if d.process else 'Run checks')
-        choice = choose(d.results) if d.stamp else None
-        msg = 'Run checks to find a compatible playback path.'
-        if d.process: msg = 'Testing '+NAMES[d.current]+'…'
-        elif choice: msg = 'Recommended   /   '+LABELS[choice]+'   ·   Confirm actual footage with Tracks → Benchmark.'
-        elif d.stamp: msg = 'CPU reference failed. Set up media preview tools and retry.'
+        choice = d.winner()
+        lines = []
+        for k in bench.rank(d.measurements):
+            r = d.measurements[k]
+            lines.append(f"{label(k)}    /    {r['fps']:.2f} fps    ·    {r['missed_frames']} missed    ·    P95 {r['p95_gap_ms']} ms    ·    Worst {r['worst_gap_ms']} ms    ·    Start {r['first_paint_ms']} ms")
+        lines.extend(label(k)+'    /    '+r['detail'] for k,r in d.measurements.items() if 'detail' in r)
+        comparison.setText('\n'.join(lines) or 'The test compares missed frames, stalls, frame spacing and startup time.')
+        msg = 'Run checks to compare compatible playback paths.'
+        if d.process and d.testing:
+            msg = f'Benchmark {len(d.measurements)+1} of {len(d.measurements)+1+len(d.queue)}   /   '+label(d.current)
+        elif d.process: msg = 'Testing '+NAMES[d.current]+'…'
+        elif choice: msg = 'Recommended   /   '+label(choice)
+        elif d.stamp and not choose(d.results): msg = 'CPU reference failed. Set up media preview tools and retry.'
+        elif d.stamp: msg = 'No verified benchmark. Automatic selection unavailable.'
         if manual(): msg += '   Manual settings take priority. Launch Start.cmd from a clean shell for automatic mode.'
         advice.setText(msg)
         enable.setEnabled(bool(choice) and not manual() and not d.marker.is_file())

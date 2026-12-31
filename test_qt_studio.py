@@ -772,6 +772,46 @@ class StudioTests(unittest.TestCase):
             self.wait()
             self.assertEqual(ran,[1,3])
 
+    def test_gpu_rank_and_fallback(self):
+        import gpu_benchmark as b
+        passed = {k:dict(status='Passed') for k in q.qt_gpu.NAMES}
+        keys = b.candidates(passed)
+        self.assertEqual(keys,['cpu:software','cpu:gl','cuda:gl','d3d11va:gl','mapped:gl','texture:gl'])
+        passed['gl']['status'] = 'Failed'
+        self.assertNotIn('texture:gl',b.candidates(passed))
+        passed['cpu']['status'] = 'Failed'
+        self.assertEqual(b.candidates(passed),[])
+        key = 'texture:gl'
+        trial = dict(automatic_profile=b.profile(key),decoders=['CUDA'],compositors=['OpenGL'],
+                     transport=['CUDA → GL texture'],painted_frames=60,target_frames=60,start_frame=0,
+                     resolution=540,missed_frames=0,layers_by_count={'2':60},fps=30,seconds=2,
+                     p95_gap_ms=35,longest_gap_ms=42,first_paint_ms=70)
+        gpu = b.summarize(key,[trial]*3)
+        for bad in (dict(decoders=['CPU']),dict(compositors=['CPU']),dict(transport=['Shared view']),
+                    dict(layers_by_count={'1':60}),dict(fps=float('nan')),dict(missed_frames=3)):
+            with self.assertRaises(ValueError): b.summarize(key,[trial,trial,dict(trial,**bad)])
+        with self.assertRaises(ValueError): b.summarize(key,[trial])
+        results = {'cpu:software':dict(gpu),'cpu:gl':dict(status='Failed'),key:gpu}
+        self.assertEqual(b.rank(results)[0],'cpu:software')
+        results['cpu:software']['worst_gap_ms'] = 140
+        self.assertEqual(b.rank(results)[0],key)
+        gpu['missed_frames'] = 3
+        self.assertEqual(b.rank(results)[0],'cpu:software')
+
+    def test_gpu_no_partial_selection(self):
+        d = self.w.gpu
+        with patch.object(q.qt_gpu,'manual',return_value=False):
+            d.enabled = True
+            d.results = dict(cpu=dict(status='Passed'),cuda=dict(status='Passed'))
+            d.measurements = {'cuda:gl':dict(status='Measured')}
+            self.assertEqual(d.profile()['mode'],'cpu')
+            self.assertIsNone(d.report()['selected_profile'])
+            d.measurements = {'cuda:gl':dict(status='Failed')}
+            d.stamp = 'done'
+            self.assertTrue(d.profile()['software'])
+            with self.assertRaises(ValueError): d.configure(True)
+            d.enabled = False
+
     def test_gpu_priority_and_messages(self):
         from qt_gpu import choose,parse
         results = {key:dict(status='Passed') for key in q.qt_gpu.NAMES}
@@ -792,6 +832,8 @@ class StudioTests(unittest.TestCase):
         with patch.object(q.qt_gpu,'manual',return_value=False):
             d.stamp = 'checked'
             d.results = dict(cpu=dict(status='Passed'),mapped=dict(status='Passed'))
+            d.measurements = {'mapped:software':dict(status='Measured',missed_frames=0,worst_gap_ms=40,
+                                                     p95_gap_ms=35,first_paint_ms=300)}
             d.configure(True)
             self.assertEqual(d.profile(),dict(mode='mapped',decode='cuda',software=True))
             again = q.qt_gpu.Diagnostics(self.w)
@@ -809,11 +851,13 @@ class StudioTests(unittest.TestCase):
         d = self.w.gpu
         with patch.object(q.qt_gpu,'NAMES',{'cpu':'CPU reference'}):
             d.start()
-            deadline = time.monotonic()+20
+            deadline = time.monotonic()+80
             while d.process and time.monotonic()<deadline:
                 self.app.processEvents()
                 time.sleep(.01)
-            self.assertEqual(d.report()['recommendation'],'cpu',d.results)
+            self.assertEqual(d.report()['recommendation'],'cpu',d.report())
+            self.assertEqual(len(d.measurements['cpu:software']['trials']),3)
+            self.assertIsNone(d.temp)
             d.start()
             d.timeout()
             self.assertIn('Timed out',d.results['cpu']['detail'])
