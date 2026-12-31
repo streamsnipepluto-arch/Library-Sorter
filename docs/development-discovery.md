@@ -877,3 +877,7 @@ Open **Storage → Recovery center → Policies → Optimize** or **Effectivenes
 ## 05.51 · Unified development intelligence integration and system audit
 
 See the [integration report, tool map and release checks](development-audit.md).
+
+## 05.52 · Real-world development intelligence pilot and acceptance testing
+
+See the [pilot instructions, findings and physical acceptance checklist](development-pilot.md).

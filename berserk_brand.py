@@ -3,7 +3,7 @@ from pathlib import Path
 
 STUDIO = 'Berserk Studios'
 PRODUCT = 'Library Sorter'
-VERSION = '05.51-rc1'
+VERSION = '05.52-pilot'
 TITLE = f'{STUDIO}  /  {PRODUCT}  /  {VERSION}'
 LOGO = Path(__file__).with_name('berserk-studios.png')
 

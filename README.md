@@ -2,11 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.51-rc1 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.52-pilot · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
+
+**05.52 · [Development pilot](docs/development-pilot.md)** — Open **Storage → Development hub → Run pilot** to compare a selected workspace with a second inventory and optionally test an isolated restore.
 
 **05.51 · [Development hub and system audit](docs/development-audit.md)** — Open **Storage → Development hub** for project, migration, recovery and policy tools. Run **Development-Audit.cmd** for the disposable integration suite.
 
