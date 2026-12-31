@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.91 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.92 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.91 · Qt desktop
+## 04.00–04.92 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -106,6 +106,16 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.89 · Intelligent Short-Form Batch Production & Multi-Platform Export | Render checked shorts and alternate openings for multiple destinations. Share matching videos and review the delivery receipt. |
 | 04.90 · Intelligent Content Calendar & Automated Publishing Preparation | Plan two shorts per day and prepare a local posting checklist and calendar for reviewed clips. |
 | 04.91 · Intelligent Title, Description & Hashtag Generation | Draft and review post copy from a selected short’s caption file, working title and production notes. |
+| 04.92 · Intelligent Thumbnail Generation & Automatic Cover Frame Selection | Compare frames from a delivered video and attach a portrait or square JPEG to the matching publishing rows. |
+
+### Select a cover
+
+1. Open **Content calendar…**, select a short and save any edits. A published entry must be returned to Draft and saved first. Choose **Cover frames…**. Select the video by its destination list. Platforms sharing an MP4 also share its cover.
+2. Choose **Find frames**. The local decoder samples the exported 1080 × 1920, 30 fps video and selects up to six distinct frames. The first suggestion ranks highest for a combination of central detail, contrast and brightness. Static videos can produce a single suggestion. The ranking cannot judge facial expressions, story value or click-through rate.
+3. Click a suggestion to preview it, or enter a frame number starting at zero and choose **Load frame**. Review the actual picture for closed eyes, cut transitions and burned captions. The timestamp refers to the finished short.
+4. Choose **9:16 portrait** (1080 × 1920) or **1:1 square** (1080 × 1080 center crop). Edit or clear the optional headline, initially the first 70 characters of the saved title. The Berserk Studios logo starts enabled. Check that the text and logo do not cover important details.
+5. **Save cover** immediately writes a new JPEG to the batch folder and links it to this render. Other videos for the same post can have their own covers. Replacing or detaching a cover leaves the old file in place. Either change returns the entry to Draft. Cover files are independent of the MP4 and are never uploaded automatically.
+6. Mark the entry Ready and save after review. **Export ready week…** adds the cover path and zero-based frame number to the matching rows in **Publishing.csv**. If an attached cover goes missing or its size or modification time changes, restore it, choose another cover or detach it before exporting. Empty cover fields are allowed.
 
 ### Draft a title, description and hashtags
 
@@ -1134,7 +1144,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.91
+### Reviewing a weekly plan in 04.92
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1161,7 +1171,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.91
+### Finding tools in 04.92
 
 | Workspace | How to use it |
 |---|---|
