@@ -803,7 +803,10 @@ class Studio(Tools,QMainWindow):
         shoots = row(side)
         self.button(shoots,'Incoming shoots…',lambda:qt_incoming.show(self))
         self.button(shoots,'Rough cuts…',lambda:qt_cut_projects.show(self))
-        self.button(side,'Batch index…',lambda:qt_batch.show(self))
+        import qt_content_calendar
+        planning = row(side)
+        self.button(planning,'Batch index…',lambda:qt_batch.show(self))
+        self.button(planning,'Content calendar…',lambda:qt_content_calendar.show(self))
         self.button(side,'Review storage savings',lambda:self.page(9))
         self.button(side,'Check quarantine',lambda:self.page(8))
         self.updates = self.button(side,'',self.toggle_updates)

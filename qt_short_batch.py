@@ -75,6 +75,7 @@ def review(w,parent,state,parts,record,selections,framing):
         root = batch.start(Path(folder))
         box.folder = root
         reveal.setEnabled(True)
+        schedule.setEnabled(False)
         refresh()
         def notify(i,text):
             view.item(i,5).setText(text)
@@ -86,10 +87,16 @@ def review(w,parent,state,parts,record,selections,framing):
             notify(view.currentRow(),'Stopped')
             status.setText(f'Export stopped. Check Deliveries.csv in {root}')
             raise
+        schedule.setEnabled(count>0)
         prefix = 'Completed' if count==len(jobs) else 'Cancelled'
         status.setText(f'{prefix}   ·   {count} of {len(jobs)} videos saved   ·   {review} to review   ·   {root}')
     w.button(actions,'Close',box.reject)
     actions.addStretch()
+    def plan():
+        import qt_content_calendar
+        return qt_content_calendar.show(w,box,box.folder/'Deliveries.csv')
+    schedule = w.button(actions,'Plan posts…',plan)
+    schedule.setEnabled(False)
     reveal = w.button(actions,'Open batch folder',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(box.folder))))
     reveal.setEnabled(False)
     start = w.button(actions,'Export batch…',export,'primary')

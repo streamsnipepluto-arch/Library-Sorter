@@ -1034,6 +1034,22 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_content_calendar(self):
+        import qt_content_calendar,test_content_calendar,content_calendar
+        from PySide6.QtWidgets import QComboBox,QLineEdit,QTableWidget,QDateEdit
+        receipt = test_content_calendar.fixture(self.root/'Calendar batch')
+        box = qt_content_calendar.show(self.w,self.w,receipt)
+        self.button('Add this batch',box).click()
+        view = box.findChild(QTableWidget)
+        self.assertEqual(view.rowCount(),3)
+        box.findChild(QComboBox).setCurrentText('Ready')
+        self.button('Save changes',box).click()
+        self.assertTrue(self.button('Export ready week…',box).isEnabled())
+        self.assertEqual(view.item(0,4).text(),'Ready')
+        self.button('Add this batch',box).click()
+        self.assertEqual(view.rowCount(),3)
+        box.reject()
+
     def test_hook_versions(self):
         import qt_dialogue_edit,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
         from PySide6.QtWidgets import QSpinBox,QTableWidget
