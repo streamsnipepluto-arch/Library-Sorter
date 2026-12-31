@@ -2051,3 +2051,65 @@ class DesktopDiscovery(unittest.TestCase):
             rerun = w.job.call_args.args[1](lambda msg:None,None)
             self.assertEqual(rerun.summary['changes']['unverified projects'],260)
         w.close()
+
+    def test_backup_browser_deleted_file_and_history(self):
+        import qt_desktop as q
+        import qt_backup_dashboard as ui
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget, QComboBox
+        from PySide6.QtCore import QSettings
+        app = q.QApplication.instance() or q.QApplication([])
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+            def confirm(self, title, msg):
+                return True
+
+            def job(self, name, run, done, cancellable):
+                done(run(lambda msg: None, None))
+
+        w = Window()
+        b = ui.engine.backup
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
+            root = Path(tmp).resolve()
+            project, dest = root/'project', root/'backups'
+            project.mkdir()
+            dest.mkdir()
+            (project/'keep').write_bytes(b'keep')
+            (project/'test.txt').write_bytes(b'old')
+            first = b.create(b.preview(project, dest, exclusions=b.GENERATED))
+            (project/'test.txt').unlink()
+            last = b.create(b.preview(project, dest, exclusions=b.GENERATED))
+            report = ui.engine.collection(dest, verify=True)
+            store = QSettings(str(root/'prefs.ini'), QSettings.IniFormat)
+            self.assertTrue(ui.prefs.record(report, store))
+            ui.prefs.record(ui.engine.collection(dest), store)
+            store = QSettings(str(root/'prefs.ini'), QSettings.IniFormat)
+            key = ui.prefs.history_key(first)
+            self.assertIn('UTC · Verified', store.value(key, [], type=list)[0])
+            self.assertEqual(ui.engine.collection(dest).snapshots[0].integrity, 'Unchecked')
+            seen = []
+
+            def inspect(dialog):
+                def click(name):
+                    next(b for b in dialog.findChildren(QPushButton) if b.text() == name).click()
+                if dialog.windowTitle() == 'Backup management dashboard':
+                    click('Files and changes…')
+                else:
+                    dialog.findChildren(QComboBox)[1].setCurrentText('Deleted')
+                    view = dialog.findChild(QTableWidget)
+                    seen.append((view.item(0, 0).text(), view.item(0, 3).text()))
+                    click('Restore file…')
+                return ui.QDialog.Accepted
+
+            with patch.object(ui.QDialog,'exec',inspect), patch.object(ui.prefs,'settings',return_value=store), \
+                    patch.object(ui.actions,'recovery_destination',return_value=str(root)), \
+                    patch.object(ui.actions,'receipt') as receipt:
+                ui.show(w, report, last)
+            self.assertEqual(seen, [('test.txt','Earlier')])
+            self.assertEqual(receipt.call_args.args[-1].read_bytes(), b'old')
+            self.assertFalse((project/'test.txt').exists())
+        w.close()

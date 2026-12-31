@@ -447,14 +447,20 @@ def read_index(index, cancel=None, *, coverage=None):
     return data['source'], data['folders'], files
 
 
-def restore(index, destination, progress=lambda msg: None, cancel=None):
+def restore(index, destination, progress=lambda msg: None, cancel=None, *, filename=None):
     """Reconstruct checked content in a new folder. Never write into an existing tree."""
     index, destination = Path(index), Path(destination)
     vault = index.parent.parent
     identity = directory(destination)
-    if vault in destination.parents or destination == vault:
+    if any(part.casefold() == v.casefold() for part in destination.parts for v in VAULTS):
         raise ValueError('Select a folder outside the vault.')
     _, folders, files = read_index(index, cancel, coverage=[])
+    if filename is not None:
+        # Only validated manifest records can become output paths.
+        files = [f for f in files if f.name == filename]
+        if len(files) != 1:
+            raise ValueError('File unavailable in this snapshot. Refresh the dashboard.')
+        folders = [name for name in folders if filename.startswith(name+'/')]
     if shutil.disk_usage(destination).free < sum(f.size for f in files):
         raise ValueError('Insufficient restore space.')
     checkpoint(cancel)

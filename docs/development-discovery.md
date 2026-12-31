@@ -162,9 +162,9 @@ The engine stops on unsupported entries, including symlinks, junctions, special 
 
 ## 05.10 · Intelligent backup management dashboard
 
-Open **Storage → Project registry → Backup dashboard**. Select **Library Sorter Project Backups** or its parent. No tracked workspace or original drive is required. The dashboard reads one vault at a time. Use **Change vault** for another disk.
+Open **Storage → Project registry → Backup dashboard**. Select **Library Sorter Project Backups** or its parent. No tracked workspace or original drive is required. Since 05.55, the dashboard also accepts the source-only vault and combines both scopes when you choose their parent. Use **Change vault** for another disk.
 
-- **All snapshots** lists history newest first. Search by project path, snapshot ID or issue. **Latest per project** groups readable indexes by recorded source path. **Latest over 30 days** shows projects whose newest dated snapshot is more than 30 whole days old. Dates are taken from UTC filenames. A recent snapshot cannot establish that a workspace is unchanged. Renamed folders can appear separately. Projects without readable indexes cannot be dated by source.
+- **All snapshots** lists history newest first. Search by project path, snapshot ID or issue. **Latest per project** groups readable indexes by recorded source path and vault. **Latest over 30 days** shows projects whose newest dated snapshot is more than 30 whole days old. Dates are taken from UTC filenames. A recent snapshot cannot establish that a workspace is unchanged. Renamed folders can appear separately. Projects without readable indexes cannot be dated by source.
 - **Logical size** adds every file in every readable index, including repeated versions. **Stored content** counts accessible referenced objects once across the vault. Indexes, unused objects, staging data and filesystem overhead are excluded from stored content. The separate free-space figure comes from the destination volume. Summary cards cover the entire vault regardless of filters.
 - **Refresh** checks index hashes, record structure, paths, object availability and sizes. **Unchecked** means file contents have not been fully hashed for this snapshot in this run. **Verify selected** hashes one snapshot and flags other snapshots sharing any detected damaged object. **Verify all** checks every referenced object once. **Verified** records a successful SHA-256 comparison for this scan only. Refreshing starts a new scan. Invalid indexes are isolated so other snapshots remain visible.
 - **Restore copy** asks for a destination and confirmation. Recovery checks the bytes again in a new folder. It is disabled for known damage and invalid indexes. Inspect the first reported issue and check an alternate backup. Verification never removes objects. Retention requires a separate preview and confirmation. Treat the entire vault as private and restore only trusted snapshots.
@@ -893,8 +893,43 @@ Choose **Preview backup** from the protection plan, pick a private destination o
 - **Full project** is the default. **Analyze files** previews regular files and lists unsupported links, junctions, cloud placeholders and other blocked entries without following them. A blocker disables creation and scheduling. Inaccessible paths, invalid names, mount points, nested vaults and read errors can still stop analysis.
 - **Source only** skips selected directory names at any depth. The defaults are `.next`, `node_modules`, `.venv`, `__pycache__`, `.pytest_cache`, `.mypy_cache` and `.ruff_cache`. Matches use exact spelling. The scanner does not prune directories within included `.git` trees. A link at the exclusion boundary itself remains a blocker. Ordinary files, hidden files, ignored files and secrets outside the exclusions remain included without encryption.
 - The preview shows each omitted root, entry count, estimated logical bytes and unknowns. The estimate visits up to 250,000 excluded entries across all roots, without hashing excluded files. Links, unreadable paths and unmeasured entries contribute zero bytes. This estimate does not predict incremental storage savings. Directory names alone cannot prove files are replaceable. Check for vendored changes, nested projects and local data. Use **Change scope** to include any directory you need. Keep dependency manifests and lockfiles and verify you can rebuild separately.
-- Acknowledge the exclusions, choose **Create snapshot**, then confirm. Source-only indexes record rules and omissions in **Library Sorter Source Backups**. Select that exact vault in **Backup dashboard** to review exclusions, verify and restore. Restore recreates only included files. No dependencies are installed. The regular full vault still uses version 1. Source-only version 2 requires this update. Automated schedules, retention, migration and full recovery readiness remain limited to full snapshots.
+- Acknowledge the exclusions, choose **Create snapshot**, then confirm. Source-only indexes record rules and omissions in **Library Sorter Source Backups**. Select that vault or its parent in **Backup dashboard** to review exclusions, verify and restore. Restore recreates only included files. No dependencies are installed. The regular full vault still uses version 1. Source-only version 2 requires this update. Automated schedules, retention, migration and full recovery readiness remain limited to full snapshots.
 
 ### Pilot regression check
 
 On a disposable Next.js copy with a junction under `.next/node_modules`, preview **Full project**. Expect a blocked path and disabled creation. Choose **Change scope → Source only** and analyze again. Confirm the excluded root, included source, lockfiles and private destination. No vault should be created during preview. After an approved test snapshot, restore into a separate directory and compare included file hashes. Confirm the junction target and omitted output are absent. An unchanged second preview should show zero new content.
+
+## 05.55 · Backup Reliability & Recovery Intelligence
+
+Open **Storage → Project registry → Backup dashboard**. Pick the parent such as
+`D:\Development Backups` to discover both standard vaults immediately inside it.
+Pick a specific vault to restrict the review. An inaccessible sibling produces an
+incomplete scan warning. Reconnect missing drives and check permissions. If a writer
+lock remains after a crash, check for active writers and verify the existing snapshots.
+Preserve the vault for inspection. The app never removes a stale lock automatically.
+
+- **Verify all** checks both scopes in the selected view, including filtered-out rows.
+  Stored bytes are counted once per object within each vault. The same bytes in two
+  vaults occupy space twice. Retention and recovery readiness remain full-vault tools.
+- **History** shows up to five recent dashboard verification results or failures per
+  snapshot path in UTC. The desktop saves these and the last successful picker locations
+  in `%LOCALAPPDATA%\LibrarySorter\backup-dashboard.ini`. Delete that file while the app
+  is closed to reset preferences. A different drive can reuse the same path. Refresh
+  starts a fresh scan and past results never grant current verified status.
+- Select a snapshot and choose **Files and changes…**. The default baseline is the
+  nearest readable, undamaged earlier snapshot of the same source in this vault.
+  Change the baseline or choose **No comparison** to browse all included files.
+  Names are relative and content comparisons use indexed SHA-256 values. Timestamp
+  and mode changes are ignored. Renames appear as deletion and addition. Exclusions
+  can also explain an apparent deletion. Verify both snapshots to check stored bytes.
+- Search or filter, select a file, then choose **Restore file…**. Deleted files use
+  the earlier version. For a modified file use **Restore earlier version…** to recover
+  the old bytes. Confirm the displayed snapshot and a private destination. The app
+  hashes the restored file before publishing its relative path in a fresh folder.
+  It never replaces an existing project file. Protect secrets in unencrypted copies.
+- Rebuild guidance uses root manifest names from the selected snapshot. Inspect
+  trusted scripts, runtime versions and required services before installing anything.
+  Use an isolated copy to rebuild omitted dependencies and outputs, then test startup.
+  Hash verification alone cannot confirm the application works.
+
+See the [development backup roadmap](backup-roadmap.md) for acceptance and remaining work.
