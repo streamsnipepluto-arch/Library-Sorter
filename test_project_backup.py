@@ -151,3 +151,100 @@ class BackupTests(TestCase):
         with self.assertRaises(Cancelled):
             b.restore(index, self.dest, lambda msg: stop.set(), stop)
         self.assertEqual(list(self.dest.iterdir()), [self.vault])
+
+    def test_source_only_generated_link_round_trip(self):
+        import backup_dashboard
+        output = self.src/'.next'/'node_modules'
+        output.mkdir(parents=True)
+        (output/'compiled.js').write_bytes(b'compiled')
+        outside = self.home/'private'
+        outside.mkdir()
+        (outside/'secret').write_bytes(b'must never be read')
+        link = output/'pg-587764f78a6c7a9c'
+        if os.name == 'nt':
+            import subprocess
+            subprocess.run(['cmd.exe', '/c', 'mklink', '/J', str(link), str(outside)], check=True)
+            self.addCleanup(link.rmdir)
+        else:
+            link.symlink_to(outside, target_is_directory=True)
+        full = b.preview(self.src, self.dest, diagnostic=True)
+        self.assertEqual(full.blockers, (link.relative_to(self.src).as_posix(),))
+        self.assertNotIn('secret', str(full.files))
+        with self.assertRaises(ValueError):
+            b.create(full)
+        self.assertFalse(list(self.dest.iterdir()))
+        (self.src/'package-lock.json').write_bytes(b'{}')
+        (self.src/'desktop').mkdir()
+        (self.src/'desktop'/'main.cjs').write_bytes(b'entry')
+        self.assertEqual(b.parent_workspace(self.src/'desktop'), self.src)
+        plan = b.preview(self.src, self.dest, exclusions=b.GENERATED)
+        self.assertEqual(plan.omitted, (b.Omission('.next', 8, 3, 1),))
+        self.assertEqual(plan.skipped_bytes, 8)
+        self.assertFalse(list(self.dest.iterdir()))
+        index = b.create(plan)
+        self.assertFalse(self.vault.exists())
+        self.assertEqual(index.parent.parent.name, b.SOURCE_VAULT)
+        with self.assertRaisesRegex(ValueError, 'Source-only'):
+            b.read_index(index)
+        row, = backup_dashboard.scan(plan.vault, verify=True).snapshots
+        self.assertEqual(row.integrity, 'Verified')
+        self.assertEqual(row.omitted, plan.omitted)
+        restored = b.restore(index, self.dest)
+        self.assertFalse((restored/'.next').exists())
+        for name in ('.env', '.git/HEAD', 'package-lock.json', 'code.py', 'desktop/main.cjs'):
+            self.assertEqual((restored/name).read_bytes(), (self.src/name).read_bytes())
+        self.assertEqual(b.preview(self.src, self.dest, exclusions=b.GENERATED).additional, 0)
+
+    def test_rules_are_exact_and_git_is_preserved(self):
+        for name in ('.git/node_modules', '.next-test', 'src/node_modules', '.venv', 'build'):
+            path = self.src/name
+            path.mkdir(parents=True)
+            (path/'data').write_bytes(b'local')
+        (self.src/'.next').write_bytes(b'ordinary file')
+        plan = b.preview(self.src, self.dest, exclusions=('node_modules', '.next'))
+        self.assertEqual([i.name for i in plan.omitted], ['src/node_modules'])
+        self.assertIn('.git/node_modules/data', {f.name for f in plan.files})
+        self.assertIn('.next', {f.name for f in plan.files})
+        for name in ('src', '.git', '../', 'build', '*'):
+            with self.assertRaises(ValueError):
+                b.preview(self.src, self.dest, exclusions=(name,))
+        (self.src/'node_modules').mkdir()
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            b.create(plan)
+
+    def test_source_only_rechecks_included_files_and_rejects_new_links(self):
+        plan = b.preview(self.src, self.dest, exclusions=b.GENERATED)
+        self.file.write_bytes(b'edit')
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            b.create(plan)
+        plan = b.preview(self.src, self.dest, exclusions=b.GENERATED)
+        try:
+            (self.src/'alias').symlink_to(self.file)
+        except OSError:
+            self.skipTest('Symlink privilege unavailable')
+        with self.assertRaises(ValueError):
+            b.create(plan)
+        self.assertTrue(b.preview(self.src, self.dest, exclusions=b.GENERATED, diagnostic=True).blockers)
+        self.assertFalse(list(self.dest.iterdir()))
+
+    def test_no_publish_if_all_content_excluded(self):
+        source = self.home/'only'
+        (source/'.next').mkdir(parents=True)
+        (source/'.next'/'generated').touch()
+        plan = b.preview(source, self.dest, exclusions=b.GENERATED, diagnostic=True)
+        self.assertFalse(plan.files)
+        with self.assertRaises(ValueError):
+            b.create(plan)
+        self.assertFalse(list(self.dest.iterdir()))
+
+    def test_source_index_rejects_ambiguous_coverage(self):
+        (self.src/'.next').mkdir()
+        index = b.create(b.preview(self.src, self.dest, exclusions=b.GENERATED))
+        data = json.loads(index.read_bytes())
+        for invalid in ('../.next', '.git/.next', 'code.py'):
+            data['omitted'][0]['name'] = invalid
+            raw = json.dumps(data).encode()
+            forged = index.with_name('bad-'+b.sha256(raw).hexdigest()+'.json')
+            forged.write_bytes(raw)
+            with self.assertRaises(ValueError):
+                b.restore(forged, self.dest)

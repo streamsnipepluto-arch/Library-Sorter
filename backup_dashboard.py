@@ -18,6 +18,7 @@ class Snapshot:
     size: int
     integrity: str
     issue: str = ''
+    omitted: tuple = ()
 
     @property
     def project(self):
@@ -77,7 +78,7 @@ def inspect_object(vault, digest, deep, cancel):
 def scan(location, progress=lambda msg: None, cancel=None, *, verify=False, selected=None):
     """Check index hashes and object sizes. Optionally hash selected or all payloads."""
     vault = Path(location)
-    if vault.name != backup.VAULT:
+    if vault.name not in backup.VAULTS:
         vault /= backup.VAULT
     folder = vault/'snapshots'
     identity = backup.directory(folder)
@@ -96,7 +97,8 @@ def scan(location, progress=lambda msg: None, cancel=None, *, verify=False, sele
         progress(f'Reading snapshot {i+1:,} of {len(indices):,}')
         date = timestamp(index)
         try:
-            source, _, files = backup.read_index(index, cancel)
+            coverage = []
+            source, _, files = backup.read_index(index, cancel, coverage=coverage)
         except (OSError, ValueError) as exc:
             rows.append(Snapshot(index, '', date, 0, 0, 'Invalid index', str(exc)))
             continue
@@ -118,7 +120,7 @@ def scan(location, progress=lambda msg: None, cancel=None, *, verify=False, sele
         if damaged:
             status = 'Damaged'
             first = f'{damaged:,} affected file(s). First issue: {first}'
-        rows.append(Snapshot(index, source, date, len(files), sum(f.size for f in files), status, first))
+        rows.append(Snapshot(index, source, date, len(files), sum(f.size for f in files), status, first, tuple(coverage)))
     checkpoint(cancel)
     if identity != backup.directory(folder):
         raise ValueError('Vault changed. Refresh the dashboard.')

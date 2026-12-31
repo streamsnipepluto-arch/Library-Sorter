@@ -150,9 +150,9 @@ Checks are temporary reminders for each row. Closing the plan clears them. The p
 
 ## 05.09 · Intelligent project backup engine
 
-From **Risk assessment → Protection plan**, choose **Preview backup** for an available local project directory. Choosing a destination closes the reviews and clears temporary checks. Select a trusted private folder on a separate drive, outside the project. A same-volume warning means both copies could be lost together. Different volumes can also share one physical disk.
+From **Risk assessment → Protection plan**, choose **Preview backup** for an available local project directory. Choose a destination and backup scope. Starting analysis closes the reviews and clears temporary checks. Select a trusted private folder on a separate drive, outside the project. A same-volume warning means both copies could be lost together. Different volumes can also share one physical disk.
 
-1. Save edits and pause writers. Preview reads the entire folder, including hidden and ignored files, build outputs, .env and in-tree Git history. A loose-source project includes its whole folder. External Git directories, linked worktree data outside the root and unhydrated LFS content are outside the snapshot. Check the paths and file list carefully. No encryption is added.
+1. Save edits and pause writers. Full project preview reads the entire folder, including hidden and ignored files, build outputs, .env and in-tree Git history. A loose-source project includes its whole folder. External Git directories, linked worktree data outside the root and unhydrated LFS content are outside the snapshot. Check the paths and file list carefully. No encryption is added.
 2. **New** means content to copy, **Reuse** means an existing object passed SHA-256 verification and **Shared** means another path in this snapshot has identical bytes. Allow extra space for the index and filesystem allocation. Preview writes nothing.
 3. Choose **Create snapshot** and confirm. The engine rereads the source, checks new and reused content, and publishes a timestamped JSON index only after verification. Pause and stop are available during processing. This is a file copy, not an atomic filesystem snapshot. Failed or stopped jobs can leave verified, unreferenced objects available for reuse. A process crash may also leave incomplete staging data.
 4. Keep the entire **Library Sorter Project Backups** directory together. Snapshots share immutable content under **objects**. Deleting an object can break multiple snapshots. Use independent storage and test restores. A checksum detects damage but cannot authenticate an untrusted backup.
@@ -885,3 +885,16 @@ See the [pilot instructions, findings and physical acceptance checklist](develop
 ## 05.53 · Development intelligence pilot diagnostics and acceptance remediation
 
 See [diagnosing and rechecking a pilot](development-pilot.md#diagnosing-and-rechecking-a-pilot).
+
+## 05.54 · Development backup compatibility
+
+Choose **Preview backup** from the protection plan, pick a private destination outside the project and select a scope. For a nested project, the dialog looks for common workspace markers in its parents. Review the exact source path. A component preview covers only that component.
+
+- **Full project** is the default. **Analyze files** previews regular files and lists unsupported links, junctions, cloud placeholders and other blocked entries without following them. A blocker disables creation and scheduling. Inaccessible paths, invalid names, mount points, nested vaults and read errors can still stop analysis.
+- **Source only** skips selected directory names at any depth. The defaults are `.next`, `node_modules`, `.venv`, `__pycache__`, `.pytest_cache`, `.mypy_cache` and `.ruff_cache`. Matches use exact spelling. The scanner does not prune directories within included `.git` trees. A link at the exclusion boundary itself remains a blocker. Ordinary files, hidden files, ignored files and secrets outside the exclusions remain included without encryption.
+- The preview shows each omitted root, entry count, estimated logical bytes and unknowns. The estimate visits up to 250,000 excluded entries across all roots, without hashing excluded files. Links, unreadable paths and unmeasured entries contribute zero bytes. This estimate does not predict incremental storage savings. Directory names alone cannot prove files are replaceable. Check for vendored changes, nested projects and local data. Use **Change scope** to include any directory you need. Keep dependency manifests and lockfiles and verify you can rebuild separately.
+- Acknowledge the exclusions, choose **Create snapshot**, then confirm. Source-only indexes record rules and omissions in **Library Sorter Source Backups**. Select that exact vault in **Backup dashboard** to review exclusions, verify and restore. Restore recreates only included files. No dependencies are installed. The regular full vault still uses version 1. Source-only version 2 requires this update. Automated schedules, retention, migration and full recovery readiness remain limited to full snapshots.
+
+### Pilot regression check
+
+On a disposable Next.js copy with a junction under `.next/node_modules`, preview **Full project**. Expect a blocked path and disabled creation. Choose **Change scope → Source only** and analyze again. Confirm the excluded root, included source, lockfiles and private destination. No vault should be created during preview. After an approved test snapshot, restore into a separate directory and compare included file hashes. Confirm the junction target and omitted output are absent. An unchanged second preview should show zero new content.

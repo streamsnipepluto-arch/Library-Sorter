@@ -514,6 +514,59 @@ class DesktopDiscovery(unittest.TestCase):
         self.assertEqual(seen, [True, Qt.Unchecked, Qt.Unchecked, Qt.Checked]*2+[False])
         w.close()
 
+    def test_backup_scope_and_acknowledgement(self):
+        import qt_desktop as q
+        import qt_project_backup as ui
+        from PySide6.QtWidgets import QWidget, QPushButton, QCheckBox, QComboBox
+        from unittest.mock import Mock
+        from dataclasses import replace
+        app = q.QApplication.instance() or q.QApplication([])
+
+        class Window(QWidget):
+            button = q.Studio.button
+
+            def safe(self, fn):
+                fn()
+
+        w = Window()
+        w.job = Mock()
+        w.confirm = Mock(return_value=True)
+
+        def options(dialog):
+            mode = dialog.findChild(QComboBox)
+            self.assertEqual(mode.currentText(), 'Full project')
+            mode.setCurrentIndex(1)
+            next(c for c in dialog.findChildren(QCheckBox) if c.text() == '.venv').click()
+            return ui.QDialog.Accepted
+
+        def inspect(dialog):
+            buttons = {b.text(): b for b in dialog.findChildren(QPushButton)}
+            self.assertFalse(buttons['Schedule…'].isEnabled())
+            create = buttons['Create snapshot']
+            self.assertFalse(create.isEnabled())
+            dialog.findChild(QCheckBox).click()
+            self.assertEqual(create.isEnabled(), not blocked)
+            create.click()
+            return ui.QDialog.Accepted
+
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == 'nt' else None) as tmp:
+            source, dest = Path(tmp).resolve()/'app', Path(tmp).resolve()/'safe'
+            source.mkdir()
+            dest.mkdir()
+            (source/'code.py').touch()
+            (source/'.next').mkdir()
+            with patch.object(ui.QDialog, 'exec', options):
+                rules = ui.scope(w, source)
+            self.assertNotIn('.venv', rules)
+            self.assertIn('.next', rules)
+            plan = ui.engine.preview(source, dest, exclusions=rules)
+            with patch.object(ui.QDialog, 'exec', inspect):
+                for blocked in (True, False):
+                    ui.review(w, replace(plan, blockers=('alias',) if blocked else ()))
+                    self.assertEqual(w.job.call_count, int(not blocked))
+            self.assertFalse(list(dest.iterdir()))
+        w.close()
+
     def test_backup_preview_requires_approval(self):
         import qt_desktop as q
         import qt_project_backup as ui
