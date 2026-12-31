@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.11 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.12 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.11 · Qt desktop
+## 04.00–05.12 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -126,6 +126,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.09 · GPU Diagnostics & Automatic Hardware Configuration | Run **Playback-Auto.cmd** or open **Performance → GPU diagnostics** to test and select a playback path. |
 | Playback 05.10 · Intelligent Hardware Benchmarking & Performance-Based Configuration | Compare verified Tracks playback paths on this computer and apply the measured winner to new editors. |
 | Playback 05.11 · Full Product Audit & Real-World Production Testing | Run **Product-Audit.cmd** for three automated suites and an optional rehearsal using restored media. |
+| Playback 05.12 · Adaptive Playback & Multi-Layer Performance Optimization | Leave Tracks on Auto for layered edits. The player buffers overlapping frames and adjusts quality under load. |
+
+### Playback 05.12
+
+Choose **Production studio → Sequence editor → Tracks → Auto**. Start in a section with two or more visible layers. The status line shows the resolution of the picture actually on screen. A brief delay before the first frame lets the player queue two to four upcoming frames, limited by the timeline and cache. This also applies to fixed-quality playback and timing trials. Single-layer starts and native texture sharing skip the extra buffer.
+
+Auto can respond to a stall after 350 ms in a sampling window. Two missed paints or a gap of at least 100 ms trigger a step down. When two or more layers average at least 30 ms to decode and transfer, one missed paint or a 75 ms gap is enough. Sustained delivery below 27 fps still triggers a step down at the regular one-second check. The player displays frames already queued at the old resolution while it requests new ones at the new size.
+
+Four consecutive clean samples allow a step up. Each needs at least 29 fps, no missing paints and gaps under 60 ms. With overlapping layers, measured decode and transfer time must also be under 20 ms. If you prefer a consistent resolution, select **540p**, **360p** or **270p**.
+
+**Benchmark** holds its quality fixed, including 540p when Auto is selected. Compare first paint and missed frames separately. Use normal Play to observe adaptive changes. The MP4 export remains 1080p30. See [05.12 measurements](PLAYBACK-AUDIT.md#playback-0512-adaptive-layers).
 
 ### Playback 05.11
 
@@ -188,7 +199,7 @@ See [Playback 05.07 test results](PLAYBACK-AUDIT.md#playback-0507-frame-transfer
 
 ### Playback 05.06
 
-Use **Auto** in Tracks for live editing. The player checks roughly once a second. A gap of at least 100 ms between distinct paints, two or more missed frames in a sample, or a delivery rate below 27 fps lowers preview resolution one step. Four consecutive samples at 29 fps or better with no missed frames and gaps below 60 ms allow one step back up. Manual quality and benchmark runs stay fixed.
+The original Auto controls below were refined in [Playback 05.12](#playback-0512). The player checks roughly once a second. A gap of at least 100 ms between distinct paints, two or more missed frames in a sample, or a delivery rate below 27 fps lowers preview resolution one step. Four consecutive samples at 29 fps or better with no missed frames and gaps below 60 ms allow one step back up. Manual quality and benchmark runs stay fixed.
 
 The player reads up to 12 frames ahead according to decode and transfer time and the largest frame at the selected resolution. Paused previews request up to two future frames. The cache holds up to 32 frames or 48 MiB of frame data, whichever comes first. It evicts other resolutions and past frames before nearby upcoming frames. Editing the layer data clears the cache. These settings affect only preview.
 
@@ -1349,7 +1360,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.11
+### Reviewing a weekly plan in 05.12
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1376,7 +1387,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.11
+### Finding tools in 05.12
 
 | Workspace | How to use it |
 |---|---|

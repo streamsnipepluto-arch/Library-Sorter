@@ -135,3 +135,24 @@ A local test harness used the Tracks player, production source lookup, CPU decod
 **Next priority.** Repeat the same edit at 540p and 360p with the actual Windows GPU and audio enabled for subjective review. Use Tracks → Benchmark for separate video-only timings. Check the observed decoder and transport. Lower preview resolution helped here, but one 360p trial still exceeded the 100 ms gap threshold. Measure time to first paint and stalls separately before changing the adaptive policy.
 
 [Automated checks for the audited code](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52935097851) use synthetic data. To repeat the local workflow on your workstation, follow the [product audit instructions](README.md#playback-0511).
+
+## Playback 05.12 adaptive layers
+
+The three-layer test used eight seconds of the same 568 × 320 phone recording with two 1080 × 1920 portrait exports at 88% size and 65% opacity. Linux, offscreen Qt, CPU decode and software drawing with shared views. Audio was disabled. No physical GPU, audio device or display timing is represented.
+
+Each row covers three fresh starts with a target of 240 distinct frames per trial. The fixed-quality rows use the built-in paint audit. Auto rows use normal Play with a local harness recording the frame index and resolution after each distinct Qt paint, alternating builds. For the stress condition only, the harness delayed each 540p frame request in the worker by 40 ms during the first 60 timeline frames. The artificial delay was absent from the other runs and is absent from the application.
+
+| Test | Missed per trial | Missed of 720 | Median first paint (ms) | Longest gap (ms) |
+|---|---|---:|---:|---:|
+| 540p fixed · 05.11 | 0, 0, 3 | 3 | 624.8 | 110.3 |
+| 540p fixed · 05.12 | 1, 0, 0 | 1 | 677.5 | 99.2 |
+| Auto with delay · 05.11 | 24, 25, 21 | 70 | 693 | 351 |
+| Auto with delay · 05.12 | 4, 2, 3 | 9 | 805 | 113 |
+| Auto · 05.11 | 0, 14, 0 | 14 | 576 | 240 |
+| Auto · 05.12 | 0, 0, 0 | 0 | 565 | 69 |
+
+Under the injected delay the first 360p picture appeared at frame indices 15, 14 and 17 on 05.12, compared with 31, 30 and 30 on 05.11. One new run recovered to 540p, one ended at 360p and one ended at 270p. Earlier adaptation can trade detail for continuity. The layered buffer also increased median startup time by about 53 ms in fixed-quality trials and 112 ms with injected delay.
+
+With ordinary Auto playback all three new trials stayed at 540p. The older build lost all 14 frames in a single run. These short trials on a shared host show substantial run-to-run variance. They give no guaranteed frame rate or GPU speedup. A separate experiment overlapping CPU color conversion and decoding missed three frames and worsened the longest gap from 110.3 to 119.2 ms at fixed quality. That change was discarded.
+
+**Workstation check.** Start with three visible layers and use normal Play in Auto mode. Observe the resolution, seek, pause, step and resume. Repeat with audio enabled to check lip sync. Compare fixed quality with Tracks → Benchmark at the same playhead. Check first paint and gaps separately. Benchmark with Auto selected still uses 540p. Use the [Windows test run](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52937714868) for regression results.
