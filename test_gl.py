@@ -37,6 +37,17 @@ def main():
     color = result.pixelColor(280,90)
     print('GL layer blend',color.name())
     assert abs(color.red()-128)<4 and abs(color.blue()-128)<4
+    pool = live.Surfaces()
+    region = pool.available()
+    raw,lease = pool.receive(region,0,16*12)
+    raw[:] = bytes((12,200,90))*64
+    monitor.layers = live.decode(dict(rows=[[4,16,12,0,50,50,100,'CPU']]),raw,lease)
+    monitor.resolution = 16
+    del raw,lease
+    result = monitor.grabFramebuffer()
+    if errors: raise errors[0]
+    assert abs(result.pixelColor(160,90).green()-200)<3
+    print('GL shared surface',result.pixelColor(160,90).name())
     monitor.close()
 
 

@@ -39,7 +39,9 @@ class Reader:
         self.fallback = []
         self._open()
         if self.mic: return
+        self.mapped = accelerate=="mapped"
         choices = accel.candidates(self.track.codec_context.name,preference) if accelerate else []
+        if self.mapped: choices = [n for n in choices if n=='cuda']
         self._start()
         if choices:
             # PyAV 16 hardware transfers can drop frame side data such as rotation.
@@ -65,7 +67,14 @@ class Reader:
         self.backend = 'CPU'
         self.stream = self.resources.enter_context(self.path.open('rb'))
         self.verify()
-        options = {'hwaccel':accel.device(name)} if name else {}
+        options = {}
+        if name:
+            if self.mapped:
+                from av.codec.hwaccel import HWAccel
+                options['hwaccel'] = HWAccel('cuda',options={'primary_ctx':'1'},
+                                              allow_software_fallback=False,is_hw_owned=True)
+            else:
+                options['hwaccel'] = accel.device(name)
         self.container = self.resources.enter_context(av.open(self.stream,mode='r',
             format="wav" if self.mic else media_decoder.VIDEO[self.path.suffix.lower()],
             options={'protocol_whitelist':'pipe'},**options))

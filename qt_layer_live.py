@@ -3,6 +3,7 @@ from collections import OrderedDict
 import json
 import playback_audit
 import os
+from weakref import WeakSet
 from uuid import uuid4
 from time import monotonic
 
@@ -130,12 +131,58 @@ class Cache:
             self.used -= self.frames.pop(victim)[1]
 
 
-def decode(header,raw):
+class Lease:
+    def __init__(self,memory,start,end):
+        self.memory,self.start,self.end = memory,start,end
+
+
+class Surfaces:
+    """One writer. Each QImage pins its own region until cache and view release it."""
+    def __init__(self):
+        self.memory = QSharedMemory('LibrarySorter'+uuid4().hex)
+        if os.getenv('LIBRARY_SORTER_TRANSFER','').lower()!='pipe':
+            self.memory.create(60*1024**2)
+        self.live = WeakSet()
+
+    def available(self):
+        if not self.memory.isAttached(): return 0,0
+        start = 0
+        gaps = []
+        for a,b in sorted((x.start,x.end) for x in self.live):
+            gaps.append((start,a))
+            start = (b+63)&~63
+        gaps.append((start,self.memory.size()))
+        return max(gaps,key=lambda pair:pair[1]-pair[0])
+
+    def receive(self,span,start,size):
+        if start!=span[0] or not 0<=start<=start+size<=span[1]<=self.memory.size():
+            raise ValueError('Invalid shared frame range.')
+        hold = Lease(self.memory,start,start+size)
+        self.live.add(hold)
+        return self.memory.data()[start:start+size],hold
+
+
+def packet_size(header,pending):
+    if (header['index'],header['width'])!=pending or len(header['rows'])>4:
+        raise ValueError('Unexpected video frame.')
+    size = 0
+    for w,h,stride,*_ in header['rows']:
+        if not (all(type(n) is int for n in (w,h,stride)) and
+                0<w<=960 and 0<h<=960 and w*3<=stride<=4096):
+            raise ValueError('Invalid video layout.')
+        size += stride*h
+    if size>8*1024**2: raise ValueError('Video frame exceeds preview budget.')
+    return size
+
+
+def decode(header,raw,hold=None):
     layers = []
     at = 0
     for w,h,stride,angle,x,y,opacity,backend in header['rows']:
         end = at+h*stride
-        image = QImage(raw[at:end],w,h,stride,QImage.Format_RGB888).copy()
+        if end>len(raw): raise ValueError('Truncated video layer.')
+        image = QImage(memoryview(raw)[at:end],w,h,stride,QImage.Format_RGB888)
+        image._storage = hold if hold is not None else raw
         if image.isNull(): raise ValueError('Invalid video surface.')
         if angle: image = image.transformed(QTransform().rotate(-angle))
         layers.append((image,x,y,opacity))
@@ -149,8 +196,8 @@ class Player(QObject):
     def __init__(self,p,line):
         super().__init__(p)
         self.p = p
-        self.shared = QSharedMemory('LibrarySorter'+uuid4().hex,self)
-        self.shared.create(8*1024*1024)
+        self.pool = Surfaces()
+        self.shared = self.pool.memory
         self.cache = Cache()
         self.snapshot = None
         self.video = self.audio = self.header = self.pending = None
@@ -281,9 +328,12 @@ class Player(QObject):
                 self.header = json.loads(bytes(worker.readLine()))
                 if 'error' in self.header: return self.fail(self.header['error'])
             h = self.header
-            size = sum(r[1]*r[2] for r in h['rows'])
+            size = packet_size(h,self.pending)
+            hold = None
+            transport = 'Pipe'
             if h.get('shared'):
-                raw = self.shared.data()[:size]
+                raw,hold = self.pool.receive(self.span,h['offset'],size)
+                transport = 'CUDA mapped' if h.get('mapped') else 'Shared view'
             else:
                 if worker.bytesAvailable()<size: return
                 raw = bytes(worker.read(size))
@@ -294,13 +344,14 @@ class Player(QObject):
             width = h['width']
             if width!=self.sizes[self.level] or (not self.playing and abs(frame-self.current)>2):
                 return self.pump()
-            layers = decode(h,raw)
+            layers = decode(h,raw,hold)
+            if device: device += ' · '+transport
             if self.sent is not None:
                 self.cache.observe(monotonic()-self.sent)
             self.cache.add((frame,width),layers,(self.current,width),device)
             if self.audit:
                 self.audit.devices.update(r[-1] for r in h['rows'])
-                self.audit.transports.add('Shared memory' if h.get('shared') else 'Pipe')
+                if size: self.audit.transports.add(transport)
                 self.audit.peak = max(self.audit.peak,self.cache.used)
             advancing = self.displayed is None or self.displayed[0]<frame
             if (frame,width) in self.cache.frames and (
@@ -370,10 +421,14 @@ class Player(QObject):
             if (index,width) in self.cache.frames: continue
             self.sent = monotonic() if self.video is not None else None
             if self.video is None:
-                self.start('video',dict(data=self.snapshot,shared=self.shared.key() if self.shared.isAttached() else None))
+                cuda = (os.getenv('LIBRARY_SORTER_TRANSFER','').lower()=='cuda' and
+                        os.getenv('LIBRARY_SORTER_DECODE','auto').lower() in ('auto','cuda'))
+                self.start('video',dict(data=self.snapshot,cuda=cuda,
+                                         shared=self.shared.key() if self.shared.isAttached() else None))
             self.pending = index,width
             self.timeout.start(30000)
-            self.video.write(json.dumps(self.pending).encode()+b'\n')
+            self.span = self.pool.available()
+            self.video.write(json.dumps(self.pending+self.span).encode()+b'\n')
             break
 
     def seek(self):

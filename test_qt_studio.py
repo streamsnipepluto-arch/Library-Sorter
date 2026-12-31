@@ -56,6 +56,63 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(len(cache.frames),32)
         self.assertEqual(cache.used,0)
 
+    def test_shared_surface_lifetime(self):
+        import gc,os
+        import qt_layer_live as live
+        with patch.dict(os.environ,LIBRARY_SORTER_TRANSFER='auto'):
+            pool = live.Surfaces()
+        span = pool.available()
+        self.assertGreater(span[1],64)
+        header = dict(index=1,width=960,rows=[[4,4,12,0,50,50,100,'CPU']])
+        size = live.packet_size(header,(1,960))
+        raw,lease = pool.receive(span,0,size)
+        raw[:] = bytes(size)
+        layers = live.decode(header,raw,lease)
+        raw[0] = 143
+        self.assertEqual(layers[0][0].pixelColor(0,0).red(),143)
+        del raw,lease
+        gc.collect()
+        self.assertGreaterEqual(pool.available()[0],size)
+        cache = live.Cache()
+        cache.add((1,960),layers)
+        del layers
+        self.assertGreaterEqual(pool.available()[0],size)
+        self.assertEqual(cache.frames[(1,960)][0][0][0].pixelColor(0,0).red(),143)
+        cache.frames.clear()
+        gc.collect()
+        self.assertEqual(pool.available(),span)
+        with self.assertRaises(ValueError): pool.receive(span,4,4)
+        with self.assertRaises(ValueError): pool.receive(span,0,span[1]+1)
+        with self.assertRaises(ValueError): live.packet_size(header,(2,960))
+        with self.assertRaises(ValueError): live.decode(header,b'')
+        header['rows'][0][2] = 3
+        with self.assertRaises(ValueError): live.packet_size(header,(1,960))
+
+    def test_cuda_surface_packet(self):
+        import layer_live,preview_cuda
+        from types import SimpleNamespace as Obj
+        from unittest.mock import Mock
+        reader = Mock(backend='CUDA')
+        frame = Obj(width=1920,height=1080,rotation=0)
+        picture = Obj(layers=lambda at:[(dict(size=100,x=50,y=50,opacity=100),reader,frame)])
+        mapped = Mock()
+        mapped.write.return_value = 2880
+        header,planes = layer_live.packet(picture,0,960,mapped,64,2000000)
+        mapped.write.assert_called_once_with(frame,64,2000000,960,540)
+        reader.verify.assert_called_once()
+        self.assertEqual(header['rows'],[[960,540,2880,0,50,50,100,'CUDA']])
+        self.assertEqual(planes,[])
+        frame.format = Obj(name='cuda')
+        frame.sw_format = Obj(name='nv12')
+        frame.interlaced_frame = False
+        frame.color_range,frame.colorspace,frame.color_trc = 1,1,1
+        writer = Obj(cp=None,size=2000000)
+        with self.assertRaises(ValueError):
+            preview_cuda.Mapped.write(writer,frame,64,1000,960,540)
+        frame.color_trc = 16
+        with self.assertRaises(ValueError):
+            preview_cuda.Mapped.write(writer,frame,64,2000000,960,540)
+
     def test_playback_gap_and_recovery(self):
         from qt_layer_live import Cadence
         c = Cadence()
@@ -171,6 +228,7 @@ class StudioTests(unittest.TestCase):
                 wait(lambda:report.called)
                 result = report.call_args.args[1]
                 self.assertEqual(result['target_frames'],75)
+                self.assertIn('Shared view' if p.shared.isAttached() else 'Pipe',result['transport'])
                 self.assertEqual(result['resolution'],270)
                 self.assertGreater(result['painted_frames'],0)
                 self.assertIsNone(p.audio)

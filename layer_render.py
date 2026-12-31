@@ -38,7 +38,7 @@ class Picture:
             if at>=c['start']+c['length'] or not c['opacity']: continue
             if self.current.get(stack,(None,))[0]!=c['id']:
                 stack.close()
-                reader = cut_playback.open_source(c['item'],stack,accelerate=True) if self.accelerate else cut_playback.open_source(c['item'],stack)
+                reader = cut_playback.open_source(c['item'],stack,accelerate=self.accelerate) if self.accelerate else cut_playback.open_source(c['item'],stack)
                 if reader.mic or c['trim']+c['length']>round(reader.duration*1000):
                     raise ValueError('Picture outside recording on '+c['track'])
                 self.current[stack] = c['id'],reader
