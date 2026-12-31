@@ -27,18 +27,21 @@ extern "C" __global__ void preview(const unsigned char* y, const unsigned char* 
 '''
 
 
-def enable(shared):
+def enable(shared,strict=False):
     """Load separate, explicitly installed wheels in the preview subprocess only."""
     folder = Path(sys.prefix)/'playback-cuda'
-    if not folder.is_dir(): return None
+    if not folder.is_dir():
+        if strict: raise RuntimeError('Missing playback-cuda packages.')
+        return None
     sys.path.insert(0,str(folder))
     try:
         import av
         if av.__version__!='19.1.0' or 'cuda' not in av.codec.hwaccel.hwdevices_available():
-            return None
+            raise RuntimeError('The playback worker needs PyAV 19.1.0 with CUDA support.')
         import cupy as cp
         return Mapped(shared,cp)
     except Exception:
+        if strict: raise
         return None
 
 

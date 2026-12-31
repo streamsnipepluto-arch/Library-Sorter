@@ -56,6 +56,14 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(len(cache.frames),32)
         self.assertEqual(cache.used,0)
 
+    def test_playback_probe_fixture(self):
+        import av,playback_probe
+        with av.open(playback_probe.fixture(av)) as source:
+            frame = next(source.decode(video=0))
+            self.assertEqual((frame.width,frame.height),(160,96))
+            self.assertEqual((int(frame.color_range),int(frame.colorspace)),(1,1))
+            self.assertAlmostEqual(bytes(frame.planes[0])[0],63,delta=3)
+
     def test_shared_surface_lifetime(self):
         import gc,os
         import qt_layer_live as live
