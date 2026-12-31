@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.97 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.98 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.97 · Qt desktop
+## 04.00–04.98 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -112,6 +112,16 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.95 · Intelligent Intro, Outro & Animated Brand Sequences | Preview silent title cards, reserve room for them and align audio and subtitles with the edit. |
 | 04.96 · Intelligent Music Integration & Automatic Beat Synchronization | Compare music beats with shot starts, adjust gain and lower music during dialogue. |
 | 04.97 · Intelligent Beat-Driven Video Editing & Dynamic Montage Generation | Cut picture to the music grid, compare three takes and restore the original picture at any time. |
+| 04.98 · Intelligent Cinematic Transitions & Automated Visual Effects | Preview transitions, adjust the look and apply effects to portrait exports. |
+
+### Style a short
+
+1. Open **Preview short → Effects…**. The sample uses two studio graphics. Play it, scrub through the transition, or choose **At cut** to inspect the midpoint. The transition count reflects your edit. A single shot can still use color, edge darkening and a slow push-in.
+2. Choose **Auto** or pick a transition manually. **Dip to black** fades out and back in. **Shutter** closes the picture from the top and bottom. **Zoom** briefly enlarges the center by up to 20%. Choose **Cut** for the original timing without a transition.
+3. Auto checks the shorter shot at each cut. Below 600 ms it leaves a hard cut. It uses Zoom for jumps within the same recording or shots below 1 second, Shutter for different sources below 2.2 seconds, and Dip to black for longer source changes. This is based on timing and source identity. It does not analyze the action in the picture.
+4. Set a maximum duration from 150 to 900 ms. The effect spans both sides of the cut and uses at most 30% of the shorter shot on each side. Even manual transitions skip shots shorter than 240 ms, gaps and consecutive ranges that play straight through the same recording.
+5. Choose Natural, Monochrome, Warm or Cool. Adjust edge darkening and the slow push-in (up to 12% per shot). **Apply to short** returns to the vertical preview. Review the crop, especially with subject tracking or a zoom transition. Rebuilding a montage recalculates transition placement. **Effects ✓ → Clear effects** removes styling.
+6. **Batch export → Effects…** has separate settings. Deliveries.csv records the chosen transition, maximum duration, count applied, look, vignette and push-in. Effects are local to the current window and baked into new MP4s. They run after portrait framing and before watermarks and captions. Intro and outro cards, audio, subtitles, shot lengths and source files stay unchanged.
 
 ### Build a beat-driven montage
 
@@ -1190,7 +1200,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.97
+### Reviewing a weekly plan in 04.98
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1217,7 +1227,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.97
+### Finding tools in 04.98
 
 | Workspace | How to use it |
 |---|---|
