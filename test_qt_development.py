@@ -1961,3 +1961,40 @@ class DesktopDiscovery(unittest.TestCase):
                 ui.show(w,report)
             self.assertNotIn('private',path.read_text())
         w.close()
+
+    def test_pilot_diagnostics_paging_and_recheck(self):
+        from PySide6.QtWidgets import QWidget,QPushButton,QTableWidget,QLineEdit,QCheckBox
+        from unittest.mock import Mock
+        import qt_desktop as q
+        import qt_development_pilot as ui
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        w.job = Mock()
+        w.confirm = Mock(side_effect=[False,True])
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name=='nt' else None) as tmp:
+            root = Path(tmp).resolve()
+            (root/'.git').mkdir()
+            (root/'sample.py').write_text('pass')
+            report = ui.pilot.run(root,expected=[f'folder{i}' for i in range(260)])
+            def inspect(box):
+                table = box.findChild(QTableWidget)
+                buttons = {b.text():b for b in box.findChildren(QPushButton)}
+                self.assertEqual(table.rowCount(),100)
+                buttons['Next'].click()
+                buttons['Next'].click()
+                self.assertEqual(table.rowCount(),61)
+                box.findChild(QCheckBox).click()
+                box.findChild(QLineEdit).setText('folder259')
+                self.assertEqual(table.rowCount(),1)
+                buttons['Recheck'].click()
+                w.job.assert_not_called()
+                buttons['Recheck'].click()
+                return ui.QDialog.Accepted
+            with patch.object(ui.QDialog,'exec',inspect):
+                ui.show(w,report)
+            w.job.assert_called_once()
+            rerun = w.job.call_args.args[1](lambda msg:None,None)
+            self.assertEqual(rerun.summary['changes']['unverified projects'],260)
+        w.close()

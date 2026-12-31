@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.52-pilot QT DESKTOP
+05.53-pilot QT DESKTOP
 Open Command center > Production studio to review saved rough cuts.
 Click a shot to choose a starting point or double-click a dialogue line
 to play from that time. Use Transcript before Create shorts if the current

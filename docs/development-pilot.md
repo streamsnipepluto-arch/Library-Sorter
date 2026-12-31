@@ -1,4 +1,4 @@
-# 05.52 · Development intelligence pilot
+# 05.53 · Development intelligence pilot diagnostics
 
 **Storage → Development hub → Run pilot** checks one selected project folder.
 Start with a known project, then repeat for a representative workspace on each drive.
@@ -25,7 +25,7 @@ Use copies for acceptance testing. Do not install over a working checkout to try
    Never unplug a drive while writing. A second volume can be on the same physical disk.
 5. Save counts only to a new JSON file. It contains counts, statuses, timestamp and
    duration. Paths, repository names, dependencies and content stay out of the report.
-   For more than 250 rows, narrow the selection to see additional projects.
+   Use Next and Previous to review 100 rows per page.
 
 For the command line, use Python 3.10+ from a checkout. Omit optional switches to disable
 Git, live GitHub queries and the trial respectively.
@@ -52,3 +52,30 @@ after. The trial crossed workspace and memory-backed mounts. It did not test USB
 Before approving a rollout, verify personally expected local projects, GitHub access,
 Windows scaling, a physically separate backup drive and a disposable two-PC handoff.
 Check recovery from a real backup independently before deleting any originals.
+
+## Diagnosing and rechecking a pilot
+
+Enter one expected relative project directory in the desktop prompt, or repeat
+`--expect` at the command line. Use `.` for a project rooted at the selected folder.
+The expectation is matched against discovered projects. It never expands scan scope.
+A folder inside a larger project may belong to its parent rather than appear separately.
+
+Select **Needs review** or search across projects, Git status and warnings. Select a
+row for a suggested action. The pilot never edits the checkout. With zero recognized
+source files, the pilot looks at up to 512 immediate names to distinguish an empty
+checkout, documentation and Git metadata, or packaged archives. Other layouts stay
+unclassified. These hints never remove the missing-source warning. Nested components
+are identified separately. Their parent repository requires independent verification.
+
+**Recheck** confirms and repeats the original options, including any GitHub calls and
+generated restore. It compares project paths and warning categories with the last
+in-memory report. Missing projects remain visible. A missing or incomplete observation
+cannot clear an old warning. A cleared warning does not prove that the underlying files
+are identical. Changes in a project's kind may require a new baseline. Closing the
+report ends the comparison session. Reopen the pilot to choose different settings.
+
+The schema 2 counts export includes timing for analysis (including optional Git),
+the second inventory, diagnostics and the restore trial. Compare equivalent scopes.
+A failed trial retains inventory and reports the failed step. Check storage and
+permissions, then retry. The command exits 1 on a failed trial. A same-volume restore
+does not demonstrate external recovery. Physical acceptance remains a manual check.
