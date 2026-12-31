@@ -1,7 +1,12 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.01 QT DESKTOP
+05.02 QT DESKTOP
+For nonlinear edits choose Command center > Production studio, select
+a rough-cut revision and open Sequence editor. Ctrl+B splits a clip.
+Drag to insert, or use Trim and Ripple delete. Ctrl+S saves a separate
+sequence version. Export WAV separately for a continuous master mix.
+
 Open Command center > Production studio to review saved rough cuts.
 Choose Visual timeline to drag between synchronized cameras. Use Waveform
 to inspect the mix and Ctrl+S to save a revision.
@@ -368,7 +373,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.01 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.02 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

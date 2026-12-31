@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.01 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.02 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.01 · Qt desktop
+## 04.00–05.02 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -116,6 +116,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.99 · Intelligent Color Correction & Cinematic Color Grading | Correct from a reference frame, compare before and after, and reuse fixed grades across short exports. |
 | 05.00 · Unified Cinematic Production Studio | Browse revision timelines, jump to spoken lines and launch shorts from a matched transcript. |
 | 05.01 · Integrated Cinematic Timeline & Visual Editing Workspace | Switch camera ranges, monitor the cut, inspect mix peaks and save a revision in one window. |
+| 05.02 · Professional Nonlinear Editing Engine | Split, move, trim and ripple-delete linked picture and sound. Save separate sequence versions and export XML and WAV. |
+
+### Cut a sequence
+
+1. In **Command center → Production studio**, select a saved rough-cut revision and open **Sequence editor**. The latest sequence for that exact revision opens automatically. Use **Visual timeline** to change camera angles before building a sequence. Save a new rough-cut revision to start a separate sequence history.
+2. Click a clip or scrub the ruler. Press **Ctrl+B** or **Split** inside a clip. Use **+** and **−** to zoom. Drag either row to insert the linked clip at the white drop marker. **Snap** attracts the marker to edit points within ten pixels. Dropping inside another clip splits it. The duration stays the same.
+3. Select a clip, set **In** and **Out** in milliseconds from the start of the original shot, then choose **Trim**. Out is exclusive. You can extend back to the original shot boundaries, including material used by another split segment. **Ripple delete** removes the selected segment. Both actions shift later clips to close the space. New pieces must span at least one project frame. XML export also checks native frame limits.
+4. **Ctrl+Z** and **Ctrl+Y** undo and redo up to 80 changes in this session. **Ctrl+S** saves an additional version in the local reports directory in `sequences.sqlite3`. Select an older version or **Original rough cut** and click **Load** to start from that state. Loading clears session undo. Saving from a previous version keeps later versions.
+5. Click **Waveform** to analyze the current audio. Camera sound moves with the picture. If the revision has a master WAV, the editor maps the matching audio ranges through each edit with its original offset and drift. Review missing audio and gaps before delivery.
+6. **Export timeline** uses the selected revision’s XML or FCPXML format and camera audio. Resolve or remove Review windows first. For the mixed soundtrack choose **Export WAV**, place it at time zero in the destination editor and mute the XML camera audio. Use new filenames. Inspect a split and the last shot after import to check frame rounding and sync.
+
+This version has one linked storyline. There is no independent track layering, audio slip, or automatic retiming of captions and short drafts. Existing source files and rough-cut revisions stay unchanged.
 
 ### Edit in the visual timeline
 
@@ -1231,7 +1243,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.01
+### Reviewing a weekly plan in 05.02
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1258,7 +1270,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.01
+### Finding tools in 05.02
 
 | Workspace | How to use it |
 |---|---|
