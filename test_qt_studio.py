@@ -1055,6 +1055,32 @@ class StudioTests(unittest.TestCase):
         self.assertEqual((image.width(),image.height()),(1080,1080))
         box.reject()
 
+    def test_montage_preview(self):
+        import qt_cut_playback,test_cut_projects,transcript_library,dialogue_edit,short_montage
+        from dataclasses import replace
+        fixture = test_cut_projects.CutProjects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        state = fixture.state
+        part = transcript_library.assembly(state)[0]
+        parts = [replace(part,end=part.start+4000)]
+        edit = dialogue_edit.Edit(parts,[[0,4000,'Hello']],['Host'],[(0,4000,0)])
+        viewer = qt_cut_playback.Preview(self.w,self.w,state.bundle,parts,0,edit=edit)
+        viewer.open()
+        original = viewer.seq
+        track = dict(period=500,phase=0,length=8000,auto=True,offset=0,duck=False,
+                     montage=short_montage.MODES[2])
+        with patch('qt_music.show',side_effect=lambda *args:args[-1](track)):
+            self.button('Music…',viewer).click()
+        self.assertEqual(len(viewer.seq.rows),8)
+        self.assertIs(viewer.audio_seq,original)
+        self.assertEqual(viewer.seq.locate(0)[2],original.rows[0]['trim']+3500)
+        with patch('qt_music.show',side_effect=lambda *args:args[-1](None)):
+            self.button('Montage ✓',viewer).click()
+        self.assertIs(viewer.seq,original)
+        self.assertIsNone(viewer.music)
+        viewer.reject()
+
     def test_short_music(self):
         import qt_music
         from PySide6.QtWidgets import QCheckBox,QSpinBox

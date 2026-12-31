@@ -147,16 +147,54 @@ class Preview(QDialog):
         if edit and self.seq.duration<=90000:
             import brand_kit
             self.kit = brand_kit.active(w.directory)
-            import qt_music
+            import qt_music,short_montage
+            from copy import copy
+            from dataclasses import replace
+            original = self.seq
+            original_parts = self.strip.parts
+            original_tracking = None
             def change_music(track):
                 import short_music
-                self.music = short_music.plan(track,self.seq.rows,edit.cues)
-                music.setText('Music ✓' if track else 'Music…')
+                nonlocal original_tracking
+                bed = short_music.plan(track,original.rows,edit.cues)
+                pictures = short_montage.assemble(original.rows,bed)
+                montage = pictures is not original.rows
+                if montage or self.seq is not original:
+                    if self.seq is original:
+                        original_tracking = (self.paths,self.framing.currentIndex())
+                    self.pause()
+                    self.stop('decoder')
+                    self.sent = self.pending = None
+                    self.shot = -1
+                    self.slate('Loading…')
+                    self.seq = copy(original) if montage else original
+                    if montage:
+                        self.seq.rows = pictures
+                        self.seq.starts = [r['start'] for r in pictures]
+                        visual = [replace(original_parts[r['source_index']],start=original.origin+r['start'],
+                                          end=original.origin+r['end']) for r in pictures]
+                        self.paths = None
+                        if self.framing.currentIndex()==3: self.framing.setCurrentIndex(1)
+                        if self.framing.count()>3: self.framing.removeItem(3)
+                    else:
+                        visual = original_parts
+                        self.paths,index = original_tracking
+                        if self.paths and self.framing.count()==3:
+                            import subject_track
+                            self.framing.addItem(subject_track.TRACK)
+                        if not self.paths and self.framing.count()>3: self.framing.removeItem(3)
+                        self.framing.setCurrentIndex(index)
+                    self.strip.parts = self.strip.cuts = visual
+                    self.strip.starts = [p.start for p in visual]
+                    self.seek(0)
+                self.music = bed
+                music.setText('Montage ✓' if montage else 'Music ✓' if track else 'Music…')
                 self.sound.setText('Listen to mix' if track or self.mix else 'Camera audio')
                 self.status.setText('Enable Listen to mix to hear music. Export MP4 includes it.' if track else 'Music removed.')
+                if montage: self.status.setText('Montage active. Check lip sync and rerun tracking if needed. Choose Original picture to undo.')
             def choose_music():
                 self.pause()
-                qt_music.show(w,self,self.music,self.seq.rows,change_music)
+                qt_music.show(w,self,self.music,original.rows,change_music)
             music = w.button(header,'Music…',choose_music)
         if edit and self.seq.duration<=90000 and edit.cues:
             self.caption_controls(body,edit)

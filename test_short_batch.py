@@ -111,3 +111,23 @@ class Batches(unittest.TestCase):
             with av.open(str(scored/row['File'])) as result:
                 self.assertEqual(result.streams.video[0].frames,60)
                 self.assertEqual(result.streams.audio[0].rate,48000)
+
+    def test_montage_request(self):
+        from test_short_montage import bed,shots
+        rows = shots()
+        def prepare(lines):
+            return SimpleNamespace(cues=[],ranges=[]),dict(rows=rows,audio=rows),None
+        def worker(req,msg):
+            self.assertIs(req['audio'],rows)
+            self.assertEqual(len(req['rows']),14)
+            self.assertEqual(req['music']['offset'],120)
+            Path(req['staged']).write_bytes(b'fixture')
+            return dict(peaks=False)
+        music = dict(bed(),auto=True,duck=False,level=-18)
+        with tempfile.TemporaryDirectory(dir=Path.home()) as tmp:
+            root = batch.start(Path(tmp))
+            jobs = batch.plan([('Montage',(0,))],profiles())
+            batch.run(root,jobs,prepare,worker,False,music=music)
+            with (root/'Deliveries.csv').open(encoding='utf-8-sig') as f:
+                entry = next(csv.DictReader(f))
+            self.assertEqual((entry['Shots'],entry['Take'],entry['Picture mode']),('14','A',music['montage']))

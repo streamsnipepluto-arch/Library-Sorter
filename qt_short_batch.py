@@ -58,7 +58,7 @@ def review(w,parent,state,parts,record,selections,framing):
     def set_track(value):
         nonlocal track
         track = value
-        music.setText('Music ✓' if value else 'Music…')
+        music.setText('Montage ✓' if value and value.get('montage')!='Original picture' else 'Music ✓' if value else 'Music…')
     music = w.button(actions,'Music…',lambda:qt_music.show(w,box,track,None,set_track))
     jobs = []
     def refresh(*_):
