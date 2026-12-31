@@ -1,7 +1,12 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.16 QT DESKTOP
+05.17 QT DESKTOP
+Open Production studio > Sequence editor > Tracks. Previews shows source
+filmstrips and audio peaks. Wheel over time to zoom or over track names
+to scroll lanes. Zoom in on Sampled audio for more detail. Switch off
+Previews for compact rows. Use the main monitor for frame-accurate cuts.
+
 In Tracks, open Move / trim beside Add media. Choose Ripple, Roll, Slip
 or Slide. Drag the clip or use the bottom frame buttons to edit.
 Ripple shifts later clips across all tracks. Ripple delete closes a gap.
@@ -432,7 +437,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.16 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.17 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

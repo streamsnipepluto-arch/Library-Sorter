@@ -204,3 +204,13 @@ The Linux offscreen Qt trial used three linked two-second shots from one phone r
 A separate export trial used the same recording and five independently specified lists of expected source ranges. All five pre-encode stereo PCM streams matched those references byte for byte. Each 320 × 180 MP4 contained 48 kHz audio. At the endpoints and around each cut, the largest per-channel mean absolute difference between decoded and reference images was below 3.1 levels on a 0–255 scale. The references used the same renderer. This checks edit decisions and export timing. It does not establish GPU performance or physical audio latency.
 
 [Windows desktop, regression, production and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53049240649)
+
+## Playback 05.17 timeline artwork
+
+Local offscreen Qt testing used the phone recording in three linked two-second shots. All six visible clips received artwork. A 500 ms slip changed the middle source offset from 3,000 to 3,500 ms. The test exercised undo, 2× zoom, 40 scrollbar assignments, compact mode, reopening previews and playback. A separate 12-lane pass scrolled from V4 to A8 and checked the visible clip set and bottom-row hit testing.
+
+Two controlled media tests checked source timing. The same thumbnail position returned blue and then gray after a one-second source trim change in a synthetic clip. A right-channel-only pulse at 1,500 ms in a stereo WAV peaked at column 50 in a one-second, 100-column view with the master origin at 1,000 ms. Moving the origin to 1,250 ms moved the peak to column 25. Reducing gain by 6 dB reduced the peak from 16,000 to approximately 8,019.
+
+The reusable image cache is limited to 256 entries and an estimated 24 MiB of pixels. Currently visible images can remain referenced outside that budget. Requests use at most six thumbnails or 15 seconds of audio. The worker is separate from playback and stops on close. These tests do not measure long-form decode throughput, GPU acceleration or physical Windows display scaling.
+
+[Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53054711128)
