@@ -20,9 +20,16 @@ goto probe
 "%PY%" -I -m pip install --disable-pip-version-check --only-binary=:all: --target "%VENV%\playback-cuda" av==19.1.0 cupy-cuda12x==14.3.0
 if errorlevel 1 goto failed
 :probe
+if /i "%~1"=="textures" goto textures
 "%PY%" -I -B playback_probe.py
 if errorlevel 1 goto failed
 set "LIBRARY_SORTER_TRANSFER=cuda"
+goto launch
+:textures
+"%PY%" -I -B texture_probe.py
+if errorlevel 1 goto failed
+set "LIBRARY_SORTER_TRANSFER=texture"
+:launch
 set "LIBRARY_SORTER_DECODE=cuda"
 call Start.cmd
 exit /b %errorlevel%

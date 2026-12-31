@@ -49,6 +49,40 @@ def main():
     assert abs(result.pixelColor(160,90).green()-200)<3
     print('GL shared surface',result.pixelColor(160,90).name())
     monitor.close()
+    # Exercise native shader, placement, reuse and orientation without CUDA.
+    from PySide6.QtOpenGL import QOpenGLTexture
+    from PySide6.QtOpenGLWidgets import QOpenGLWidget
+    import texture_preview,texture_probe
+    class Native(QOpenGLWidget):
+        renderer = None
+        overlay = True
+        def paintGL(self):
+            if self.renderer is None:
+                self.renderer = texture_preview.Renderer()
+                self.base = QOpenGLTexture(b.scaled(320,180))
+                tile = QImage(160,180,QImage.Format_RGB32)
+                tile.fill(0xff0000ff)
+                for x in range(160): tile.setPixel(x,0,0xff00ff00)
+                self.tile = QOpenGLTexture(tile)
+            self.renderer.draw(self.rect(),[(self.base,50,50,100),
+                               (self.tile,100,50,50 if self.overlay else 0)],320)
+    n = Native()
+    n.resize(320,180)
+    n.show()
+    app.processEvents()
+    for n.overlay in (True,False,True):
+        image = n.grabFramebuffer()
+        if errors: raise errors[0]
+        print('Native texture',image.pixelColor(240,90).name())
+        texture_probe.validate(image,n.overlay)
+        if n.overlay: assert image.pixelColor(240,0).green()>110
+    n.makeCurrent()
+    n.renderer.close()
+    n.base.destroy()
+    n.tile.destroy()
+    n.doneCurrent()
+    n.close()
+
 
 
 if __name__=='__main__':

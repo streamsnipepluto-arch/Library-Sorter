@@ -2,7 +2,7 @@ name: Windows purge audit
 on:
   workflow_dispatch:
   push:
-    branches: [main, audit/windows-purge-0505, feature/playback-0506-adaptive-cache, feature/playback-0507-gpu-transfer]
+    branches: [main, audit/windows-purge-0505, feature/playback-0506-adaptive-cache, feature/playback-0507-gpu-transfer, feature/playback-0508-native-textures]
     paths:
       - '*.py'
       - '.github/workflows/windows-purge.yml'

@@ -7,7 +7,7 @@ from weakref import WeakSet
 from uuid import uuid4
 from time import monotonic
 
-from PySide6.QtCore import QObject,Qt,QProcess,QTimer,QRectF,QSharedMemory
+from PySide6.QtCore import Signal,QObject,Qt,QProcess,QTimer,QRectF,QSharedMemory
 from PySide6.QtGui import QImage,QOpenGLContext,QPainter,QShortcut,QTransform
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QApplication,QWidget,QCheckBox,QComboBox,QLabel
@@ -48,8 +48,32 @@ class GL(QOpenGLWidget):
     audit = None
     feedback = None
 
+    texture_error = Signal(str)
+    renderer = None
+
+    def release_textures(self):
+        renderer,self.renderer = self.renderer,None
+        if renderer:
+            self.makeCurrent()
+            try: renderer.close()
+            finally: self.doneCurrent()
+
     def paintGL(self):
-        with QPainter(self) as painter: draw(painter,self.rect(),self.layers,self.resolution)
+        native = self.layers and not isinstance(self.layers[0][0],QImage)
+        if native:
+            try:
+                if self.renderer is None:
+                    from texture_preview import Renderer
+                    self.renderer = Renderer()
+                    self.context().aboutToBeDestroyed.connect(self.release_textures)
+                self.renderer.paint(self.rect(),self.layers,self.resolution)
+            except Exception as exc:
+                self.layers = ()
+                self.texture_error.emit(str(exc))
+                return
+            if self.audit: self.audit.transports.add('CUDA → GL texture')
+        else:
+            with QPainter(self) as painter: draw(painter,self.rect(),self.layers,self.resolution)
         if self.feedback is not None:
             self.feedback.paint(self.audit_index,monotonic())
         if self.audit:
@@ -196,6 +220,15 @@ class Player(QObject):
     def __init__(self,p,line):
         super().__init__(p)
         self.p = p
+        self.native = (isinstance(p.monitor,GL) and
+                       os.getenv('LIBRARY_SORTER_TRANSFER','').lower()=='texture' and
+                       os.getenv('LIBRARY_SORTER_DECODE','auto').lower() in ('auto','cuda'))
+        self.decoder = self.future = None
+        self.poll = QTimer(self)
+        self.poll.setInterval(2)
+        self.poll.timeout.connect(self.receive_texture)
+        if self.native:
+            p.monitor.texture_error.connect(self.fallback,Qt.QueuedConnection)
         self.pool = Surfaces()
         self.shared = self.pool.memory
         self.cache = Cache()
@@ -215,7 +248,7 @@ class Player(QObject):
         self.tick.timeout.connect(self.advance)
         self.timeout = QTimer(self)
         self.timeout.setSingleShot(True)
-        self.timeout.timeout.connect(lambda:self.fail('Video decoder timed out.'))
+        self.timeout.timeout.connect(self.timed_out)
         self.play = p.w.button(line,'Play',self.toggle,'primary')
         p.w.button(line,'−1f',lambda:self.step(-1))
         p.w.button(line,'+1f',lambda:self.step(1))
@@ -285,9 +318,53 @@ class Player(QObject):
         self.play.setText('Play')
         self.close_worker('audio')
 
+    def timed_out(self):
+        if self.decoder is not None: self.fallback('Native decoder timed out.')
+        else: self.fail('Video decoder timed out.')
+
+    def stop_native(self):
+        self.poll.stop()
+        self.future = None
+        if self.decoder is not None:
+            self.decoder.close()
+            self.decoder = None
+        if isinstance(self.p.monitor,GL):
+            try: self.p.monitor.release_textures()
+            except Exception: pass
+
+    def fallback(self,reason):
+        if not self.native: return
+        self.native = False
+        self.stop_native()
+        self.timeout.stop()
+        self.cache = Cache()
+        self.pending = self.displayed = None
+        self.p.monitor.layers = ()
+        self.p.monitor.update()
+        self.p.note.setText('Using standard preview · '+reason[:110])
+        if self.audit: self.audit.transports.add('Texture fallback')
+        self.pump()
+
+    def receive_texture(self):
+        if self.future is None or not self.future.done(): return
+        self.poll.stop()
+        future,self.future = self.future,None
+        frame,width = self.pending
+        self.pending = None
+        self.timeout.stop()
+        try:
+            layers = future.result()
+        except Exception as exc:
+            return self.fallback(str(exc))
+        if width!=self.sizes[self.level] or (not self.playing and abs(frame-self.current)>2):
+            return self.pump()
+        if self.audit and layers: self.audit.devices.add('CUDA')
+        self.accept_frame(frame,width,layers,'CUDA · GL texture' if layers else '')
+
     def shutdown(self):
         self.pause()
         self.timeout.stop()
+        self.stop_native()
         self.close_worker('video')
         self.pending = self.header = None
         self.cache = Cache()
@@ -346,27 +423,31 @@ class Player(QObject):
                 return self.pump()
             layers = decode(h,raw,hold)
             if device: device += ' · '+transport
-            if self.sent is not None:
-                self.cache.observe(monotonic()-self.sent)
-            self.cache.add((frame,width),layers,(self.current,width),device)
             if self.audit:
                 self.audit.devices.update(r[-1] for r in h['rows'])
                 if size: self.audit.transports.add(transport)
-                self.audit.peak = max(self.audit.peak,self.cache.used)
-            advancing = self.displayed is None or self.displayed[0]<frame
-            if (frame,width) in self.cache.frames and (
-                    (not self.playing and frame==self.current) or
-                    (self.playing and advancing and frame<=self.current)):
-                self.present(frame,width)
-            self.pump()
+            self.accept_frame(frame,width,layers,device)
         except Exception as ex:
             self.fail(str(ex))
+
+    def accept_frame(self,frame,width,layers,device):
+        if self.sent is not None:
+            self.cache.observe(monotonic()-self.sent)
+        self.cache.add((frame,width),layers,(self.current,width),device)
+        if self.audit: self.audit.peak = max(self.audit.peak,self.cache.used)
+        advancing = self.displayed is None or self.displayed[0]<frame
+        if (frame,width) in self.cache.frames and (
+                (not self.playing and frame==self.current) or
+                (self.playing and advancing and frame<=self.current)):
+            self.present(frame,width)
+        self.pump()
 
     def present(self,index,width):
         k = index,width
         if self.displayed==k: return
         view = self.p.monitor
         if isinstance(view,GL) and view.isVisible() and not view.isValid():
+            if self.native: return self.fallback('OpenGL context unavailable.')
             replacement = Raster()
             self.p.layout().replaceWidget(view,replacement)
             view.hide()
@@ -419,6 +500,20 @@ class Player(QObject):
         limit = self.audit.stop-1 if self.audit else self.last
         for index in range(first,min(self.current+ahead,limit)+1):
             if (index,width) in self.cache.frames: continue
+            if self.native:
+                try:
+                    self.sent = monotonic() if self.decoder is not None else None
+                    if self.decoder is None:
+                        import texture_preview
+                        texture_preview.packages()
+                        self.decoder = texture_preview.Decoder(self.snapshot)
+                    self.pending = index,width
+                    self.future = self.decoder.submit(index,width)
+                    self.timeout.start(30000)
+                    self.poll.start()
+                except Exception as exc:
+                    self.fallback(str(exc))
+                return
             self.sent = monotonic() if self.video is not None else None
             if self.video is None:
                 cuda = (os.getenv('LIBRARY_SORTER_TRANSFER','').lower()=='cuda' and

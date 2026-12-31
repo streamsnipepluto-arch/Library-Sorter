@@ -1,11 +1,11 @@
-"""Optional worker-only NVDEC -> mapped Qt buffer. No GUI imports or file IO."""
+"""Optional NVDEC -> mapped Qt buffer. No GUI imports or file IO."""
 import ctypes
 import sys
 from pathlib import Path
 
 KERNEL = r'''
-extern "C" __global__ void preview(const unsigned char* y, const unsigned char* uv,
-    unsigned char* out, int w, int h, int ys, int uvs, int dw, int dh, int pitch, int hd) {
+__device__ void convert_nv12(const unsigned char* y, const unsigned char* uv,
+    unsigned char* out, int w, int h, int ys, int uvs, int dw, int dh, int pitch, int hd, int channels) {
     int x = blockIdx.x*blockDim.x+threadIdx.x;
     int v = blockIdx.y*blockDim.y+threadIdx.y;
     if (x>=dw || v>=dh) return;
@@ -22,8 +22,12 @@ extern "C" __global__ void preview(const unsigned char* y, const unsigned char* 
     float rgb[3] = {l+(hd?1.79274f:1.59603f)*r,
         l-(hd?.21325f:.39176f)*u-(hd?.53291f:.81297f)*r,
         l+(hd?2.11240f:2.01723f)*u};
-    for (int k=0;k<3;k++) out[v*pitch+x*3+k]=(unsigned char)fminf(255.f,fmaxf(0.f,rgb[k]+.5f));
+    for (int k=0;k<3;k++) out[v*pitch+x*channels+k]=(unsigned char)fminf(255.f,fmaxf(0.f,rgb[k]+.5f));
+    if(channels==4) out[v*pitch+x*4+3]=255;
 }
+#define PREVIEW(name,channels) extern "C" __global__ void name(const unsigned char* y, const unsigned char* uv, unsigned char* out, int w,int h,int ys,int uvs,int dw,int dh,int pitch,int hd) { convert_nv12(y,uv,out,w,h,ys,uvs,dw,dh,pitch,hd,channels); }
+PREVIEW(preview,3)
+PREVIEW(preview_rgba,4)
 '''
 
 
@@ -70,22 +74,34 @@ class Mapped:
         cp = self.cp
         w,h = frame.width,frame.height
         pitch = (dw*3+3)&~3
-        if (frame.format.name!='cuda' or frame.sw_format.name!='nv12' or
-                frame.rotation or w%2 or h%2 or frame.interlaced_frame or
-                int(frame.color_range)!=1 or int(frame.colorspace) not in (1,5,6) or
-                int(frame.color_trc) in (16,18) or
-                not 0<=offset<offset+pitch*dh<=limit<=self.size):
-            raise ValueError('Use standard video conversion.')
-        y,uv = [cp.from_dlpack(p) for p in frame.planes]
-        for plane,shape in ((y,(h,w)),(uv,(h//2,w//2,2))):
-            if (plane.shape!=shape or plane.dtype!=cp.uint8 or
-                    plane.device.id!=cp.cuda.runtime.getDevice() or
-                    plane.strides[1:] not in ((1,),(2,1)) or
-                    not w<=plane.strides[0]<=2147483647//h):
-                raise ValueError('Unsupported NV12 layout.')
+        if not 0<=offset<offset+pitch*dh<=limit<=self.size:
+            raise ValueError('Invalid output range.')
+        y,uv = planes(cp,frame)
         memory = cp.cuda.UnownedMemory(self.address+offset,pitch*dh,self,device_id=y.device.id)
         out = cp.ndarray((dh,pitch),dtype=cp.uint8,memptr=cp.cuda.MemoryPointer(memory,0))
-        args = (w,h,y.strides[0],uv.strides[0],dw,dh,pitch,int(frame.colorspace)==1)
-        self.kernel(((dw+15)//16,(dh+15)//16),(16,16),(y,uv,out,*(cp.int32(v) for v in args)))
-        cp.cuda.get_current_stream().synchronize()
+        run(cp,self.kernel,frame,y,uv,out,dw,dh,pitch)
         return pitch
+
+
+def planes(cp,frame):
+    w,h = frame.width,frame.height
+    if (frame.format.name!='cuda' or frame.sw_format.name!='nv12' or
+            frame.rotation or w%2 or h%2 or frame.interlaced_frame or
+            int(frame.color_range)!=1 or int(frame.colorspace) not in (1,5,6) or
+            int(frame.color_trc) in (16,18)):
+        raise ValueError('Use standard video conversion.')
+    y,uv = [cp.from_dlpack(p) for p in frame.planes]
+    for plane,shape in ((y,(h,w)),(uv,(h//2,w//2,2))):
+        if (plane.shape!=shape or plane.dtype!=cp.uint8 or
+                plane.device.id!=cp.cuda.runtime.getDevice() or
+                plane.strides[1:] not in ((1,),(2,1)) or
+                not w<=plane.strides[0]<=2147483647//h):
+            raise ValueError('Unsupported NV12 layout.')
+    return y,uv
+
+
+def run(cp,kernel,frame,y,uv,out,dw,dh,pitch):
+    w,h = frame.width,frame.height
+    args = (w,h,y.strides[0],uv.strides[0],dw,dh,pitch,int(frame.colorspace)==1)
+    kernel(((dw+15)//16,(dh+15)//16),(16,16),(y,uv,out,*(cp.int32(v) for v in args)))
+    cp.cuda.get_current_stream().synchronize()

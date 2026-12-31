@@ -56,6 +56,50 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(len(cache.frames),32)
         self.assertEqual(cache.used,0)
 
+    def test_texture_owner_and_unmap(self):
+        from types import SimpleNamespace as Obj
+        from unittest.mock import Mock
+        import texture_preview as gpu
+        from concurrent.futures import Future
+        import qt_layer_live as live
+        slot = gpu.Slot.__new__(gpu.Slot)
+        slot.texture = Obj(width=lambda:8,height=lambda:4)
+        slot.resource = object()
+        slot.driver = d = Mock()
+        d.cuGraphicsMapResources.return_value = (0,)
+        d.cuGraphicsSubResourceGetMappedArray.return_value = (0,object())
+        d.cuMemcpy2D.return_value = (0,)
+        d.cuGraphicsUnmapResources.return_value = (0,)
+        array = Obj(shape=(4,8,4),itemsize=1,strides=(32,4,1),nbytes=128,
+                    device=Obj(id=0),data=Obj(ptr=123))
+        pixels = gpu.Pixels(array)
+        self.assertEqual(pixels.sizeInBytes(),128)
+        slot.copy(pixels)
+        desc = d.cuMemcpy2D.call_args.args[0]
+        self.assertEqual((desc.WidthInBytes,desc.Height,desc.srcPitch),(32,4,32))
+        d.cuMemcpy2D.return_value = (1,)
+        with self.assertRaises(RuntimeError): slot.copy(pixels)
+        self.assertEqual(d.cuGraphicsUnmapResources.call_count,2)
+        array.device.id = 1
+        with self.assertRaises(ValueError): slot.copy(pixels)
+        self.assertEqual(d.cuGraphicsMapResources.call_count,2)
+        player = Mock(pending=(0,960),future=Future())
+        player.future.set_exception(ValueError('Unsupported frame'))
+        live.Player.receive_texture(player)
+        player.fallback.assert_called_once_with('Unsupported frame')
+        player.accept_frame.assert_not_called()
+
+    def test_native_probe_rejects_wrong_output(self):
+        from PySide6.QtGui import QImage
+        import texture_probe
+        img = QImage(16,8,QImage.Format_RGB32)
+        img.fill(0xffff0000)
+        texture_probe.validate(img,False)
+        with self.assertRaises(RuntimeError): texture_probe.validate(img,True)
+        img.setPixel(12,4,0xff800080)
+        texture_probe.validate(img,True)
+        with self.assertRaises(RuntimeError): texture_probe.validate(QImage(),False)
+
     def test_playback_probe_fixture(self):
         import av,playback_probe
         with av.open(playback_probe.fixture(av)) as source:
