@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.15 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.16 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.15 · Qt desktop
+## 04.00–05.16 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -130,6 +130,27 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.13 · Audio-Video Synchronization & Playback Stability | Enable **Audio** in Tracks and use Play to watch the audio clock and peak video lag. |
 | Playback 05.14 · Intelligent Scrubbing & Frame-Accurate Timeline Navigation | Drag the ruler in **Tracks** to preview a cut. Use J, K and L to search in either direction. |
 | Playback 05.15 · Interactive Timeline Zoom, Magnetic Snapping & Precision Trimming | In **Tracks**, zoom into a cut, align it with another track and adjust the first or last frame. |
+| Playback 05.16 · Ripple Editing, Rolling Edits, Slip & Slide Tools | Choose a tool beside **Add media** in Tracks. Drag a clip or nudge the edit by one frame. |
+
+### Playback 05.16
+
+Open **Production studio → Sequence editor → Tracks**. Select a clip, then open **Move / trim** in the bottom bar. Use the edit buttons **−1 frame** and **+1 frame** to change the cut. The separate **−1f** and **+1f** transport buttons only move the playhead.
+
+| Tool | What happens when you drag right |
+| --- | --- |
+| Ripple | Drag the out edge to extend the clip and shift later clips on every track later. Drag the in edge to skip more source material, keep the clip anchored and bring later clips forward. Sequence length changes. |
+| Roll | Move a shared cut later, extending the left clip and shortening the right. The pair keeps its outer boundaries. |
+| Slip | Use later source frames inside the same timeline slot. Other clips stay in place. |
+| Slide | Move the selected clip later with its source frames intact. Its left neighbor grows and its right neighbor shrinks. |
+| Move / trim | Return to ordinary moves and trims that leave other clips where they are. |
+
+For Ripple or Roll, drag the edge directly or choose **In** or **Out** before dragging the body or nudging. **Trim in** and **Trim out** apply the selected edge tool at the playhead. For Slip and Slide use the clip body. The readout above the tracks previews the proposed timing. Hold Shift to bypass magnetic snapping. A rejected edit leaves the previous version intact.
+
+**Ripple delete** removes the selected clip and any linked partner from the edit and closes that time range across all tracks. A clip crossing the ripple range can block the operation. Inspect that layer and split or move it first. Locked tracks are protected. Roll and Slide require touching neighbors on each affected lane and compatible links. Linked audio follows picture, including its master recording offset.
+
+**Try it safely.** Split a six-second shot at two and four seconds. Select the middle section, choose Slide and click **+1 frame**. Its neighbors should adjust while the total remains six seconds. Undo, choose Ripple and shorten the Out edge. The last shot should come forward. **Undo** and **Redo** each cover the complete operation. **Save layers** writes a local layer version. The source sequence and recordings stay intact.
+
+Edits can only expose known source material. New splits retain both sides of the original available range. New imports use the measured recording length. A fresh layer timeline can also recover material trimmed within the original shot in Sequence editor. Older layer versions retain their saved limits. Where media runs out, shorten a clip first to create room. See [validation notes](PLAYBACK-AUDIT.md).
 
 ### Playback 05.15
 
@@ -143,7 +164,7 @@ Open **Production studio → Sequence editor → Tracks**. To line up a camera a
 | Trim by dragging | Drag the left or right grip. Zoom in if the clip is narrower than 16 pixels. Hold Shift to bypass magnets for one drag, or uncheck **Snap**. Free trims use the 30 fps frame grid within the permitted range. A magnetic target may be an exact millisecond between frames. |
 | Choose the first or last frame | Select the clip, scrub the ruler and step with Left or Right. **Trim in** starts at that frame. **Trim out** keeps that frame and cuts at the following boundary. |
 
-Trims leave gaps and keep other clips in place. A clip must retain at least 34 ms. Drag an edge outward to restore material previously trimmed from that side in Tracks. The original placed range limits restoration, including for older saved versions. A split creates new inner boundaries. Existing outer trim allowances stay with their respective halves.
+Trims leave gaps and keep other clips in place. A clip must retain at least 34 ms. Drag an edge outward to restore material previously trimmed from that side in Tracks. The original placed range limits restoration, including for older saved versions. In 05.15 a split created hard inner boundaries. From 05.16, new splits retain available source material on both sides.
 
 Linked picture and audio trim together, including any master audio offset. A locked partner, collision or invalid range blocks the edit. Use **Save layers** to retain the edit and restoration limits in a local version. Source recordings stay untouched. See [validation notes](PLAYBACK-AUDIT.md).
 
@@ -1405,7 +1426,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.15
+### Reviewing a weekly plan in 05.16
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1432,7 +1453,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.15
+### Finding tools in 05.16
 
 | Workspace | How to use it |
 |---|---|

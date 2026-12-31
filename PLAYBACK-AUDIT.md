@@ -188,3 +188,19 @@ Model tests covered the master audio offset, undo and redo, restoration after a 
 A separate local export shortened a three-second phone clip to the middle two seconds. The 640 × 360 MP4 decoded to 90 frames with a 48 kHz audio stream. With zero-based numbering, frames 14 and 75 were black and frames 15 and 74 contained picture. The stereo PCM before encoding was silent in both half-second gaps and contained audio in the middle. These checks do not measure physical Windows display scaling, trackpad behavior or hardware decode speed.
 
 [Windows and OpenGL validation](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52945183139)
+
+## Playback 05.16 ripple, roll, slip and slide
+
+The Linux offscreen Qt trial used three linked two-second shots from one phone recording. The source in points were 1, 3 and 5 seconds with one second available on either side. Each tool started from the original six-second sequence. A mouse drag requested a 500 ms change on the middle shot. Undo restored the original timeline between edits. The ripple deletion was saved and read back before undo.
+
+| Edit | Observed result | Decoded frames at 30 fps |
+| --- | --- | ---: |
+| Roll out | Last cut moved from 4 to 4.5 seconds | 180 |
+| Slip | Middle source started at 3.5 seconds | 180 |
+| Slide | Middle shot moved to 2.5–4.5 seconds with the same source | 180 |
+| Ripple out | Last shot shifted right by 0.5 seconds and the edit grew to 6.5 seconds | 195 |
+| Ripple delete | First and last shots joined in a four-second edit | 120 |
+
+A separate export trial used the same recording and five independently specified lists of expected source ranges. All five pre-encode stereo PCM streams matched those references byte for byte. Each 320 × 180 MP4 contained 48 kHz audio. At the endpoints and around each cut, the largest per-channel mean absolute difference between decoded and reference images was below 3.1 levels on a 0–255 scale. The references used the same renderer. This checks edit decisions and export timing. It does not establish GPU performance or physical audio latency.
+
+[Windows desktop, regression, production and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53049240649)
