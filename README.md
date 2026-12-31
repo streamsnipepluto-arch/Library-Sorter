@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.93 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.94 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.93 · Qt desktop
+## 04.00–04.94 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -108,11 +108,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.91 · Intelligent Title, Description & Hashtag Generation | Draft and review post copy from a selected short’s caption file, working title and production notes. |
 | 04.92 · Intelligent Thumbnail Generation & Automatic Cover Frame Selection | Compare frames from a delivered video and attach a portrait or square JPEG to the matching publishing rows. |
 | 04.93 · Intelligent Brand Kit & Reusable Content Templates | Save shared defaults for JPEG covers, burned captions and publishing drafts. |
+| 04.94 · Intelligent Watermarking & Automated Brand Overlays | Preview a logo, studio name or both and apply them to individual and batch portrait MP4s. |
+
+### Watermark a short
+
+1. Open **Content calendar → Brand kit…**. Under **Video watermark**, choose **Logo**, **Studio name** or **Logo + name**. Built-in and older templates start with video watermarking off. Use **Choose PNG…** for a custom logo or **Studio logo** for the Berserk mark.
+2. Choose **Video overlay** in the sample menu. Adjust opacity (10–100%) and size (6–18% of frame width for the logo, with text scaled to match). Long names may be shortened. The separate **Cover logo** checkbox controls the JPEG layer.
+3. **Auto** uses the top left unless enabled captions are set to Upper. Then it uses the bottom left. The corner stays fixed across the video. This rule uses caption settings only. Review the actual footage for subject overlap and platform controls, or choose a specific corner.
+4. Give the template a new name, **Save and activate**, then reopen **Preview short** in a vertical framing mode or **Batch export**. Clear **Watermark** for a clean export. Each batch profile resolves Auto independently. Check the watermark mode, corner, opacity and size in `Deliveries.csv`.
+5. The overlay is permanent in the new MP4. Keep the source and export again with Watermark unchecked to make a clean version. A cover extracted from a branded video already contains the visible overlay if it falls within the crop. Disable the extra cover logo to avoid doubling it.
 
 ### Set up a brand kit
 
 1. Open **Content calendar → Brand kit…**. Try entering “360 helmet reveal” in the calendar title first. **Try Product reveal** uses keywords from that field. The suggestion is optional and runs locally. Workshop build and Interview are also available. The default Berserk Studios template keeps burned captions off.
-2. Choose a preset and review the sample cover and caption strip. Adjust the font, cover shape, headline position, capitalization, logo, caption style and placement. **Choose PNG…** embeds a resized copy of a PNG up to 16 megapixels. The logo applies to covers only. The application keeps its studio branding.
+2. Choose a preset and review the sample cover and caption strip. Adjust the font, cover shape, headline position, capitalization, logo, caption style and placement. **Choose PNG…** embeds a resized copy of a PNG up to 16 megapixels. The same image is available for covers and optional video watermarks. The application keeps its studio branding.
 3. Set the studio name for the Studio title variation. Enter space-separated hashtags and an optional description footer of up to 1,000 characters. These are included when generating new copy. Review the draft before using it.
 4. Give edits a new name and choose **Save and activate**. Reopen Cover frames, Generate copy, Preview short or batch export to pick up these defaults. Check captions in the actual vertical preview before exporting. An enabled style burns text into the MP4. Existing files, drafts and open tools stay as they were.
 5. To switch back, select **Berserk Studios** and activate it. Removing the active custom template also restores this default. Built-ins are permanent. Back up `brand-kit.sqlite3` in the reports directory with the app closed to keep custom settings and embedded logos.
@@ -1153,7 +1162,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.93
+### Reviewing a weekly plan in 04.94
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1180,7 +1189,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.93
+### Finding tools in 04.94
 
 | Workspace | How to use it |
 |---|---|
