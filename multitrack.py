@@ -57,7 +57,7 @@ def validate(d):
         if c['start']<ends[t]: raise ValueError(f'{t} already has a clip there.')
         ends[t] = c['start']+c['length']
         if ends[t]>d['duration']: raise ValueError('Clip extends past the sequence.')
-        if c['origin'] is not None and (t in VIDEO or not d['mix'] or type(c['origin'])!=int or c['origin']<0):
+        if c['origin'] is not None and (t in VIDEO or not d['mix'] or type(c['origin'])!=int or c['origin']<c.get('head',0)):
             raise ValueError('Invalid master audio mapping.')
         if c['link']:
             other = seen.get(c['link'])
@@ -68,6 +68,101 @@ def validate(d):
 
 def find(d,key):
     return next((c for c in d['clips'] if c['id']==key),None)
+
+
+def allowance(part,edge,change):
+    available = part.get(edge,0)+change
+    if available<0:
+        side = 'before' if edge=='head' else 'after'
+        raise ValueError(f"{part['track']} needs {-available} ms more media {side} the clip.")
+    if available: part[edge] = available
+    else: part.pop(edge,None)
+
+
+def offset_source(part,delta):
+    part['trim'] += delta
+    if part['origin'] is not None: part['origin'] += delta
+
+
+def resize_group(group,edge,delta):
+    """Positive delta moves the requested edge right."""
+    removed = delta if edge=='head' else -delta
+    for part in group:
+        if part['length']-removed<34: raise ValueError('Keep at least 34 ms of each clip.')
+        allowance(part,edge,removed)
+        part['length'] -= removed
+        if edge=='head':
+            part['start'] += delta
+            offset_source(part,delta)
+
+
+def neighbour(data,group,side,check):
+    # A cut must line up on every linked lane. Never pull in an unrelated link.
+    result = []
+    for part in group:
+        check(part['track'])
+        def adjacent(other):
+            if side=='head': return other['start']+other['length']==part['start']
+            return other['start']==part['start']+part['length']
+        match = next((o for o in data['clips'] if o['track']==part['track'] and adjacent(o)),None)
+        if not match: raise ValueError(f"Choose a touching clip on {part['track']} at the {side} edge.")
+        result.append(match)
+    ids = {o['id'] for o in result}
+    if any(o['link'] and o['link'] not in ids for o in result):
+        raise ValueError('The adjacent cut has a different linked partner. Align the links first.')
+    return result
+
+
+def timeline_edit(data,group,action,values,check):
+    clip = group[0]
+    start = clip['start']
+    end = start+clip['length']
+    edge = values.get('edge','tail')
+    if edge not in ('head','tail'): raise ValueError('Choose an in or out edge.')
+    if action=='ripple_delete':
+        if data['duration']==clip['length']: raise ValueError('Keep a nonempty timeline.')
+        shift = start-end
+        for part in group: data['clips'].remove(part)
+    else:
+        if action=='trim':
+            at = values['at']
+            if type(at)!=int: raise ValueError('Choose a whole millisecond.')
+            delta = at-(start if edge=='head' else end)
+        else:
+            delta = values['delta']
+            if type(delta)!=int: raise ValueError('Use a whole millisecond offset.')
+        if not delta: return
+        if action=='slip':
+            for part in group:
+                allowance(part,'head',delta)
+                allowance(part,'tail',-delta)
+                offset_source(part,delta)
+            return
+        if action=='slide':
+            left = neighbour(data,group,'head',check)
+            right = neighbour(data,group,'tail',check)
+            resize_group(left,'tail',delta)
+            resize_group(right,'head',delta)
+            for part in group: part['start'] += delta
+            return
+        if action=='roll':
+            other = neighbour(data,group,edge,check)
+            resize_group(other,'tail' if edge=='head' else 'head',delta)
+        resize_group(group,edge,delta)
+        if action!='ripple': return
+        # Anchor the in point in sequence time even for a ripple head trim.
+        for part in group: part['start'] = start
+        shift = delta if edge=='tail' else -delta
+
+    selected = {part['id'] for part in group}
+    for part in data['clips']:
+        if part['id'] in selected: continue
+        if part['start']>=end:
+            check(part['track'])
+            part['start'] += shift
+        elif part['start']+part['length']>min(end,end+shift):
+            raise ValueError(f"{part['track']} crosses the ripple range. Split or move that clip first.")
+    data['duration'] += shift
 
 
 class Layers:
@@ -114,23 +209,8 @@ class Layers:
                     if target[0]!=c['track'][0]: raise ValueError('Keep video and audio on their respective tracks.')
                     c['track'] = target
                     for part in group: part['start'] = values['start']
-                elif action=='trim':
-                    edge,at = values['edge'],values['at']
-                    if edge not in ('head','tail') or type(at)!=int:
-                        raise ValueError('Choose a clip edge and a whole millisecond.')
-                    delta = at-c['start'] if edge=='head' else c['start']+c['length']-at
-                    if c['length']-delta<34: raise ValueError('Keep at least 34 ms of the clip.')
-                    for part in group:
-                        # Only restore media previously shortened on this edge.
-                        available = part.get(edge,0)+delta
-                        if available<0: raise ValueError('Reached the original clip boundary.')
-                        if available: part[edge] = available
-                        else: part.pop(edge,None)
-                        part['length'] -= delta
-                        if edge=='head':
-                            part['start'] += delta
-                            part['trim'] += delta
-                            if part['origin'] is not None: part['origin'] += delta
+                elif action in ('trim','ripple','ripple_delete','roll','slip','slide'):
+                    timeline_edit(d,group,action,values,check)
                 elif action=='remove':
                     for part in group: d['clips'].remove(part)
                 elif action=='split':
@@ -139,9 +219,9 @@ class Layers:
                     right = deepcopy(group)
                     for part in group:
                         part['length'] = offset
-                        part.pop('tail',None)
+                        allowance(part,'tail',right[0]['length']-offset)
                     for part in right:
-                        part.pop('head',None)
+                        allowance(part,'head',offset)
                         part.update(id=uuid.uuid4().hex,start=values['at'],length=part['length']-offset,trim=part['trim']+offset)
                         if part['origin'] is not None: part['origin'] += offset
                     if mate: right[0]['link'],right[1]['link'] = right[1]['id'],right[0]['id']

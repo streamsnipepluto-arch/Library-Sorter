@@ -194,6 +194,11 @@ class Tracks(QWidget):
             for other in p.data['clips']:
                 if other['id'] not in (c['id'],c['link']):
                     points.update((other['start'],other['start']+other['length']))
+            self.mode = p.tool.currentData()
+            if self.mode in ('slip','slide'): edge = None
+            if self.mode in ('roll','ripple'):
+                if edge: p.side.setCurrentIndex(int(edge=='tail'))
+                else: edge = p.side.currentData()
             self.drag = (c,edge,x,i,points)
 
     def proposal(self,e):
@@ -201,14 +206,21 @@ class Tracks(QWidget):
         xx,yy = e.position().toTuple()
         j = int((yy-25)//self.step)
         if not 0<=j<12 or not self.left<=xx<self.width(): return
-        if edge: j = i
+        if edge or self.mode: j = i
         if i==j and abs(xx-x)<3: return
         a,n = c['start'],c['length']
         original = a+n if edge=='tail' else a
         raw = original+round((xx-x)*self.span/self.span_px())
+        if self.mode=='slip':
+            delta = round((raw-a)*30/1000)
+            shift = self.p.frame_shift(c['trim'],delta)
+            return a,a+n,i,None,shift
         lo,hi = 0,self.p.duration-n
         if edge=='head': lo,hi = max(0,a-c.get('head',0)),a+n-34
         if edge=='tail': lo,hi = a+34,min(self.p.duration,a+n+c.get('tail',0))
+        if self.mode=='ripple':
+            if edge=='tail': hi = a+n+c.get('tail',0)
+            else: lo = a-c.get('head',0)
         if lo>hi: return
         value = min(hi,max(lo,raw))
         guide = None
@@ -219,11 +231,13 @@ class Tracks(QWidget):
                 distance,target,pt = min(candidates)
                 if distance*self.span_px()<=8*self.span:
                     value,guide = target,pt
-        if edge and guide is None and lo<value<hi:
+        if (edge or self.mode) and guide is None and lo<value<hi:
             value = min(hi,max(lo,(round(value*30/1000)*1000+29)//30))
-        if edge=='head': return value,a+n,j,guide
-        if edge=='tail': return a,value,j,guide
-        return value,value+n,j,guide
+        delta = value-original
+        if edge=='head' and self.mode=='ripple': return a,a+n-delta,j,guide,delta
+        if edge=='head': return value,a+n,j,guide,delta
+        if edge=='tail': return a,value,j,guide,delta
+        return value,value+n,j,guide,delta
 
     def mouseMoveEvent(self,e):
         if self.scrubbing: return self.p.player.scrub(self.ms(e.position().x()))
@@ -248,8 +262,10 @@ class Tracks(QWidget):
         self.drag = self.ghost = None
         self.update()
         if not result or self.p.selected!=c['id'] or mt.find(self.p.data,c['id']) is not c: return
-        start,end,j,_ = result
-        if edge:
+        start,end,j,_,delta = result
+        if self.mode:
+            self.p.w.safe(lambda:self.p.change(self.mode,edge=edge or 'tail',delta=delta))
+        elif edge:
             self.p.w.safe(lambda:self.p.change('trim',edge=edge,at=start if edge=='head' else end))
         else:
             self.p.w.safe(lambda:self.p.change('move',track=mt.TRACKS[j],start=start))
@@ -296,7 +312,7 @@ class Tracks(QWidget):
             pos = self.x(p.slider.value())
             if self.left<=pos<self.width(): g.fillRect(pos,19,2,self.height(),QColor('white'))
             if self.ghost:
-                start,end,j,guide = self.ghost
+                start,end,j,guide,delta = self.ghost
                 x = max(self.left,self.x(start))
                 w = min(self.width(),self.x(end))-x
                 g.setPen(Qt.white)
@@ -304,7 +320,10 @@ class Tracks(QWidget):
                 if guide is not None and self.left<=self.x(guide)<=self.width():
                     g.fillRect(min(self.width()-2,self.x(guide)),0,2,self.height(),QColor('white'))
                 g.fillRect(self.left,0,self.span_px(),22,QColor('#111113'))
-                g.drawText(self.left+4,16,clock(start)+'   →   '+clock(end)+'     '+str(end-start)+' ms'+('    SNAP' if guide is not None else ''))
+                detail = clock(start)+'   →   '+clock(end)+'     '+str(end-start)+' ms'
+                if self.mode=='slip': detail = 'Source in   '+str(self.drag[0]['trim']+delta)+' ms'
+                if self.mode: detail = f'{self.mode.title()}   {delta:+d} ms     '+detail
+                g.drawText(self.left+4,16,detail+('    SNAP' if guide is not None else ''))
         finally: g.end()
 
 
@@ -402,10 +421,25 @@ class Layers(QDialog):
         self.undo = w.button(bar,'Undo',self.replay)
         self.redo = w.button(bar,'Redo',lambda:self.replay(True))
         w.button(bar,'Add media…',self.add)
-        label(bar,'L Lock    H Hide    M Mute    S Solo','sub').setWordWrap(False)
+        self.tool = QComboBox()
+        self.tool.setAccessibleName('Timeline editing tool')
+        for title,mode in [('Move / trim',''),('Ripple','ripple'),('Roll','roll'),('Slip','slip'),('Slide','slide')]:
+            self.tool.addItem(title,mode)
+        bar.addWidget(self.tool)
+        self.side = QComboBox()
+        self.side.setAccessibleName('Edit edge')
+        self.side.addItem('In','head')
+        self.side.addItem('Out','tail')
+        self.side.setCurrentIndex(1)
+        bar.addWidget(self.side)
+        self.earlier = w.button(bar,'−1 frame',lambda:self.nudge(-1))
+        self.later = w.button(bar,'+1 frame',lambda:self.nudge(1))
+        self.ripple_delete = w.button(bar,'Ripple delete',lambda:self.change('ripple_delete'))
+        self.ripple_delete.setToolTip('Remove the selection and shift later clips on every track. Undo restores them.')
         bar.addStretch()
         w.button(bar,'Export MP4…',lambda:self.output(False),'primary')
         self.note = label(body,'Wheel to zoom · Shift + wheel to pan · Drag an edge to trim · Hold Shift to bypass Snap · J / K / L to search','sub')
+        self.tool.currentIndexChanged.connect(self.tool_changed)
         self.slider.valueChanged.connect(self.player.seek)
         for key,fn in [('Ctrl+Z',self.replay),('Ctrl+Y',lambda:self.replay(True)),('Ctrl+S',self.save)]:
             QShortcut(key,self).activated.connect(lambda f=fn:w.safe(f))
@@ -427,14 +461,64 @@ class Layers(QDialog):
     def trim_at(self,edge):
         self.player.pause()
         frame = self.player.current+(edge=='tail')
-        self.change('trim',edge=edge,at=min(self.duration,(frame*1000+29)//30))
+        at = min(self.duration,(frame*1000+29)//30)
+        mode = self.tool.currentData()
+        if mode in ('roll','ripple'):
+            clip = mt.find(self.data,self.selected)
+            boundary = clip['start']+(clip['length'] if edge=='tail' else 0)
+            self.change(mode,edge=edge,delta=at-boundary)
+        else:
+            self.change('trim',edge=edge,at=at)
+
+    @staticmethod
+    def frame_shift(anchor,frames):
+        # Repeated nudges follow the 30 fps grid without accumulating rounding error.
+        if not frames: return 0
+        index = round(anchor*30/1000)
+        return ((index+frames)*1000+29)//30-anchor
+
+    def tool_changed(self,*_):
+        mode = self.tool.currentData()
+        self.side.setEnabled(mode in ('ripple','roll'))
+        chosen = bool(mt.find(self.data,self.selected))
+        for button in (self.earlier,self.later): button.setEnabled(chosen and bool(mode))
+        self.ripple_delete.setEnabled(chosen)
+        self.trim_in.setEnabled(chosen and mode not in ('slip','slide'))
+        self.trim_out.setEnabled(self.trim_in.isEnabled())
+        self.note.setText({
+            '':'Wheel to zoom · Shift + wheel to pan · Drag an edge to trim · Hold Shift to bypass Snap',
+            'ripple':'Drag an edge or nudge In / Out. Later clips on every track shift with the cut.',
+            'roll':'Drag a shared cut or nudge In / Out. Both clips need to touch.',
+            'slip':'Drag right for later source frames or left for earlier ones. The timeline position stays fixed.',
+            'slide':'Drag a clip between two touching neighbors. Its source frames and length stay fixed.'
+        }[mode])
+
+    def nudge(self,direction):
+        mode = self.tool.currentData()
+        clip = mt.find(self.data,self.selected)
+        if not mode or not clip: return
+        edge = self.side.currentData()
+        anchor = clip['start']
+        if mode=='slip' or (mode=='ripple' and edge=='head'): anchor = clip['trim']
+        elif mode!='slide' and edge=='tail': anchor += clip['length']
+        self.change(mode,edge=edge,delta=self.frame_shift(anchor,direction))
 
     def sync(self):
+        if self.duration!=self.data['duration']:
+            self.player.pause()
+            fitted = self.tracks.span==self.duration
+            self.duration = self.data['duration']
+            self.player.last = (self.duration*30-1)//1000
+            self.at.setMaximum(self.duration-1)
+            blocked = self.slider.blockSignals(True)
+            self.slider.setMaximum(self.duration-1)
+            self.slider.blockSignals(blocked)
+            self.tracks.zoom(0 if fitted else 1)
+        self.tool_changed()
         c = mt.find(self.data,self.selected)
         self.badge.setText(f'LAYERS {self.version}'+('   ·   UNSAVED' if self.data!=self.saved else ''))
         self.title.setText(self.title.fontMetrics().elidedText(name(c),Qt.ElideMiddle,320) if c else 'Select a clip')
-        self.trim_in.setEnabled(bool(c))
-        self.trim_out.setEnabled(bool(c))
+
         self.undo.setEnabled(bool(self.model.undo))
         self.redo.setEnabled(bool(self.model.redo))
         self.link.setText('Unlink' if c and c['link'] else 'Link')
@@ -486,7 +570,11 @@ class Layers(QDialog):
         if limit<34: raise ValueError('Move the playhead earlier.')
         length,ok = QInputDialog.getInt(self,'Place media','Duration (ms)',limit,34,limit)
         if not ok: return
-        self.change('add',clips=[mt.clip(t,at,length,item,trim)])
+        added = mt.clip(t,at,length,item,trim)
+        # Only the probe for a new recording supplies trustworthy extra handles.
+        if trim: added['head'] = trim
+        if trim+length<info['length']: added['tail'] = info['length']-trim-length
+        self.change('add',clips=[added])
 
     def save(self):
         self.version = self.latest = self.store.save(self.data,self.version,self.latest)
@@ -544,6 +632,13 @@ def show(p,rev):
         if not p.w.confirm('Save sequence?','Save a sequence version before opening its track editor?'): return
         p.save()
     base = mt.initial(p.seq.rows,p.mix)
+    # Retain the known source limits of shots trimmed in the sequence editor.
+    bounds = {row['start']:(a,p.model.base[i][2]-b)
+              for row,(i,a,b) in zip(p.seq.rows,p.model.items,strict=True)}
+    for clip in base['clips']:
+        head,tail = bounds[clip['start']]
+        if head and clip['trim']>=head: clip['head'] = head
+        if tail: clip['tail'] = tail
     box = Layers(p,rev,p.version,base)
     box.open()
     return box

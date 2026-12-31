@@ -402,6 +402,13 @@ class StudioTests(unittest.TestCase):
             box.replay()
             p.jump(0)
             wait(lambda:p.displayed==(0,960))
+            box.tool.setCurrentIndex(box.tool.findData('ripple'))
+            box.earlier.click()
+            self.assertEqual((box.duration,p.last,box.slider.maximum()),(2467,74,2466))
+            box.replay()
+            self.assertEqual((box.duration,t.span),(2500,2500))
+            box.tool.setCurrentIndex(0)
+            wait(lambda:p.displayed==(0,960))
             worker = p.video
             if not q.qt_gpu.manual():
                 self.assertEqual(worker.processEnvironment().value('LIBRARY_SORTER_DECODE'),'cpu')
@@ -469,6 +476,57 @@ class StudioTests(unittest.TestCase):
         self.assertIsNone(p.video)
         self.assertIsNone(p.audio)
 
+    def test_edit_modes(self):
+        import multitrack as mt
+        base = mt.initial([dict(start=0,end=3000,item={'rel':'test'},trim=100)],
+                          {'master':0,'dialogue_ranges':[(0,3000,500)]})
+        model = mt.Layers(base)
+        first = base['clips'][0]['id']
+        model.change('split',first,at=1000)
+        mid = model.data['clips'][2]['id']
+        model.change('split',mid,at=2000)
+        original = model.data
+        for action,edge,delta,duration,starts,lengths,offsets in [
+            ('roll','tail',200,3000,[0,1000,2200],[1000,1200,800],[0,1000,2200]),
+            ('roll','head',-200,3000,[0,800,2000],[800,1200,1000],[0,800,2000]),
+            ('slip','tail',-200,3000,[0,1000,2000],[1000]*3,[0,800,2000]),
+            ('slide','head',200,3000,[0,1200,2200],[1200,1000,800],[0,1000,2200]),
+            ('ripple','tail',-200,2800,[0,1000,1800],[1000,800,1000],[0,1000,2000]),
+            ('ripple','head',-200,3200,[0,1000,2200],[1000,1200,1000],[0,800,2000]),
+            ('ripple_delete','tail',0,2000,[0,1000],[1000,1000],[0,2000])]:
+            with self.subTest(action=action,edge=edge):
+                model.change(action,mid,edge=edge,delta=delta)
+                self.assertEqual(model.data['duration'],duration)
+                clips = model.data['clips']
+                for lane in (clips[::2],clips[1::2]):
+                    self.assertEqual([c['start'] for c in lane],starts)
+                    self.assertEqual([c['length'] for c in lane],lengths)
+                    self.assertEqual([c['trim']-100 for c in lane],offsets)
+                self.assertEqual([c['origin']-500 for c in clips[1::2]],offsets)
+                model.replay()
+                self.assertEqual(model.data,original)
+                model.replay(True)
+                self.assertEqual(model.data['duration'],duration)
+                model.replay()
+
+        for action,delta in [('roll',990),('slide',1000),('slip',1001)]:
+            with self.assertRaises(ValueError): model.change(action,mid,delta=delta)
+            self.assertIs(model.data,original)
+        model.change('locked',track='A1')
+        for action in ('roll','ripple','slip','slide','ripple_delete'):
+            with self.assertRaises(ValueError): model.change(action,mid,delta=100)
+        model.replay()
+        model.change('add',clips=[mt.clip('V2',2200,500,{'rel':'overlay'})])
+        model.change('locked',track='V2')
+        with self.assertRaises(ValueError): model.change('ripple_delete',mid)
+        model.replay()
+        model.change('ripple_delete',mid)
+        self.assertEqual(model.data['clips'][-1]['start'],1200)
+        model.replay()
+        model.change('add',clips=[mt.clip('V3',1500,600,{'rel':'cross'})])
+        with self.assertRaises(ValueError): model.change('ripple',mid,delta=-100)
+        with self.assertRaises(ValueError): model.change('slide',first,delta=100)
+
     def test_trim_handles(self):
         import multitrack as mt
         base = mt.initial([dict(start=0,end=1000,item={'rel':'a'},trim=20)],
@@ -494,8 +552,7 @@ class StudioTests(unittest.TestCase):
         model.replay()
         model.change('split',v,at=500)
         left,right = model.data['clips'][::2]
-        self.assertNotIn('tail',left)
-        self.assertNotIn('head',right)
+        self.assertEqual((left['tail'],right['head']),(500,500))
         self.assertEqual((left['head'],right['tail']),(200,200))
         model.replay()
         model.change('add',clips=[mt.clip('V1',0,150,{'rel':'b'})])
