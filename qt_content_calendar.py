@@ -66,7 +66,7 @@ def show(w,parent=None,receipt=None):
     def current(): return posts[view.currentRow()]
     def select():
         active = 0<=view.currentRow()<len(posts)
-        for widget in (title,description,day,time,state,save,remove,folder,generate): widget.setEnabled(active)
+        for widget in (title,description,day,time,state,save,remove,folder,generate,covers): widget.setEnabled(active)
         if not active:
             title.clear()
             description.clear()
@@ -79,7 +79,7 @@ def show(w,parent=None,receipt=None):
         day.setDate(QDate.fromString(p['slot'][:10],'yyyy-MM-dd'))
         time.setTime(QTime.fromString(p['slot'][11:],'HH:mm'))
         state.setCurrentText(p['state'])
-        details = [' / '.join(a['targets'])+' · '+next(iter(a['files'])) for a in json.loads(p['assets'])]
+        details = [' / '.join(a['targets'])+' · '+next(iter(a['files']))+(' · Cover attached' if a.get('cover') else '') for a in json.loads(p['assets'])]
         detail.setText(calendar.check(p) or '     |     '.join(details))
     def refresh(*_,focus=None):
         posts[:] = calendar.week(w.directory,start.date().toPython())
@@ -132,6 +132,18 @@ def show(w,parent=None,receipt=None):
             state.setCurrentText('Draft')
             note.setText('Post copy applied. Review and save before switching rows. Mark Ready when approved.')
         return qt_post_copy.show(w,box,current(),title.text() or current()['title'],description.toPlainText(),apply)
+    def choose_cover():
+        import qt_covers
+        p = current()
+        slot = day.date().toString('yyyy-MM-dd')+' '+time.time().toString('HH:mm')
+        if (slot,title.text(),description.toPlainText(),state.currentText())!=tuple(p[k] for k in ('slot','title','description','state')):
+            raise ValueError('Save your changes before choosing a cover.')
+        if p['state']=='Published': raise ValueError('Return the post to Draft and save first.')
+        def changed(message):
+            refresh(focus=p['id'])
+            note.setText(message)
+        return qt_covers.show(w,box,p,changed)
+    covers = w.button(actions,'Cover frames…',choose_cover)
     generate = w.button(actions,'Generate copy…',copy)
     save = w.button(actions,'Save changes',update)
     export = w.button(actions,'Export ready week…',prepare,'primary')

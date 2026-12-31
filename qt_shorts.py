@@ -154,9 +154,9 @@ def export(p):
 
 
 
-def worker(p,request,message):
+def worker(p,request,message,script='short_render.py'):
     box = QDialog(p)
-    box.setWindowTitle('Berserk Studios   /   Export short')
+    box.setWindowTitle('Berserk Studios   /   Media processing')
     body = QVBoxLayout(box)
     label(body,message)
     bar = QProgressBar()
@@ -174,7 +174,7 @@ def worker(p,request,message):
     proc.setStandardErrorFile(QProcess.nullDevice())
     proc.finished.connect(lambda *_:box.accept())
     proc.errorOccurred.connect(lambda *_:box.accept())
-    proc.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'short_render.py')])
+    proc.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/script)])
     proc.write(json.dumps(request).encode()+b'\n')
     proc.closeWriteChannel()
     ok = box.exec()

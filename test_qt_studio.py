@@ -1034,6 +1034,27 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(state[2],0)
         self.assertEqual(f.photo.read_bytes(),f.jpg)
 
+    def test_calendar_cover(self):
+        import qt_content_calendar,test_content_calendar,test_cover_frames
+        from PySide6.QtWidgets import QComboBox,QListWidget
+        from PySide6.QtGui import QImage
+        receipt = test_content_calendar.fixture(self.root/'Cover batch',1)
+        test_cover_frames.sample(receipt.parent/'01-Helmet-1-01.mp4')
+        box = qt_content_calendar.show(self.w,self.w,receipt)
+        self.button('Add this batch',box).click()
+        self.button('Cover frames…',box).click()
+        self.app.processEvents()
+        picker = self.app.activeModalWidget()
+        with patch('qt_audio_review.install',return_value=True):
+            self.button('Find frames',picker).click()
+        self.assertGreater(picker.findChild(QListWidget).count(),0)
+        picker.findChildren(QComboBox)[1].setCurrentIndex(1)
+        self.button('Save cover',picker).click()
+        self.app.processEvents()
+        image = QImage(str(next(receipt.parent.glob('Cover-*.jpg'))))
+        self.assertEqual((image.width(),image.height()),(1080,1080))
+        box.reject()
+
     def test_content_calendar(self):
         import qt_content_calendar,test_content_calendar,content_calendar
         from PySide6.QtWidgets import QComboBox,QLineEdit,QTableWidget,QDateEdit

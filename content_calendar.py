@@ -71,6 +71,9 @@ def read_receipt(path):
 def check(post):
     root = Path(post['batch'])
     for asset in json.loads(post['assets']):
+        cover = asset.get('cover')
+        if cover and (not cover['signature'] or signature(root/cover['name'])!=cover['signature']):
+            return 'Missing or changed · '+cover['name']
         for name,expected in asset['files'].items():
             if not expected or signature(root/name)!=expected:
                 return 'Missing or changed · '+name
@@ -157,7 +160,7 @@ def prepare(directory,start,parent):
     now = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     with (root/'Publishing.csv').open('x',encoding='utf-8-sig',newline='') as out:
         writer = csv.writer(out)
-        writer.writerow(['Local time','Platform','Title','Description','Video','Subtitles','Review'])
+        writer.writerow(['Local time','Platform','Title','Description','Video','Subtitles','Review','Cover JPEG','Cover frame (0-based)'])
         for post in posts:
             stamp = datetime.strptime(post['slot'],'%Y-%m-%d %H:%M').strftime('%Y%m%dT%H%M00')
             events.extend(['BEGIN:VEVENT','UID:'+post['id']+'@library-sorter.local','DTSTAMP:'+now,
@@ -165,11 +168,38 @@ def prepare(directory,start,parent):
                            'SUMMARY:'+ical(post['title']),'DESCRIPTION:'+ical(post['description']),'END:VEVENT'])
             for asset in json.loads(post['assets']):
                 video,*subs = [str(Path(post['batch'])/name) for name in asset['files']]
+                cover = asset.get('cover')
+                image = str(Path(post['batch'])/cover['name']) if cover else ''
                 for target in asset['targets']:
                     writer.writerow([post['slot'],target,cell(post['title']),cell(post['description']),
-                                     video,' | '.join(subs),' / '.join(asset['notes'])])
+                                     video,' | '.join(subs),' / '.join(asset['notes']),image,cover['frame'] if cover else ''])
     events.append('END:VCALENDAR')
     with (root/'Publishing.ics').open('x',encoding='utf-8',newline='') as out:
         for line in events:
             for part in fold(line): out.write(part+'\r\n')
     return root
+
+
+def set_cover(directory,post,index,frame=None,jpeg=None):
+    """Attach an immutable JPEG to one render or detach without deleting it."""
+    import sorter
+    if post['state']=='Published': raise ValueError('Save as Draft first.')
+    root = Path(post['batch'])
+    sorter.ensure(root)
+    assets = json.loads(post['assets'])
+    asset = assets[index]
+    video = next(iter(asset['files']))
+    with closing(connect(directory)) as db,db:
+        db.execute('BEGIN IMMEDIATE')
+        if not db.execute('SELECT id FROM posts WHERE id=? AND version=?',(post['id'],post['version'])).fetchone():
+            raise ValueError('Calendar changed. Refresh before saving a cover.')
+        if jpeg is None:
+            asset.pop('cover',None)
+        else:
+            if signature(root/video)!=asset['files'][video]: raise ValueError('The video changed. Reimport the batch.')
+            name = f'Cover-{post["number"]:02d}-{index+1:02d}-{uuid.uuid4().hex[:10]}.jpg'
+            with (root/name).open('xb') as out: out.write(jpeg)
+            asset['cover'] = dict(name=name,signature=signature(root/name),frame=frame)
+        db.execute("UPDATE posts SET assets=?,state='Draft',version=version+1 WHERE id=?",
+                   (json.dumps(assets),post['id']))
+    return asset.get('cover')
