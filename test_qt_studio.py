@@ -13,6 +13,21 @@ import launcher
 
 
 class StudioTests(unittest.TestCase):
+    def test_timeline_audio_worker(self):
+        import qt_media,cut_playback,test_cut_playback,json
+        if not qt_media.installed(): self.skipTest('Optional media tools unavailable')
+        bundle,parts = test_cut_playback.example(self.root)
+        rows = cut_playback.Sequence(bundle,parts).rows
+        raw = subprocess.check_output([str(qt_media.PYTHON),'-I','-B',str(qt_media.ROOT/'cut_playback.py')],
+              input=(json.dumps(dict(rows=rows,waveform=True))+'\n').encode(),timeout=30)
+        data = json.loads(raw)
+        self.assertEqual(data['missing'],1)
+        peaks = data['peaks']
+        self.assertEqual(len(peaks),1600)
+        self.assertFalse(any(peaks[:800]))
+        self.assertTrue(any(peaks[800:1280]))
+        self.assertFalse(any(peaks[1280:]))
+
     def test_timeline_peaks_and_coverage(self):
         import cut_playback,qt_visual_timeline
         from array import array

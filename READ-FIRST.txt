@@ -1,8 +1,10 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.00 QT DESKTOP
+05.01 QT DESKTOP
 Open Command center > Production studio to review saved rough cuts.
+Choose Visual timeline to drag between synchronized cameras. Use Waveform
+to inspect the mix and Ctrl+S to save a revision.
 Click a shot to choose a starting point or double-click a dialogue line
 to play from that time. Use Transcript before Create shorts if the current
 cut and mix have no saved dialogue. See README.md for the full workflow.
@@ -366,7 +368,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.00 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.01 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

@@ -38,6 +38,7 @@ class Timeline(QWidget):
         self.visible_tracks = min(4,len(self.names))
         self.setFixedHeight(26+self.visible_tracks*self.lane+44)
         self.setCursor(Qt.CrossCursor)
+        self.scrubbing = False
         self.setAccessibleName('Camera tracks and mixed audio')
         self.setToolTip('Click to seek. Drag from a clip onto a camera lane to switch angles across that range. Scroll for more cameras.')
 
@@ -101,7 +102,7 @@ class Timeline(QWidget):
         self.update()
 
     def scale(self,factor):
-        self.zoom = max(1,min(128,self.zoom*factor))
+        self.zoom = max(1,min(128,self.zoom*factor,self.p.seq.duration//500))
         self.left = -self.p.seq.duration
         self.follow(self.p.pos)
 
@@ -157,15 +158,21 @@ class Timeline(QWidget):
         if event.button()!=Qt.LeftButton or event.position().x()<self.margin: return
         self.p.pause()
         self.drag = event.position()
+        self.scrubbing = self.drag.y()<26
+        if self.scrubbing:
+            self.anchor = self.left
 
     def mouseMoveEvent(self,event):
-        if self.drag is not None and self.drag.y()<26: self.p.seek(self.time(event.position().x()))
+        if self.drag is not None and self.scrubbing:
+            self.left = self.anchor
+            self.p.seek(self.time(min(self.width()-1,max(self.margin,event.position().x()))))
 
     def mouseReleaseEvent(self,event):
         if self.drag is None: return
         a,b = self.drag,event.position()
         self.drag = None
         if not self.rect().contains(b.toPoint()) or b.x()<self.margin: return
+        if self.scrubbing: self.left = self.anchor
         end = self.time(b.x())
         lane = lambda point:int((point.y()-26)//self.lane)
         if not 0<=lane(a)<self.visible_tracks or (a-b).manhattanLength()<5:
@@ -228,6 +235,8 @@ class Timeline(QWidget):
 def attach(p,bundle,windows,parts,edits,apply,commit):
     p.setWindowTitle('Berserk Studios   /   Visual timeline')
     p.resize(min(1170,p.w.width()-30),min(800,p.w.height()-40))
+    p.heading.setText('Visual timeline')
+    p.source.setMaximumWidth(460)
     p.mix_tools.hide()
     p.strip.hide()
     p.slider.hide()

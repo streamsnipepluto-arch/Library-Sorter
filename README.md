@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.00 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.01 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.00 · Qt desktop
+## 04.00–05.01 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -115,6 +115,15 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.98 · Intelligent Cinematic Transitions & Automated Visual Effects | Preview transitions, adjust the look and apply effects to portrait exports. |
 | 04.99 · Intelligent Color Correction & Cinematic Color Grading | Correct from a reference frame, compare before and after, and reuse fixed grades across short exports. |
 | 05.00 · Unified Cinematic Production Studio | Browse revision timelines, jump to spoken lines and launch shorts from a matched transcript. |
+| 05.01 · Integrated Cinematic Timeline & Visual Editing Workspace | Switch camera ranges, monitor the cut, inspect mix peaks and save a revision in one window. |
+
+### Edit in the visual timeline
+
+1. Select a saved cut in **Command center → Production studio → Visual timeline**. For a new rough cut choose **Preview cut**. Reconnect original media for playback. The app may offer local decoder installation.
+2. Press Space to play or pause. Click a camera lane to seek, drag on the ruler to scrub and use **+** or **−** to zoom around the playhead. Scroll over the lanes to see additional cameras. Bright blocks indicate the active angle. The inspector shows the current decision, window duration and recording.
+3. Drag from a recording onto another camera lane. The destination camera takes the entire range of touched windows, including both ends. If any window has missing or ambiguous coverage, the whole change is rejected. For one window choose a recording or **Leave gap** and click **Apply**. **Reset** removes that window’s manual override. Automatic continuity may adjust nearby suggestions.
+4. **Undo** and **Redo** (Ctrl+Z and Ctrl+Y) cover up to 80 camera changes during this preview session. **Mixer** exposes master WAV controls. **Waveform** reads the full export mix on demand, even when preview processing is bypassed. Missing camera audio may appear as silence. Cancel long scans with **Cancel scan**. Recalculate after editing. The waveform is a peak overview, with no audio written to disk by the analysis.
+5. **Save** (Ctrl+S) creates a revision with the camera decisions and current mix. **Back to cut** keeps changes in the open editor. Use its export commands for interchange. Source timing is fixed. Dragging selects synchronized angles and cannot reorder clips, ripple trim, or move audio independently.
 
 ### Use the cinematic production studio
 
@@ -122,7 +131,7 @@ Open **Command center → Production studio** or **Production dashboard → Roug
 
 1. For a new shoot, choose **Ingest center** to copy media or **Incoming shoots → Compare cameras → Align timeline → Compare angles → Rough cut** to edit indexed footage. Save a revision and return to the studio. **Timelines and backups** opens the separate production dashboard. These three tools leave the studio. Production timelines and rough cuts have separate histories.
 2. Search by rough-cut name or ID. Choose a revision and click a segment of its timeline. **Open revision** starts at that window. Changing the selection leaves the saved edit untouched. **Restore as new revision** copies the saved state, including its original selection.
-3. Check unresolved shots and time without picture. **Playback and audio** opens the preview through the editor. **Transcript** lets you transcribe the cut. Close playback and the editor to refresh the studio. Double-click a saved line to preview its timestamp. A matching transcript requires the same project, playback sequence and audio mix. A transcript with missing audio needs review.
+3. Check unresolved shots and time without picture. **Visual timeline** opens the preview through the editor. **Transcript** lets you transcribe the cut. Close playback and the editor to refresh the studio. Double-click a saved line to preview its timestamp. A matching transcript requires the same project, playback sequence and audio mix. A transcript with missing audio needs review.
 4. Choose **Edit by text** or **Create shorts** when dialogue is available. Use **Preview short → Effects → Color grading** for a single draft or **Batch export** for checked drafts. Open **Content calendar** to import a delivery receipt. Nothing posts automatically.
 
 The studio reads saved decisions and transcript metadata. Confirm that original media is connected before preview or delivery. For a first check, use disposable footage, switch between two revisions, and verify shot timing, audio and captions in the exported file.
@@ -1222,7 +1231,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.00
+### Reviewing a weekly plan in 05.01
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1249,7 +1258,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.00
+### Finding tools in 05.01
 
 | Workspace | How to use it |
 |---|---|
