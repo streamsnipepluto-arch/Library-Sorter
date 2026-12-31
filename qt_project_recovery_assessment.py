@@ -26,6 +26,7 @@ def launch(w,parent,review=None,focus=None,vault=None):
 
 def show(w,report,focus=None):
     import qt_recovery_readiness as trials
+    import qt_recovery_drills as drills
     review = report.review
     box = QDialog(w)
     box.setWindowTitle('Recovery assessment')
@@ -72,7 +73,7 @@ def show(w,report,focus=None):
     def select():
         item = current()
         info.setPlainText(item.details() if item else '')
-        for button in (compare,test):
+        for button in (compare,test,schedule):
             button.setEnabled(bool(item and item.project.snapshot))
 
     def refresh():
@@ -103,6 +104,7 @@ def show(w,report,focus=None):
     footer = row(layout)
     compare = w.button(footer,'Compare source',check,'primary')
     test = w.button(footer,'Test restore',drill)
+    schedule = w.button(footer,'Schedule drill',lambda:drills.enroll(w,box,review,current().project))
     footer.addStretch()
     label(footer,'Live comparisons and tests last until refresh or close.')
     w.button(footer,'Close',box.reject)

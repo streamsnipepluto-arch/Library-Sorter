@@ -763,3 +763,16 @@ Unknown or inapplicable checks earn zero. The weights are a review heuristic. Th
 **Compare source** asks you to select the original project directory. Pause edits during hashing. Differences include source-only files, changed content, backup-only files and folder counts. Up to ten relative filenames per category are shown. Comparison excludes permissions and timestamps. **Test restore** asks for a separate private scratch location and confirmation before writing temporary files. Neither action executes project code. Refresh to repeat verification after changes. Comparisons and drills are session-only.
 
 Before retiring a PC, keep a separate off-device copy and verify the restored project on the destination. Check external Git data, keys, services and private packages independently.
+
+## 05.42 · Intelligent recovery drill orchestration
+
+1. Open **Storage → Recovery center → Assess readiness** and choose a vault. Select a verified project and click **Schedule drill**.
+2. Choose an empty, private local folder outside the vault, known projects and app data. Allow room for the full project. Choose daily, weekly or every 30 days and review the confirmation. Approval covers future snapshots at that exact project path. Private files and secrets are restored without additional encryption. Use trusted storage.
+3. Close dialogs. The first drill is queued immediately. The app checks for due work every 30 seconds while open, including in the tray, on Command center, Storage or Duplicates. Scans, backups, other jobs and idle controls can delay it. Only one drill runs at a time. Missed intervals collapse into one run. The next interval starts after completion.
+4. Open **Storage → Recovery center → Recovery drills** for history, **Queue now**, **Pause**, **Resume** or **Remove**. Removal also clears this schedule’s receipts after confirmation. It leaves the vault and original intact.
+
+Each run verifies the vault, inspects setup declarations and adjacent dependency locks, and restores only the enrolled project’s newest verified snapshot into temporary storage. It compares paths, empty folders, file sizes, hashes and metadata. It skips live source comparisons, package installation, network access to dependency providers and execution of restored code. An older verified fallback can pass a drill while still missing recent work.
+
+The local SQLite history records paths, recovery point, start time, total elapsed time including verification and cleanup, coverage, finding, outcome and evidence score. The maximum is 75 because live comparison is excluded. This duration estimates the drill workload only. A lower score, loss of latest coverage, a new setup blocker, a worse restore result or unavailable storage flags a decline against the previous scored drill. A stop does not count as a decline. Open Assessment for a full manual comparison.
+
+A changed or unavailable location, unexpected scratch contents or a cleanup error pauses the schedule. An abrupt exit can leave an unfinished receipt and temporary private data. Check that no drill is running and inspect scratch storage before resuming. Library Sorter does not delete unknown leftovers. If the enrolled folder identity changed, remove and enroll again after reviewing the new location.
