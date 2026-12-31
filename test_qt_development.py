@@ -1805,3 +1805,38 @@ class DesktopDiscovery(unittest.TestCase):
         w.confirm.assert_called_once()
         w.job.assert_not_called()
         w.close()
+
+    def test_schedule_execution_dialog(self):
+        import qt_desktop as q
+        import qt_recovery_execution as ui
+        import test_recovery_execution as fixtures
+        from PySide6.QtWidgets import QWidget, QPushButton, QTableWidget
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        case = fixtures.Execution()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        w = QWidget()
+        w.directory = case.app
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        def inspect(box):
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            view = box.findChild(QTableWidget)
+            if 'Apply change' in buttons:
+                self.assertEqual(view.rowCount(),2)
+                view.selectRow(1)
+                buttons['Apply change'].click()
+            else:
+                self.assertEqual(view.rowCount(),1)
+                buttons['Roll back'].click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,(),case.plan)
+            case.apply(case.backup)
+            ui.show(w,ui.engine.history(case.app))
+        self.assertEqual(w.confirm.call_count,2)
+        w.job.assert_not_called()
+        w.close()

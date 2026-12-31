@@ -842,3 +842,13 @@ Choose **Storage → Recovery center → Policies → Compliance → Repair plan
 2. Check capacity for each destination and scratch folder separately. Estimates use the largest indexed project snapshot in that vault plus a 256 MiB reserve per run. They cannot predict future growth, simultaneous jobs or actual restore success.
 3. Approve a pending plan to save a local review in recovery-plan-reviews.sqlite3. Revoke it from the same screen. Both operations repeat the checks. A different policy, finding episode, schedule generation or estimate requires review again. Free space can fluctuate while still sufficient.
 4. Carry out any schedule changes separately in **Adaptive scheduling**. Verify backup coverage before running drills. Recheck compliance afterward. An approval records intent only and grants no permission to execute repairs.
+
+## 05.48 · Intelligent recovery policy remediation execution
+
+In **Storage → Recovery center → Policies → Compliance → Repair plans**, approve a current plan and choose **Review changes**. Select one existing backup or drill interval that exceeds its policy maximum. Review the project path, vault, timing and space estimate. **Apply change** requires a separate confirmation for each action.
+
+The app repeats planning, checks persisted approval and checks both schedules for intervening edits. The selected interval becomes shorter. The existing deadline stays in place if earlier. Scheduled jobs may run sooner. Reopen Compliance to check remaining issues and review a fresh plan before applying another correction. Enrollment, resuming paused jobs, running drills, restoring files and removing snapshots remain separate operations.
+
+Each verified change and its receipt commit in one SQLite transaction inside the affected schedule database. A cancellation before commit rolls back both. After an interruption, open **Receipts** from Compliance or Repair plans to check the outcome before retrying. SQLite recovers uncommitted writes on reopening. Local receipts include paths, schedule settings and identifiers.
+
+**Roll back** requires a separate confirmation and restores the earlier interval and due time with a fresh generation. This may reintroduce a policy gap or make the job immediately due. Rollback is unavailable after the schedule changes, including a job claim or execution. It cannot reverse work already performed by a job. Successful rollback records a linked receipt.
