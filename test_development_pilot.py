@@ -64,3 +64,58 @@ class Pilot(unittest.TestCase):
         stop.set()
         with self.assertRaises(Cancelled):
             pilot.run(self.root,cancel=stop,scratch=self.scratch)
+
+    def test_evidence_hints_and_expected_projects(self):
+        (self.root/'private-name.py').unlink()
+        expected = ['private-missing']
+        for name,hint in [('', 'Empty checkout'),('README.md','Metadata only'),('data.zip','Archive present')]:
+            if name:
+                (self.root/name).write_bytes(b'not an archive')
+            result = pilot.run(self.root,expected=expected)
+            self.assertEqual(result.rows[0].hint,hint)
+            self.assertIn('Missing expected project',result.summary['review'])
+            self.assertNotIn('private',result.public())
+            self.assertTrue(pilot.diagnostics.guidance(result.rows[0]))
+        with self.assertRaises(ValueError):
+            pilot.run(self.root,expected=['../escape'])
+
+    def test_recheck_does_not_treat_lost_projects_as_cleared(self):
+        folder = self.root/'sub'
+        folder.mkdir()
+        (folder/'.git').mkdir()
+        first = pilot.run(self.root)
+        (folder/'.git').rmdir()
+        second = pilot.run(self.root,previous=first)
+        self.assertIn('Missing on rescan',second.summary['review'])
+        self.assertEqual(second.summary['changes']['unverified projects'],1)
+        self.assertFalse(second.summary['changes'].get('cleared'))
+        with self.assertRaises(ValueError):
+            pilot.run(self.root,git=True,previous=second)
+        (folder/'.git').mkdir()
+        (folder/'demo.py').write_bytes(b'pass')
+        last = pilot.run(self.root,previous=second)
+        self.assertEqual(last.summary['changes']['cleared'],1)
+        self.assertFalse(last.summary['review'])
+
+    def test_trial_diagnosis_keeps_inventory(self):
+        with patch.object(pilot.backup,'restore',side_effect=OSError('private')):
+            result = pilot.run(self.root,scratch=self.scratch,diagnose=True)
+        self.assertEqual(result.summary['trial_failure'],'restore')
+        self.assertIn('Trial failed',result.summary['review'])
+        self.assertEqual(result.summary['candidates'],1)
+        self.assertNotIn('private',result.public())
+        self.assertEqual(list(self.scratch.iterdir()),[self.scratch/'keep'])
+
+    def test_incomplete_recheck_and_nested_project(self):
+        nested = self.root/'component'
+        nested.mkdir()
+        (nested/'requirements.txt').touch()
+        (nested/'app.py').write_text('pass')
+        first = pilot.run(self.root,expected=['component'])
+        self.assertFalse(first.summary['review'])
+        with patch.object(pilot.registry,'collect',return_value=({},'Partial')):
+            second = pilot.run(self.root,previous=first,expected=['component'])
+        self.assertEqual(second.summary['review']['Inventory mismatch'],2)
+        fake = pilot.diagnostics.compare(second.rows,first.rows,False)
+        self.assertEqual(fake['unverified'],2)
+        self.assertFalse(fake.get('cleared'))

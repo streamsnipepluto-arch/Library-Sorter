@@ -881,3 +881,7 @@ See the [integration report, tool map and release checks](development-audit.md).
 ## 05.52 · Real-world development intelligence pilot and acceptance testing
 
 See the [pilot instructions, findings and physical acceptance checklist](development-pilot.md).
+
+## 05.53 · Development intelligence pilot diagnostics and acceptance remediation
+
+See [diagnosing and rechecking a pilot](development-pilot.md#diagnosing-and-rechecking-a-pilot).
