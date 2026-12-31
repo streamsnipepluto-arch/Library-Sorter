@@ -82,6 +82,34 @@ class StudioTests(unittest.TestCase):
             self.assertTrue(self.button('Compare indexed').isEnabled())
             self.assertIsNone(q.scan_jobs.read(self.folder))
 
+    def test_scheduled_recovery_drill(self):
+        import recovery_drills as d
+        import qt_recovery_drills as ui
+        from PySide6.QtWidgets import QDialog, QPlainTextEdit
+        src,dest,scratch = [self.root/n for n in ('project','vault','private')]
+        for folder in (src,dest,scratch):
+            folder.mkdir()
+        (src/'main.py').write_text('pass')
+        d.backup.create(d.backup.preview(src,dest))
+        report = d.recovery.assess(self.folder,dest/d.backup.VAULT)
+        d.enroll(self.folder,report,str(src),scratch,7)
+        self.w.page(7)
+        self.w.check_schedule()
+        self.assertIsNone(self.w.worker)
+        self.w.page(0)
+        self.w.check_schedule()
+        self.assertEqual(self.w.task_name,d.TASK)
+        self.w.check_schedule()
+        self.wait()
+        self.assertEqual(len(d.history(self.folder,d.rules(self.folder)[0])),1)
+        def inspect(box):
+            self.assertIn('Passed',box.findChild(QPlainTextEdit).toPlainText())
+            return QDialog.Rejected
+        with patch.object(QDialog,'exec',inspect):
+            ui.show(self.w)
+        self.w.check_schedule()
+        self.assertIsNone(self.w.worker)
+
     def test_scheduled_project_dispatch(self):
         import project_backup as b
         import project_schedule as jobs

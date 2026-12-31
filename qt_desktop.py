@@ -32,6 +32,7 @@ import qt_tray
 import scan_jobs, scan_schedule as schedule
 import manual_bin
 import project_schedule
+import recovery_drills
 import sorter as fs
 import weekly, volumes, pipelines, receipts, filing_rules, archive_index
 import universal_index as index
@@ -453,6 +454,8 @@ class Studio(Tools,QMainWindow):
         if started is None:
             import qt_project_schedule
             if qt_project_schedule.dispatch(self): return
+            import qt_recovery_drills
+            if qt_recovery_drills.dispatch(self): return
             qt_batch.watch_if_ready(self)
             return
         self.scheduled = started
@@ -611,8 +614,9 @@ class Studio(Tools,QMainWindow):
         self.pause.setText('Pause')
         self.cancel.setVisible(cancellable or transfer)
         self.worker = Worker(fn,transfer)
-        self.worker.scheduled_backup = name == project_schedule.TASK
+        self.worker.scheduled_backup = name in (project_schedule.TASK,recovery_drills.TASK)
         if self.worker.scheduled_backup: self.cancel.setText('Stop backup')
+        if name==recovery_drills.TASK: self.cancel.setText('Stop drill')
         if background or verification:
             control = self.worker.stop
             if verification: self.cancel.setText('Stop check')
@@ -679,6 +683,9 @@ class Studio(Tools,QMainWindow):
                 if w.result['state']!='complete': outcome = w.result['state'].capitalize()
                 elif w.result['failed']: outcome = 'Finished with issues'
                 self.activity[-1] = self.task_name+'   '+outcome
+            drill = self.task_name==recovery_drills.TASK
+            if drill and not w.error:
+                outcome = w.result
             if self.tray:
                 if not w.error and isinstance(w.result,list) and w.result: outcome = 'Drives skipped'
                 quiet_watch = (batch_active and not w.error and w.result.get('watch_pass')
@@ -687,7 +694,9 @@ class Studio(Tools,QMainWindow):
             self.background = False
             self.safe(lambda:self.page(self.current_page))
             saved = scan_jobs.read(self.directory) is not None or batch_active
-            if w.scheduled_backup:
+            if drill:
+                self.status.setText('Drill stopped · review Recovery drills' if w.error else outcome)
+            elif w.scheduled_backup:
                 self.status.setText('Backup stopped · review Backup schedules' if w.error else 'Backup complete')
             else:
                 self.status.setText(('Scan saved · Resume in Command center' if saved else 'Scan stopped') if w.error
@@ -727,6 +736,8 @@ class Studio(Tools,QMainWindow):
                 worker = self.worker
                 prompt = ('Stop the current backup and close? The schedule will retry next interval.'
                           if worker.scheduled_backup else 'Stop at a safe checkpoint and close? Resume later in Command center.')
+                if self.task_name==recovery_drills.TASK:
+                    prompt = 'Stop the recovery drill and close after temporary cleanup?'
                 if not self.exit_after_scan and self.confirm('Save and close?', prompt):
                     if self.worker is worker:
                         self.exit_after_scan = True

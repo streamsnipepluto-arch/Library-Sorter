@@ -126,6 +126,8 @@ def show(w,report,locations=()):
         select()
 
     review = w.button(footer,'Review',lambda:route(w,box,current()),'primary')
+    import qt_recovery_drills as drills
+    w.button(footer,'Recovery drills',lambda:drills.show(w))
     footer.addStretch()
     label(footer,'Review opens the existing workflow. Repairs and restores require separate approval.')
     w.button(footer,'Close',box.accept)
