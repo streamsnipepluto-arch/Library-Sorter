@@ -791,3 +791,15 @@ The estimate requires five eligible outcomes across at least three UTC dates. It
 - **Review** covers recurring failures (at least two in five results), worsening latest-copy pass counts, lower median scores, setup blockers, fallback coverage, stale evidence and receipt problems.
 - **Watch** includes pauses, warnings, an estimate below 75% and slower drills. **Learning** indicates insufficient evidence. **Stable** means no current warning met these thresholds.
 - Trend checks compare the latest three observations with the preceding three. A score decline of five or more median points triggers review. Timing uses successful full drills, including vault checks and cleanup. A median increase must reach both five seconds and 25%. Vault growth can increase elapsed time even when restore speed is unchanged.
+
+## 05.44 · Intelligent adaptive recovery scheduling
+
+Open **Storage → Recovery center → Recovery drills → Analytics → Adaptive scheduling**. Filter by frequency recommendation and select a row. **Review change** displays the project, vault, current and proposed intervals, storage estimate and reasons. Confirm to update only that enrollment. Opening or refreshing the view never changes timing or runs a backup or drill.
+
+- Activity counts Modified events over seven days from a complete registry scan within seven days. Each event represents observed change between scans. Multiple saves between scans can count once. Missing or stale registry records cannot establish inactivity.
+- For recent changes or an Act now or Review result on the same source and vault, suggest backups at least daily. Three or more changes suggest every six hours. Faster backup settings stay intact.
+- Suggest weekly drills for active work, daily for at least three changes or an Act now or Review result. Editing mode or a median of at least ten minutes across the last three successful drills limits proposed increases to daily backups and weekly drills. Existing faster intervals stay intact.
+- Only drills can slow down. Require Stable analytics, 30 days without a registry event, clean latest-copy passes throughout the displayed history and at least eight eligible passes across seven UTC dates spanning seven current intervals. Suggest daily to weekly or weekly to every 30 days. Longer intervals delay detection of damage.
+- The review checks enrolled folder identities and snapshot indexes and sizes once per vault. A changed location, unreadable index, missing or damaged latest snapshot, nonempty scratch folder or low space puts the affected change on hold. Budget the largest recorded project snapshot plus 256 MiB on scratch storage for drills or the backup vault for backups. This conservative estimate cannot predict actual incremental writes or future project growth.
+
+On approval the app regenerates the proposals and checks the schedule generation before writing. If the recommendation changed, refresh and review again. The next run keeps its deadline or moves earlier to fit a shorter interval. Existing idle settings, pause state and history are preserved. No enrollment, restore or content cleanup occurs.

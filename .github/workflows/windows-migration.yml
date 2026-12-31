@@ -2,13 +2,14 @@ name: Windows migration verification
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/windows-migration-0527, feature/environment-reconstruction-0528, feature/migration-provisioning-0529, feature/migration-multi-0530, feature/migration-readiness-0531, feature/migration-diagnostics-0532, feature/migration-build-repair-0533, feature/build-repair-history-0534, feature/repair-knowledge-0535, feature/build-prevention-0536, feature/preventative-plans-0537, feature/preventative-execution-0538, feature/preventative-history-0539, feature/recovery-center-0540, feature/readiness-0541, feature/recovery-drills-0542, feature/recovery-analytics-0543]
+    branches: [main, feature/windows-migration-0527, feature/environment-reconstruction-0528, feature/migration-provisioning-0529, feature/migration-multi-0530, feature/migration-readiness-0531, feature/migration-diagnostics-0532, feature/migration-build-repair-0533, feature/build-repair-history-0534, feature/repair-knowledge-0535, feature/build-prevention-0536, feature/preventative-plans-0537, feature/preventative-execution-0538, feature/preventative-history-0539, feature/recovery-center-0540, feature/readiness-0541, feature/recovery-drills-0542, feature/recovery-analytics-0543, feature/adaptive-recovery-0544]
     paths:
       - '*migration*.py'
       - '*project_recovery_center.py'
       - '*project_recovery_assessment.py'
       - '*recovery_drills.py'
       - '*recovery_analytics.py'
+      - '*adaptive_recovery.py'
       - 'project_backup.py'
       - 'audit.py'
       - 'Migration-Audit.cmd'
