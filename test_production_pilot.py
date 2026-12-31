@@ -42,7 +42,24 @@ class Pilot(unittest.TestCase):
         self.assertEqual(before,[fs.digest(path) for path in clips])
         self.assertIn('2 waveforms · groups 1',' '.join(messages))
         self.assertNotIn('Camera A.mov',' '.join(messages))
+        self.assertIn('Delivery verified · 1080p30 · 90 frames',' '.join(messages))
+        self.assertIn('camera mix',' '.join(messages))
         self.assertIn('restored clips reopened',messages[-1])
+
+    def test_delivery_silent_and_incomplete(self):
+        import delivery_audit as delivery
+        import multitrack as mt
+        clips = [self.root/'one.mov',self.root/'two.mov']
+        for clip in clips: make_clip(clip)
+        messages = []
+        delivery.rehearse(self.work,clips,[333,500],[False,False],messages.append)
+        self.assertIn('intentional silence',messages[-1])
+        data = mt.Store(self.work,SimpleNamespace(project='Delivery rehearsal',number=1),1).read(2)
+        data['duration'] += 100
+        with self.assertRaisesRegex(ValueError,'Incomplete delivery'):
+            delivery.verify(self.work/'Delivery.mp4',data)
+        with self.assertRaisesRegex(ValueError,'at least 100 ms'):
+            delivery.rehearse(self.work,clips,[30,500],[False,False],messages.append)
 
     def test_preflight(self):
         clip = self.root/'one.mov'

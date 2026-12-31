@@ -14,6 +14,8 @@ duplicates filing_rules hologram live_transfer recommendations recovery selectio
 sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup purge_audit reclamation scan_schedule live_sources import_sessions media_ratings shoot camera_import media_catalog visual_stacks photo_quality editor_handoff""".split()
 
 
+DESKTOP = "qt_studio raw_engine audio_review audio_sync multicam production_projects nle_export edit_proxies media_cache production_archive production_recovery production_backups production_dashboard".split()
+
 PRODUCTION = """camera_import shoot audio_review audio_sync multicam production_projects
 nle_export edit_proxies media_cache production_archive production_recovery production_backups
 production_dashboard production_workflow production_pilot video_acceleration adaptive_performance workload_schedule workload_queue operation_metrics shoot_workflow camera_devices ingest card_readiness backup_repair media_identity asset_library smart_collections visual_tags scene_tags semantic_video media_batch index_dashboard video_events incoming_shoots cross_camera camera_clock shoot_alignment camera_angles rough_cut cut_projects cut_playback cut_speech transcript_library speaker_groups dialogue_edit dialogue_cleanup cut_transitions cut_broll cut_story cut_shorts short_hooks short_batch short_music short_montage short_effects short_grade content_calendar post_copy cover_frames brand_kit""".split()
@@ -36,6 +38,9 @@ class TimedResult(unittest.TextTestResult):
 def main():
     native = sys.argv[1:2]==['--windows-purge']
     production = '--production' in sys.argv[1:]
+    desktop = '--desktop' in sys.argv[1:]
+    if desktop and (production or native):
+        raise SystemExit('Run the desktop check separately.')
     if production and native:
         raise SystemExit('Run the production and purge checks separately.')
     if native and os.name!='nt':
@@ -61,14 +66,17 @@ def main():
         print('Running Library Sorter checks. A test window may appear briefly.',flush=True)
     # Windows TEMP normally lives under AppData, which production scanning excludes.
     with tempfile.TemporaryDirectory(prefix='SorterTest-',dir=Path.home() if os.name=='nt' else None) as folder, tempfile.NamedTemporaryFile(
-            mode='w',encoding='utf-8',dir=reports,prefix='production-audit-' if production else 'audit-',suffix='.txt',delete=False) as report:
+            mode='w',encoding='utf-8',dir=reports,prefix='production-audit-' if production else 'desktop-audit-' if desktop else 'audit-',suffix='.txt',delete=False) as report:
         print('Report:',report.name,flush=True)
         print(TITLE,datetime.now().isoformat(timespec='seconds'),
               sys.platform,sys.version.split()[0],file=report)
         print('Drive transfers use temporary fixtures and simulated volume identities. Physical drives and visual quality require manual checks.',file=report)
         tempfile.tempdir=folder
         os.environ['LOCALAPPDATA']=folder
-        if production:
+        if desktop:
+            names = ['test_'+name for name in DESKTOP]
+            print('Desktop, playback and production integration tests using disposable media.',file=report)
+        elif production:
             names = ['test_'+name for name in PRODUCTION]
             print('Production workflow · synthetic clips, simulated drives, exports, backups and offline restore.',file=report)
             print('Load cases · 8 cameras, 500 revisions, 256 assets and a 32 MiB payload.',file=report)

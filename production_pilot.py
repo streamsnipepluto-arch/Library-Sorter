@@ -122,11 +122,16 @@ def run(paths,root,log):
     dest,new = archive.restore(db,package,restore,meta)
     saved = projects.load(db,new)
     check(saved['groups']==state['groups'] and not projects.unavailable(saved),'Restored links or timing changed.')
+    restored = []
     for (item,f) in zip(saved['items'],copies):
         path = volumes.resolve(item['uid'],item['rel'],volumes.online())
+        restored.append(path)
         check(path.is_relative_to(dest) and fs.digest(path)==expected[f.src],'Restored media differs.')
         with ExitStack() as stack:
             check(Reader(item,stack).render(0,320)['jpeg'],'Restore preview failed.')
+    from delivery_audit import rehearse
+    log('Testing a layered edit from restored media')
+    rehearse(root,restored,durations,[bool(info['streams']) for info in descriptions],log)
     check(all(fs.existing_signature(p)==sig and fs.digest(p)==digest
               for p,sig,digest in zip(paths,stamps,expected.values())),'Source changed during rehearsal.')
     log('Archive verified · all restored clips reopened · source and restored SHA-256 hashes matched')
@@ -156,7 +161,7 @@ def main():
             print('Select two to eight clips.')
             return 2
         if not messagebox.askokcancel('Berserk Studios / Production pilot',
-                'Use trusted local footage. This rehearsal creates temporary copies, proxies, XML and an archive '
+                'Use trusted local footage. This rehearsal creates temporary copies, proxies, XML, a layered MP4 and an archive '
                 'under your user profile. Only the local test report is kept. Large clips can take a long time. '
                 'Keep the source drive connected. Continue?',parent=window):
             return 0
