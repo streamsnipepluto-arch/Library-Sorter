@@ -1,4 +1,5 @@
 """One local batch for selected drafts or opening variants."""
+from dataclasses import replace
 from pathlib import Path
 from PySide6.QtWidgets import QCheckBox,QComboBox,QFileDialog,QGridLayout,QLabel
 from PySide6.QtCore import QUrl
@@ -45,6 +46,10 @@ def review(w,parent,state,parts,record,selections,framing):
     branding.setChecked(kit.mark!='Off')
     branding.setVisible(kit.mark!='Off')
     body.addWidget(branding)
+    sequences = QCheckBox(f'Brand sequences   ·   Intro {kit.intro}   /   Outro {kit.outro}   /   {kit.motion}')
+    sequences.setChecked((kit.intro,kit.outro)!=('Off','Off'))
+    sequences.setVisible(sequences.isChecked())
+    body.addWidget(sequences)
     view = table(body,['Video','Platforms','Length','Framing','Captions','Status'])
     status = label(body,'Choose a destination to create a new folder with videos and Deliveries.csv.','guide')
     actions = row(body)
@@ -60,10 +65,17 @@ def review(w,parent,state,parts,record,selections,framing):
         jobs[:] = batch.plan(selections,enabled)
         count = sum(len(j.targets) for j in jobs)
         total.setText(f'{len(jobs)} VIDEOS   /   {count} DELIVERIES')
+        def length(j):
+            duration = sum(record.cues[i][1]-record.cues[i][0] for i in j.lines)
+            try:
+                seq = brand_kit.sequence(kit,duration) if sequences.isChecked() else None
+            except ValueError: return 'Over 90 s'
+            if seq: duration += seq['intro']+seq['outro']
+            return f'{duration/1000:.2f} s'
         fill(view,[(j.stem+'.mp4',' / '.join(j.targets),
-                    f'{sum(record.cues[i][1]-record.cues[i][0] for i in j.lines)/1000:.2f} s',
+                    length(j),
                     j.framing,(j.style+' '+j.position).strip(),'Ready') for j in jobs])
-        start.setEnabled(bool(jobs))
+        start.setEnabled(bool(jobs) and all(length(j)!='Over 90 s' for j in jobs))
     def export():
         import cut_playback,dialogue_cleanup,dialogue_edit,portrait,qt_audio_review,qt_media,qt_shorts
         folder = QFileDialog.getExistingDirectory(box,'Choose parent folder for this batch')
@@ -91,7 +103,8 @@ def review(w,parent,state,parts,record,selections,framing):
             view.selectRow(i)
         try:
             count,review = batch.run(root,jobs,prepare,lambda req,msg:qt_shorts.worker(box,req,msg),
-                                     extras.isChecked(),notify,font=kit.font,kit=kit if branding.isChecked() else None)
+                                     extras.isChecked(),notify,font=kit.font,kit=kit if branding.isChecked() else replace(kit,mark='Off'),
+                                     sequences=sequences.isChecked())
         except Exception:
             notify(view.currentRow(),'Stopped')
             status.setText(f'Export stopped. Check Deliveries.csv in {root}')
@@ -109,6 +122,7 @@ def review(w,parent,state,parts,record,selections,framing):
     reveal = w.button(actions,'Open batch folder',lambda:QDesktopServices.openUrl(QUrl.fromLocalFile(str(box.folder))))
     reveal.setEnabled(False)
     start = w.button(actions,'Export batch…',export,'primary')
+    sequences.toggled.connect(refresh)
     for check,mode,style,pos in profiles:
         check.toggled.connect(refresh)
         for c in (mode,style,pos): c.currentIndexChanged.connect(refresh)

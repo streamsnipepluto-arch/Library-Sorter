@@ -7,6 +7,8 @@ import re
 import sqlite3
 import dynamic_captions as captions
 
+TIMINGS = ('Off','Auto','0.5 s','1 s','1.5 s','2 s')
+MOTIONS = ('Focus','Rise','Curtain')
 MARKS = ('Off','Logo','Studio name','Logo + name')
 CORNERS = ('Auto','Top left','Top right','Bottom left','Bottom right')
 FONTS = ('Arial','Impact','Georgia','Verdana','Consolas')
@@ -32,6 +34,10 @@ class Kit:
     corner: str = 'Auto'
     opacity: int = 75
     size: int = 12
+    intro: str = 'Off'
+    outro: str = 'Off'
+    motion: str = 'Focus'
+    closing_line: str = ''
 
 
 DEFAULT = Kit()
@@ -51,6 +57,9 @@ def recommend(text):
 
 
 def validate(k):
+    if (k.intro not in TIMINGS or k.outro not in TIMINGS or k.motion not in MOTIONS or
+            len(k.closing_line)>64 or not k.closing_line.isprintable()):
+        raise ValueError("Check the animation settings and use up to 64 printable characters.")
     if (k.mark not in MARKS or k.corner not in CORNERS or type(k.opacity)!=int or
             type(k.size)!=int or not 10<=k.opacity<=100 or not 6<=k.size<=18):
         raise ValueError("Invalid video watermark settings.")
@@ -118,3 +127,21 @@ def watermark(k,style,position):
         corner = 'Bottom left' if style!='Off' and position=='Upper' else 'Top left'
     return dict(mark=k.mark,corner=corner,opacity=k.opacity,size=k.size,
                 image=k.image if 'Logo' in k.mark else '',prefix=k.prefix,font=k.font)
+
+
+def sequence(k,duration):
+    """Reserve fixed times first. Spend remaining half-seconds on Auto, outro first."""
+    if not k: return None
+    validate(k)
+    choices = (k.intro,k.outro)
+    lengths = [max(0,TIMINGS.index(t)-1)*500 for t in choices]
+    room = 90000-duration-sum(lengths)
+    if room<0:
+        raise ValueError('Intro and outro exceed 90 seconds with this edit. Choose Auto or disable sequences.')
+    for i in (1,0):
+        if choices[i]=='Auto':
+            lengths[i] = int(min(room//500,duration//5000,2+i))*500
+            room -= lengths[i]
+    if not any(lengths): return None
+    return dict(intro=lengths[0],outro=lengths[1],motion=k.motion,prefix=k.prefix,
+                image=k.image,font=k.font,closing_line=k.closing_line)

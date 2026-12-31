@@ -52,7 +52,7 @@ def start(folder):
     return Path(tempfile.mkdtemp(prefix='Shorts-',dir=folder))
 
 
-def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Arial',kit=None):
+def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Arial',kit=None,sequences=True):
     """Stop on cancellation or error. Keep a receipt for each completed output."""
     import sorter,brand_kit
     sorter.ensure(root)
@@ -61,7 +61,7 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
     with (root/'Deliveries.csv').open('x',encoding='utf-8-sig',newline='') as out:
         receipt = csv.writer(out)
         receipt.writerow(['File','Platforms','Duration ms','Framing','Caption style','Position',
-                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review','Watermark','Corner','Opacity %','Size %'])
+                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review','Watermark','Corner','Opacity %','Size %','Intro ms','Outro ms','Motion'])
         out.flush()
         for i,job in enumerate(jobs):
             message = f'{i+1} / {len(jobs)}   ·   {job.stem}'
@@ -71,6 +71,9 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
                 previous = job.lines
                 paths = None
                 words,estimated = captions.plan(edit,evidence)
+            duration = request['rows'][-1]['end']
+            seq = brand_kit.sequence(kit,duration) if sequences else None
+            lead,tail = (seq['intro'],seq['outro']) if seq else (0,0)
             track = job.framing==subject_track.TRACK
             if track and paths is None:
                 notify(i,'Tracking')
@@ -88,6 +91,7 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
                            paths=paths if track else None)
                 mark = brand_kit.watermark(kit,job.style,job.position) if kit else None
                 req['watermark'] = mark
+                req['sequence'] = seq
                 result = worker(req,'Rendering   '+message)
                 if not result:
                     notify(i,'Cancelled')
@@ -96,15 +100,16 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
                 if subtitles:
                     for suffix in ('.srt','.vtt'):
                         path = staged.with_suffix(suffix)
-                        cut_speech.export(path,edit.cues)
+                        cut_speech.export(path,[(a+lead,b+lead,text) for a,b,text in edit.cues])
                         sidecars.append(path)
                 for path in sidecars+[staged]:
                     short_render.publish(path,root/path.name)
                 peak = result['peaks']
-                receipt.writerow([staged.name,' / '.join(job.targets),request['rows'][-1]['end'],
+                receipt.writerow([staged.name,' / '.join(job.targets),duration+lead+tail,
                                   job.framing,job.style,job.position,estimated if spec else 0,
                                   ' / '.join(p.name for p in sidecars),'Yes' if peak else 'No',uncertain,
-                                  *([mark[k] for k in ('mark','corner','opacity','size')] if mark else ['Off','','',''])])
+                                  *([mark[k] for k in ('mark','corner','opacity','size')] if mark else ['Off','','','']),
+                                  lead,tail,seq['motion'] if seq else 'Off'])
                 out.flush()
                 complete += 1
                 review = bool(peak or uncertain or (spec and estimated))

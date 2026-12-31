@@ -1064,8 +1064,18 @@ class StudioTests(unittest.TestCase):
         editor = self.app.activeModalWidget()
         self.assertTrue(qt_brand_kit.read_logo(berserk_brand.LOGO))
         editor.findChild(QComboBox).setCurrentText('Workshop build')
+        from PySide6.QtWidgets import QLineEdit
+        editor.findChild(QLineEdit).setText('Workshop edit')
+        self.button('Brand sequences…',editor).click()
+        self.app.processEvents()
+        animator = self.app.activeModalWidget()
+        animator.findChild(QComboBox).setCurrentText('Auto')
+        self.button('Play',animator).click()
+        self.button('Apply to template',animator).click()
+        self.app.processEvents()
         self.button('Save and activate',editor).click()
         self.assertEqual(brand_kit.active(self.w.directory).style,'Highlight')
+        self.assertEqual(brand_kit.active(self.w.directory).intro,'Auto')
         box.reject()
 
     def test_content_calendar(self):
@@ -1153,7 +1163,7 @@ class StudioTests(unittest.TestCase):
 
     def test_shorts_editor(self):
         import brand_kit
-        brand_kit.activate(self.w.directory,brand_kit.Kit(name="Review",mark="Logo + name"))
+        brand_kit.activate(self.w.directory,brand_kit.Kit(name="Review",mark="Logo + name",intro="0.5 s"))
         import qt_dialogue_edit,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
         from PySide6.QtWidgets import QSpinBox,QTableWidget
         f = test_cut_projects.CutProjects()
@@ -1205,6 +1215,9 @@ class StudioTests(unittest.TestCase):
             viewer.caption_position.setCurrentText('Upper')
             self.assertEqual(viewer.caption_spec['position'],'Upper')
             self.assertEqual(viewer.mark_spec['corner'],'Bottom left')
+            self.assertEqual(viewer.sequence_spec["intro"],500)
+            viewer.sequences.click()
+            self.assertIsNone(viewer.sequence_spec)
             viewer.branding.click()
             self.assertIsNone(viewer.mark_spec)
             viewer.branding.click()

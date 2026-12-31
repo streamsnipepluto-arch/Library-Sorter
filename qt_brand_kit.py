@@ -39,6 +39,12 @@ def show(w,parent,topic='',changed=lambda:None):
     controls.addWidget(selector,1)
     suggestion = kits.recommend(topic)
     w.button(controls,'Try '+suggestion,lambda:selector.setCurrentText(suggestion))
+    sequence = {}
+    def update_sequence(options):
+        sequence.update(options)
+        animate.setText('Brand sequences…' if sequence['intro']==sequence['outro']=='Off' else
+                        f"Intro {sequence['intro']} / Outro {sequence['outro']}…")
+    animate = w.button(controls,'Brand sequences…',lambda:animations(w,box,values(),update_sequence))
     main = row(body)
     form = panel(main,3)
     sample = panel(main,2)
@@ -129,7 +135,7 @@ def show(w,parent,topic='',changed=lambda:None):
         return kits.Kit(name.text().strip(),font.currentText(),shape.currentText(),headline.currentText(),
                         uppercase.isChecked(),logo.isChecked(),image,style.currentText(),
                         position.currentText(),tags.text().strip(),footer.toPlainText().strip(),prefix.text().strip(),
-                        mark.currentText(),corner.currentText(),opacity.value(),size.value())
+                        mark.currentText(),corner.currentText(),opacity.value(),size.value(),**sequence)
     def draw(*_):
         if loading: return
         kit = values()
@@ -163,6 +169,7 @@ def show(w,parent,topic='',changed=lambda:None):
         loading = True
         k = library[selector.currentText()]
         image = k.image
+        update_sequence(dict(intro=k.intro,outro=k.outro,motion=k.motion,closing_line=k.closing_line))
         name.setText(k.name)
         prefix.setText(k.prefix)
         tags.setText(k.tag)
@@ -203,5 +210,120 @@ def show(w,parent,topic='',changed=lambda:None):
     for c in (mode,font,shape,headline,style,position): c.currentIndexChanged.connect(draw)
     for c in (uppercase,logo): c.toggled.connect(draw)
     load()
+    box.open()
+    return box
+
+
+def animations(w,parent,kit,apply):
+    from dataclasses import replace
+    from PySide6.QtCore import QTimer,QElapsedTimer
+    from PySide6.QtWidgets import QSlider
+    from brand_sequence import Cards
+    box,body,head = dialog(parent,'Brand sequences')
+    box.resize(min(w.width()-50,930),min(w.height()-50,710))
+    label(head,'9:16   /   30 FPS','eyebrow').setWordWrap(False)
+    main = row(body)
+    form = panel(main,5)
+    sample = panel(main,4)
+    label(form,'Intro and outro','brand')
+    label(form,'Auto allows half a second per five seconds of footage, up to 1 s for the intro and 1.5 s for the outro.')
+    line = row(form)
+    def choice(layout,name,options,value):
+        label(layout,name,'eyebrow')
+        control = QComboBox()
+        control.addItems(options)
+        control.setCurrentText(value)
+        layout.addWidget(control)
+        return control
+    intro = choice(line,'Intro',kits.TIMINGS,kit.intro)
+    outro = choice(line,'Outro',kits.TIMINGS,kit.outro)
+    motion = choice(form,'Animation',kits.MOTIONS,kit.motion)
+    label(form,'Outro message','eyebrow')
+    message = QLineEdit(kit.closing_line)
+    message.setMaxLength(64)
+    message.setPlaceholderText('Optional call to action')
+    form.addWidget(message)
+    form.addStretch()
+    label(form,'Sample delivery   /   15 s edit','brand')
+    summary = label(form,'')
+    label(form,'Cards are silent. The edit keeps its full audio and picture. The finished video must fit within 90 seconds.','guide')
+    view = QLabel()
+    view.setAlignment(Qt.AlignCenter)
+    sample.addWidget(view,1)
+    time = label(sample,'','eyebrow')
+    slider = QSlider(Qt.Horizontal)
+    sample.addWidget(slider)
+    bar = row(sample)
+    timer = QTimer(box)
+    clock = QElapsedTimer()
+    frames = []
+    cards = None
+    def draw(*_):
+        if not frames: return
+        end,index = frames[slider.value()]
+        image = cards.frame(end,index)
+        view.setPixmap(QPixmap.fromImage(image).scaled(234,416,Qt.KeepAspectRatio,Qt.SmoothTransformation))
+        time.setText(('OUTRO' if end else 'INTRO')+f'    /    {index/30:.2f} s')
+    def stop():
+        timer.stop()
+        play.setText('Play')
+    def tick():
+        frame = start+clock.elapsed()*30//1000
+        slider.setValue(min(frame,len(frames)-1))
+        if frame>=len(frames)-1: stop()
+    start = 0
+    def toggle():
+        nonlocal start
+        if timer.isActive(): return stop()
+        if slider.value()==len(frames)-1: slider.setValue(0)
+        start = slider.value()
+        clock.start()
+        timer.start(16)
+        play.setText('Pause')
+    play = w.button(bar,'Play',toggle,'primary')
+    def seek(end):
+        stop()
+        slider.setValue(next(i for i,pair in enumerate(frames) if pair[0]==end))
+    first = w.button(bar,'Intro',lambda:seek(False))
+    last = w.button(bar,'Outro',lambda:seek(True))
+    timer.timeout.connect(tick)
+    slider.sliderPressed.connect(stop)
+    slider.valueChanged.connect(draw)
+    def settings():
+        return dict(intro=intro.currentText(),outro=outro.currentText(),motion=motion.currentText(),
+                    closing_line=message.text().strip())
+    def refresh(*_):
+        nonlocal cards
+        stop()
+        k = replace(kits.DEFAULT,prefix=kit.prefix or 'Studio',font=kit.font,image=kit.image,**settings())
+        spec = kits.sequence(k,15000)
+        frames.clear()
+        for button,key in ((first,'intro'),(last,'outro')):
+            length = (spec or {}).get(key,0)
+            button.setEnabled(bool(length))
+            frames.extend((key=='outro',i) for i in range(length*30//1000))
+        summary.setText(f"{(spec or {}).get('intro',0)/1000:g} s intro   +   15 s   +   {(spec or {}).get('outro',0)/1000:g} s outro   =   {15+len(frames)/30:g} s")
+        play.setEnabled(bool(spec))
+        slider.setEnabled(bool(spec))
+        if not spec:
+            view.setText('Choose an intro or outro to preview.')
+            time.setText('SEQUENCES OFF')
+            return
+        cards = Cards(spec)
+        slider.setRange(0,len(frames)-1)
+        end = bool(spec['outro']) and (not spec['intro'] or message.hasFocus() or outro.hasFocus())
+        slider.setValue((spec['intro']*30//1000 if end else 0)+spec['outro' if end else 'intro']*15//1000)
+        draw()
+    for control in (intro,outro,motion): control.currentIndexChanged.connect(refresh)
+    message.textChanged.connect(refresh)
+    actions = row(body)
+    w.button(actions,'Cancel',box.reject)
+    actions.addStretch()
+    def accept():
+        apply(settings())
+        box.accept()
+    w.button(actions,'Apply to template',accept,'primary')
+    box.finished.connect(lambda *_:stop())
+    refresh()
     box.open()
     return box

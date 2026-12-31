@@ -48,7 +48,11 @@ def encode(path,request,progress):
                             lambda:clipped.append(True),request.get('fades',()))
     overlay = None
     mark = None
-    if request.get('captions') or request.get('watermark'):
+    sequence = request.get('sequence') or {}
+    intro,outro = sequence.get('intro',0),sequence.get('outro',0)
+    if any(type(v)!=int or v not in range(0,2001,500) for v in (intro,outro)) or duration+intro+outro>90000:
+        raise ValueError('Invalid brand sequence duration. Keep the complete export within 90 seconds.')
+    if request.get('captions') or request.get('watermark') or sequence:
         from PySide6.QtGui import QGuiApplication
         from dynamic_captions import Overlay
         app = QGuiApplication.instance() or QGuiApplication(['short_render','-platform','offscreen'])
@@ -56,7 +60,10 @@ def encode(path,request,progress):
             from video_mark import Mark
             mark = Mark(**request['watermark'])
         if request.get('captions'): overlay = Overlay(**request['captions'])
-    frames = (duration*30+999)//1000
+        if sequence:
+            from brand_sequence import Cards
+            cards = Cards(sequence)
+    frames = ((duration+intro+outro)*30+999)//1000
     with path.open('xb') as dest, av.open(dest,'w',format='mp4') as out, ExitStack() as stack:
         video = out.add_stream('libx264',rate=30)
         video.width,video.height = 1080,1920
@@ -69,7 +76,15 @@ def encode(path,request,progress):
         samples = n = 0
         index = -1
         reader = None
-        for block in chunks:
+        def blocks():
+            if intro: yield bytes(intro*48*4)
+            total = 0
+            for block in chunks:
+                total += len(block)
+                yield block
+            if total!=duration*48*4: raise ValueError('Incomplete source audio.')
+            if outro: yield bytes(outro*48*4)
+        for block in blocks():
             if not block: continue
             pcm = av.AudioFrame(format='s16',layout='stereo',samples=len(block)//4)
             pcm.planes[0].update(block)
@@ -79,32 +94,37 @@ def encode(path,request,progress):
             samples += pcm.samples
             for packet in audio.encode(pcm): out.mux(packet)
             while n*1600<samples:
-                at = n*1000/30
-                if index<0 or at>=rows[index]['end']:
-                    if reader: reader.verify()
-                    stack.close()
-                    index += 1
-                    row = rows[index]
-                    reader = cut_playback.open_source(row['item'],stack)
-                    if reader.mic or row['trim']+row['end']-row['start']>round(reader.duration*1000):
-                        raise ValueError('Picture outside recording. Check the selected shot.')
-                seconds = (row['trim']+at-row['start'])/1000
-                frame = reader.frame_at(seconds)
-                import subject_track
-                point = (subject_track.at(request['paths'][index],at)
-                         if request['framing']==subject_track.TRACK else None)
-                image = portrait(frame,request['framing'],point)
-                if mark: mark.burn(image)
-                if overlay: overlay.burn(image,at)
+                at = n*1000/30-intro
+                if at<0 or at>=duration:
+                    end = at>=duration
+                    start = ((intro+duration)*30+999)//1000 if end else 0
+                    image = cards.picture(end,n-start)
+                else:
+                    if index<0 or at>=rows[index]['end']:
+                        if reader: reader.verify()
+                        stack.close()
+                        index += 1
+                        row = rows[index]
+                        reader = cut_playback.open_source(row['item'],stack)
+                        if reader.mic or row['trim']+row['end']-row['start']>round(reader.duration*1000):
+                            raise ValueError('Picture outside recording. Check the selected shot.')
+                    seconds = (row['trim']+at-row['start'])/1000
+                    frame = reader.frame_at(seconds)
+                    import subject_track
+                    point = (subject_track.at(request['paths'][index],at)
+                             if request['framing']==subject_track.TRACK else None)
+                    image = portrait(frame,request['framing'],point)
+                    if mark: mark.burn(image)
+                    if overlay: overlay.burn(image,at)
                 output = av.VideoFrame.from_image(image)
                 output.pts = n
                 output.time_base = Fraction(1,30)
                 for packet in video.encode(output): out.mux(packet)
                 n += 1
                 if n%10==0:
-                    reader.verify()
+                    if reader: reader.verify()
                     progress(n*100//frames)
-        if samples!=duration*48 or n!=frames: raise ValueError('Incomplete audio or picture.')
+        if samples!=(duration+intro+outro)*48 or n!=frames: raise ValueError('Incomplete audio or picture.')
         reader.verify()
         for stream in (video,audio):
             for packet in stream.encode(): out.mux(packet)

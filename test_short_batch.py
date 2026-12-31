@@ -83,3 +83,15 @@ class Batches(unittest.TestCase):
                 pixels = [frame.to_image().getpixel((100,160)) for frame in result.decode(video=0)]
             self.assertEqual(len(pixels),15)
             self.assertTrue(all(r>220 and g<30 and b<30 for r,g,b in pixels))
+            branded = batch.start(Path(tmp))
+            kit = brand_kit.Kit(intro='0.5 s',outro='1 s',motion='Curtain',closing_line='Next build')
+            self.assertEqual(batch.run(branded,jobs,prepare,encode,kit=kit),(1,0))
+            with (branded/'Deliveries.csv').open(encoding='utf-8-sig') as f:
+                row = next(csv.DictReader(f))
+            self.assertEqual([row[k] for k in ('Duration ms','Intro ms','Outro ms','Motion')],
+                             ['2000','500','1000','Curtain'])
+            with av.open(str(branded/row['File'])) as result:
+                self.assertEqual(sum(1 for _ in result.decode(video=0)),60)
+            for ext,decimal in [('srt',','),('vtt','.')]:
+                text = next(branded.glob('*.'+ext)).read_text(encoding='utf-8')
+                self.assertIn(f'00:00:00{decimal}500 --> 00:00:01{decimal}000',text)

@@ -164,6 +164,11 @@ class Preview(QDialog):
                 self.branding.toggled.connect(lambda *_:self.w.safe(self.update_mark))
                 actions.addWidget(self.branding)
                 self.update_mark()
+            self.sequences = QCheckBox('Intro / outro')
+            if self.seq.duration<=90000 and (self.kit.intro,self.kit.outro)!=('Off','Off'):
+                self.sequences.setChecked(True)
+                self.sequences.setToolTip('Export only. Preview the animation in Brand kit.')
+                actions.addWidget(self.sequences)
             track = w.button(header,'Track subject',lambda:qt_shorts.track(self))
             track.setEnabled(self.seq.duration<=90000)
             track.setToolTip('Analyze this preview locally for automatic 9:16 framing · up to 90 seconds')
@@ -172,8 +177,20 @@ class Preview(QDialog):
             export = w.button(actions,'Export MP4…',lambda:qt_shorts.export(self))
             def framing_changed(*_):
                 self.tracking.clear()
-                export.setEnabled(self.framing.currentIndex()>0 and self.seq.duration<=90000)
+                enabled = self.framing.currentIndex()>0 and self.seq.duration<=90000
+                self.sequence_spec = None
+                if self.sequences.isChecked():
+                    try:
+                        self.sequence_spec = brand_kit.sequence(self.kit,self.seq.duration)
+                        spec = self.sequence_spec or {}
+                        self.sequences.setText(f"Intro {spec.get('intro',0)/1000:g}s / Outro {spec.get('outro',0)/1000:g}s")
+                    except ValueError:
+                        self.sequences.setText('Over 90s · clear to export')
+                        enabled = False
+                else: self.sequences.setText('Intro / outro')
+                export.setEnabled(enabled)
                 if not self.image.isNull(): self.paint_frame()
+            self.sequences.toggled.connect(framing_changed)
             self.framing.currentIndexChanged.connect(framing_changed)
             framing_changed()
         self.prev = w.button(actions,'Previous shot',lambda:self.jump(-1))

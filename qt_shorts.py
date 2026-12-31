@@ -145,7 +145,7 @@ def export(p):
     with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
         staged = Path(tmp)/'portrait.mp4'
         request = dict(rows=p.seq.rows,audio=p.audio_seq.rows,mix=p.mix,fades=p.fades,
-                       framing=p.framing.currentText(),staged=str(staged),captions=p.caption_spec,watermark=p.mark_spec)
+                       framing=p.framing.currentText(),staged=str(staged),captions=p.caption_spec,watermark=p.mark_spec,sequence=p.sequence_spec)
         request['paths'] = p.paths if p.framing.currentText()==subject_track.TRACK else None
         result = worker(p,request,'Encoding 1080 × 1920 MP4…')
         if not result: return

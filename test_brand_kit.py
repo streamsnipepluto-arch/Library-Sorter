@@ -71,3 +71,16 @@ class BrandTests(unittest.TestCase):
         with closing(kits.connect(self.root)) as db,db:
             db.execute('UPDATE kits SET data=?',(json.dumps(dict(name='Legacy',logo=True)),))
         self.assertEqual(kits.active(self.root).mark,'Off')
+
+    def test_brand_sequence_budget(self):
+        auto = replace(kits.DEFAULT,name='Auto',intro='Auto',outro='Auto',motion='Rise')
+        kits.activate(self.root,auto)
+        self.assertEqual(kits.active(self.root),auto)
+        self.assertIsNone(kits.sequence(kits.DEFAULT,15000))
+        self.assertIsNone(kits.sequence(auto,4999))
+        for duration,expected in [(5000,(500,500)),(15000,(1000,1500)),(89500,(0,500))]:
+            spec = kits.sequence(auto,duration)
+            self.assertEqual((spec['intro'],spec['outro']),expected)
+        self.assertIsNone(kits.sequence(auto,90000))
+        self.assertRaises(ValueError,kits.sequence,replace(auto,intro='1 s'),89500)
+        self.assertRaises(ValueError,kits.validate,replace(auto,motion='Unknown'))
