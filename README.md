@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.03 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.04 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.03 · Qt desktop
+## 04.00–05.04 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -118,6 +118,15 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 05.01 · Integrated Cinematic Timeline & Visual Editing Workspace | Switch camera ranges, monitor the cut, inspect mix peaks and save a revision in one window. |
 | 05.02 · Professional Nonlinear Editing Engine | Split, move, trim and ripple-delete linked picture and sound. Save separate sequence versions and export XML and WAV. |
 | 05.03 · Professional Multi-Track Timeline & Layer-Based Editing | Composite V1–V4, mix A1–A8, and render the selected layer version to MP4. |
+| 05.04 · Real-Time Playback Engine & Hardware-Accelerated Compositing | Play the layered timeline in the editor with optional audio, OpenGL blending and adaptive preview resolution. |
+
+### Play the multitrack timeline
+
+Open **Command center → Production studio → Sequence editor → Tracks…**. Press **Play** or Space to play and pause. Scrubbing or editing pauses playback. Use the left and right arrows to step one frame on the 30 fps output grid. For sound, enable **Audio** before playing. Playback follows the audio clock when sound is active.
+
+**Auto** adjusts preview resolution as playback speed changes. Select 540p, 360p or 270p to hold it steady. Watch the fps and skipped frames while playing overlapping clips. The decoder and compositor are reported separately. Hardware support depends on the source, drivers and graphics context. The final MP4 stays at 1080p30 regardless of preview quality.
+
+For troubleshooting, close the application and set `$env:LIBRARY_SORTER_SOFTWARE="1"` in PowerShell to use software drawing or `$env:LIBRARY_SORTER_DECODE="cpu"` for software decoding. Run `.\Start.cmd` from the installation folder in that shell. Relaunch from a fresh shell to return to automatic selection.
 
 ### Edit layers and deliver a master
 
@@ -1254,7 +1263,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.03
+### Reviewing a weekly plan in 05.04
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1281,7 +1290,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.03
+### Finding tools in 05.04
 
 | Workspace | How to use it |
 |---|---|
