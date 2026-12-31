@@ -138,3 +138,21 @@ class ProjectTests(unittest.TestCase):
             rows = self.scan()
         self.assertEqual(rows['a'].activity, 'Incomplete')
         self.assertEqual(len(rows['b'].matches), 2)
+
+
+class EnumerationIdentity(unittest.TestCase):
+    def test_partial_file_identity_and_later_change(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name=='nt' else None) as tmp:
+            path = Path(tmp).resolve()/'app.py'
+            path.write_bytes(b'one')
+            info = path.lstat()
+            entry = SimpleNamespace(path=str(path))
+            partial = SimpleNamespace(st_ino=0,st_dev=0,st_nlink=0,st_size=3,st_mtime_ns=info.st_mtime_ns)
+            observed = intel.dev.observed_stat(entry,partial)
+            self.assertEqual(intel.read(path,observed),b'one')
+            path.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                intel.read(path,observed)
+            with self.assertRaises(ValueError):
+                intel.dev.observed_stat(entry,partial)

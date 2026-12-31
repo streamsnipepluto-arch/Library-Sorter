@@ -99,6 +99,18 @@ def inspect_zip(path, parent, cancel):
         return project(path, 'ZIP candidate', markers or {'Source extensions'}, counts, parent)
 
 
+def observed_stat(entry, info):
+    # Windows directory enumeration may omit device, file ID and link count.
+    # Resolve these at discovery time, before the later before/open/after checks.
+    if not info.st_ino or not info.st_dev or not info.st_nlink:
+        current = os.stat(entry.path, follow_symlinks=False)
+        if (fs.unsafe(current) or not stat.S_ISREG(current.st_mode)
+                or (info.st_size, info.st_mtime_ns) != (current.st_size, current.st_mtime_ns)):
+            raise ValueError('Changed or unsafe input')
+        return current
+    return info
+
+
 def discover(root, progress=lambda message: None, cancel=None, *, archives=False,
              max_entries=MAX_ENTRIES, observe=None, on_gap=None):
     """Return candidates for one local folder, with explicit coverage limits."""
@@ -169,7 +181,10 @@ def discover(root, progress=lambda message: None, cancel=None, *, archives=False
                             markers.add(name)
                         lang = language(name)
                         if observe is not None and (lang or manifest(name)):
-                            inputs.append((Path(entry.path), info, bool(lang)))
+                            try:
+                                inputs.append((Path(entry.path), observed_stat(entry, info), bool(lang)))
+                            except (OSError, ValueError):
+                                gap('Unreadable entry', folder)
                         if lang:
                             counts[lang] += 1
                         if name.endswith('.zip') and archives:
