@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.12 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.13 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.12 · Qt desktop
+## 04.00–05.13 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -127,6 +127,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.10 · Intelligent Hardware Benchmarking & Performance-Based Configuration | Compare verified Tracks playback paths on this computer and apply the measured winner to new editors. |
 | Playback 05.11 · Full Product Audit & Real-World Production Testing | Run **Product-Audit.cmd** for three automated suites and an optional rehearsal using restored media. |
 | Playback 05.12 · Adaptive Playback & Multi-Layer Performance Optimization | Leave Tracks on Auto for layered edits. The player buffers overlapping frames and adjusts quality under load. |
+| Playback 05.13 · Audio-Video Synchronization & Playback Stability | Enable **Audio** in Tracks and use Play to watch the audio clock and peak video lag. |
+
+### Playback 05.13
+
+In **Production studio → Sequence editor → Tracks**, enable **Audio** before pressing **Play**. Choose a section with an obvious sound and picture cue such as a clap. Watch it at the start, after several cuts and near the end. Pause and resume, then scrub backward and play again. Scrubbing pauses playback. Use the arrow keys to step along the 30 fps grid. The **Benchmark** button continues to measure video only.
+
+**Peak video lag** shows the largest difference in frames between the latest reported audio position and the last distinct Qt paint sampled by Tracks. A one-frame gap can occur during normal scheduling. A brief stall can raise the peak for the rest of that play session. This figure measures software timing and cannot measure speaker, Bluetooth or monitor latency. Compare the actual sound and picture together. Restart playback to reset the peak.
+
+Tracks takes its playhead from cumulative stereo samples acknowledged at the next output callback. Empty device padding during starvation does not count as media. If updates arrive together, the player uses the newest valid position, ignores backward movement within that session and preserves clipping warnings. Pause retains the reported millisecond position. Scrubbing or editing retires the previous audio worker. The end signal follows a short drain interval and device closure.
+
+If the clock stops, check the selected output device, reconnect media and press Play. The worker checks for five seconds without progress. Tracks also allows 30 seconds to start and six seconds between advancing reports before stopping an unresponsive worker. Audio errors stop playback so the video cannot continue on a separate clock. The changes affect preview only. See [05.13 tests and limitations](PLAYBACK-AUDIT.md#playback-0513-audio-clock).
 
 ### Playback 05.12
 
@@ -1360,7 +1371,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.12
+### Reviewing a weekly plan in 05.13
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1387,7 +1398,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.12
+### Finding tools in 05.13
 
 | Workspace | How to use it |
 |---|---|
