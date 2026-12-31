@@ -1,7 +1,14 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.10 QT DESKTOP
+05.11 QT DESKTOP
+For the full audit, quit Library Sorter and run Product-Audit.cmd.
+It saves storage, desktop and production reports. After all suites pass,
+you can select real clips for a temporary restore, edit and render test.
+For the real-media test alone, run Production-Pilot.cmd. The report is
+retained. No lasting backup is made.
+
+Playback
 Run Playback-Auto.cmd to compare playback profiles for one session.
 Keep the test window visible for three two-second trials per profile plus setup.
 Wait for Recommended before opening Tracks. Test your footage with Benchmark.
@@ -399,7 +406,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.10 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.11 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

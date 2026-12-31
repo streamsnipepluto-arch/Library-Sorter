@@ -96,3 +96,42 @@ The test covers a moving stripe at 1080p, a 540p preview and a 640 × 360 viewer
 For workstation validation, save the diagnostics report, then open a fresh Tracks editor with the recommended settings. Compare three runs on the same playhead and fixed quality against three runs with the standard launcher and automatic mode disabled. Check the observed decoder, compositor and transport on each run. Repeat on your highest-resolution camera footage. If no profile qualifies, verify that media preview dependencies are installed, keep the sample visible and retry from a clean shell.
 
 Additional offscreen checks forced OpenGL and CUDA requests on the CPU host. Both were rejected when the observed backend differed. Canceling an active sample discarded the incomplete results and removed its temporary directory. On Windows the sample uses a temporary folder under the user profile because the production reader rejects hidden ancestors such as AppData. The reader's existing file and folder checks remain in force.
+
+## Playback 05.11 product audit
+
+**Decision.** Use the pilot on copies for workflow testing. Keep an independent backup and verify a real edit before depending on this build for production. The main playback risk observed here was frame loss under overlapping video.
+
+### Test scope
+
+| Area | Evidence | Still needs a workstation |
+|---|---|---|
+| Storage and organization | Regression suite, disposable purge fixtures, repeat ingest, archive and restore | External drive loss, physical disk independence and the user's actual folder rules |
+| Media processing | Metadata, previews, proxy verification and reuse, waveform extraction and grouping | Same-event multi-camera sync with a slate, unsupported companion audio and channel mapping |
+| Editing and delivery | Restored sources, linked split, overlay, undo and redo, two saved revisions, full MP4 decode and sampled picture comparison | Interactive editing, subjective review, audio monitoring and color-managed HDR delivery |
+| Interchange | XML and FCPXML parsing with original references and proxy links in FCPXML | Actual import and relinking in an external editor |
+| Performance | Timed Qt paints on CPU and separate OpenGL smoke tests | Physical GPU paths, display scanout, sustained playback and thermals |
+| Other tools | Synthetic production tests include dialogue, short-form editing, branding and scheduling | Live speech models, creative quality and publishing remain unverified |
+
+### Real media
+
+Linux x86-64 with PyAV 16.1.0. The pilot used disposable folders and a test adapter for the Windows-only rename operation. The adapter refused an existing destination before a local rename. This does not exercise Windows locking or cross-drive semantics. No footage, local paths or media hashes were published.
+
+The first set included a 31.32 s H.264 camera recording at 568 × 320, one landscape 1080p export and two silent portrait exports. The pilot reused all four proxies, detected two readable waveforms and kept four groups. The original phone clip contained an extra unsupported audio stream. The stereo track was usable. All four restored files matched the originals. The three-second render decoded to 90 pictures and 144,384 stereo sample frames including 384 samples of AAC padding. The original file signatures and hashes were checked again after delivery.
+
+The second set used two separate 1920 × 1080 HEVC takes (14.608 s and 22.180 s) with BT.2020 primaries and HLG transfer. Each had a readable stereo track and one unsupported audio stream. Both proxies were reused, both files restored with matching hashes and both Tracks revisions reopened. The delivered sample also decoded to 90 pictures and 144,384 stereo sample frames. Neither run created additional copies on repeat import. The six groups produced 12 parsed XML and FCPXML exports in total. The runs used different takes and provide no evidence of true multi-camera synchronization.
+
+The rehearsal compares downsampled frames at the start, midpoint and end with the same compositor used to render. It rejects a mean absolute difference above 12 levels in any channel. This detects gross mismatches but can miss errors shared by the preview and renderer. Continuous audio timestamps do not establish audible sync, correct content or channel fidelity. The current RGB conversion and H.264 delivery path has no validated HDR tone mapping. Keep the camera originals.
+
+### Playback under load
+
+A local test harness used the Tracks player, production source lookup, CPU decoding, software drawing and shared views in offscreen Qt. Each run played eight seconds at a fixed preview quality in a 640 × 360 viewer with audio disabled. The single layer used the phone recording. The three-layer edit added both portrait exports at 88% scale and 65% opacity. Runs were sequential on a shared host, so compare the counts as observations rather than a controlled speedup.
+
+| Layers | Preview | Painted of 720 | Missed per run | Median fps | Worst gap | Smooth trials |
+|---|---|---:|---|---:|---:|---:|
+| 1 | 540p | 720 | 0, 0, 0 | 29.99 | 90.9 ms | 3/3 |
+| 3 | 540p | 698 | 1, 9, 12 | 28.87 | 126.3 ms | 0/3 |
+| 3 | 360p | 719 | 0, 0, 1 | 29.99 | 106.5 ms | 2/3 |
+
+**Next priority.** Repeat the same edit at 540p and 360p with the actual Windows GPU and audio enabled for subjective review. Use Tracks → Benchmark for separate video-only timings. Check the observed decoder and transport. Lower preview resolution helped here, but one 360p trial still exceeded the 100 ms gap threshold. Measure time to first paint and stalls separately before changing the adaptive policy.
+
+[Automated checks for the audited code](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52935097851) use synthetic data. To repeat the local workflow on your workstation, follow the [product audit instructions](README.md#playback-0511).

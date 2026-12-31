@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.10 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.11 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.10 · Qt desktop
+## 04.00–05.11 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -125,6 +125,15 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.08 · Native GPU Texture Sharing & Hardware Validation | Run **Playback-Textures.cmd** to check the actual NVDEC → CUDA → OpenGL path before using it in Tracks. |
 | Playback 05.09 · GPU Diagnostics & Automatic Hardware Configuration | Run **Playback-Auto.cmd** or open **Performance → GPU diagnostics** to test and select a playback path. |
 | Playback 05.10 · Intelligent Hardware Benchmarking & Performance-Based Configuration | Compare verified Tracks playback paths on this computer and apply the measured winner to new editors. |
+| Playback 05.11 · Full Product Audit & Real-World Production Testing | Run **Product-Audit.cmd** for three automated suites and an optional rehearsal using restored media. |
+
+### Playback 05.11
+
+**Run everything.** Close Library Sorter including the system tray instance. Run **Product-Audit.cmd** in the checkout. It uses the private Qt environment and saves separate reports for storage, desktop and production under Open reports. Allow several minutes and at least 2 GiB free for the automated suites. The suites overlap. Read each summary separately. A skipped test leaves that suite incomplete. If a module is missing, check the missing import in the report and install the corresponding optional media tools in Library Sorter before retrying.
+
+**Test a shoot.** After all three suites pass, the launcher offers a file picker for a disposable rehearsal. You can also run **Production-Pilot.cmd** directly. Choose two to eight trusted local MOV or MP4 files including at least two clips 100 ms or longer. Include a clip with camera audio to exercise mixing. See [space requirements and stages](#rehearse-a-shoot-with-your-own-clips). No user clips enter CI.
+
+**Read the evidence.** The three suites use disposable fixtures. Only a passing pilot report confirms the selected media completed the rehearsal. A passed pilot leaves the originals in place and removes the temporary project, archive and render. It cannot replace an independent verified backup. Review reports for local paths before sharing. See [05.11 results and open issues](PLAYBACK-AUDIT.md#playback-0511-product-audit).
 
 ### Playback 05.10
 
@@ -885,7 +894,8 @@ The pilot uses temporary storage under your Windows profile. It checks for four 
 1. The pilot stages numbered copies. It imports them into a temporary production and checks that repeating the import creates zero additional files.
 2. It samples the first and middle frames, reads capture metadata, generates and verifies compact proxies, checks reuse, and runs audio grouping. Separate takes can legitimately remain separate. Confirm sync using a slate or shared sound.
 3. It saves a temporary timeline, checks the recordings, writes both timeline XML formats at 29.97 fps, parses the exports and checks media references. Those files belong to the temporary rehearsal.
-4. It verifies a local archive, takes the temporary working paths offline, restores the project, opens the restored clips and compares their hashes with the inputs. It also rechecks the selected sources. Only the report is retained. Use Archive revision separately to make a lasting backup.
+4. It verifies a local archive, takes the temporary working paths offline, restores the project, opens the restored clips and compares their hashes with the inputs.
+5. From the restored clips it builds up to three seconds of two-layer video, preferring a readable audio source. It splits the linked clip, adds an overlay, checks undo and redo and reopens two saved Tracks versions. It renders H.264 with stereo AAC, decodes the entire result and checks both clocks and duration. Three sampled frames are compared with the compositor. It then rechecks the selected sources. Only the report is retained. Use Archive revision separately to make a lasting backup.
 
 **Phone audio.** A MOV can list an unsupported audio stream before a usable stereo mix. Preview, audio analysis, sync and proxy generation now choose a supported track, preferring the default. If audio exists but none can be read, export and proxy generation stop. Multiple readable streams still require separate review. Unsupported extra channels stay in the original. Check channel mapping after XML import. Color tags are passed to the proxy encoder. Compare color against the originals in a color-managed editor.
 
@@ -1339,7 +1349,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.10
+### Reviewing a weekly plan in 05.11
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1366,7 +1376,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.10
+### Finding tools in 05.11
 
 | Workspace | How to use it |
 |---|---|
