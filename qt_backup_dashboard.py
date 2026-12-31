@@ -12,7 +12,7 @@ PAGE = 100
 
 
 def launch(w, parent):
-    location = actions.destination(parent, 'Choose Library Sorter Project Backups or its parent')
+    location = actions.destination(parent, 'Choose the Project Backups or Source Backups vault')
     if location:
         parent.accept()
         load(w, location)
@@ -40,7 +40,11 @@ def show(w, report, focus=None):
         load(w, report.vault, verify, selected)
 
     import qt_recovery_readiness
-    w.button(heading, 'Recovery readiness', lambda: qt_recovery_readiness.launch(w, box, report.vault))
+    scoped = report.vault.name == engine.backup.SOURCE_VAULT
+    if scoped:
+        label(layout, 'Source only · verification covers included files. Full recovery and retention require a full vault.')
+    readiness = w.button(heading, 'Recovery readiness', lambda: qt_recovery_readiness.launch(w, box, report.vault))
+    readiness.setEnabled(not scoped)
     w.button(heading, 'Change vault', lambda: launch(w, box))
     w.button(heading, 'Refresh', reload)
     all_button = w.button(heading, 'Verify all', lambda: reload(True), 'primary')
@@ -85,14 +89,15 @@ def show(w, report, focus=None):
     def selection():
         item = current()
         check.setEnabled(bool(item and item.source))
-        retain.setEnabled(bool(item and item.source and not issues))
+        retain.setEnabled(bool(item and item.source and not issues and not scoped))
         restore.setEnabled(bool(item and item.integrity in ('Verified', 'Unchecked')))
         if not item:
             info.clear()
             return
         message = item.issue or ('All referenced file hashes matched in this run.' if item.integrity == 'Verified'
                                  else 'Index and sizes checked. Choose Verify selected to check file hashes.')
-        info.setPlainText('\n'.join([item.source or 'Source unavailable', item.index.name, message]))
+        info.setPlainText('\n'.join([item.source or 'Source unavailable', item.index.name, message,
+                                       *(f'Excluded · {i.name}' for i in item.omitted)]))
 
     def render(start, position=0):
         nonlocal offset

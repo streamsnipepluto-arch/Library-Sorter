@@ -16,7 +16,7 @@ def show(w, parent, rows, start, source):
     layout.setContentsMargins(20, 16, 20, 16)
     label(layout, 'STORAGE   /   DEVELOPMENT   /   05.08', 'eyebrow')
     heading = row(layout)
-    label(heading, 'Project protection plan', 'title')
+    label(heading, 'Project protection plan', 'title').setWordWrap(False)
     heading.addStretch()
     position = label(heading, '')
     name = label(layout, '', 'metric')
