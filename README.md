@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.05 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.06 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.05 · Qt desktop
+## 04.00–05.06 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -120,6 +120,15 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 05.03 · Professional Multi-Track Timeline & Layer-Based Editing | Composite V1–V4, mix A1–A8, and render the selected layer version to MP4. |
 | 05.04 · Real-Time Playback Engine & Hardware-Accelerated Compositing | Play the layered timeline in the editor with optional audio, OpenGL blending and adaptive preview resolution. |
 | 05.05 · Real-World Playback Benchmark & Performance Audit | Measure painted frames and stalls on a chosen section of your timeline. Save a local JSON report. |
+| Playback 05.06 · Adaptive Playback Optimization & Intelligent Frame Caching | Respond to paint stalls and keep nearby frames ready within the preview cache budget. |
+
+### Playback 05.06
+
+Use **Auto** in Tracks for live editing. The player checks roughly once a second. A gap of at least 100 ms between distinct paints, two or more missed frames in a sample, or a delivery rate below 27 fps lowers preview resolution one step. Four consecutive samples at 29 fps or better with no missed frames and gaps below 60 ms allow one step back up. Manual quality and benchmark runs stay fixed.
+
+The player reads up to 12 frames ahead according to decode and transfer time and the largest frame at the selected resolution. Paused previews request up to two future frames. The cache holds up to 32 frames or 48 MiB of frame data, whichever comes first. It evicts other resolutions and past frames before nearby upcoming frames. Editing the layer data clears the cache. These settings affect only preview.
+
+See the [playback comparison](PLAYBACK-AUDIT.md#playback-0506-comparison). Use the workstream and number together in branch names and reports when milestones overlap, for example `feature/playback-0506-adaptive-cache`.
 
 ### Benchmark your footage
 
@@ -1275,7 +1284,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.05
+### Reviewing a weekly plan in 05.06
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1302,7 +1311,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.05
+### Finding tools in 05.06
 
 | Workspace | How to use it |
 |---|---|

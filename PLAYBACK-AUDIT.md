@@ -25,3 +25,20 @@ Each trial used the same eight seconds of the phone recording with two studio de
 - 270p reached a median of 29.87 fps and missed 2 of 720 frames.
 
 Use the [desktop benchmark](README.md#benchmark-your-footage) with original source media to choose a preview size. Test a continuous single-camera shot and a layered section separately. For GPU comparisons, record driver and device details alongside the saved reports. Check audio sync by ear on the intended output device in normal playback. The benchmark runs silently.
+
+## Playback 05.06 comparison
+
+Fresh baseline and candidate runs used the same eight-second, three-layer sample described above. Each run used 540p, CPU decoding, CPU drawing and a fresh worker. The benchmark holds resolution fixed, so it measures cache and UI changes without automatic quality switching.
+
+| Version | Trial | FPS | Missed of 240 | P95 gap (ms) | Max gap (ms) | First paint (ms) |
+|---|---|---|---|---|---|---|
+| 05.05 | 1 | 29.85 | 1 | 40.3 | 88.8 | 657.7 |
+| 05.05 | 2 | 29.99 | 0 | 40.5 | 52.2 | 239.7 |
+| 05.05 | 3 | 29.00 | 8 | 44.3 | 180.0 | 699.5 |
+| Playback 05.06 | 1 | 29.74 | 2 | 40.8 | 139.4 | 450.9 |
+| Playback 05.06 | 2 | 29.87 | 1 | 40.6 | 93.0 | 315.8 |
+| Playback 05.06 | 3 | 29.75 | 2 | 46.8 | 135.0 | 275.3 |
+
+Misses dropped from 9 to 5 out of 720. Median fps fell from 29.85 to 29.75. The peak cache stayed at 46.4 MiB. One baseline run accounts for eight misses, and two candidate runs had gaps over 100 ms. These short trials do not establish a consistent speedup.
+
+A separate live playback check introduced a 160 ms event-loop stall. Auto stepped from 540p to 360p and then 270p before returning to 360p. The manual 540p control stayed at 540p. This exercises recovery behavior under load. Windows GPU performance and full-resolution media still need on-device measurements.

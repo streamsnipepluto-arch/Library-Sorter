@@ -1,7 +1,9 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.05 QT DESKTOP
+05.06 QT DESKTOP
+Playback 05.06 adds stall detection to Auto and adaptive frame caching.
+Choose a fixed resolution to compare preview quality across runs.
 In Tracks, choose Benchmark to measure up to 10 seconds from the playhead.
 Keep the editor visible. The test runs silently. Save report exports JSON.
 
@@ -383,7 +385,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.05 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.06 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
