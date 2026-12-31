@@ -33,6 +33,8 @@ import scan_jobs, scan_schedule as schedule
 import manual_bin
 import project_schedule
 import recovery_drills
+import recovery_drift
+import qt_recovery_drift
 import sorter as fs
 import weekly, volumes, pipelines, receipts, filing_rules, archive_index
 import universal_index as index
@@ -456,6 +458,7 @@ class Studio(Tools,QMainWindow):
             if qt_project_schedule.dispatch(self): return
             import qt_recovery_drills
             if qt_recovery_drills.dispatch(self): return
+            if qt_recovery_drift.dispatch(self): return
             qt_batch.watch_if_ready(self)
             return
         self.scheduled = started
@@ -690,6 +693,9 @@ class Studio(Tools,QMainWindow):
                 if not w.error and isinstance(w.result,list) and w.result: outcome = 'Drives skipped'
                 quiet_watch = (batch_active and not w.error and w.result.get('watch_pass')
                                and not w.result['new'] and w.result['state'] in ('complete','waiting'))
+                if self.task_name==recovery_drift.TASK and not w.error:
+                    outcome = qt_recovery_drift.summary(w.result)
+                    quiet_watch = not (w.result.new or w.result.warnings)
                 if not quiet_watch: self.tray.notify(self.task_name,outcome)
             self.background = False
             self.safe(lambda:self.page(self.current_page))

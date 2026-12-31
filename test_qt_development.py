@@ -1736,3 +1736,38 @@ class DesktopDiscovery(unittest.TestCase):
                 reload.assert_called_once()
             self.assertEqual(set(ui.engine.load(w.directory).assignments),set(paths[:2]))
         w.close()
+
+    def test_compliance_dispatch_and_filter(self):
+        import qt_desktop as q
+        import qt_recovery_drift as ui
+        import recovery_policies as p
+        from PySide6.QtWidgets import QWidget, QPushButton, QComboBox, QTableWidget
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.confirm = Mock(return_value=True)
+        w.job = Mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            w.directory = Path(tmp).resolve()
+            p.save(w.directory,p.load(w.directory),sources=[str(w.directory/'demo')],assign='Experimental',approved=True)
+            self.assertFalse(ui.dispatch(w))
+            def inspect(box):
+                table = box.findChild(QTableWidget)
+                self.assertEqual(table.rowCount(),2)
+                box.findChild(QComboBox).setCurrentText('Critical')
+                self.assertEqual(table.rowCount(),1)
+                buttons = {b.text():b for b in box.findChildren(QPushButton)}
+                buttons['Enable monitoring'].click()
+                return ui.QDialog.Rejected
+            with patch.object(ui.QDialog,'exec',inspect):
+                ui.show(w,ui.engine.check(w.directory))
+            self.assertFalse(ui.dispatch(w))
+            w.next_drift = 0
+            self.assertTrue(ui.dispatch(w))
+            self.assertFalse(ui.dispatch(w))
+            w.job.assert_called_once()
+            ui.engine.monitor(w.directory,False)
+            self.assertFalse((w.directory/ui.engine.FLAG).exists())
+        w.close()
