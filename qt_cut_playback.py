@@ -95,7 +95,11 @@ class Preview(QDialog):
         body.addWidget(self.slider)
         self.changed = changed
         self.mix = None
-        mixer = row(body)
+        self.mix_tools = QWidget()
+        body.addWidget(self.mix_tools)
+        mix_body = QVBoxLayout(self.mix_tools)
+        mix_body.setContentsMargins(0,0,0,0)
+        mixer = row(mix_body)
         if not edit: w.button(mixer,'Choose WAV…',self.choose)
         elif not mix: w.button(mixer,'Export WAV…',self.export_mix)
         self.track = label(mixer,'Continuous master audio')
@@ -122,7 +126,7 @@ class Preview(QDialog):
         w.button(controls,'Export WAV…',self.export_mix)
         if not edit: w.button(controls,'Remove',lambda:self.configure(None))
         self.sync_panel = QWidget()
-        body.addWidget(self.sync_panel)
+        mix_body.addWidget(self.sync_panel)
         sync = QHBoxLayout(self.sync_panel)
         sync.setContentsMargins(0,0,0,0)
         w.button(sync,'Auto sync…',self.synchronize,'primary')
@@ -131,7 +135,7 @@ class Preview(QDialog):
         sync.addStretch()
         self.reset = w.button(sync,'Clear drift',lambda:self.configure(dict(self.mix,ppm=0)))
         self.voice = QWidget()
-        body.addWidget(self.voice)
+        mix_body.addWidget(self.voice)
         voice = QHBoxLayout(self.voice)
         voice.setContentsMargins(0,0,0,0)
         label(voice,'Master dialogue').setWordWrap(False)
@@ -343,7 +347,9 @@ class Preview(QDialog):
         self.pause()
         changed_mix = self.mix!=mix
         self.mix = cut_mix.validate(mix)
-        if changed_mix: self.transcript.reload()
+        if changed_mix:
+            self.transcript.reload()
+            if hasattr(self,'timeline'): self.timeline.invalidate()
         self.panel.setVisible(bool(mix))
         self.sync_panel.setVisible(bool(mix))
         self.voice.setVisible(bool(mix))
@@ -624,6 +630,7 @@ class Preview(QDialog):
 
     def display(self,ms):
         self.pos = ms
+        if hasattr(self,"timeline"): self.timeline.follow(ms)
         self.slider.blockSignals(True)
         self.slider.setValue(ms)
         self.slider.blockSignals(False)

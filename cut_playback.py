@@ -79,6 +79,27 @@ def respond(**data):
     print(json.dumps(data,allow_nan=False),flush=True)
 
 
+def envelope(chunks,duration):
+    """Bounded stereo peak overview for 48 kHz signed 16-bit PCM."""
+    frames = duration*48
+    width = max(1,(frames+1599)//1600)
+    peaks = [0]*((frames+width-1)//width)
+    cursor = 0
+    for chunk in chunks:
+        if len(chunk)%4: raise ValueError('Incomplete stereo frame')
+        samples = memoryview(chunk).cast('h')
+        i = 0
+        while i<len(samples):
+            bucket,offset = divmod(cursor,width)
+            n = min(width-offset,(len(samples)-i)//2)
+            block = samples[i:i+2*n]
+            peaks[bucket] = max(peaks[bucket],max(block),-min(block))
+            cursor += n
+            i += 2*n
+    if cursor!=frames: raise ValueError('Incomplete audio')
+    return peaks,width
+
+
 def serve():
     current = None
     with ExitStack() as stack:
@@ -86,6 +107,13 @@ def serve():
             req = json.loads(line)
             if 'rows' in req:
                 rows = req['rows']
+                if req.get('waveform'):
+                    import cut_mix
+                    missing = set()
+                    chunks = cut_mix.render(rows,0,req.get('mix'),missing.add,lambda:None)
+                    peaks,width = envelope(chunks,rows[-1]['end'])
+                    respond(peaks=peaks,width=width,missing=len(missing))
+                    return
                 warn = lambda at:respond(silent=at)
                 import cut_mix
                 chunks = cut_mix.render(rows,req["start"],req.get("mix"),warn,

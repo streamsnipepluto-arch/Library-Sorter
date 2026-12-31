@@ -81,7 +81,7 @@ def show(w):
     note = label(right,'','brand')
     actions = row(right)
     launch = w.button(actions,'Open revision',lambda:open_cut(),'primary')
-    preview = w.button(actions,'Playback and audio',lambda:open_cut('preview'))
+    preview = w.button(actions,'Visual timeline',lambda:open_cut('preview'))
     transcript = w.button(actions,'Transcript',lambda:open_cut('transcript'))
     finish = row(right)
     edit = w.button(finish,'Edit by text…',lambda:dialog(False))

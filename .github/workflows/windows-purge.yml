@@ -2,7 +2,7 @@ name: Windows purge audit
 on:
   workflow_dispatch:
   push:
-    branches: [main, audit/windows-purge-0500]
+    branches: [main, audit/windows-purge-0501]
     paths:
       - '*.py'
       - '.github/workflows/windows-purge.yml'
@@ -76,7 +76,7 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
   speech:
-    if: github.ref == 'refs/heads/audit/windows-purge-0500' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/audit/windows-purge-0501' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

@@ -13,6 +13,61 @@ import launcher
 
 
 class StudioTests(unittest.TestCase):
+    def test_timeline_peaks_and_coverage(self):
+        import cut_playback,qt_visual_timeline
+        from array import array
+        from types import SimpleNamespace as Item
+        data = array('h',[0,-32768,100,50]*4800).tobytes()
+        peaks,width = cut_playback.envelope([data[:124],data[124:]],200)
+        self.assertEqual(width,6)
+        self.assertEqual(peaks,[32768]*1600)
+        with self.assertRaises(ValueError): cut_playback.envelope([data[:-4]],200)
+        clip = Item(track=1)
+        windows = [Item(start=i,clips=[clip]) for i in range(3)]
+        self.assertEqual(qt_visual_timeline.angles(windows,2,0,1),dict.fromkeys(range(3),clip))
+        for options in ([],[clip,clip]):
+            windows[1].clips = options
+            with self.assertRaises(ValueError): qt_visual_timeline.angles(windows,0,2,1)
+
+    def test_visual_camera_decisions(self):
+        import qt_rough_cut,cut_projects as cuts,test_cut_projects
+        from PySide6.QtCore import Qt,QPointF
+        from unittest.mock import Mock
+        f = test_cut_projects.CutProjects()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        state = f.state
+        rev = cuts.save(self.w.directory,'Visual cut',state)
+        editor = qt_rough_cut.show(self.w,self.w,state.bundle,state.data,state.cache,state,rev)
+        with patch('qt_audio_review.install',return_value=True):
+            player = editor.preview_cut()
+        self.app.processEvents()
+        t = player.timeline
+        player.seek(0)
+        first = t.parts[0].clip
+        track = 1-first.track
+        t.wave = dict(peaks=[0],width=1)
+        def point(row):
+            e = Mock()
+            e.button.return_value = Qt.LeftButton
+            e.position.return_value = QPointF(t.margin+1,32+t.lane*row)
+            return e
+        t.mousePressEvent(point(first.track))
+        t.mouseReleaseEvent(point(track))
+        self.assertEqual(t.parts[0].clip.track,track,self.errors)
+        self.assertIsNone(t.wave)
+        self.assertIs(player.seq,player.audio_seq)
+        self.button('Undo',player).click()
+        self.assertEqual(t.parts[0].clip,first)
+        self.button('Redo',player).click()
+        self.button('Save',player).click()
+        latest = cuts.history(self.w.directory)[0]
+        self.assertEqual(latest.parent,1,self.errors)
+        self.assertEqual(cuts.load(self.w.directory,latest).edits[t.windows[0].start].track,track)
+        self.assertEqual(cuts.load(self.w.directory,rev).edits,state.edits)
+        player.reject()
+        editor.reject()
+
     def test_cinematic_studio(self):
         from PySide6.QtWidgets import QTableWidget,QLineEdit
         import qt_cut_projects,qt_rough_cut,cut_projects as cuts,transcript_library as lib,test_cut_projects

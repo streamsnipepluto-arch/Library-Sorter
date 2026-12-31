@@ -141,13 +141,31 @@ def show(w,parent,bundle,data,cache,state=None,revision=None):
             if not qt_audio_review.install(w,box,note,package,'cut playback',qt_media.PACKAGES[package]): return
         child = qt_cut_playback.Preview(w,box,bundle,strip.parts,strip.active,mix,change_mix)
         child.transcript.bind(revision,transcript_revision)
+        if not offline:
+            import qt_visual_timeline
+            def apply_changes(changes,index):
+                for start,value in changes.items():
+                    if value is False: edits.pop(start,None)
+                    else: edits[start] = value
+                strip.active = index
+                modified()
+                rebuild()
+                return strip.parts
+            def commit(index):
+                display(index)
+                store()
+                if not dirty: child.transcript.bind(revision,transcript_revision)
+                return None if dirty else revision.number
+            qt_visual_timeline.attach(child,bundle,windows,strip.parts,edits,apply_changes,commit)
         child.open()
         return child
     box.preview_cut = preview
-    w.button(controls,'Preview cut…',preview)
+    w.button(controls,'Preview cut…',preview).setToolTip('Open the visual timeline and playback monitor')
     def mixer():
         child = preview()
-        if child and not mix: child.choose()
+        if child:
+            child.mix_tools.show()
+            if not mix: child.choose()
     audio = w.button(controls,'Edit mix…' if mix else 'Master audio…',mixer)
     controls.addStretch()
     prev = w.button(controls,'Previous',lambda:display((page-1)*PAGE))
