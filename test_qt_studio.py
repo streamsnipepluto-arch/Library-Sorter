@@ -56,6 +56,30 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(len(cache.frames),32)
         self.assertEqual(cache.used,0)
 
+    def test_paint_audit(self):
+        import playback_audit as pa
+        a = pa.Audit(30,60,960,0)
+        for i in range(30):
+            a.painted(i+30,2,'CPU',1+i/30)
+            a.painted(i+30,2,'CPU',1+i/30+.001)
+        good = a.result(1,2)
+        self.assertEqual(good['assessment'],'Smooth playback')
+        self.assertEqual(good['layers_by_count'],{2:30})
+        self.assertEqual(good['first_paint_ms'],1000)
+        self.assertEqual(good['p95_gap_ms'],33.3)
+        b = pa.Audit(0,60,480,0)
+        for i in range(45): b.painted(i,1,'CPU',i/30)
+        b.painted(60,1,'CPU',2)
+        bad = b.result(0,2)
+        self.assertEqual(bad['missed_frames'],15)
+        self.assertGreater(bad['longest_gap_ms'],500)
+        self.assertIn('Uneven',bad['assessment'])
+        empty = pa.Audit(0,30,640,0).result(0,1)
+        self.assertIsNone(empty['first_paint_ms'])
+        self.assertEqual(empty['missed_frames'],30)
+        self.assertIn('No visible',empty['assessment'])
+        with self.assertRaises(ValueError): pa.Audit(0,301,960)
+
     def test_live_transport(self):
         from types import SimpleNamespace
         import qt_layers,multitrack as mt,cut_playback,test_cut_playback
@@ -98,6 +122,20 @@ class StudioTests(unittest.TestCase):
             p.quality.setCurrentIndex(3)
             wait(lambda:p.displayed==(30,480))
             self.assertTrue(box.monitor.layers)
+            box.slider.setValue(0)
+            with patch('playback_audit.show_report') as report:
+                p.benchmark()
+                p.pause()
+                self.assertIsNone(p.audit)
+                report.assert_not_called()
+                p.benchmark()
+                wait(lambda:report.called)
+                result = report.call_args.args[1]
+                self.assertEqual(result['target_frames'],75)
+                self.assertEqual(result['resolution'],270)
+                self.assertGreater(result['painted_frames'],0)
+                self.assertIsNone(p.audio)
+                self.assertIsNone(p.audit)
             box.slider.setValue(2450)
             p.toggle()
             wait(lambda:not p.playing and not p.waiting)

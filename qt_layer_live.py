@@ -1,6 +1,7 @@
 """Embedded 30 fps player, with an audio clock and a bounded read-ahead queue."""
 from collections import OrderedDict
 import json
+import playback_audit
 import os
 from uuid import uuid4
 from time import monotonic
@@ -28,18 +29,24 @@ class Raster(QWidget):
     backend = 'CPU'
     layers = ()
     resolution = 960
+    audit = None
 
     def paintEvent(self,event):
         with QPainter(self) as painter: draw(painter,self.rect(),self.layers,self.resolution)
+        if self.audit:
+            self.audit.painted(self.audit_index,len(self.layers),self.backend)
 
 
 class GL(QOpenGLWidget):
     backend = 'OpenGL'
     layers = ()
     resolution = 960
+    audit = None
 
     def paintGL(self):
         with QPainter(self) as painter: draw(painter,self.rect(),self.layers,self.resolution)
+        if self.audit:
+            self.audit.painted(self.audit_index,len(self.layers),self.backend)
 
 
 def monitor():
@@ -111,6 +118,9 @@ class Player(QObject):
         self.quality.addItems(['Auto','540p','360p','270p'])
         self.quality.currentIndexChanged.connect(self.quality_changed)
         line.addWidget(self.quality)
+        self.audit = None
+        self.bench = p.w.button(line,'Benchmark',self.benchmark)
+        self.bench.setToolTip('Time up to 10 seconds of video from here. Auto uses 540p. Audio is excluded.')
         self.stats = QLabel()
         self.stats.setObjectName('sub')
         p.layout().insertWidget(p.layout().count()-1,self.stats)
@@ -129,7 +139,36 @@ class Player(QObject):
             worker.waitForFinished(500)
             worker.deleteLater()
 
+    def benchmark(self):
+        if self.audit: return self.pause()
+        start = self.p.slider.value()*30//1000
+        stop = min(self.last+1,start+300)
+        if stop-start<30:
+            self.p.note.setText('Move earlier in the timeline for at least one second of video.')
+            return
+        self.shutdown()
+        self.snapshot = self.p.data
+        self.current = start
+        self.level = max(0,self.quality.currentIndex()-1)
+        self.fps = self.skipped = self.shown = self.fast = 0
+        self.audit = playback_audit.Audit(start,stop,self.sizes[self.level])
+        self.bench.setText('Cancel')
+        self.play.setText('Pause')
+        self.p.note.setText('Benchmark running · Video only · Keep the viewer visible.')
+        self.waiting = True
+        self.pump()
+
+    def finish_audit(self):
+        result = self.audit.result(self.epoch,monotonic())
+        self.pause()
+        self.p.note.setText(result['assessment'])
+        playback_audit.show_report(self.p,result)
+
     def pause(self,*_):
+        if self.audit:
+            self.audit = self.p.monitor.audit = None
+            self.bench.setText('Benchmark')
+            self.p.note.setText('Benchmark canceled.')
         self.tick.stop()
         self.playing = self.waiting = False
         self.play.setText('Play')
@@ -191,6 +230,10 @@ class Player(QObject):
             frame = h['index']
             width = h['width']
             self.cache.add((frame,width),layers)
+            if self.audit:
+                self.audit.devices.update(r[-1] for r in h['rows'])
+                self.audit.transports.add('Shared memory' if h.get('shared') else 'Pipe')
+                self.audit.peak = max(self.audit.peak,self.cache.used)
             if frame==self.current or (self.playing and frame<self.current and
                     (self.displayed is None or self.displayed[0]<frame)):
                 self.present(frame,width)
@@ -213,13 +256,15 @@ class Player(QObject):
         self.displayed = k
         view.layers = self.cache.frames[k][0]
         view.resolution = width
+        view.audit = self.audit
+        view.audit_index = index
         view.update()
         if self.waiting:
             self.waiting = False
             self.playing = True
             self.epoch = self.sample = monotonic()
-            self.offset = self.p.slider.value()
-            if self.sound.isChecked():
+            self.offset = self.audit.start*1000/30 if self.audit else self.p.slider.value()
+            if not self.audit and self.sound.isChecked():
                 self.start('audio',dict(data=self.snapshot,audio=self.offset))
             else: self.tick.start(8)
         if self.playing:
@@ -229,7 +274,7 @@ class Player(QObject):
                 self.fps = self.shown/elapsed
                 self.shown = 0
                 self.sample = monotonic()
-                if self.quality.currentIndex()==0:
+                if not self.audit and self.quality.currentIndex()==0:
                     self.fast = self.fast+1 if self.fps>=29 else 0
                     if self.fps<25: self.level = min(2,self.level+1)
                     elif self.fast>=4:
@@ -244,7 +289,7 @@ class Player(QObject):
             self.present(self.current,width)
         if self.pending is not None: return
         ahead = 6 if self.playing else 2
-        for index in range(self.current,min(self.current+ahead,self.last)+1):
+        for index in range(self.current,min(self.current+ahead,self.audit.stop-1 if self.audit else self.last)+1):
             if (index,width) in self.cache.frames: continue
             if self.video is None:
                 self.start('video',dict(data=self.snapshot,shared=self.shared.key() if self.shared.isAttached() else None))
@@ -286,6 +331,11 @@ class Player(QObject):
 
     def advance(self,ms=None):
         if not self.playing: return
+        if self.audit:
+            elapsed = int((monotonic()-self.epoch)*30)
+            index = self.audit.start+elapsed
+            if index>=self.audit.stop: return self.finish_audit()
+            ms = (index*1000+29)//30
         if ms is None: ms = self.offset+int((monotonic()-self.epoch)*1000)
         end = ms>=self.p.duration
         index = self.last if end else ms*30//1000
