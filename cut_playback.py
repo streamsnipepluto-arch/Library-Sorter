@@ -90,6 +90,9 @@ def serve():
                 import cut_mix
                 chunks = cut_mix.render(rows,req["start"],req.get("mix"),warn,
                                         lambda:respond(peak=True),req.get("fades",()))
+                if req.get('music'):
+                    import short_music
+                    chunks = short_music.mix(chunks,req['music'],req['start'],lambda:respond(peak=True))
                 audio_review.play(chunks,req['start'],rows[-1]['end'],lambda ms:respond(position=ms))
                 respond(done=True)
                 return

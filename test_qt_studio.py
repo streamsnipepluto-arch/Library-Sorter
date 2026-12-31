@@ -1055,6 +1055,20 @@ class StudioTests(unittest.TestCase):
         self.assertEqual((image.width(),image.height()),(1080,1080))
         box.reject()
 
+    def test_short_music(self):
+        import qt_music
+        from PySide6.QtWidgets import QCheckBox,QSpinBox
+        track = dict(path='fixture.wav',period=500,phase=120,length=4000,auto=True,offset=0,level=-18,duck=True)
+        chosen = []
+        box = qt_music.show(self.w,self.w,track,[dict(start=0,end=2000)],chosen.append)
+        self.app.processEvents()
+        self.assertEqual(box.findChild(QSpinBox).value(),120)
+        box.findChild(QCheckBox).click()
+        box.findChild(QSpinBox).setValue(250)
+        self.button('Apply to short',box).click()
+        self.assertEqual(chosen[0]['offset'],250)
+        self.assertFalse(chosen[0]['auto'])
+
     def test_brand_kit(self):
         import qt_content_calendar,brand_kit,qt_brand_kit,berserk_brand
         from PySide6.QtWidgets import QComboBox

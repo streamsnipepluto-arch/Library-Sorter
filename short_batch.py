@@ -52,7 +52,7 @@ def start(folder):
     return Path(tempfile.mkdtemp(prefix='Shorts-',dir=folder))
 
 
-def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Arial',kit=None,sequences=True):
+def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Arial',kit=None,sequences=True,music=None):
     """Stop on cancellation or error. Keep a receipt for each completed output."""
     import sorter,brand_kit
     sorter.ensure(root)
@@ -61,7 +61,7 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
     with (root/'Deliveries.csv').open('x',encoding='utf-8-sig',newline='') as out:
         receipt = csv.writer(out)
         receipt.writerow(['File','Platforms','Duration ms','Framing','Caption style','Position',
-                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review','Watermark','Corner','Opacity %','Size %','Intro ms','Outro ms','Motion'])
+                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review','Watermark','Corner','Opacity %','Size %','Intro ms','Outro ms','Motion','Music BPM','Music start ms','Music gain dB','Music ducking','Music duration ms'])
         out.flush()
         for i,job in enumerate(jobs):
             message = f'{i+1} / {len(jobs)}   ·   {job.stem}'
@@ -92,6 +92,9 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
                 mark = brand_kit.watermark(kit,job.style,job.position) if kit else None
                 req['watermark'] = mark
                 req['sequence'] = seq
+                import short_music
+                bed = short_music.plan(music,request['rows'],edit.cues)
+                req['music'] = bed
                 result = worker(req,'Rendering   '+message)
                 if not result:
                     notify(i,'Cancelled')
@@ -109,7 +112,11 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
                                   job.framing,job.style,job.position,estimated if spec else 0,
                                   ' / '.join(p.name for p in sidecars),'Yes' if peak else 'No',uncertain,
                                   *([mark[k] for k in ('mark','corner','opacity','size')] if mark else ['Off','','','']),
-                                  lead,tail,seq['motion'] if seq else 'Off'])
+                                  lead,tail,seq['motion'] if seq else 'Off',
+                                  round(60000/bed['period'],1) if bed and bed['period'] else '',
+                                  bed['offset'] if bed else '',bed['level'] if bed else '',
+                                  'Yes' if bed and bed['duck'] else 'No',
+                                  min(duration,bed['length']-bed['offset']) if bed else 0])
                 out.flush()
                 complete += 1
                 review = bool(peak or uncertain or (spec and estimated))

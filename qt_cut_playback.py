@@ -40,6 +40,7 @@ class Preview(QDialog):
         self.silent = set()
         self.bad = None
         self.image = QPixmap()
+        self.music = None
         self.mark_spec = self.mark = None
         self.caption_spec = self.overlay = None
         self.paths = None
@@ -146,6 +147,17 @@ class Preview(QDialog):
         if edit and self.seq.duration<=90000:
             import brand_kit
             self.kit = brand_kit.active(w.directory)
+            import qt_music
+            def change_music(track):
+                import short_music
+                self.music = short_music.plan(track,self.seq.rows,edit.cues)
+                music.setText('Music ✓' if track else 'Music…')
+                self.sound.setText('Listen to mix' if track or self.mix else 'Camera audio')
+                self.status.setText('Enable Listen to mix to hear music. Export MP4 includes it.' if track else 'Music removed.')
+            def choose_music():
+                self.pause()
+                qt_music.show(w,self,self.music,self.seq.rows,change_music)
+            music = w.button(header,'Music…',choose_music)
         if edit and self.seq.duration<=90000 and edit.cues:
             self.caption_controls(body,edit)
         actions = row(body)
@@ -538,7 +550,7 @@ class Preview(QDialog):
             if settings and settings.get('profile','Off')!='Off':
                 earliest = max(0,(earliest//500-1)*500)
             first = self.audio_seq.locate(earliest)[0]
-            request = dict(rows=self.audio_seq.rows[first:],start=self.pos,mix=settings,fades=self.fades)
+            request = dict(rows=self.audio_seq.rows[first:],start=self.pos,mix=settings,fades=self.fades,music=self.music)
             p.write(json.dumps(request).encode()+b'\n')
 
     def tick(self):

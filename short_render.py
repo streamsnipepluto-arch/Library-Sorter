@@ -46,6 +46,9 @@ def encode(path,request,progress):
     clipped = []
     chunks = cut_mix.render(request['audio'],0,request.get('mix'),missing,
                             lambda:clipped.append(True),request.get('fades',()))
+    if request.get('music'):
+        import short_music
+        chunks = short_music.mix(chunks,request['music'],0,lambda:clipped.append(True))
     overlay = None
     mark = None
     sequence = request.get('sequence') or {}

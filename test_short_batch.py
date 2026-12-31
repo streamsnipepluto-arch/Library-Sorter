@@ -95,3 +95,19 @@ class Batches(unittest.TestCase):
             for ext,decimal in [('srt',','),('vtt','.')]:
                 text = next(branded.glob('*.'+ext)).read_text(encoding='utf-8')
                 self.assertIn(f'00:00:00{decimal}500 --> 00:00:01{decimal}000',text)
+            import short_music,wave
+            from array import array
+            path = Path(tmp)/'diagnostic.wav'
+            with wave.open(str(path),'wb') as file:
+                file.setparams((2,2,48000,0,'NONE','NONE'))
+                file.writeframes(array('h',([0]*11520+[13000]*1920+[0]*34560)*6).tobytes())
+            track = short_music.analyze(path)
+            scored = batch.start(Path(tmp))
+            count,_ = batch.run(scored,jobs,prepare,encode,False,music=track,kit=kit)
+            self.assertEqual(count,1)
+            with (scored/'Deliveries.csv').open(encoding='utf-8-sig') as f:
+                row = next(csv.DictReader(f))
+            self.assertEqual((row['Music start ms'],row['Music duration ms']),('120','500'))
+            with av.open(str(scored/row['File'])) as result:
+                self.assertEqual(result.streams.video[0].frames,60)
+                self.assertEqual(result.streams.audio[0].rate,48000)

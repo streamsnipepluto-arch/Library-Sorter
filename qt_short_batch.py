@@ -53,6 +53,13 @@ def review(w,parent,state,parts,record,selections,framing):
     view = table(body,['Video','Platforms','Length','Framing','Captions','Status'])
     status = label(body,'Choose a destination to create a new folder with videos and Deliveries.csv.','guide')
     actions = row(body)
+    import qt_music
+    track = None
+    def set_track(value):
+        nonlocal track
+        track = value
+        music.setText('Music ✓' if value else 'Music…')
+    music = w.button(actions,'Music…',lambda:qt_music.show(w,box,track,None,set_track))
     jobs = []
     def refresh(*_):
         enabled = []
@@ -104,7 +111,7 @@ def review(w,parent,state,parts,record,selections,framing):
         try:
             count,review = batch.run(root,jobs,prepare,lambda req,msg:qt_shorts.worker(box,req,msg),
                                      extras.isChecked(),notify,font=kit.font,kit=kit if branding.isChecked() else replace(kit,mark='Off'),
-                                     sequences=sequences.isChecked())
+                                     sequences=sequences.isChecked(),music=track)
         except Exception:
             notify(view.currentRow(),'Stopped')
             status.setText(f'Export stopped. Check Deliveries.csv in {root}')
