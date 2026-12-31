@@ -1,7 +1,12 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.08 QT DESKTOP
+05.09 QT DESKTOP
+Use Playback-Auto.cmd to check this computer and select a playback path.
+Open Performance > GPU diagnostics to see the results or save a report.
+Use automatic remembers the preference. Use standard turns it off.
+Reopen Tracks after changing settings.
+
 For native NVIDIA textures run Playback-Textures.cmd. The optional launcher
 tests the GPU before opening the app. See Playback 05.08 in README.md.
 Use Start.cmd for normal playback.
@@ -392,7 +397,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.08 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.09 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

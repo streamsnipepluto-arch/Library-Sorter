@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.08 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.09 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.08 · Qt desktop
+## 04.00–05.09 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -123,6 +123,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.06 · Adaptive Playback Optimization & Intelligent Frame Caching | Respond to paint stalls and keep nearby frames ready within the preview cache budget. |
 | Playback 05.07 · GPU-Accelerated Video Decoding & Zero-Copy Frame Transfer | Share preview frames with Qt and optionally test NVIDIA mapped output with **Playback-CUDA.cmd**. |
 | Playback 05.08 · Native GPU Texture Sharing & Hardware Validation | Run **Playback-Textures.cmd** to check the actual NVDEC → CUDA → OpenGL path before using it in Tracks. |
+| Playback 05.09 · GPU Diagnostics & Automatic Hardware Configuration | Run **Playback-Auto.cmd** or open **Performance → GPU diagnostics** to test and select a playback path. |
+
+### Playback 05.09
+
+**Try it once.** Close the app and run `.\Playback-Auto.cmd`. It starts the normal app with automatic selection enabled for this session. Open **Performance → GPU diagnostics** to see progress, renderer details and results. No optional GPU packages are installed by this check. On a fresh installation set up media preview tools first if the CPU reference reports missing packages.
+
+**Keep it enabled.** In **Start.cmd**, open **Performance → GPU diagnostics → Run checks** and then choose **Use automatic**. The app remembers this preference locally and retests at startup. **Use standard** removes the preference and restores normal playback for newly opened editors. The existing CUDA and texture launchers and explicit decoder, drawing or transfer environment settings take priority. Use a fresh shell for automatic selection.
+
+**Read the results.** Each check runs in a separate process. Small test windows may appear. The CPU reference and standard hardware decoders read an in-memory red H.264 frame and verify timing, dimensions and pixels. The OpenGL check draws a known color, reads the framebuffer and reports the renderer and version. The optional checks reuse the mapped output and native texture probes. Absent optional dependencies are skipped. A check that crashes, times out or returns malformed output cannot pass.
+
+Once the CPU reference passes, the preference order is native textures with a working OpenGL viewer, CUDA mapped, CUDA decoder, Direct3D 11 decoder, then CPU. This ranks supported paths by feature set. It does not measure which is fastest. Failed OpenGL selects software drawing. While checks are pending, canceled or missing a CPU reference, automatic mode requests software playback. If media dependencies are missing, setup may still be required. Existing Tracks windows keep their original settings. Open a new editor after retesting. Automatic selection changes Tracks preview only.
+
+**Check real media.** Choose **Save report…** for a new JSON file containing the check time, results, recommended mode and next editor settings. The report can include GPU and driver details. Review before sharing. Select **Tracks → Benchmark** on a representative clip and compare the saved automatic profile with the actual decoder, compositor and transport. Formats other than the test sample can fall back. See [validation notes](PLAYBACK-AUDIT.md#playback-0509-gpu-diagnostics).
 
 ### Playback 05.08
 
@@ -1314,7 +1327,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.08
+### Reviewing a weekly plan in 05.09
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1341,7 +1354,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.08
+### Finding tools in 05.09
 
 | Workspace | How to use it |
 |---|---|

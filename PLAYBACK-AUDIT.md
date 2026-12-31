@@ -74,3 +74,9 @@ The hardware probe uses an in-memory BT.709 red frame and a blue overlay on the 
 | Physical NVIDIA execution | Pending. No NVIDIA device was available on the build host. No native FPS or speedup claim is supported yet. |
 
 For a workstation comparison, record the renderer, CUDA device, GPU driver and Windows version. Run the [native launcher](README.md#playback-0508) and save three benchmark reports at the same fixed quality and playhead. Repeat with Start.cmd. Compare transports, missed frames and worst gaps. Include both a continuous single camera shot and overlapping layers. Keep mixed fallback results separate from fully native runs.
+
+## Playback 05.09 GPU diagnostics
+
+The offscreen Linux check verified the CPU H.264 sample, rejected unavailable OpenGL and CUDA, and skipped the Windows-only and unavailable optional paths. Automatic mode selected CPU decoding and software drawing. Saving a report and attempting to reuse the same filename preserved the original file. Tests also exercised timeout, cancellation, manual override, hardware priority and fresh-session behavior.
+
+The separate OpenGL job verified the framebuffer on Mesa llvmpipe and reported OpenGL 4.5. This is a software renderer. The automated tests cannot establish playback speed or verify the NVIDIA driver on a specific workstation. Use the [diagnostics window](README.md#playback-0509) on that machine, keep the JSON report and run a fixed-quality Tracks benchmark on real footage. The requested profile and observed backends can differ. For example, native preview may fall back for an unsupported layer even if the synthetic sample passed.
