@@ -64,7 +64,9 @@ class StudioTests(unittest.TestCase):
         data = mt.initial([dict(start=0,end=2500,item=item,trim=0)],None)
         data['clips'].append(dict(mt.clip('V3',0,600,item,1200),opacity=50))
         rev = SimpleNamespace(name='Transport',number=1,project='live')
-        box = qt_layers.Layers(self.w,rev,0,data)
+        parent = q.QDialog(self.w)
+        parent.w = self.w
+        box = qt_layers.Layers(parent,rev,0,data)
         box.open()
         p = box.player
         def wait(condition):
