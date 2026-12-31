@@ -1055,6 +1055,19 @@ class StudioTests(unittest.TestCase):
         self.assertEqual((image.width(),image.height()),(1080,1080))
         box.reject()
 
+    def test_brand_kit(self):
+        import qt_content_calendar,brand_kit,qt_brand_kit,berserk_brand
+        from PySide6.QtWidgets import QComboBox
+        box = qt_content_calendar.show(self.w)
+        self.button('Brand kit…',box).click()
+        self.app.processEvents()
+        editor = self.app.activeModalWidget()
+        self.assertTrue(qt_brand_kit.read_logo(berserk_brand.LOGO))
+        editor.findChild(QComboBox).setCurrentText('Workshop build')
+        self.button('Save and activate',editor).click()
+        self.assertEqual(brand_kit.active(self.w.directory).style,'Highlight')
+        box.reject()
+
     def test_content_calendar(self):
         import qt_content_calendar,test_content_calendar,content_calendar
         from PySide6.QtWidgets import QComboBox,QLineEdit,QTableWidget,QDateEdit

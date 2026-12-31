@@ -6,10 +6,12 @@ import post_copy
 
 
 def show(w,parent,post,working,original,apply):
+    import brand_kit
+    kit = brand_kit.active(w.directory)
     notes,source = post_copy.subtitles(post)
     box,body,head = dialog(parent,'Generate post copy')
     box.resize(min(980,w.width()-30),min(815,w.height()-30))
-    label(head,'LOCAL DRAFT','eyebrow')
+    label(head,kit.name,'eyebrow')
     label(body,('Caption source · '+source if source else 'No usable subtitles. Add a short description of what happens.')+
           '   ·   Check names and claims before publishing.','guide')
     top = row(body)
@@ -61,7 +63,7 @@ def show(w,parent,post,working,original,apply):
         count()
     def generate():
         nonlocal active
-        options[:] = post_copy.suggestions(subject.text(),brief.toPlainText())
+        options[:] = post_copy.suggestions(subject.text(),brief.toPlainText(),kit)
         active = None
         view.blockSignals(True)
         try:

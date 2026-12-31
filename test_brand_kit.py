@@ -1,0 +1,52 @@
+"""Brand settings stay local and never silently replace another template."""
+from dataclasses import replace
+from pathlib import Path
+import tempfile
+import unittest
+
+import brand_kit as kits
+import post_copy
+
+
+class BrandTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def test_defaults_and_recommendations(self):
+        self.assertEqual(kits.active(self.root),kits.DEFAULT)
+        self.assertFalse(list(self.root.iterdir()))
+        for kit in kits.PRESETS.values():
+            self.assertEqual(kits.validate(kit),kit)
+        for title,name in [('360 helmet','Product reveal'),('Workshop','Workshop build'),
+                           ('Interview with a sculptor','Interview'),('','Berserk Studios')]:
+            self.assertEqual(kits.recommend(title),name)
+
+    def test_switch_and_revert(self):
+        custom = replace(kits.DEFAULT,name='Shop',shape='1:1 square',font='Georgia')
+        kits.activate(self.root,custom)
+        self.assertEqual(kits.active(self.root),custom)
+        kits.activate(self.root,kits.DEFAULT)
+        kits.activate(self.root,kits.library(self.root)[0]['Shop'])
+        kits.remove(self.root,'Shop')
+        self.assertEqual(kits.library(self.root),(kits.PRESETS,kits.DEFAULT))
+        with self.assertRaises(ValueError):
+            kits.remove(self.root,kits.DEFAULT.name)
+
+    def test_protect_existing(self):
+        active = kits.activate(self.root,replace(kits.DEFAULT,name='Studio'))
+        for changes in [dict(name=' studio '),dict(font='Impact'),dict(style='Invalid'),
+                        dict(tag='oops'),dict(name=' '),dict(footer='x'*1001),
+                        dict(name='Interview'),dict(position='Outside')]:
+            with self.assertRaises(ValueError):
+                kits.activate(self.root,replace(active,**changes))
+        self.assertEqual(kits.active(self.root),active)
+
+    def test_copy(self):
+        kit = replace(kits.DEFAULT,prefix='Shop',tag='#Toys #HelmetBuild',footer='More builds every week.')
+        drafts = post_copy.suggestions('Helmet reveal','',kit)
+        self.assertEqual(drafts[1].title,'Shop | Helmet reveal')
+        for draft in drafts:
+            self.assertEqual(draft.tags,'#Toys #HelmetBuild')
+            self.assertTrue(draft.description.endswith(kit.footer))

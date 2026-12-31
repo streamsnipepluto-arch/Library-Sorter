@@ -13,8 +13,11 @@ from qt_tools import fill,label,row,table
 def review(w,parent,state,parts,record,selections,framing):
     if not selections: raise ValueError('Check the drafts or openings to export.')
     box,body,head = dialog(parent,'Batch export')
+    import brand_kit
+    kit = brand_kit.active(w.directory)
     box.w = w
     box.resize(min(1100,w.width()-40),min(730,w.height()-40))
+    label(head,kit.name,'eyebrow')
     total = label(head,'','eyebrow')
     total.setWordWrap(False)
     label(body,'1080 × 1920   /   30 fps   /   H.264 + stereo AAC     ·     Matching settings share a video. No uploads.','guide')
@@ -31,6 +34,8 @@ def review(w,parent,state,parts,record,selections,framing):
         mode.setCurrentText(framing)
         style.addItems(captions.STYLES)
         pos.addItems(captions.POSITIONS)
+        style.setCurrentText(kit.style)
+        pos.setCurrentText(kit.position)
         profiles.append((check,mode,style,pos))
         for j,control in enumerate(profiles[-1]): grid.addWidget(control,i,j)
     extras = QCheckBox('Include editable SRT and VTT files')
@@ -82,7 +87,7 @@ def review(w,parent,state,parts,record,selections,framing):
             view.selectRow(i)
         try:
             count,review = batch.run(root,jobs,prepare,lambda req,msg:qt_shorts.worker(box,req,msg),
-                                     extras.isChecked(),notify)
+                                     extras.isChecked(),notify,font=kit.font)
         except Exception:
             notify(view.currentRow(),'Stopped')
             status.setText(f'Export stopped. Check Deliveries.csv in {root}')

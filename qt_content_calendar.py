@@ -12,6 +12,10 @@ import content_calendar as calendar
 def show(w,parent=None,receipt=None):
     box,body,head = dialog(parent or w,'Content calendar')
     box.resize(min(w.width()-40,1110),min(w.height()-40,780))
+    def templates():
+        import qt_brand_kit,brand_kit
+        return qt_brand_kit.show(w,box,title.text(),lambda:note.setText('Active template · '+brand_kit.active(w.directory).name))
+    w.button(head,'Brand kit…',templates)
     summary = label(head,'','eyebrow')
     summary.setWordWrap(False)
     label(body,'Plan two shorts per day in local time. Export prepares files for manual publishing. Nothing is posted.','guide')

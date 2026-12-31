@@ -1,5 +1,7 @@
 """Select a cover from a finished delivery and preview its exact JPEG layout."""
 import json
+import base64
+import brand_kit
 from pathlib import Path
 import tempfile
 
@@ -12,16 +14,19 @@ from qt_speakers import dialog
 from qt_tools import label,row,panel
 
 
-def compose(source,square,title,logo):
+def compose(source,square,title,logo,kit=brand_kit.DEFAULT):
+    if kit.uppercase: title = title.upper()
     image = source.copy(0,420,1080,1080) if square else source.copy()
     painter = QPainter(image)
     try:
         painter.setRenderHint(QPainter.SmoothPixmapTransform)
         if logo:
             painter.fillRect(48,48,132,132,QColor(0,0,0,195))
-            painter.drawImage(QRect(58,58,112,112),QImage(str(brand.LOGO)))
+            mark = QImage.fromData(base64.b64decode(kit.image)) if kit.image else QImage(str(brand.LOGO))
+            mark = mark.scaled(112,112,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+            painter.drawImage(114-mark.width()//2,114-mark.height()//2,mark)
         if title:
-            font = QFont('Arial')
+            font = QFont(kit.font)
             font.setBold(True)
             flags = Qt.AlignCenter|Qt.TextWordWrap
             for size in range(86,19,-2):
@@ -31,6 +36,8 @@ def compose(source,square,title,logo):
                 if rect.width()<=900 and rect.height()<=310: break
             else: raise ValueError('Shorten the headline to fit the cover.')
             y = image.height()-rect.height()-145
+            if kit.headline=='Upper': y = 230
+            if kit.headline=='Middle': y = (image.height()-rect.height())//2
             painter.fillRect(0,y-32,1080,rect.height()+64,QColor(0,0,0,208))
             painter.setPen(Qt.white)
             painter.drawText(QRect(90,y,900,rect.height()),flags,title)
@@ -44,7 +51,8 @@ def show(w,parent,post,refresh):
     box,body,head = dialog(parent,'Cover frames')
     box.w = w
     box.resize(min(w.width()-35,1090),min(w.height()-35,780))
-    label(head,'LOCAL JPEG','eyebrow')
+    kit = brand_kit.active(w.directory)
+    label(head,kit.name+'   /   JPEG','eyebrow')
     controls = row(body)
     source = QComboBox()
     for a in assets: source.addItem(' / '.join(a['targets'])+'   ·   '+next(iter(a['files'])))
@@ -72,10 +80,11 @@ def show(w,parent,post,refresh):
     right.addWidget(preview,1)
     settings = row(right)
     shape = QComboBox()
-    shape.addItems(['9:16 portrait','1:1 square'])
+    shape.addItems(brand_kit.SHAPES)
+    shape.setCurrentText(kit.shape)
     settings.addWidget(shape)
     logo = QCheckBox('Studio logo')
-    logo.setChecked(True)
+    logo.setChecked(kit.logo)
     settings.addWidget(logo)
     headline = QLineEdit(post['title'][:70])
     headline.setMaxLength(70)
@@ -99,7 +108,7 @@ def show(w,parent,post,refresh):
                      'Find frames ranks sharpness, brightness and contrast. Check for baked-in captions before saving.')
     def frame(): return choices.currentItem().data(Qt.UserRole)
     def result():
-        return compose(images[frame()],shape.currentIndex()==1,headline.text().strip(),logo.isChecked())
+        return compose(images[frame()],shape.currentIndex()==1,headline.text().strip(),logo.isChecked(),kit)
     def draw(*_):
         save.setEnabled(False)
         if not choices.currentItem(): return

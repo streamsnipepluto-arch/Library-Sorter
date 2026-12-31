@@ -52,7 +52,7 @@ def start(folder):
     return Path(tempfile.mkdtemp(prefix='Shorts-',dir=folder))
 
 
-def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None):
+def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Arial'):
     """Stop on cancellation or error. Keep a receipt for each completed output."""
     import sorter
     sorter.ensure(root)
@@ -80,7 +80,7 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None):
                     break
                 paths = result['paths']
             uncertain = sum(pt[3] not in ('Face','Motion') for path in paths for pt in path) if track else 0
-            spec = None if job.style=='Off' else dict(words=words,style=job.style,position=job.position)
+            spec = None if job.style=='Off' else dict(words=words,style=job.style,position=job.position,font=font)
             notify(i,'Rendering')
             with tempfile.TemporaryDirectory(dir=root) as tmp:
                 staged = Path(tmp)/(job.stem+'.mp4')

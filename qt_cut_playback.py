@@ -196,9 +196,14 @@ class Preview(QDialog):
             self.captions.click()
             self.status.setText('Enable sound to review transitions. Check picture gaps before export.')
         self.display(parts[index].start-self.seq.origin)
+        if hasattr(self,'caption_style'):
+            self.caption_position.setCurrentText(self.kit.position)
+            self.caption_style.setCurrentText(self.kit.style)
 
     def caption_controls(self,body,edit):
         import dynamic_captions as captions
+        import brand_kit
+        self.kit = brand_kit.active(self.w.directory)
         line = row(body)
         label(line,'Burn into MP4','brand')
         self.caption_style = QComboBox()
@@ -223,7 +228,7 @@ class Preview(QDialog):
                     evidence = dialogue_cleanup.evidence(self.w.directory,edit.transcript_id) if edit.transcript_id else None
                     self.caption_plan = captions.plan(edit,evidence)
                 words,estimated = self.caption_plan
-                self.caption_spec = dict(words=words,style=style,position=self.caption_position.currentText())
+                self.caption_spec = dict(words=words,style=style,position=self.caption_position.currentText(),font=self.kit.font)
                 self.overlay = captions.Overlay(**self.caption_spec)
                 hint.setText(f'Estimated word timing on {estimated} of {len(edit.cues)} lines.' if estimated else 'Using saved word timing.')
             if not self.image.isNull(): self.paint_frame()

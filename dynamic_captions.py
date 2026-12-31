@@ -37,11 +37,11 @@ def plan(edit,evidence):
 
 
 class Overlay:
-    def __init__(self,words,style,position):
+    def __init__(self,words,style,position,font='Arial'):
         from PySide6.QtGui import QFont,QFontMetrics
         self.style = style
         self.center = (1410,960,460)[POSITIONS.index(position)]
-        self.font = QFont('Arial')
+        self.font = QFont(font)
         self.font.setBold(True)
         self.font.setPixelSize({'Subtitles':58,'Highlight':76,'One word':108}[style])
         metrics = QFontMetrics(self.font)

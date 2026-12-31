@@ -62,13 +62,15 @@ def compact(text,limit):
     return (text[:limit-1].rsplit(' ',1)[0] or text[:limit-1]).rstrip('.,')+'…'
 
 
-def suggestions(subject,notes):
+def suggestions(subject,notes,kit=None):
+    import brand_kit
+    kit = kit or brand_kit.DEFAULT
     subject = ' '.join(subject.split()).strip()
     if not subject: raise ValueError('Enter the subject of this short.')
     text = ' '.join(notes.split())
     material = subject+' '+text
     tags = [tag for pattern,tag in TOPICS if re.search(pattern,material,re.I)]
-    hashtags = ' '.join('#'+t for t in ['BerserkStudios']+tags[:4])
+    hashtags = combine('',kit.tag+' '+' '.join('#'+t for t in tags[:4]))
     lines = [s for s in re.split(r'(?<=[.!?])\s+',text)
              if 8<=len(s)<=220 and not re.match(r'^(?:welcome back|thanks for watching|like and subscribe)\b',s,re.I)]
     def rank(line):
@@ -79,12 +81,12 @@ def suggestions(subject,notes):
     prompt = question or 'Which detail caught your eye?'
     extra = next((s for s in lines if s.casefold() not in (hook.casefold(),subject.casefold(),prompt.casefold())), '')
     def body(*items):
-        return '\n\n'.join(dict.fromkeys(item for item in items if item))
+        return '\n\n'.join(dict.fromkeys(item for item in (*items,kit.footer) if item))
     title = subject.rstrip('.')
     feature = hook if hook and hook!=question and hook.casefold()!=title.casefold() else title
     return [
         Copy('Highlight',compact(feature,85),body(subject,extra or prompt),hashtags),
-        Copy('Studio',compact('Berserk Studios | '+title,85),body(hook or subject,extra or 'What would you like to see next?'),hashtags),
+        Copy('Studio',compact(kit.prefix+' | '+title,85),body(hook or subject,extra or 'What would you like to see next?'),hashtags),
         Copy('Question',question if question and question!=title else ('What stands out in this short?' if title.endswith('?') else compact(title,55)+' — What stands out?'),body(hook if hook and hook!=question else subject,
              extra or 'Share your take in the comments.'),hashtags)]
 
