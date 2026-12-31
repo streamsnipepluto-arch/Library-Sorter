@@ -214,3 +214,11 @@ Two controlled media tests checked source timing. The same thumbnail position re
 The reusable image cache is limited to 256 entries and an estimated 24 MiB of pixels. Currently visible images can remain referenced outside that budget. Requests use at most six thumbnails or 15 seconds of audio. The worker is separate from playback and stops on close. These tests do not measure long-form decode throughput, GPU acceleration or physical Windows display scaling.
 
 [Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53054711128)
+
+## Playback 05.18 workspace
+
+A Linux offscreen Qt run used three linked two-second sections of the phone recording. The three presets changed the space available to the monitor and timeline. Dragging V1 from 66 to 126 logical pixels left the A1 hit test aligned with the intended clip. A right-arrow event in the floating timeline advanced the zero-based playhead from 84 to 85. Playback continued with both panels detached. Reopening at a different editor size restored the 126-pixel lane and scaled the saved divider widths from 813 / 598 to 669 / 492.
+
+A second trial applied an unsaved 300 ms slip, then detached and returned both panels ten times, alternating the Dock button and window close. The playhead stayed at index 110, the same edited timeline remained active and one undo restored the original sequence. Both resizing limits, a double-click reset and fallback from malformed layout data passed.
+
+[Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53056157987) include a Qt workspace exercise and a separate texture probe. Physical multi-monitor behavior and mixed display scaling remain unverified. On Windows, move the timeline between displays with different scaling during playback. Pause, step a frame, dock and check that the same frame and selected clip remain. Disconnect the secondary display and use Reset workspace if needed.

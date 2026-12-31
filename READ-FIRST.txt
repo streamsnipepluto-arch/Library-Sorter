@@ -1,7 +1,15 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.17 QT DESKTOP
+05.18 QT DESKTOP
+In Tracks, choose Workspace > Balanced, Picture or Audio.
+Drag the dividers to resize panels. With Previews on, drag beneath a
+track name to resize that row or double-click there to reset its height.
+Detach the timeline or inspector and move it to another display.
+Dock or close the floating window to return it. Workspace > Reset
+workspace restores the default layout. Tracks reopens with both panels
+docked and remembers divider proportions and lane heights locally.
+
 Open Production studio > Sequence editor > Tracks. Previews shows source
 filmstrips and audio peaks. Wheel over time to zoom or over track names
 to scroll lanes. Zoom in on Sampled audio for more detail. Switch off
@@ -437,7 +445,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.17 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.18 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
