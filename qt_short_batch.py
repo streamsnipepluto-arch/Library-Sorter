@@ -41,6 +41,10 @@ def review(w,parent,state,parts,record,selections,framing):
     extras = QCheckBox('Include editable SRT and VTT files')
     extras.setChecked(True)
     body.addWidget(extras)
+    branding = QCheckBox(f'Watermark   ·   {kit.mark}   /   {kit.corner}   /   {kit.opacity}% opacity')
+    branding.setChecked(kit.mark!='Off')
+    branding.setVisible(kit.mark!='Off')
+    body.addWidget(branding)
     view = table(body,['Video','Platforms','Length','Framing','Captions','Status'])
     status = label(body,'Choose a destination to create a new folder with videos and Deliveries.csv.','guide')
     actions = row(body)
@@ -87,7 +91,7 @@ def review(w,parent,state,parts,record,selections,framing):
             view.selectRow(i)
         try:
             count,review = batch.run(root,jobs,prepare,lambda req,msg:qt_shorts.worker(box,req,msg),
-                                     extras.isChecked(),notify,font=kit.font)
+                                     extras.isChecked(),notify,font=kit.font,kit=kit if branding.isChecked() else None)
         except Exception:
             notify(view.currentRow(),'Stopped')
             status.setText(f'Export stopped. Check Deliveries.csv in {root}')

@@ -1152,6 +1152,8 @@ class StudioTests(unittest.TestCase):
         p.reject()
 
     def test_shorts_editor(self):
+        import brand_kit
+        brand_kit.activate(self.w.directory,brand_kit.Kit(name="Review",mark="Logo + name"))
         import qt_dialogue_edit,qt_cut_playback,cut_projects as cuts,transcript_library as lib,test_cut_projects
         from PySide6.QtWidgets import QSpinBox,QTableWidget
         f = test_cut_projects.CutProjects()
@@ -1202,8 +1204,13 @@ class StudioTests(unittest.TestCase):
             self.assertIsNotNone(viewer.overlay.get(0))
             viewer.caption_position.setCurrentText('Upper')
             self.assertEqual(viewer.caption_spec['position'],'Upper')
+            self.assertEqual(viewer.mark_spec['corner'],'Bottom left')
+            viewer.branding.click()
+            self.assertIsNone(viewer.mark_spec)
+            viewer.branding.click()
             viewer.caption_style.setCurrentText('Off')
             self.assertIsNone(viewer.overlay)
+            self.assertEqual(viewer.mark_spec['corner'],'Top left')
             viewer.framing.setCurrentIndex(1)
             self.assertEqual(viewer.tracking.text(),'')
         viewer.reject()

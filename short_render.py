@@ -47,11 +47,15 @@ def encode(path,request,progress):
     chunks = cut_mix.render(request['audio'],0,request.get('mix'),missing,
                             lambda:clipped.append(True),request.get('fades',()))
     overlay = None
-    if request.get('captions'):
+    mark = None
+    if request.get('captions') or request.get('watermark'):
         from PySide6.QtGui import QGuiApplication
         from dynamic_captions import Overlay
         app = QGuiApplication.instance() or QGuiApplication(['short_render','-platform','offscreen'])
-        overlay = Overlay(**request['captions'])
+        if request.get('watermark'):
+            from video_mark import Mark
+            mark = Mark(**request['watermark'])
+        if request.get('captions'): overlay = Overlay(**request['captions'])
     frames = (duration*30+999)//1000
     with path.open('xb') as dest, av.open(dest,'w',format='mp4') as out, ExitStack() as stack:
         video = out.add_stream('libx264',rate=30)
@@ -90,6 +94,7 @@ def encode(path,request,progress):
                 point = (subject_track.at(request['paths'][index],at)
                          if request['framing']==subject_track.TRACK else None)
                 image = portrait(frame,request['framing'],point)
+                if mark: mark.burn(image)
                 if overlay: overlay.burn(image,at)
                 output = av.VideoFrame.from_image(image)
                 output.pts = n

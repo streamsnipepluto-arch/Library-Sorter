@@ -50,3 +50,24 @@ class BrandTests(unittest.TestCase):
         for draft in drafts:
             self.assertEqual(draft.tags,'#Toys #HelmetBuild')
             self.assertTrue(draft.description.endswith(kit.footer))
+
+    def test_watermark_policy(self):
+        self.assertIsNone(kits.watermark(kits.DEFAULT,'Highlight','Upper'))
+        kit = replace(kits.DEFAULT,name='Build',mark='Logo + name')
+        kits.activate(self.root,kit)
+        self.assertEqual(kits.active(self.root),kit)
+        self.assertEqual(kits.watermark(kit,'Highlight','Upper')['corner'],'Bottom left')
+        self.assertEqual(kits.watermark(kit,'Off','Upper')['corner'],'Top left')
+        explicit = replace(kit,corner='Top right')
+        self.assertEqual(kits.watermark(explicit,'Subtitles','Upper')['corner'],'Top right')
+        for invalid in [dict(opacity=101),dict(size=0),dict(mark='Script'),dict(corner='Bad')]:
+            with self.assertRaises(ValueError):
+                kits.validate(replace(kit,**invalid))
+
+    def test_legacy_watermark_off(self):
+        import json
+        from contextlib import closing
+        kits.activate(self.root,replace(kits.DEFAULT,name='Legacy'))
+        with closing(kits.connect(self.root)) as db,db:
+            db.execute('UPDATE kits SET data=?',(json.dumps(dict(name='Legacy',logo=True)),))
+        self.assertEqual(kits.active(self.root).mark,'Off')

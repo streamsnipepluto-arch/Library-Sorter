@@ -69,3 +69,17 @@ class Batches(unittest.TestCase):
             with av.open(str(next(root.glob('*.mp4')))) as result:
                 self.assertEqual(sum(1 for _ in result.decode(video=0)),15)
                 self.assertEqual(result.streams.audio[0].name,'aac')
+            import brand_kit,base64,io
+            from PIL import Image
+            png = io.BytesIO()
+            Image.new('RGB',(32,32),'red').save(png,'PNG')
+            kit = brand_kit.Kit(mark='Logo',image=base64.b64encode(png.getvalue()).decode(),opacity=100)
+            marked = batch.start(Path(tmp))
+            self.assertEqual(batch.run(marked,jobs,prepare,encode,False,kit=kit),(1,0))
+            with (marked/'Deliveries.csv').open(encoding='utf-8-sig') as f:
+                entry = next(csv.DictReader(f))
+            self.assertEqual((entry['Watermark'],entry['Corner'],entry['Opacity %']),('Logo','Top left','100'))
+            with av.open(str(marked/entry['File'])) as result:
+                pixels = [frame.to_image().getpixel((100,160)) for frame in result.decode(video=0)]
+            self.assertEqual(len(pixels),15)
+            self.assertTrue(all(r>220 and g<30 and b<30 for r,g,b in pixels))

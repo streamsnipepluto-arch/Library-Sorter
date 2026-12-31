@@ -7,6 +7,8 @@ import re
 import sqlite3
 import dynamic_captions as captions
 
+MARKS = ('Off','Logo','Studio name','Logo + name')
+CORNERS = ('Auto','Top left','Top right','Bottom left','Bottom right')
 FONTS = ('Arial','Impact','Georgia','Verdana','Consolas')
 SHAPES = ('9:16 portrait','1:1 square')
 HEADLINES = ('Lower','Middle','Upper')
@@ -26,6 +28,10 @@ class Kit:
     tag: str = '#BerserkStudios'
     footer: str = ''
     prefix: str = 'Berserk Studios'
+    mark: str = 'Off'
+    corner: str = 'Auto'
+    opacity: int = 75
+    size: int = 12
 
 
 DEFAULT = Kit()
@@ -45,6 +51,9 @@ def recommend(text):
 
 
 def validate(k):
+    if (k.mark not in MARKS or k.corner not in CORNERS or type(k.opacity)!=int or
+            type(k.size)!=int or not 10<=k.opacity<=100 or not 6<=k.size<=18):
+        raise ValueError("Invalid video watermark settings.")
     if not k.name.strip() or not k.name.isprintable() or len(k.name)>48:
         raise ValueError('Choose a template name of 1–48 characters.')
     if k.font not in FONTS or k.shape not in SHAPES or k.headline not in HEADLINES or (
@@ -98,3 +107,14 @@ def remove(directory,name):
     with closing(connect(directory)) as db,db:
         db.execute('DELETE FROM kits WHERE name=?',(name,))
         db.execute('DELETE FROM active WHERE name=?',(name,))
+
+
+def watermark(k,style,position):
+    """Resolve once per delivery so the mark stays fixed between subtitle cues."""
+    validate(k)
+    if k.mark=='Off': return None
+    corner = k.corner
+    if corner=='Auto':
+        corner = 'Bottom left' if style!='Off' and position=='Upper' else 'Top left'
+    return dict(mark=k.mark,corner=corner,opacity=k.opacity,size=k.size,
+                image=k.image if 'Logo' in k.mark else '',prefix=k.prefix,font=k.font)

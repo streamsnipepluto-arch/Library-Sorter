@@ -52,16 +52,16 @@ def start(folder):
     return Path(tempfile.mkdtemp(prefix='Shorts-',dir=folder))
 
 
-def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Arial'):
+def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Arial',kit=None):
     """Stop on cancellation or error. Keep a receipt for each completed output."""
-    import sorter
+    import sorter,brand_kit
     sorter.ensure(root)
     complete = warnings = 0
     previous = None
     with (root/'Deliveries.csv').open('x',encoding='utf-8-sig',newline='') as out:
         receipt = csv.writer(out)
         receipt.writerow(['File','Platforms','Duration ms','Framing','Caption style','Position',
-                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review'])
+                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review','Watermark','Corner','Opacity %','Size %'])
         out.flush()
         for i,job in enumerate(jobs):
             message = f'{i+1} / {len(jobs)}   ·   {job.stem}'
@@ -86,6 +86,8 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
                 staged = Path(tmp)/(job.stem+'.mp4')
                 req = dict(request,staged=str(staged),framing=job.framing,captions=spec,
                            paths=paths if track else None)
+                mark = brand_kit.watermark(kit,job.style,job.position) if kit else None
+                req['watermark'] = mark
                 result = worker(req,'Rendering   '+message)
                 if not result:
                     notify(i,'Cancelled')
@@ -101,7 +103,8 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
                 peak = result['peaks']
                 receipt.writerow([staged.name,' / '.join(job.targets),request['rows'][-1]['end'],
                                   job.framing,job.style,job.position,estimated if spec else 0,
-                                  ' / '.join(p.name for p in sidecars),'Yes' if peak else 'No',uncertain])
+                                  ' / '.join(p.name for p in sidecars),'Yes' if peak else 'No',uncertain,
+                                  *([mark[k] for k in ('mark','corner','opacity','size')] if mark else ['Off','','',''])])
                 out.flush()
                 complete += 1
                 review = bool(peak or uncertain or (spec and estimated))

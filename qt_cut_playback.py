@@ -40,6 +40,7 @@ class Preview(QDialog):
         self.silent = set()
         self.bad = None
         self.image = QPixmap()
+        self.mark_spec = self.mark = None
         self.caption_spec = self.overlay = None
         self.paths = None
         self.framing = None
@@ -142,6 +143,9 @@ class Preview(QDialog):
         self.bypass = QCheckBox('Bypass in preview')
         self.bypass.toggled.connect(self.compare)
         voice.addWidget(self.bypass)
+        if edit and self.seq.duration<=90000:
+            import brand_kit
+            self.kit = brand_kit.active(w.directory)
         if edit and self.seq.duration<=90000 and edit.cues:
             self.caption_controls(body,edit)
         actions = row(body)
@@ -154,6 +158,12 @@ class Preview(QDialog):
             self.framing.setCurrentText(edit.framing)
             self.framing.setSizeAdjustPolicy(QComboBox.AdjustToContents)
             actions.addWidget(self.framing)
+            if self.seq.duration<=90000 and self.kit.mark!='Off':
+                self.branding = QCheckBox('Watermark')
+                self.branding.setChecked(True)
+                self.branding.toggled.connect(lambda *_:self.w.safe(self.update_mark))
+                actions.addWidget(self.branding)
+                self.update_mark()
             track = w.button(header,'Track subject',lambda:qt_shorts.track(self))
             track.setEnabled(self.seq.duration<=90000)
             track.setToolTip('Analyze this preview locally for automatic 9:16 framing · up to 90 seconds')
@@ -200,10 +210,18 @@ class Preview(QDialog):
             self.caption_position.setCurrentText(self.kit.position)
             self.caption_style.setCurrentText(self.kit.style)
 
+    def update_mark(self):
+        import brand_kit
+        from video_mark import Mark
+        self.mark_spec = self.mark = None
+        if hasattr(self,'branding') and self.branding.isChecked():
+            spec = self.caption_spec or {}
+            self.mark_spec = brand_kit.watermark(self.kit,spec.get('style','Off'),spec.get('position'))
+            self.mark = Mark(**self.mark_spec)
+        if not self.image.isNull(): self.paint_frame()
+
     def caption_controls(self,body,edit):
         import dynamic_captions as captions
-        import brand_kit
-        self.kit = brand_kit.active(self.w.directory)
         line = row(body)
         label(line,'Burn into MP4','brand')
         self.caption_style = QComboBox()
@@ -231,7 +249,7 @@ class Preview(QDialog):
                 self.caption_spec = dict(words=words,style=style,position=self.caption_position.currentText(),font=self.kit.font)
                 self.overlay = captions.Overlay(**self.caption_spec)
                 hint.setText(f'Estimated word timing on {estimated} of {len(edit.cues)} lines.' if estimated else 'Using saved word timing.')
-            if not self.image.isNull(): self.paint_frame()
+            self.update_mark()
         self.caption_style.currentIndexChanged.connect(lambda *_:self.w.safe(update))
         self.caption_position.currentIndexChanged.connect(lambda *_:self.w.safe(update))
 
@@ -392,6 +410,7 @@ class Preview(QDialog):
     def show_portrait(self,portrait):
         from PySide6.QtGui import QPainter
         from PySide6.QtCore import QRectF
+        if self.mark: self.mark.paint(portrait)
         result = self.overlay.get(self.frame_time) if self.overlay else None
         if result:
             tile,y = result
