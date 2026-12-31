@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.06 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.07 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.06 · Qt desktop
+## 04.00–05.07 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -121,6 +121,21 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 05.04 · Real-Time Playback Engine & Hardware-Accelerated Compositing | Play the layered timeline in the editor with optional audio, OpenGL blending and adaptive preview resolution. |
 | 05.05 · Real-World Playback Benchmark & Performance Audit | Measure painted frames and stalls on a chosen section of your timeline. Save a local JSON report. |
 | Playback 05.06 · Adaptive Playback Optimization & Intelligent Frame Caching | Respond to paint stalls and keep nearby frames ready within the preview cache budget. |
+| Playback 05.07 · GPU-Accelerated Video Decoding & Zero-Copy Frame Transfer | Share preview frames with Qt and optionally test NVIDIA mapped output with **Playback-CUDA.cmd**. |
+
+### Playback 05.07
+
+**Start.cmd** uses the standard preview worker. It tries supported hardware decoders and can fall back to CPU. In Tracks, **Shared view** means Qt reads the worker's RGB buffer directly. The standard worker still converts the frame and writes it into the shared region. Cached and displayed images keep their regions reserved. Rotation can allocate a transformed image. If a contiguous region is unavailable, the worker can send pixels over a pipe. The reserved shared area is 60 MiB per editor. Frame cache accounting still limits cached image data to 48 MiB.
+
+**Optional NVIDIA test on Windows**
+
+1. Close the app. Use the normal launcher at least once to create its private environment. For the experimental path use a supported NVIDIA GPU with NVDEC, a compatible driver and the CUDA 12 Toolkit including NVRTC. Use 64-bit Python with wheels for both optional packages.
+2. From the checkout run `Playback-CUDA.cmd`. On first use it offers to install PyAV 19.1.0 and CuPy CUDA 12.x 14.3.0 and dependencies in a separate playback-cuda directory in the app environment. The standard media environment keeps PyAV 16.1.0. The launcher tests an in-memory H.264 sample through NVDEC, CUDA conversion and a second Qt mapping. On failure it prints a reason and exits. **Start.cmd** remains available.
+3. After a pass, go to **Production studio → Sequence editor → Tracks… → Benchmark**. Check the transport in the report for your actual footage. Only **CUDA mapped** confirms this path. A CUDA decoder with **Shared view** uses standard conversion. For a comparison, close the app, launch **Start.cmd** and repeat at the same playhead and quality. To test the pipe, set `$env:LIBRARY_SORTER_TRANSFER="pipe"` before launching from a temporary PowerShell session.
+
+The mapped path takes device-resident NV12 planes through DLPack. A CUDA kernel scales and converts into the same mapped host buffer that Qt reads. This avoids a separate software frame download and Qt image copy. Pixel data still crosses to host memory, and drawing with OpenGL may upload it again. The zero-copy handoff ends at Qt. The renderer does not share a GPU texture with the decoder. The worker checks the original clip with an initial software frame. The fast path targets progressive, unrotated, even-sized, limited-range 8-bit NV12 with supported color metadata. Unsupported formats, mixed unsupported layers or mapping errors can switch the worker to standard conversion for the rest of the session. Audio and final export are unchanged.
+
+See [Playback 05.07 test results](PLAYBACK-AUDIT.md#playback-0507-frame-transfer).
 
 ### Playback 05.06
 
@@ -1284,7 +1299,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.06
+### Reviewing a weekly plan in 05.07
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1311,7 +1326,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.06
+### Finding tools in 05.07
 
 | Workspace | How to use it |
 |---|---|

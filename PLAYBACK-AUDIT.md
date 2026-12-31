@@ -42,3 +42,19 @@ Fresh baseline and candidate runs used the same eight-second, three-layer sample
 Misses dropped from 9 to 5 out of 720. Median fps fell from 29.85 to 29.75. The peak cache stayed at 46.4 MiB. One baseline run accounts for eight misses, and two candidate runs had gaps over 100 ms. These short trials do not establish a consistent speedup.
 
 A separate live playback check introduced a 160 ms event-loop stall. Auto stepped from 540p to 360p and then 270p before returning to 360p. The manual 540p control stayed at 540p. This exercises recovery behavior under load. Windows GPU performance and full-resolution media still need on-device measurements.
+
+## Playback 05.07 frame transfer
+
+The local Linux offscreen test used the same three-layer eight-second sample at 540p. All three runs used CPU decoding and drawing. The local fixture loader bypasses Windows file identity checks. Windows automation exercises the normal reader separately.
+
+| Requested path | Observed transport | Painted of 240 | FPS | Longest gap (ms) |
+|---|---|---|---|---|
+| Standard | Shared view | 238 | 29.72 | 122.7 |
+| Forced pipe | Pipe | 192 | 23.99 | 155.5 |
+| CUDA without NVIDIA hardware or optional packages | Shared view | 238 | 29.74 | 133.3 |
+
+These single runs compare the transport options under variable host load. They do not establish a speedup against 05.06. All three runs had gaps longer than 100 ms.
+
+A separate CPU comparison rendered 90 three-layer frames across 540p, 360p and 270p. All 90 shared views matched the pixel output from copied images, including checks on earlier images retained through cache turnover. The OpenGL job also sampled a shared RGB surface under Mesa.
+
+NVRTC compiled the preview kernel for compute 7.5. A CPU harness checked the conversion math on limited-range BT.709 black, white, red, green and blue. The NVIDIA execution path still needs real hardware. Use [the CUDA launcher](README.md#playback-0507) and confirm the actual transport on camera footage. The probe tests a known synthetic sample and cannot establish driver stability, display timing or real-world throughput.
