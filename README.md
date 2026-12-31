@@ -2,11 +2,113 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.00 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.51-rc1 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
+
+**05.51 · [Development hub and system audit](docs/development-audit.md)** — Open **Storage → Development hub** for project, migration, recovery and policy tools. Run **Development-Audit.cmd** for the disposable integration suite.
+
+**05.01 · [Development project discovery](docs/development-discovery.md)** — Open **Storage → Code projects** to review local repositories, nested packages, scripts and optional ZIP candidates.
+
+**05.02 · [GitHub reconciliation](docs/development-discovery.md#0502--github-reconciliation)** — Choose **Reconcile GitHub** after discovery to review working changes, shared origins and branch differences with cached refs or optional GitHub CLI access.
+
+**05.03 · [Development project intelligence](docs/development-discovery.md#0503--development-project-intelligence)** — Compare source trees, review recent activity and search declared dependencies locally.
+
+**05.04 · [Development project dashboard](docs/development-discovery.md#0504--development-project-dashboard)** — Open **Storage → Code projects → Project dashboard** for one searchable view of local work, GitHub evidence and activity.
+
+**05.05 · [Persistent development project registry](docs/development-discovery.md#0505--persistent-development-project-registry)** — Track local workspaces across sessions and drives under **Storage → Project registry**. Refresh to compare metadata and review project history.
+
+**05.06 · [Intelligent project monitoring](docs/development-discovery.md#0506--intelligent-project-monitoring)** — Choose a tracked folder in **Storage → Project registry** and enable periodic metadata checks and a persistent review queue.
+
+**05.07 · [Development project risk assessment](docs/development-discovery.md#0507--development-project-risk-assessment)** — Review projects by priority, inspect the evidence and see what to protect or verify next from the dashboard or registry.
+
+**05.08 · [Intelligent project protection planning](docs/development-discovery.md#0508--intelligent-project-protection-planning)** — Select a project in **Risk assessment → Protection plan** for a manual checklist covering backup, recovery and restore testing.
+
+**05.09 · [Intelligent project backup engine](docs/development-discovery.md#0509--intelligent-project-backup-engine)** — Preview and approve incremental local snapshots from **Protection plan**. Restore a verified copy into a fresh folder from **Project registry**.
+
+**05.10 · [Intelligent backup management dashboard](docs/development-discovery.md#0510--intelligent-backup-management-dashboard)** — Open **Storage → Project registry → Backup dashboard** to review snapshot history, storage and age, verify file contents and restore a separate copy.
+
+**05.11 · [Intelligent automated backup scheduling](docs/development-discovery.md#0511--intelligent-automated-backup-scheduling)** — Opt in under **Storage → Project registry → Backup schedules** for recurring verified local backups while the desktop app runs.
+
+**05.12 · [Intelligent backup retention and storage optimization](docs/development-discovery.md#0512--intelligent-backup-retention-and-storage-optimization)** — Select a project in **Backup dashboard → Retention** to review exact duplicates, protect recent versions and estimate storage before confirming permanent removal.
+
+**05.13 · [Intelligent disaster recovery and restore validation](docs/development-discovery.md#0513--intelligent-disaster-recovery-and-restore-validation)** — Use **Backup dashboard → Recovery readiness** to identify coverage gaps, find verified fallback snapshots and test temporary restores individually or in a batch.
+
+**05.14 · [Intelligent project migration and portability](docs/development-discovery.md#0514--intelligent-project-migration-and-portability)** — Open **Portability** from the project dashboard or recovery readiness. Review toolchains, declared packages, Git dependencies and path issues, then save a migration checklist for a separate restore trial.
+
+**05.15 · [Intelligent destination environment compatibility](docs/development-discovery.md#0515--intelligent-destination-environment-compatibility)** — On the receiving PC, use **Portability → Check destination** to compare project size with free space and review approved tool versions against declared requirements.
+
+**05.16 · [Intelligent migration package builder](docs/development-discovery.md#0516--intelligent-migration-package-builder)** — Use **Portability → Preview package** to review selected source files and exclusions, then build a private ZIP with checksums, environment requirements and restore instructions.
+
+**05.17 · [Intelligent migration package importer](docs/development-discovery.md#0517--intelligent-migration-package-importer)** — Open **Storage → Import ZIP** on the receiving PC to validate a 05.16 package, review destination compatibility and import verified source files into a new folder.
+
+**05.18 · [Intelligent post-migration validation](docs/development-discovery.md#0518--intelligent-post-migration-validation)** — Check the published project automatically after import or use **Storage → Validate copy** to compare an existing folder with its ZIP, inspect local dependency evidence and save a JSON report.
+
+**05.19 · [Intelligent migration repair planning](docs/development-discovery.md#0519--intelligent-migration-repair-planning)** — Choose **Repair plan** after validation to review ordered recovery steps, inspect their impact, check tool versions and export a private JSON plan. No repairs run automatically.
+
+**05.20 · [Intelligent migration repair execution](docs/development-discovery.md#0520--intelligent-migration-repair-execution)** — Review and approve individual file repairs, verify backups, revalidate the project and roll back selected repairs from a trusted receipt. Keep the unencrypted backup folder private.
+
+**05.21 · [Intelligent interrupted repair recovery](docs/development-discovery.md#0521--intelligent-interrupted-repair-recovery)** — Validate a restored copy to detect an interrupted repair or rollback. Inspect each file and choose whether to finish or reverse the batch.
+
+**05.22 · [Intelligent migration history & recovery dashboard](docs/development-discovery.md#0522--intelligent-migration-history--recovery-dashboard)** — Choose **Track migration** after validating a copy. Open **Storage → Migrations** for its local timeline, pending recovery and receipt checks.
+
+**05.23 · [Intelligent migration health monitoring](docs/development-discovery.md#0523--intelligent-migration-health-monitoring)** — Choose **Storage → Migrations → Check now** or set an hourly, daily or weekly interval for a tracked copy. Review alerts before deciding on repairs.
+
+**05.24 · [Intelligent migration evidence retention & cleanup](docs/development-discovery.md#0524--intelligent-migration-evidence-retention--cleanup)** — Open **Storage → Migrations → Evidence retention** to review redundant payloads. All receipts and rollback backups stay in place. Removal requires explicit selection and confirmation.
+
+**05.25 · [Intelligent migration lifecycle management](docs/development-discovery.md#0525--intelligent-migration-lifecycle-management)** — Open **Storage → Migrations → Lifecycle** to start or resume a guided migration. Verify a protected snapshot, build or link a package, inspect the destination and record a manual retirement decision. The source stays in place.
+
+**05.26 · [Intelligent cross-device migration handoff](docs/development-discovery.md#0526--intelligent-cross-device-migration-handoff)** — Transfer a verified package privately to another PC, validate the destination and return a completion receipt for source-side review. Compare fingerprints independently and keep the original project.
+
+**05.27 · [Native Windows migration end-to-end verification](docs/development-discovery.md#0527--native-windows-migration-end-to-end-verification)** — Run **Migration-Audit.cmd** on Windows to check backup restore, transfer, repair, rollback and sign-off with disposable files. The report lists failures and skipped checks.
+
+**05.28 · [Intelligent development environment reconstruction](docs/development-discovery.md#0528--intelligent-development-environment-reconstruction)** — From **Post-migration validation → Environment setup**, review required tools, identify conflicting package managers by folder, check local tool versions and save a private setup plan.
+
+**05.29 · [Intelligent dependency installation and environment provisioning](docs/development-discovery.md#0529--intelligent-dependency-installation-and-environment-provisioning)** — Choose **Environment setup → Set up Python** to review exact pins, select trusted wheels or approve a PyPI download, then install and verify in a new external environment.
+
+**05.30 · [Intelligent multi-ecosystem environment provisioning](docs/development-discovery.md#0530--intelligent-multi-ecosystem-environment-provisioning)** — Choose **Environment setup → Locked packages** to prepare a Node module tree, local NuGet feed or vendored Cargo dependencies from reviewed lockfiles.
+
+**05.31 · [Build and launch readiness](docs/development-discovery.md#0531--intelligent-environment-build-and-launch-readiness-verification)** — Choose **Environment setup → Build checks** to review and run a trusted component on a disposable copy.
+
+**05.32 · [Build failure diagnostics and repair planning](docs/development-discovery.md#0532--intelligent-build-failure-diagnostics-and-repair-planning)** — Failed checks open a review-only repair plan with a likely cause, suggested steps and a verification path.
+
+**05.33 · [Build repair execution and automatic revalidation](docs/development-discovery.md#0533--intelligent-build-repair-execution-and-automatic-revalidation)** — Try one reviewed change, compare results and optionally keep a clean working copy.
+
+**05.34 · [Build repair history and recovery](docs/development-discovery.md#0534--intelligent-build-repair-history-and-recovery-management)** — Review tracked trials, compare results, verify kept copies and restart from a fresh review.
+
+**05.35 · [Cross-project repair knowledge base](docs/development-discovery.md#0535--intelligent-cross-project-repair-knowledge-base)** — Compare recognized failures and repair outcomes across tracked migration archives without reusing project code.
+
+**05.36 · [Predictive build failure prevention](docs/development-discovery.md#0536--intelligent-predictive-build-failure-prevention)** — Review dependency conflicts, environment gaps and recurring failure signals before importing a ZIP or running a build.
+
+**05.37 · [Preventative repair planning](docs/development-discovery.md#0537--intelligent-preventative-repair-planning)** — Open Build risks → Plan repairs to review ordered actions, prerequisites and verification steps or save a private plan.
+
+**05.38 · [Preventative repair execution](docs/development-discovery.md#0538--intelligent-preventative-repair-execution)** — Test a reviewed Python pin or replacement npm lock in a disposable copy, compare static findings and optionally save a new migration ZIP.
+
+**05.39 · [Preventative repair history and recovery](docs/development-discovery.md#0539--intelligent-preventative-repair-history-and-recovery)** — Record local repair receipts, verify original and corrected ZIPs, and reconcile interrupted saves from Migration history.
+
+**05.40 · [Unified project recovery center](docs/development-discovery.md#0540--intelligent-unified-project-recovery-center)** — Open Storage → Recovery center to prioritize interruptions, verify snapshots and review migration, build and preventative repair evidence together.
+
+**05.41 · [Recovery readiness assessment](docs/development-discovery.md#0541--intelligent-recovery-readiness-assessment)** — Assess one vault, compare current work with verified snapshots and rehearse restores before changing machines.
+
+**05.42 · [Recovery drill orchestration](docs/development-discovery.md#0542--intelligent-recovery-drill-orchestration)** — Opt individual projects into recurring temporary restores, review durations and investigate readiness declines from the Recovery center.
+
+**05.43 · [Recovery analytics and reliability forecasting](docs/development-discovery.md#0543--intelligent-recovery-analytics-and-reliability-forecasting)** — Review failed drills, fallback restores, duration trends and next-drill estimates for each enrolled project and vault.
+
+**05.44 · [Adaptive recovery scheduling](docs/development-discovery.md#0544--intelligent-adaptive-recovery-scheduling)** — Review evidence and approve individual changes to existing backup and drill intervals.
+
+**05.45 · [Recovery policy management](docs/development-discovery.md#0545--intelligent-recovery-policy-management)** — Assign shared protection targets to projects, review gaps and enforce minimum snapshot retention.
+
+**05.46 · [Recovery policy compliance](docs/development-discovery.md#0546--intelligent-recovery-policy-compliance--drift-monitoring)** — Track recurring gaps, prioritize follow-up and optionally check assigned projects hourly while idle.
+
+**05.47 · [Recovery policy remediation planning](docs/development-discovery.md#0547--intelligent-recovery-policy-remediation-planning)** — Review prioritized repair steps, storage estimates and scheduling targets before taking separate action.
+
+**05.48 · [Recovery policy remediation execution](docs/development-discovery.md#0548--intelligent-recovery-policy-remediation-execution)** — Confirm a schedule correction, inspect its receipt or undo it while the schedule remains unchanged.
+
+**05.49 · [Recovery remediation effectiveness](docs/development-discovery.md#0549--intelligent-recovery-remediation-history--effectiveness-analytics)** — Check which schedule corrections cleared their interval gap and which need follow-up.
+
+**05.50 · [Recovery policy optimization](docs/development-discovery.md#0550--intelligent-recovery-policy-optimization)** — Compare backup and drill limits against recent schedule recommendations and retained outcomes before saving an unassigned policy copy.
 
 ## 04.00–05.00 · Qt desktop
 
