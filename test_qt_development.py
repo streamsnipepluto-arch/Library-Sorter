@@ -1840,3 +1840,31 @@ class DesktopDiscovery(unittest.TestCase):
         self.assertEqual(w.confirm.call_count,2)
         w.job.assert_not_called()
         w.close()
+
+    def test_recovery_effectiveness_filters(self):
+        import qt_desktop as q
+        import qt_recovery_effectiveness as ui
+        import test_recovery_effectiveness as fixtures
+        from PySide6.QtWidgets import QWidget, QLineEdit, QPlainTextEdit, QTableWidget, QComboBox
+        app = q.QApplication.instance() or q.QApplication([])
+        case = fixtures.Effectiveness()
+        self.addCleanup(case.doCleanups)
+        case.correction()
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        def inspect(box):
+            view = box.findChild(QTableWidget)
+            self.assertEqual(view.rowCount(),1)
+            self.assertIn(case.r.token,box.findChild(QPlainTextEdit).toPlainText())
+            outcome = box.findChildren(QComboBox)[-1]
+            outcome.setCurrentText('Cleared')
+            self.assertEqual(view.rowCount(),0)
+            outcome.setCurrentText('Pending')
+            self.assertEqual(view.rowCount(),1)
+            box.findChild(QLineEdit).setText('unrelated receipt')
+            self.assertFalse(box.findChild(QPlainTextEdit).toPlainText())
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,ui.engine.scan(case.app))
+        w.close()

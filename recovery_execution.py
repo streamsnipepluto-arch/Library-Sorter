@@ -81,7 +81,7 @@ def history(directory):
     return tuple(sorted(receipts,key=lambda pair:-pair[0].stamp))
 
 
-def _write(db,kind,before,target,due,policy,undo_of,cancel):
+def _write(db,kind,before,target,due,policy,undo_of,cancel,baseline=None):
     _,table,column,_,units = KINDS[kind]
     if before['paused'] or type(target) is not int or target not in units:
         raise ValueError('Invalid or paused schedule.')
@@ -97,6 +97,12 @@ def _write(db,kind,before,target,due,policy,undo_of,cancel):
         raise ValueError('Schedule verification failed. Change cancelled.')
     receipt = Receipt(uuid4().hex,time.time_ns(),kind,policy,json.dumps(before),json.dumps(after),undo_of)
     db.execute('INSERT INTO policy_receipts VALUES(?,?,?,?,?,?,?)',tuple(vars(receipt).values()))
+    if baseline:
+        # Commit the exact drift episode with the change, including same-second checks.
+        db.execute("""CREATE TABLE IF NOT EXISTS policy_baselines(
+            token TEXT PRIMARY KEY, episode INTEGER, first INTEGER, profile TEXT, checks INTEGER)""")
+        db.execute('INSERT INTO policy_baselines VALUES(?,?,?,?,?)',
+                   (receipt.token,*baseline))
     checkpoint(cancel)
     return receipt
 
@@ -124,6 +130,14 @@ def execute(directory,plan,action,progress=lambda msg:None,cancel=None,*,confirm
             if not row or row[0]!=fresh.signature():
                 raise ValueError('Plan approval missing or withdrawn.')
         kind = action.kind
+        gap, = [g for g in fresh.gaps if g[0]==kind+' interval too long']
+        path = directory/planner.drift.DB
+        with closing(sqlite3.connect(path.absolute().as_uri()+'?mode=ro',uri=True)) as evidence:
+            baseline = evidence.execute("""SELECT rowid,first,profile,checks FROM findings
+                WHERE rowid=? AND first=? AND source=? AND code=? AND ended IS NULL""",
+                (gap[3],gap[2],fresh.source,gap[0])).fetchone()
+            if not baseline:
+                raise ValueError('Finding changed. Refresh and review the plan.')
         peer = 'Drill' if kind=='Backup' else 'Backup'
         checkpoint(cancel)
         with closing(_open(directory,kind)) as db,db:
@@ -132,7 +146,7 @@ def execute(directory,plan,action,progress=lambda msg:None,cancel=None,*,confirm
             _verify_rules(db,fresh,kind)
             before = _read(db,kind,action.key)
             due = min(before['due'],int(time.time())+action.target*KINDS[kind][3])
-            return _write(db,kind,before,action.target,due,fresh.policy.name,None,cancel)
+            return _write(db,kind,before,action.target,due,fresh.policy.name,None,cancel,baseline)
 
 
 def rollback(directory,receipt,cancel=None,*,confirmed=False):

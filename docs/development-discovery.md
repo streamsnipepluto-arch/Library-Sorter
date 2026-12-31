@@ -852,3 +852,15 @@ The app repeats planning, checks persisted approval and checks both schedules fo
 Each verified change and its receipt commit in one SQLite transaction inside the affected schedule database. A cancellation before commit rolls back both. After an interruption, open **Receipts** from Compliance or Repair plans to check the outcome before retrying. SQLite recovers uncommitted writes on reopening. Local receipts include paths, schedule settings and identifiers.
 
 **Roll back** requires a separate confirmation and restores the earlier interval and due time with a fresh generation. This may reintroduce a policy gap or make the job immediately due. Rollback is unavailable after the schedule changes, including a job claim or execution. It cannot reverse work already performed by a job. Successful rollback records a linked receipt.
+
+## 05.49 · Intelligent recovery remediation history & effectiveness analytics
+
+Open **Storage → Recovery center → Policies → Compliance → Receipts → Effectiveness**. Search by project path, vault or correction receipt. Filter by policy, schedule or outcome. The cards summarize the filtered rows. **Refresh** reads existing evidence. **Run compliance check** records another observation.
+
+- **Cleared / assessed** counts corrections whose interval gap cleared and has no observed return, divided by cleared, recurring and still-open corrections. A dash means there are no assessed corrections.
+- **Median to clear** measures time from the correction to the first observed clearance, including later recurrences. Observation cadence affects this metric.
+- **Recurring** means the same project, policy definition and interval gap appeared again after clearance. Drill findings cover the project across vaults. If several corrections address one episode, only the latest eligible correction is assessed.
+- **Pending** awaits another observation. Rollbacks, unassignments, policy changes, superseded corrections and ambiguous or expired evidence are excluded from the denominator. Rollbacks appear under the original receipt.
+- New corrections save the finding ID, first observation, policy definition and check count atomically with the existing receipt. Older receipts require an unambiguous time match. Drift history retains 2,000 closed findings, so older outcomes can become unknown.
+
+This report measures observed interval compliance. It cannot establish causation, continuous coverage or successful recovery. Review repeated gaps against capacity, schedule edits and vault coverage before changing policy. Recommendations do not edit settings.
