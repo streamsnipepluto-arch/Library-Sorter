@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.13 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.14 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.13 · Qt desktop
+## 04.00–05.14 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -128,6 +128,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.11 · Full Product Audit & Real-World Production Testing | Run **Product-Audit.cmd** for three automated suites and an optional rehearsal using restored media. |
 | Playback 05.12 · Adaptive Playback & Multi-Layer Performance Optimization | Leave Tracks on Auto for layered edits. The player buffers overlapping frames and adjusts quality under load. |
 | Playback 05.13 · Audio-Video Synchronization & Playback Stability | Enable **Audio** in Tracks and use Play to watch the audio clock and peak video lag. |
+| Playback 05.14 · Intelligent Scrubbing & Frame-Accurate Timeline Navigation | Drag the ruler in **Tracks** to preview a cut. Use J, K and L to search in either direction. |
+
+### Playback 05.14
+
+Open **Production studio → Sequence editor → Tracks**. Drag the ruler above V4 or the slider below the viewer. The thumbnail shows the frame number of the picture it has decoded. On a slow seek that picture can trail the pointer. Release to settle on the target, then check the frame number under the viewer. Dragging a clip inside a track still moves the edit.
+
+| Control | Action |
+| --- | --- |
+| J or L | Search backward or forward at 1×. Repeat the same key for 2× and 4×. Switching direction restarts at 1×. |
+| K | Stop at the playhead. |
+| Left or Right | Step one timeline frame, including across cuts. |
+| Home or End | Go to the first or last frame. |
+| Space | Stop searching or toggle normal playback. Enable Audio for normal playback with sound. |
+
+Scrubbing and J/L playback are silent. Auto temporarily uses 270p for navigation and returns to the prior preview level when you stop. A fixed quality stays fixed. During a drag, only the latest target is requested after pending work finishes. After release the cache favors the direction you traveled. Reverse search can skip intermediate pictures when decoding is slow. Use the arrows for precision.
+
+Frame 1 starts at zero. The sequence uses a **30 fps** grid even with variable-rate footage. The time display rounds each frame start up to a whole millisecond within the sequence. On a long sequence one screen pixel can span several frames. Navigation leaves source files, clip positions and export settings unchanged. See [playback tests](PLAYBACK-AUDIT.md).
 
 ### Playback 05.13
 
@@ -1371,7 +1388,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.13
+### Reviewing a weekly plan in 05.14
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1398,7 +1415,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.13
+### Finding tools in 05.14
 
 | Workspace | How to use it |
 |---|---|

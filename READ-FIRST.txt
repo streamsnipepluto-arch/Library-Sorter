@@ -1,7 +1,12 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.13 QT DESKTOP
+05.14 QT DESKTOP
+In Production studio > Sequence editor > Tracks, drag the ruler or slider.
+Release for the target frame. Use Left and Right to step at 30 fps.
+J searches backward and L forward. Repeat for 2x or 4x. K stops.
+Home and End jump to the first and last frames. Searching is silent.
+
 Enable Audio in Tracks and press Play to follow the audio output clock.
 Peak video lag counts frames between reported audio time and Qt painting.
 Use a visible clap to check your actual device. Benchmark is video only.
@@ -414,7 +419,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.13 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.14 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

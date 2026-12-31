@@ -168,3 +168,13 @@ With ordinary Auto playback all three new trials stayed at 540p. The older build
 **Interpretation.** The difference is sampled before advancing the viewer to the incoming audio position. One frame between a new clock report and the preceding paint is expected during normal scheduling. No accumulating offset was observed at the cut boundaries. This test cannot establish physical lip sync, output latency, HDR quality or continuous performance over hours. On Windows, check a visible clap through the intended output device near the start, after a seek and at the end. Check wired and wireless paths separately.
 
 [Windows and OpenGL validation](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52939335013) covered 189 desktop, 363 production and 467 regression tests in overlapping suites. The separate speech job was skipped.
+
+## Playback 05.14 timeline navigation
+
+The local Linux run used offscreen Qt, CPU decoding and shared memory. An eight-second sequence combined a phone recording on V1 with a scaled portrait video on V2.
+
+- Simulated pointer input dragged the ruler and slider, then released each at a different position. Auto displayed a 270p thumbnail preview and settled at 540p. J, K, repeated L, a reversal, Home, End and single-frame steps left the serialized edit unchanged.
+- A separate run issued 12 intermediate scrub targets before each of 40 releases. The targets included the first and last frames, backward steps and seeded random seeks. At all 40 stops, the two viewer layers matched fresh decodes from newly opened readers, including RGB images and placement. This checks stale-frame handling against the same decoder, not independent source timestamp accuracy.
+- Fixed 360p stayed selected at both ends of both drag controls. Forward and reverse playback stopped at the respective boundaries. Grid tests sampled every 31st frame across ten hours of timeline arithmetic.
+
+[Windows and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52941514016) include the real Qt transport test and a separate texture probe. This run did not measure physical GPU seek latency, sound output or sustained 4× throughput. To check your workstation, drag rapidly across a cut, reverse and release. Step one frame in each direction and compare the return frame. Press L three times, then J and K. Check the settled picture before resuming normal playback with Space.
