@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.96 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.97 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.96 · Qt desktop
+## 04.00–04.97 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -111,11 +111,21 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.94 · Intelligent Watermarking & Automated Brand Overlays | Preview a logo, studio name or both and apply them to individual and batch portrait MP4s. |
 | 04.95 · Intelligent Intro, Outro & Animated Brand Sequences | Preview silent title cards, reserve room for them and align audio and subtitles with the edit. |
 | 04.96 · Intelligent Music Integration & Automatic Beat Synchronization | Compare music beats with shot starts, adjust gain and lower music during dialogue. |
+| 04.97 · Intelligent Beat-Driven Video Editing & Dynamic Montage Generation | Cut picture to the music grid, compare three takes and restore the original picture at any time. |
+
+### Build a beat-driven montage
+
+1. Open **Preview short → Music…**, select a track with a steady pulse and choose **Picture editing**. **Original picture** is the default. For a product reveal, try **Build · 4 → 2 → 1**. It targets four beats per shot in the opening third, two in the middle and one in the finish. The other choices target one, two or four beats throughout. Available footage and the last partial bar can shorten holds.
+2. Compare **Take A**, **Take B** and **Take C**. These are repeatable variations in source order and in-points. The planner favors changing sources and using less-used footage. It draws only from the selected edit and can reuse footage. On a single shot, Take A reverses the order of the slices while keeping motion forward within each slice. Very short or similar sources may yield identical takes.
+3. Check the first 15 seconds in the chart. The upper ticks are estimated beats. The lower blocks are the proposed shots, numbered by original position. Change the music start or pace if needed. A missing pulse, gaps or insufficient footage can prevent assembly.
+4. Choose **Apply to short**, enable **Listen to mix** and play the full edit. Check for unwanted repeats and lip sync. Camera audio, master mixes and captions follow the original edit, so use this for B-roll and product shots. Re-run subject tracking for the new picture. If the track ends early the original picture resumes. MP4 cuts follow the 30 fps frame grid.
+5. Export the MP4 or choose **Montage ✓ → Original picture → Apply to short** to restore the original picture and tracking while keeping the music. **Remove music** restores the original picture as well. Closing the preview discards the selection.
+6. **Batch export → Music…** has independent settings. Each short is assembled separately before tracking and encoding. Review **Picture mode**, **Take** and **Shots** in Deliveries.csv. An unsuitable short stops the batch. Previously completed deliveries remain available.
 
 ### Add music to a short
 
 1. Open **Preview short → Music… → Choose audio…**. Select a local WAV, MP3, FLAC, M4A, AAC or OGG track you have permission to use. The app may offer to install PyAV and NumPy. It reads the first audio stream and analyzes up to 92 seconds from the start. Choose at least one second of audible material.
-2. Compare estimated beats above the line with shot starts below. The chart shows up to the first 15 seconds. **Align beats to cuts** shifts the track start within one beat to favor matches across the edit. A weak pulse falls back to zero offset. For irregular music, tempo changes or a different downbeat, uncheck alignment and set **Track start** in milliseconds. Picture, speech and subtitle times stay fixed. Music plays at its original speed.
+2. Compare estimated beats above the line with shot starts below. The chart shows up to the first 15 seconds. **Align beats to cuts** shifts the track start within one beat to favor matches across the edit. A weak pulse falls back to zero offset. For irregular music, tempo changes or a different downbeat, uncheck alignment and set **Track start** in milliseconds. With Original picture selected, picture, speech and subtitle times stay fixed. Music plays at its original speed.
 3. Start at −18 dB. Leave dialogue lowering on to reduce music by about 12 dB around timed captions. The app uses the edit's cue times, so gaps or inaccurate cues can affect the result. Choose **Apply to short**, enable **Listen to mix**, then play. Lower the gain if the mix peaks. Export MP4 includes the selection even with monitoring off.
 4. Music fades in and out within the edit and ends without looping. Intro and outro cards remain silent. Reopen **Music ✓ → Remove music** for a clean version. Changes to the decoded music invalidate the selection. Reselect it if the file changes.
 5. **Batch export → Music…** has its own selection. It calculates the offset for each edit separately. Check **Deliveries.csv** for tempo when detected, start, gain, ducking and music duration. The track selection lasts only for the open preview or batch. It does not affect standalone WAV exports or saved projects.
@@ -1180,7 +1190,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.96
+### Reviewing a weekly plan in 04.97
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1207,7 +1217,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.96
+### Finding tools in 04.97
 
 | Workspace | How to use it |
 |---|---|
