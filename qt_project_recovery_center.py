@@ -50,6 +50,8 @@ def show(w,report,locations=()):
         if location:
             launch(w,box,(*locations,location))
 
+    import qt_project_recovery_assessment as assessment
+    w.button(heading,'Assess readiness',lambda:assessment.launch(w,box))
     w.button(heading,'Add vault',add)
     verify = w.button(heading,'Verify vaults',lambda:launch(w,box,locations,True))
     verify.setEnabled(bool(report.vaults))

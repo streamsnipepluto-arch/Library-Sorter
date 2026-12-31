@@ -1614,3 +1614,38 @@ class DesktopDiscovery(unittest.TestCase):
             self.assertEqual(launch.call_args.args[2:],(1,'trial'))
         w.job.assert_not_called()
         w.close()
+
+    def test_recovery_assessment(self):
+        import qt_project_recovery_assessment as ui
+        import qt_desktop as q
+        import test_project_recovery_assessment as fixtures
+        from PySide6.QtWidgets import QWidget, QTableWidget, QPushButton, QLineEdit
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.confirm = Mock(return_value=False)
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        case = fixtures.Evidence()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        def inspect(box):
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            view = box.findChild(QTableWidget)
+            self.assertEqual(view.item(0,2).text(),'40')
+            search = box.findChild(QLineEdit)
+            search.setText('missing XYZ')
+            self.assertFalse(buttons['Test restore'].isEnabled())
+            search.clear()
+            buttons['Test restore'].click()
+            w.confirm.assert_called_once()
+            w.job.assert_not_called()
+            buttons['Compare source'].click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect),patch.object(ui,'destination',return_value=case.f.src), \
+                patch('qt_recovery_readiness.actions.destination',return_value=case.f.scratch):
+            ui.show(w,case.report())
+        result = w.job.call_args.args[1](lambda msg:None,None)
+        self.assertTrue(result.rows[0].comparison.matches)
+        w.close()

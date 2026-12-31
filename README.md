@@ -88,6 +88,8 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **05.40 · [Unified project recovery center](docs/development-discovery.md#0540--intelligent-unified-project-recovery-center)** — Open Storage → Recovery center to prioritize interruptions, verify snapshots and review migration, build and preventative repair evidence together.
 
+**05.41 · [Recovery readiness assessment](docs/development-discovery.md#0541--intelligent-recovery-readiness-assessment)** — Assess one vault, compare current work with verified snapshots and rehearse restores before changing machines.
+
 ## 04.00–04.61 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
