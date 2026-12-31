@@ -1706,3 +1706,33 @@ class DesktopDiscovery(unittest.TestCase):
             w.job.call_args.args[1](str,None)
             apply.assert_called_once_with(w.directory,plan,str,None,approved=True)
         w.close()
+
+    def test_recovery_policy_assignment(self):
+        import qt_desktop as q
+        import qt_recovery_policies as ui
+        from PySide6.QtWidgets import QWidget, QPushButton, QLineEdit, QTableWidget
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.confirm = Mock(side_effect=[False,True])
+        with tempfile.TemporaryDirectory() as tmp:
+            w.directory = Path(tmp).resolve()
+            paths = [str(w.directory/k) for k in ('test1','test2','third')]
+            report = ui.engine.scan(w.directory,extra=paths)
+            def inspect(box):
+                buttons = {b.text():b for b in box.findChildren(QPushButton)}
+                self.assertFalse(buttons['Edit'].isEnabled())
+                box.findChild(QLineEdit).setText('test')
+                buttons['Select visible'].click()
+                self.assertEqual(len(box.findChild(QTableWidget).selectionModel().selectedRows()),2)
+                buttons['Assign policy'].click()
+                self.assertFalse(ui.engine.load(w.directory).assignments)
+                buttons['Assign policy'].click()
+                return ui.QDialog.Rejected
+            with patch.object(ui.QDialog,'exec',inspect),patch.object(ui,'launch') as reload:
+                ui.show(w,report)
+                reload.assert_called_once()
+            self.assertEqual(set(ui.engine.load(w.directory).assignments),set(paths[:2]))
+        w.close()
