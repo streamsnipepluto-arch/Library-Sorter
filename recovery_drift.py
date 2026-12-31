@@ -37,6 +37,7 @@ class Finding:
     checks: int
     ended: int | None
     outcome: str
+    episode: int = 0
 
     @property
     def policy(self):
@@ -125,9 +126,9 @@ def record(directory,report,now,cancel=None):
             previous = now
             db.execute("""DELETE FROM findings WHERE rowid IN (SELECT rowid FROM findings
                 WHERE ended IS NOT NULL ORDER BY ended DESC,rowid DESC LIMIT -1 OFFSET 2000)""")
-        active = [Finding(*r) for r in db.execute('SELECT * FROM findings WHERE ended IS NULL')]
+        active = [Finding(*r) for r in db.execute('SELECT *,rowid FROM findings WHERE ended IS NULL')]
         active.sort(key=lambda f:(('Critical','High','Review').index(f.priority),f.first,f.source,f.code))
         history = tuple(Finding(*r) for r in db.execute(
-            'SELECT * FROM findings WHERE ended IS NOT NULL ORDER BY ended DESC,rowid DESC'))
+            'SELECT *,rowid FROM findings WHERE ended IS NOT NULL ORDER BY ended DESC,rowid DESC'))
         checkpoint(cancel)
         return Check(previous,len(profiles),tuple(active),history,new,report.warnings)

@@ -56,6 +56,8 @@ def show(w,result,extra=()):
     header = row(layout)
     label(header,'Policy compliance','title')
     header.addStretch()
+    import qt_recovery_remediation as remediation
+    w.button(header,'Repair plans',lambda:remediation.launch(w,box,extra))
     w.button(header,'Manage policies',lambda:policies.launch(w,box,extra))
     w.button(header,'Check now',lambda:launch(w,box,extra),'primary')
     if result.warnings:

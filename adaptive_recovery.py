@@ -123,7 +123,7 @@ def recommend(kind,current,active,outlook,editing,policy=None,now=None):
     return target,tuple(notes)
 
 
-def scan(directory,progress=lambda msg:None,cancel=None):
+def scan(directory,progress=lambda msg:None,cancel=None,*,sources=None):
     now = time.time()
     catalog = policies.load(directory)
     active = activity(directory,now,cancel)
@@ -186,6 +186,8 @@ def scan(directory,progress=lambda msg:None,cancel=None):
 
     for kind,group in [('Drill',rules),('Backup',schedules.records(directory))]:
         for rule in group:
+            if sources is not None and rule["source"] not in sources:
+                continue
             try:
                 rows.append(inspect(kind,rule))
             except (OSError,ValueError,OverflowError):

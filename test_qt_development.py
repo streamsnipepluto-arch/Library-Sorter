@@ -1771,3 +1771,37 @@ class DesktopDiscovery(unittest.TestCase):
             ui.engine.monitor(w.directory,False)
             self.assertFalse((w.directory/ui.engine.FLAG).exists())
         w.close()
+
+    def test_recovery_remediation_review(self):
+        import qt_desktop as q
+        import qt_recovery_remediation as ui
+        import test_recovery_remediation as fixtures
+        from PySide6.QtWidgets import QWidget, QPushButton, QLineEdit, QPlainTextEdit
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        case = fixtures.Planning()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        blocked, = ui.engine.scan(case.app)
+        pending = case.ready()
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        def inspect(box):
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            button = buttons['Approve plan']
+            detail = box.findChild(QPlainTextEdit).toPlainText()
+            self.assertEqual(button.isEnabled(),'RESOLVE FIRST' not in detail)
+            self.assertIn('ORDERED STEPS',detail)
+            button.click()
+            box.findChild(QLineEdit).setText('no matching plans')
+            self.assertFalse(button.isEnabled())
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,[blocked])
+            ui.show(w,[pending])
+        w.confirm.assert_called_once()
+        w.job.assert_not_called()
+        w.close()
