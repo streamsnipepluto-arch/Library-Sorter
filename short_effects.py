@@ -1,9 +1,10 @@
 """Stateless portrait effects on the existing edit clock, before titles and captions."""
 from bisect import bisect_right
+import short_grade
 
 TRANSITIONS = ('Cut','Auto','Dip to black','Shutter','Zoom')
 LOOKS = ('Natural','Monochrome','Warm','Cool')
-DEFAULT = dict(transition='Cut',duration=400,look='Natural',vignette=0,push=0)
+DEFAULT = dict(transition='Cut',duration=400,look='Natural',vignette=0,push=0,grade=None)
 
 
 def settings(options):
@@ -13,7 +14,8 @@ def settings(options):
     for key,low,high in [('duration',150,900),('vignette',0,80),('push',0,12)]:
         if type(spec[key])!=int or not low<=spec[key]<=high:
             raise ValueError('Check the effect settings.')
-    if spec['transition']=='Cut' and spec['look']=='Natural' and not (spec['push'] or spec['vignette']):
+    spec['grade'] = short_grade.validate(spec['grade'])
+    if not spec['grade'] and spec['transition']=='Cut' and spec['look']=='Natural' and not (spec['push'] or spec['vignette']):
         return None
     return spec
 
@@ -58,11 +60,13 @@ class Effects:
         return zoom,'Cut',0
 
     def needed(self,ms):
-        return self.spec['look']!='Natural' or self.spec['vignette'] or self.spec['push'] or self.state(ms)[2]
+        return bool(self.spec['grade']) or self.spec['look']!='Natural' or self.spec['vignette'] or self.spec['push'] or self.state(ms)[2]
 
-    def paint(self,source,ms):
+    def paint(self,source,ms,graded=False):
         from PySide6.QtCore import QRectF,Qt
         from PySide6.QtGui import QImage,QPainter,QColor,QRadialGradient
+        if self.spec['grade'] and not graded:
+            source = short_grade.qt(short_grade.apply(short_grade.rgb(source),self.spec['grade']))
         w,h = source.width(),source.height()
         out = QImage(w,h,QImage.Format_RGB32)
         zoom,kind,amount = self.state(ms)
@@ -97,8 +101,12 @@ class Effects:
         if not self.needed(ms): return image
         from PySide6.QtGui import QImage
         from PIL import Image
+        if self.spec['grade']:
+            image = short_grade.apply(image,self.spec['grade'])
+            if self.spec['look']=='Natural' and not self.spec['vignette'] and self.state(ms)==(1,'Cut',0):
+                return image
         w,h = image.size
         raw = image.convert('RGB').tobytes()
         source = QImage(raw,w,h,w*3,QImage.Format_RGB888)
-        result = self.paint(source,ms).convertToFormat(QImage.Format_RGBA8888)
+        result = self.paint(source,ms,graded=True).convertToFormat(QImage.Format_RGBA8888)
         return Image.frombytes('RGB',(w,h),bytes(result.constBits()),'raw','RGBX')

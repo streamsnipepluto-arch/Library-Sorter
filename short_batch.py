@@ -1,5 +1,6 @@
 """Plan unique vertical renders and publish them with a local delivery receipt."""
 import csv
+import json
 from dataclasses import dataclass
 from pathlib import Path
 import re
@@ -62,7 +63,7 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
     with (root/'Deliveries.csv').open('x',encoding='utf-8-sig',newline='') as out:
         receipt = csv.writer(out)
         receipt.writerow(['File','Platforms','Duration ms','Framing','Caption style','Position',
-                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review','Watermark','Corner','Opacity %','Size %','Intro ms','Outro ms','Motion','Music BPM','Music start ms','Music gain dB','Music ducking','Music duration ms','Picture mode','Take','Shots','Transition','Max ms','Transitions applied','Look','Vignette %','Push %'])
+                          'Estimated lines','Subtitle files','Audio peak','Tracking samples to review','Watermark','Corner','Opacity %','Size %','Intro ms','Outro ms','Motion','Music BPM','Music start ms','Music gain dB','Music ducking','Music duration ms','Picture mode','Take','Shots','Transition','Max ms','Transitions applied','Look','Vignette %','Push %','Color grade'])
         out.flush()
         for i,job in enumerate(jobs):
             message = f'{i+1} / {len(jobs)}   ·   {job.stem}'
@@ -126,7 +127,8 @@ def run(root,jobs,prepare,worker,subtitles=True,notify=lambda *_:None,font='Aria
                                   (bed or {}).get('montage',short_montage.MODES[0]),
                                   'ABC'[bed.get('variant',0)] if bed and bed.get('montage',short_montage.MODES[0])!=short_montage.MODES[0] else '',
                                   len(pictures),style['transition'],style['duration'] if style['transition']!='Cut' else 0,
-                                  len(visual.events) if visual else 0,style['look'],style['vignette'],style['push']])
+                                  len(visual.events) if visual else 0,style['look'],style['vignette'],style['push'],
+                                  json.dumps(style['grade'],sort_keys=True) if style['grade'] else 'Off'])
                 out.flush()
                 complete += 1
                 review = bool(peak or uncertain or (spec and estimated))
