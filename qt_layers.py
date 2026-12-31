@@ -3,8 +3,8 @@ import qt_layer_live as live
 from pathlib import Path
 import tempfile
 from uuid import uuid4
-from PySide6.QtCore import Qt,QUrl
-from PySide6.QtGui import QColor,QPainter,QPixmap,QDesktopServices,QShortcut
+from PySide6.QtCore import Qt,QUrl,QPoint,QRect
+from PySide6.QtGui import QImage,QColor,QPainter,QPixmap,QDesktopServices,QShortcut
 from PySide6.QtWidgets import (QDialog,QLabel,QVBoxLayout,QComboBox,QSpinBox,QMessageBox,
                                QWidget,QSizePolicy,QFileDialog,QInputDialog,QSlider)
 import berserk_brand as brand
@@ -15,6 +15,79 @@ from qt_cut_playback import clock
 from qt_tools import row,label,panel
 
 
+class ScrubPreview(QWidget):
+    """Label the last decoded thumbnail with its own frame number. Never retain a decoder surface."""
+    def __init__(self,p):
+        super().__init__(p)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setFixedSize(180,128)
+        self.index = None
+        self.picture = None
+        self.hide()
+
+    def target(self,index):
+        if self.isHidden(): self.picture = None
+        self.index = index
+        p = self.parentWidget()
+        slider = p.slider
+        x = round(index*slider.width()/max(1,p.player.last))
+        pos = slider.mapTo(p,QPoint(x,0))
+        self.move(max(0,min(p.width()-self.width(),pos.x()-90)),max(0,pos.y()-134))
+        self.show()
+        self.raise_()
+        self.update()
+
+    def preview(self,index,width,layers):
+        if self.isHidden(): return
+        if layers and not isinstance(layers[0][0],QImage):
+            # The native viewer owns the textures. Capture only its displayed frame.
+            view = self.parentWidget().monitor
+            if getattr(view,'audit_index',None)!=index: return
+            self.picture = QPixmap.fromImage(view.grabFramebuffer()).scaled(
+                176,99,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+        else:
+            self.picture = QPixmap(176,99)
+            with QPainter(self.picture) as g: live.draw(g,self.picture.rect(),layers,width)
+        self.picture_index = index
+        self.update()
+
+    def paintEvent(self,event):
+        with QPainter(self) as g:
+            g.fillRect(self.rect(),QColor('#101010'))
+            g.setPen(Qt.white)
+            g.drawRect(self.rect().adjusted(0,0,-1,-1))
+            if self.picture is None: g.drawText(QRect(2,2,176,99),Qt.AlignCenter,'Seeking…')
+            else: g.drawPixmap((180-self.picture.width())//2,2,self.picture)
+            shown = self.index if self.picture is None else self.picture_index
+            g.drawText(QRect(2,101,176,25),Qt.AlignCenter,f'Frame {shown+1}')
+
+
+class Playhead(QSlider):
+    def __init__(self,p):
+        super().__init__(Qt.Horizontal,p)
+        self.p = p
+        self.scrubbing = False
+
+    def move_head(self,event,finish=False):
+        x = min(1,max(0,(event.position().x()-4)/max(1,self.width()-9)))
+        self.p.player.scrub(round(self.maximum()*x),finish)
+
+    def mousePressEvent(self,event):
+        if event.button()!=Qt.LeftButton: return super().mousePressEvent(event)
+        self.scrubbing = True
+        self.move_head(event)
+
+    def mouseMoveEvent(self,event):
+        if self.scrubbing: self.move_head(event)
+        else: super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self,event):
+        if self.scrubbing and event.button()==Qt.LeftButton:
+            self.scrubbing = False
+            self.move_head(event,True)
+        else: super().mouseReleaseEvent(event)
+
+
 class Tracks(QWidget):
     left = 153
     step = 21
@@ -22,14 +95,16 @@ class Tracks(QWidget):
         super().__init__(p)
         self.p = p
         self.drag = None
+        self.scrubbing = False
         self.setFixedHeight(25+12*self.step)
-        self.setToolTip('L locks edits. H hides video. M mutes audio. S solos audio. Drag clips to move.')
+        self.setToolTip('Drag the ruler to scrub. Click L to lock edits. H hides video. M mutes audio. S solos audio. Drag clips to move.')
         self.setAccessibleName('Four video and eight audio tracks')
 
     def x(self,t):
         return self.left+round(t*(self.width()-self.left)/self.p.duration)
 
     def ms(self,x):
+        if x>=self.width()-1: return self.p.duration-1
         return max(0,min(self.p.duration-1,round((x-self.left)*self.p.duration/max(1,self.width()-self.left))))
 
     def mousePressEvent(self,e):
@@ -38,7 +113,8 @@ class Tracks(QWidget):
         x,y = e.position().toTuple()
         i = int((y-25)//self.step)
         if i<0:
-            p.slider.setValue(self.ms(x))
+            self.scrubbing = True
+            p.player.scrub(self.ms(x))
             return
         t = mt.TRACKS[i]
         if x<self.left:
@@ -55,7 +131,14 @@ class Tracks(QWidget):
         p.track.setCurrentText(t)
         if c: self.drag = (c,at,x,i)
 
+    def mouseMoveEvent(self,e):
+        if self.scrubbing: self.p.player.scrub(self.ms(e.position().x()))
+
     def mouseReleaseEvent(self,e):
+        if self.scrubbing:
+            self.scrubbing = False
+            self.p.player.scrub(self.ms(e.position().x()),True)
+            return
         if not self.drag: return
         c,at,x,i = self.drag
         self.drag = None
@@ -168,12 +251,14 @@ class Layers(QDialog):
         line = row(body)
         self.time = label(line,'','brand')
         self.time.setWordWrap(False)
-        self.slider = QSlider(Qt.Horizontal)
+        self.slider = Playhead(self)
         self.slider.setRange(0,self.duration-1)
         self.slider.setAccessibleName('Layer playhead')
         self.slider.setStyleSheet('QSlider::groove:horizontal {height:3px;background:#333;} QSlider::sub-page:horizontal {background:white;} QSlider::handle:horizontal {background:white;width:9px;margin:-4px 0;}')
         line.addWidget(self.slider,1)
         self.player = live.Player(self,line)
+        self.thumbnail = ScrubPreview(self)
+        self.slider.setToolTip('Drag to scrub · J reverse · K stop · L forward · Repeat for 2× or 4× · Home / End')
         w.button(line,'Preview 5 s',lambda:self.output(True))
         self.tracks = Tracks(self)
         body.addWidget(self.tracks)
@@ -184,7 +269,7 @@ class Layers(QDialog):
         label(bar,'L Lock    H Hide    M Mute    S Solo','sub').setWordWrap(False)
         bar.addStretch()
         w.button(bar,'Export MP4…',lambda:self.output(False),'primary')
-        self.note = label(body,'Choose a destination track, position the playhead and add video or WAV. Drag a clip to move it.','sub')
+        self.note = label(body,'Drag the ruler to scrub · J reverse · K stop · L forward · Repeat for 2× or 4× · Space plays with optional audio.','sub')
         self.slider.valueChanged.connect(self.player.seek)
         for key,fn in [('Ctrl+Z',self.replay),('Ctrl+Y',lambda:self.replay(True)),('Ctrl+S',self.save)]:
             QShortcut(key,self).activated.connect(lambda f=fn:w.safe(f))

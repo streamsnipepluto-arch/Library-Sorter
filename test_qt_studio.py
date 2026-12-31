@@ -336,6 +336,29 @@ class StudioTests(unittest.TestCase):
         self.assertIn('No visible',empty['assessment'])
         with self.assertRaises(ValueError): pa.Audit(0,301,960)
 
+    def test_navigation_grid_and_priority(self):
+        from types import SimpleNamespace
+        from qt_layer_live import frame_ms,shuttle_frame,Cache,Player
+        from PySide6.QtGui import QImage
+        duration = 36000000
+        for frame in range(0,1080000,31):
+            ms = frame_ms(frame,duration)
+            self.assertEqual(ms*30//1000,frame)
+            self.assertLess((ms-1)*30//1000,frame)
+        self.assertEqual(frame_ms(1,34),33)
+        self.assertEqual(shuttle_frame(100,-2,.25,200),85)
+        self.assertEqual(shuttle_frame(100,-4,10,200),0)
+        self.assertEqual(shuttle_frame(100,4,10,200),200)
+        state = SimpleNamespace(current=10,direction=-1,dragging=True)
+        self.assertEqual(Player.requests(state,960),(10,))
+        state.dragging = False
+        self.assertEqual(Player.requests(state,960),(10,8,9))
+        image = QImage(16,9,QImage.Format_RGB32)
+        cache = Cache(3*image.sizeInBytes())
+        for i in (10,11,9,8,12):
+            cache.add((i,960),[(image,0,0,100)],(10,960),direction=-1)
+        self.assertEqual(set(cache.frames),{(i,960) for i in (8,9,10)})
+
     def test_live_transport(self):
         from types import SimpleNamespace
         import qt_layers,multitrack as mt,cut_playback,test_cut_playback
@@ -364,6 +387,25 @@ class StudioTests(unittest.TestCase):
             worker = p.video
             if not q.qt_gpu.manual():
                 self.assertEqual(worker.processEnvironment().value('LIBRARY_SORTER_DECODE'),'cpu')
+            p.scrub(1700)
+            p.scrub(900)
+            wait(lambda:p.displayed==(27,480) and box.thumbnail.picture is not None)
+            self.assertEqual(box.thumbnail.picture_index,27)
+            p.scrub(1234,True)
+            wait(lambda:p.displayed==(37,960))
+            self.assertTrue(box.thumbnail.isHidden())
+            self.assertEqual(box.slider.value(),1234)
+            for speed in (1,2,4,4):
+                p.shuttle(1)
+                self.assertEqual(p.rate,speed)
+            p.shuttle(-1)
+            self.assertEqual(p.rate,-1)
+            wait(lambda:p.current<37)
+            p.stop_navigation()
+            self.assertFalse(p.shuttle_timer.isActive())
+            self.assertIsNone(p.audio)
+            p.jump(0)
+            wait(lambda:p.displayed==(0,960))
             p.step(1)
             wait(lambda:p.displayed==(1,960))
             self.assertEqual(box.slider.value(),34)

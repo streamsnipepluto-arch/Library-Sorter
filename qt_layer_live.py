@@ -152,7 +152,7 @@ class Cache:
         ahead = min(layers,self.horizon(width,True),end-index)
         return all((i,width) in self.frames for i in range(index+1,index+ahead+1))
 
-    def add(self,key,layers,focus=None,device='',adaptive=False):
+    def add(self,key,layers,focus=None,device='',adaptive=False,direction=1):
         size = sum(img.sizeInBytes() for img,*_ in layers)
         if key in self.frames: self.used -= self.frames.pop(key)[1]
         self.frames[key] = layers,size,device
@@ -165,7 +165,7 @@ class Cache:
             else:
                 # Prefer the current resolution, then upcoming frames over history.
                 def priority(k):
-                    distance = k[0]-focus[0]
+                    distance = (k[0]-focus[0])*direction
                     return (not adaptive and k[1]!=focus[1],distance<0,abs(distance))
                 victim = max(self.frames,key=priority)
             self.used -= self.frames.pop(victim)[1]
@@ -255,6 +255,15 @@ class AudioClock:
             self.peak = max(self.peak,self.ms*30//1000-painted)
 
 
+def frame_ms(index,duration):
+    """First whole millisecond on the 30 fps grid, clamped for a partial tail."""
+    return min(duration-1,(index*1000+29)//30)
+
+
+def shuttle_frame(origin,rate,seconds,last):
+    return min(last,max(0,origin+int(seconds*30*abs(rate))*(1 if rate>0 else -1)))
+
+
 class Player(QObject):
     sizes = (960,640,480)
 
@@ -286,6 +295,13 @@ class Player(QObject):
         self.device = ''
         self.last = (p.duration*30-1)//1000
         self.current = 0
+        self.direction = 1
+        self.rate = 0
+        self.dragging = False
+        self.shuttle_timer = QTimer(self)
+        self.shuttle_timer.setTimerType(Qt.PreciseTimer)
+        self.shuttle_timer.setInterval(8)
+        self.shuttle_timer.timeout.connect(self.shuttle_tick)
         self.displayed = None
         self.clock = None
         self.audio_watch = QTimer(self)
@@ -317,6 +333,12 @@ class Player(QObject):
         p.layout().insertWidget(p.layout().count()-1,self.stats)
         for key,action in [('Space',self.toggle),('Left',lambda:self.step(-1)),('Right',lambda:self.step(1))]:
             QShortcut(key,p).activated.connect(lambda fn=action:p.w.safe(fn))
+        for key,action in [('J',lambda:self.shuttle(-1)),('K',self.stop_navigation),
+                           ('L',lambda:self.shuttle(1)),('Home',lambda:self.jump(0)),
+                           ('End',lambda:self.jump(self.last))]:
+            shortcut = QShortcut(key,p)
+            shortcut.setAutoRepeat(False)
+            shortcut.activated.connect(lambda fn=action:p.w.safe(fn))
 
     def quality_changed(self,index):
         self.level = max(0,index-1)
@@ -344,6 +366,7 @@ class Player(QObject):
         self.fps = self.skipped = self.shown = 0
         self.cadence = Cadence()
         self.stats_at = 0
+        self.direction = 1
         self.audit = playback_audit.Audit(start,stop,self.sizes[self.level])
         self.bench.setText('Cancel')
         self.play.setText('Pause')
@@ -360,6 +383,11 @@ class Player(QObject):
         else: playback_audit.show_report(self.p,result)
 
     def pause(self,*_):
+        self.shuttle_timer.stop()
+        self.rate = 0
+        if self.dragging:
+            self.dragging = False
+            self.p.thumbnail.hide()
         if self.audit:
             self.audit = self.p.monitor.audit = None
             self.bench.setText('Benchmark')
@@ -504,7 +532,14 @@ class Player(QObject):
     def adaptive(self):
         return self.playing and not self.audit and self.quality.currentIndex()==0
 
+    def preview_width(self):
+        if (self.rate or self.dragging) and self.quality.currentIndex()==0:
+            return self.sizes[-1]
+        return self.sizes[self.level]
+
     def wanted(self,frame,width):
+        if getattr(self,'rate',0) or getattr(self,'dragging',False):
+            return width==self.preview_width()
         if width!=self.sizes[self.level] and not self.adaptive(): return False
         if self.waiting: return self.current<=frame<=self.current+12
         return self.playing or abs(frame-self.current)<=2
@@ -519,7 +554,13 @@ class Player(QObject):
     def accept_frame(self,frame,width,layers,device):
         if self.sent is not None:
             self.cache.observe(monotonic()-self.sent)
-        self.cache.add((frame,width),layers,(self.current,width),device,self.adaptive())
+        self.cache.add((frame,width),layers,(self.current,width),device,self.adaptive(),self.direction)
+        if self.dragging and frame!=self.current:
+            self.p.thumbnail.preview(frame,width,layers)
+        if self.rate and self.displayed and (frame,width) in self.cache.frames:
+            # A slow decoder can trail the shuttle. Present only in travel order.
+            if self.direction*(frame-self.displayed[0])>0 and self.direction*(self.current-frame)>=0:
+                self.present(frame,width)
         if self.audit: self.audit.peak = max(self.audit.peak,self.cache.used)
         advancing = self.displayed is None or self.displayed[0]<frame
         if (frame,width) in self.cache.frames and (
@@ -550,6 +591,11 @@ class Player(QObject):
         view.audit = self.audit
         view.audit_index = index
         view.update()
+        if self.dragging:
+            self.p.thumbnail.preview(index,width,view.layers)
+        if self.rate and not self.shuttle_timer.isActive():
+            self.shuttle_epoch = monotonic()
+            self.shuttle_timer.start()
         if self.waiting:
             self.waiting = False
             self.playing = True
@@ -577,24 +623,33 @@ class Player(QObject):
         now = monotonic()
         if self.playing and now-self.stats_at<.20: return
         self.stats_at = now
+        if self.rate: return
         sync = f'   /   Audio clock · peak video lag {self.clock.peak}f' if self.clock else ''
         self.stats.setText(f'{view.backend} composition   /   {self.device or "Gap"}   /   {width*9//16}p   /   '
                            f'{self.fps:.1f} fps   /   {self.skipped} skipped   /   {self.cache.used/1048576:.1f} MiB cache   /   Frame {index+1}{sync}')
 
-    def pump(self):
-        width = self.sizes[self.level]
-        available = self.cached_width(self.current,width)
-        if available is not None and not (
-                self.playing and self.displayed and self.displayed[0]==self.current):
-            self.present(self.current,available)
-        if self.pending is not None: return
-        width = self.sizes[self.level]
+    def requests(self,width):
+        if self.dragging:
+            return (self.current,)
+        if self.direction<0:
+            # Fetch the target first, then decode the preceding pair in source order.
+            return (self.current,*range(max(0,self.current-2),self.current))
         ahead = self.cache.horizon(width,self.playing or self.waiting)
         first = self.current
         if self.playing and self.displayed and self.displayed[0]==first:
             first += 1
         limit = self.audit.stop-1 if self.audit else self.last
-        for index in range(first,min(self.current+ahead,limit)+1):
+        return range(first,min(self.current+ahead,limit)+1)
+
+    def pump(self):
+        width = self.preview_width()
+        available = self.cached_width(self.current,width)
+        if available is not None and not (
+                self.playing and self.displayed and self.displayed[0]==self.current):
+            self.present(self.current,available)
+        if self.pending is not None: return
+        width = self.preview_width()
+        for index in self.requests(width):
             if self.cached_width(index,width) is not None: continue
             if self.native:
                 try:
@@ -629,19 +684,71 @@ class Player(QObject):
             self.snapshot = self.p.data
             self.p.monitor.layers = ()
             self.p.monitor.update()
-        self.current = min(self.last,self.p.slider.value()*30//1000)
+        index = min(self.last,self.p.slider.value()*30//1000)
+        self.direction = -1 if index<self.current else 1
+        self.current = index
         self.p.position()
         self.pump()
 
-    def step(self,direction):
-        self.pause()
-        index = max(0,min(self.last,self.current+direction))
-        ms = min(self.p.duration-1,(index*1000+29)//30)
-        self.p.slider.setValue(ms)
+    def locate(self,index):
         self.current = index
+        slider = self.p.slider
+        muted = slider.blockSignals(True)
+        slider.setValue(frame_ms(index,self.p.duration))
+        slider.blockSignals(muted)
+        self.p.position()
         self.pump()
 
+    def jump(self,index):
+        self.pause()
+        self.direction = -1 if index<self.current else 1
+        self.locate(index)
+
+    def step(self,direction):
+        self.jump(max(0,min(self.last,self.current+direction)))
+
+    def scrub(self,ms,finish=False):
+        if not self.dragging:
+            self.pause()
+            self.dragging = True
+        index = max(0,min(self.last,ms*30//1000))
+        if ms>=self.p.duration-1: index = self.last
+        if index!=self.current: self.direction = -1 if index<self.current else 1
+        if finish:
+            self.dragging = False
+            self.p.thumbnail.hide()
+        else:
+            self.p.thumbnail.target(index)
+            if self.displayed==(index,self.preview_width()):
+                self.p.thumbnail.preview(index,self.displayed[1],self.p.monitor.layers)
+        self.locate(index)
+
+    def stop_navigation(self):
+        if self.playing or self.waiting: return self.toggle()
+        if self.rate or self.dragging:
+            self.pause()
+            self.displayed = None
+            self.pump()
+
+    def shuttle(self,direction):
+        speed = min(4,abs(self.rate)*2) if self.rate*direction>0 else 1
+        self.pause()
+        self.direction = direction
+        self.rate = speed*direction
+        self.origin_frame = self.current
+        self.displayed = None
+        self.play.setText('Pause')
+        self.stats.setText(f'Shuttle   /   {self.rate:+d}×   ·   Audio muted   ·   K to stop')
+        self.pump()
+
+    def shuttle_tick(self):
+        if not self.rate: return
+        index = shuttle_frame(self.origin_frame,self.rate,monotonic()-self.shuttle_epoch,self.last)
+        if index!=self.current: self.locate(index)
+        if index==(self.last if self.rate>0 else 0): self.stop_navigation()
+
     def toggle(self):
+        if self.rate or self.dragging: return self.stop_navigation()
         if self.playing or self.waiting:
             # Preserve the sub-frame resume position only on an explicit pause.
             # A scrub has already set a new slider position and must win.
@@ -655,6 +762,7 @@ class Player(QObject):
             import audio_review,qt_audio_review
             if not qt_audio_review.install(self.p.w,self.p,self.p.note,'miniaudio','audio playback',audio_review.VERSION): return
         if self.p.slider.value()>=self.p.duration-1: self.p.slider.setValue(0)
+        self.direction = 1
         self.play.setText('Pause')
         self.waiting = True
         self.displayed = None
