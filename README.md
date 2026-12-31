@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.04 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.05 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.04 · Qt desktop
+## 04.00–05.05 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -119,6 +119,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 05.02 · Professional Nonlinear Editing Engine | Split, move, trim and ripple-delete linked picture and sound. Save separate sequence versions and export XML and WAV. |
 | 05.03 · Professional Multi-Track Timeline & Layer-Based Editing | Composite V1–V4, mix A1–A8, and render the selected layer version to MP4. |
 | 05.04 · Real-Time Playback Engine & Hardware-Accelerated Compositing | Play the layered timeline in the editor with optional audio, OpenGL blending and adaptive preview resolution. |
+| 05.05 · Real-World Playback Benchmark & Performance Audit | Measure painted frames and stalls on a chosen section of your timeline. Save a local JSON report. |
+
+### Benchmark your footage
+
+1. Open **Command center → Production studio → Sequence editor → Tracks…**. Choose a representative section with continuous video. Leave at least a second before the end. Select 540p, 360p or 270p. Auto tests a fixed 540p to keep results comparable.
+2. Click **Benchmark**. Keep the editor visible and avoid other work for up to ten seconds. Each trial starts a fresh video worker and clears the preview cache. Operating system caches can stay warm. Playback runs silently even if Audio is selected. Pause, scrub or click Cancel to abandon the measurement.
+3. Choose **Save report…** for a new local JSON file. It includes the starting frame, preview size, platform, decoder and drawing backends, transfer method, frame-cache peak and visible layer counts. It excludes media paths, project names, images and sound. Use a new name for each trial.
+4. Return to the same starting frame. Repeat each setting three times. Compare the worst gap and missed frame count alongside fps. If 540p struggles, try 360p and then 270p. To isolate hardware behavior, change only one [playback setting](#play-the-multitrack-timeline) per launch.
+
+The regular counter counts queued updates. The audit counts each timeline frame once after Qt draws it, including black gaps, and counts unpainted frames through the end as missed. First paint includes decoder startup. Frame gaps include the edges of the playback interval. A 95th percentile of 45 ms means at least 95% of measured intervals were 45 ms or shorter. The cache peak excludes decoder, driver and other application memory.
+
+The smooth rating requires at least 30 painted frames with video on every painted frame, at least 29 fps, at most 2% missed, a 95th percentile gap up to 50 ms and no gap over 100 ms. These are review thresholds. Qt paint completion cannot verify physical display timing, GPU completion or audio synchronization. See [05.05 trial results](PLAYBACK-AUDIT.md).
 
 ### Play the multitrack timeline
 
@@ -1263,7 +1275,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.04
+### Reviewing a weekly plan in 05.05
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1290,7 +1302,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.04
+### Finding tools in 05.05
 
 | Workspace | How to use it |
 |---|---|

@@ -1,7 +1,10 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.04 QT DESKTOP
+05.05 QT DESKTOP
+In Tracks, choose Benchmark to measure up to 10 seconds from the playhead.
+Keep the editor visible. The test runs silently. Save report exports JSON.
+
 In Tracks, press Space to play or pause. Enable Audio before playback
 to hear the mix. Auto adjusts preview quality. Export stays at 1080p30.
 
@@ -380,7 +383,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.04 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.05 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
