@@ -48,7 +48,7 @@ def enroll(w,parent,review,project):
     show(w)
 
 
-def show(w):
+def show(w,focus=None):
     box = QDialog(w)
     box.setWindowTitle('Recovery drills')
     box.resize(min(w.width(),1210),min(w.height(),790))
@@ -61,6 +61,8 @@ def show(w):
     def choose():
         import qt_project_recovery_assessment as assessment
         assessment.launch(w,box)
+    import qt_recovery_analytics as analytics
+    w.button(heading,'Analytics',lambda:analytics.launch(w,box))
     w.button(heading,'Assess vault',choose)
     cards = row(layout)
     counts = []
@@ -109,7 +111,10 @@ def show(w):
         details.setPlainText('\n'.join(lines))
 
     def refresh():
+        nonlocal focus
         old = current()
+        selected = old['id'] if old else focus
+        focus = None
         rules[:] = engine.rules(w.directory)
         now = time.time()
         for metric,value in zip(counts,(len(rules),sum(not r['paused'] and r['due']<=now for r in rules),
@@ -120,7 +125,7 @@ def show(w):
                     r['status'] or 'Awaiting first run',str(r['score'])+'/75' if r['score'] is not None else '—',
                     'Declined' if r['regressed'] else '—') for r in rules])
         if rules:
-            view.selectRow(next((i for i,r in enumerate(rules) if old and r['id']==old['id']),0))
+            view.selectRow(next((i for i,r in enumerate(rules) if r['id']==selected),0))
         select()
 
     def change(action):

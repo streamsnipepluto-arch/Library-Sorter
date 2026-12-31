@@ -776,3 +776,18 @@ Each run verifies the vault, inspects setup declarations and adjacent dependency
 The local SQLite history records paths, recovery point, start time, total elapsed time including verification and cleanup, coverage, finding, outcome and evidence score. The maximum is 75 because live comparison is excluded. This duration estimates the drill workload only. A lower score, loss of latest coverage, a new setup blocker, a worse restore result or unavailable storage flags a decline against the previous scored drill. A stop does not count as a decline. Open Assessment for a full manual comparison.
 
 A changed or unavailable location, unexpected scratch contents or a cleanup error pauses the schedule. An abrupt exit can leave an unfinished receipt and temporary private data. Check that no drill is running and inspect scratch storage before resuming. Library Sorter does not delete unknown leftovers. If the enrolled folder identity changed, remove and enroll again after reviewing the new location.
+
+## 05.43 · Intelligent recovery analytics and reliability forecasting
+
+Open **Storage → Recovery center → Recovery drills → Analytics**. Each schedule keeps its own history, including when two vaults protect the same project. Search by project, vault or warning. **Recovery drills** returns to the selected enrollment. Refresh reads the local SQLite database in read-only mode. It never connects to vaults or starts drills.
+
+The table covers the last 12 attempts per enrollment in receipt order. **Latest** counts passes on the latest verified recovery point divided by completed outcomes. A pass with setup warnings counts if the latest copy was verified. An older fallback, metadata mismatch, missing copy, failed restore or blocked storage check does not count as a latest-copy pass. Stopped, interrupted, unfinished and unknown results are excluded from that fraction and remain visible. Evidence bars show scores out of 75, oldest first. See the selected project for timestamps, exact outcomes and recommendations.
+
+**Next drill** estimates another latest-copy pass under similar conditions. It uses only completed outcomes from the last 12 schedule intervals within that window. The smoothed fraction is (latest-copy passes + 1) / (eligible results + 2). Eight passes in ten eligible results gives 75%. This heuristic reduces extreme estimates from small samples. Repeated checks can be correlated. It cannot predict disk failure, live-source loss or build success.
+
+The estimate requires five eligible outcomes across at least three UTC dates. It is withheld for paused schedules, unknown statuses, inconsistent clocks, incomplete latest attempts, results older than two intervals or a latest result without a current pass.
+
+- **Act now** covers the most recent completed failure or an unfinished or interrupted latest attempt. Stopping a later drill does not clear an earlier failure.
+- **Review** covers recurring failures (at least two in five results), worsening latest-copy pass counts, lower median scores, setup blockers, fallback coverage, stale evidence and receipt problems.
+- **Watch** includes pauses, warnings, an estimate below 75% and slower drills. **Learning** indicates insufficient evidence. **Stable** means no current warning met these thresholds.
+- Trend checks compare the latest three observations with the preceding three. A score decline of five or more median points triggers review. Timing uses successful full drills, including vault checks and cleanup. A median increase must reach both five seconds and 25%. Vault growth can increase elapsed time even when restore speed is unchanged.

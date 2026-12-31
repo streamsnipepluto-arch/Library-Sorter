@@ -1649,3 +1649,30 @@ class DesktopDiscovery(unittest.TestCase):
         result = w.job.call_args.args[1](lambda msg:None,None)
         self.assertTrue(result.rows[0].comparison.matches)
         w.close()
+
+    def test_recovery_analytics(self):
+        import qt_desktop as q
+        import qt_recovery_analytics as ui
+        import test_recovery_analytics as cases
+        from PySide6.QtWidgets import QWidget, QTableWidget, QPushButton, QLineEdit, QComboBox, QPlainTextEdit
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        rows = (cases.analyze([]),cases.analyze(cases.series(),id=2,vault='V:/Second'))
+        def inspect(box):
+            table = box.findChild(QTableWidget)
+            self.assertEqual(table.rowCount(),2)
+            search = box.findChild(QLineEdit)
+            search.setText('unknown')
+            self.assertEqual(table.rowCount(),0)
+            search.clear()
+            box.findChild(QComboBox).setCurrentText('Stable')
+            self.assertEqual(table.rowCount(),1)
+            self.assertIn('6 latest-copy passes',box.findChild(QPlainTextEdit).toPlainText())
+            next(b for b in box.findChildren(QPushButton) if b.text()=='Recovery drills').click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect),patch('qt_recovery_drills.show') as history:
+            ui.show(w,rows)
+            history.assert_called_once_with(w,2)
+        w.close()
