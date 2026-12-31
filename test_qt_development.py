@@ -1913,7 +1913,7 @@ class DesktopDiscovery(unittest.TestCase):
         def inspect(box):
             self.assertEqual(box.findChild(QTableWidget).rowCount(),7)
             for button in box.findChildren(QPushButton):
-                if button.text() not in ('Check again','Close'):
+                if button.text() not in ('Check again','Close','Run pilot'):
                     button.click()
             return ui.QDialog.Rejected
         with ExitStack() as stack:
@@ -1923,4 +1923,41 @@ class DesktopDiscovery(unittest.TestCase):
             ui.show(w,ui.audit.inspect(Path(directory)))
             for tool in tools:
                 tool.assert_called_once()
+        w.close()
+
+    def test_pilot_consent_and_export(self):
+        from PySide6.QtWidgets import QWidget,QPushButton,QCheckBox,QTableWidget
+        from unittest.mock import Mock
+        import qt_desktop as q
+        import qt_development_pilot as ui
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        hub = ui.QDialog(w)
+        w.job = Mock()
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name=='nt' else None) as tmp:
+            root = Path(tmp).resolve()
+            (root/'private.py').write_text('# demo')
+            with patch.object(ui.QFileDialog,'getExistingDirectory',return_value=str(root)), \
+                    patch.object(ui.QDialog,'exec',return_value=ui.QDialog.Rejected):
+                ui.launch(w,hub)
+                w.job.assert_not_called()
+            def accept(box):
+                git,live,trial = box.findChildren(QCheckBox)
+                self.assertFalse(git.isChecked() or live.isEnabled() or trial.isChecked())
+                return ui.QDialog.Accepted
+            with patch.object(ui.QFileDialog,'getExistingDirectory',return_value=str(root)), \
+                    patch.object(ui.QDialog,'exec',accept):
+                ui.launch(w,hub)
+            report = w.job.call_args.args[1](lambda msg:None,None)
+            def save(box):
+                self.assertEqual(box.findChild(QTableWidget).rowCount(),1)
+                next(b for b in box.findChildren(QPushButton) if b.text()=='Save counts only').click()
+                return ui.QDialog.Accepted
+            path = root/'counts.json'
+            with patch.object(ui.QFileDialog,'getSaveFileName',return_value=(str(path),'')), \
+                    patch.object(ui.QDialog,'exec',save):
+                ui.show(w,report)
+            self.assertNotIn('private',path.read_text())
         w.close()

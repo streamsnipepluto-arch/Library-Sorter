@@ -42,10 +42,12 @@ def show(w,reports):
     box.resize(min(w.width(),1220),min(w.height(),850))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(20,16,20,16)
-    label(layout,'STORAGE   /   05.51   /   RC 1','eyebrow')
+    label(layout,'STORAGE   /   05.52   /   PILOT','eyebrow')
     header = row(layout)
     label(header,'Development hub','title').setWordWrap(False)
     header.addStretch()
+    import qt_development_pilot
+    w.button(header,'Run pilot',lambda:qt_development_pilot.launch(w,box))
     w.button(header,'Check again',lambda:(box.accept(),launch(w)))
     sections = row(layout)
     for title,links in routes(w,box):

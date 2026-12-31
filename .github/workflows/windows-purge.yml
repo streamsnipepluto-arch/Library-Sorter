@@ -2,7 +2,7 @@ name: Windows purge audit
 on:
   workflow_dispatch:
   push:
-    branches: [main, audit/windows-purge-0500, feature/development-audit-0551]
+    branches: [main, audit/windows-purge-0500, feature/development-audit-0551, feature/development-pilot-0552]
     paths:
       - '*.py'
       - '.github/workflows/windows-purge.yml'
@@ -11,7 +11,7 @@ permissions:
 jobs:
   purge:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -24,6 +24,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -I -B audit.py --windows-purge
+      - name: Exercise development pilot against this checkout
+        run: python -I -B development_pilot.py . --trial "$env:RUNNER_TEMP"
       - name: Full desktop regression suite
         if: matrix.python == '3.14'
         run: python -I -B audit.py --ci
