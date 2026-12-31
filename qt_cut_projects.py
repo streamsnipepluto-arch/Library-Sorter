@@ -28,7 +28,7 @@ def show(w):
     title = QVBoxLayout()
     head.addLayout(title)
     label(title,'BERSERK STUDIOS    /    LIBRARY SORTER','eyebrow')
-    label(title,'Cinematic production studio','title')
+    label(title,'Cinematic production studio','title').setWordWrap(False)
     head.addStretch()
     count = label(head,'','eyebrow')
     count.setWordWrap(False)
@@ -40,7 +40,7 @@ def show(w):
         action(w)
     w.button(tools,'Ingest center',lambda:leave(qt_ingest.show))
     w.button(tools,'Incoming shoots…',lambda:leave(qt_incoming.show))
-    w.button(tools,'Timelines & backups',lambda:leave(qt_projects.launch))
+    w.button(tools,'Timelines and backups',lambda:leave(qt_projects.launch))
     tools.addStretch()
     w.button(tools,'Search dialogue…',lambda:dialogue(w,box))
     w.button(tools,'Content calendar…',lambda:qt_content_calendar.show(w,box))
@@ -53,7 +53,7 @@ def show(w):
     search.setClearButtonEnabled(True)
     left.addWidget(search)
     projects = table(left,['Rough cut','ID','Latest','Shots'],
-                     'Open Incoming shoots → Compare angles → Rough cut. Save your first revision to start.')
+                     'Open Incoming shoots → Compare cameras → Align timeline → Compare angles → Rough cut. Save your first revision to start.')
     label(left,'Revision history','brand')
     revisions = table(left,['Revision','Based on','Review','Saved'],'Choose a rough cut.')
     right = panel(middle,7)
@@ -64,11 +64,24 @@ def show(w):
     right.addWidget(strip)
     position = label(right,'','sub')
     info = label(right,'','guide')
-    right.addStretch()
+    from PySide6.QtWidgets import QListWidget
+    from bisect import bisect_right
+    cue_title = label(right,'DIALOGUE    /    DOUBLE-CLICK TO PREVIEW','eyebrow')
+    cues = QListWidget()
+    cues.setObjectName('studioDialogue')
+    cues.setStyleSheet('QListWidget::item {padding:6px;} QListWidget::item:selected {background:#434348;color:white;}')
+    right.addWidget(cues,1)
+    times = []
+    def seek(item):
+        at = item.data(Qt.UserRole)
+        pick(max(0,bisect_right(strip.starts,strip.parts[0].start+at)-1))
+        cues.setCurrentItem(item)
+        open_cut('transcript',at)
+    cues.itemActivated.connect(lambda item:w.safe(lambda:seek(item)))
     note = label(right,'','brand')
     actions = row(right)
     launch = w.button(actions,'Open revision',lambda:open_cut(),'primary')
-    preview = w.button(actions,'Playback & audio',lambda:open_cut('preview'))
+    preview = w.button(actions,'Playback and audio',lambda:open_cut('preview'))
     transcript = w.button(actions,'Transcript',lambda:open_cut('transcript'))
     finish = row(right)
     edit = w.button(finish,'Edit by text…',lambda:dialog(False))
@@ -86,6 +99,7 @@ def show(w):
     def pick(index):
         strip.active = index
         strip.update()
+        if times: cues.setCurrentRow(max(0,bisect_right(times,strip.starts[index]-strip.starts[0])-1))
         part = strip.parts[index]
         camera = strip.names[part.clip.track] if part.clip else part.reason
         position.setText(stamp(part.start-strip.parts[0].start)+'    /    '+camera+'    ·    '+part.reason)
@@ -103,6 +117,10 @@ def show(w):
         for btn in (launch,preview,transcript,edit,shorts,restore): btn.setEnabled(False)
         strip.parts = []
         strip.hide()
+        cues.clear()
+        times.clear()
+        cue_title.setText('DIALOGUE')
+        name.setToolTip('')
         position.clear()
         stats.clear()
         info.clear()
@@ -123,6 +141,14 @@ def show(w):
         strip.starts = [p.start for p in parts]
         strip.cuts = rough_cut.shots(parts)
         strip.show()
+        if record and record.cues:
+            cue_title.setText('DIALOGUE    /    DOUBLE-CLICK TO PREVIEW')
+            for start,_,text in record.cues:
+                times.append(start)
+                cues.addItem(stamp(start)+'     '+text)
+                item = cues.item(cues.count()-1)
+                item.setData(Qt.UserRole,start)
+                item.setToolTip(text)
         pick(state.selected)
         stats.setText(f'{stamp(seq.duration)}    /    {rev.shots} shots    /    {state.fps} fps    /    {rev.pending} to review')
         ready = bool(record and record.cues)
@@ -149,7 +175,7 @@ def show(w):
             return
         qt_dialogue_edit.saved_editor(w,box,rev,source,record,create)
 
-    def open_cut(mode='edit'):
+    def open_cut(mode='edit',at=None):
         rev = current()
         if not rev: return
         state = cuts.load(w.directory,rev)
@@ -166,7 +192,9 @@ def show(w):
         editor.finished.connect(back)
         if mode in ('preview','transcript'):
             player = editor.preview_cut()
-            if player and mode=='transcript': player.captions.click()
+            if player and mode=='transcript':
+                player.captions.click()
+                if at is not None: player.seek(at)
 
     def select(number=None,latest=None):
         i = projects.currentRow()

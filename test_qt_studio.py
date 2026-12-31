@@ -37,6 +37,13 @@ class StudioTests(unittest.TestCase):
         self.assertFalse(create.isEnabled())
         history.selectRow(1)
         self.assertTrue(create.isEnabled())
+        from PySide6.QtWidgets import QListWidget
+        cues = box.findChild(QListWidget,'studioDialogue')
+        self.assertEqual(cues.count(),3)
+        with patch.object(qt_rough_cut,'show') as show:
+            cues.itemActivated.emit(cues.item(1))
+            player = show.return_value.preview_cut.return_value
+            player.seek.assert_called_once_with(1650)
         strip = box.findChild(qt_rough_cut.Strip)
         strip.pick(0)
         self.button('Open revision',box).click()

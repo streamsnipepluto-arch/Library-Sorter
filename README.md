@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.99 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.00 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.99 · Qt desktop
+## 04.00–05.00 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -114,6 +114,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.97 · Intelligent Beat-Driven Video Editing & Dynamic Montage Generation | Cut picture to the music grid, compare three takes and restore the original picture at any time. |
 | 04.98 · Intelligent Cinematic Transitions & Automated Visual Effects | Preview transitions, adjust the look and apply effects to portrait exports. |
 | 04.99 · Intelligent Color Correction & Cinematic Color Grading | Correct from a reference frame, compare before and after, and reuse fixed grades across short exports. |
+| 05.00 · Unified Cinematic Production Studio | Browse revision timelines, jump to spoken lines and launch shorts from a matched transcript. |
+
+### Use the cinematic production studio
+
+Open **Command center → Production studio** or **Production dashboard → Rough cuts**.
+
+1. For a new shoot, choose **Ingest center** to copy media or **Incoming shoots → Compare cameras → Align timeline → Compare angles → Rough cut** to edit indexed footage. Save a revision and return to the studio. **Timelines and backups** opens the separate production dashboard. These three tools leave the studio. Production timelines and rough cuts have separate histories.
+2. Search by rough-cut name or ID. Choose a revision and click a segment of its timeline. **Open revision** starts at that window. Changing the selection leaves the saved edit untouched. **Restore as new revision** copies the saved state, including its original selection.
+3. Check unresolved shots and time without picture. **Playback and audio** opens the preview through the editor. **Transcript** lets you transcribe the cut. Close playback and the editor to refresh the studio. Double-click a saved line to preview its timestamp. A matching transcript requires the same project, playback sequence and audio mix. A transcript with missing audio needs review.
+4. Choose **Edit by text** or **Create shorts** when dialogue is available. Use **Preview short → Effects → Color grading** for a single draft or **Batch export** for checked drafts. Open **Content calendar** to import a delivery receipt. Nothing posts automatically.
+
+The studio reads saved decisions and transcript metadata. Confirm that original media is connected before preview or delivery. For a first check, use disposable footage, switch between two revisions, and verify shot timing, audio and captions in the exported file.
 
 ### Correct and grade a short
 
@@ -245,7 +257,7 @@ Tracking samples original footage every 200 ms per shot and interpolates crop po
 
 ### Create shorts
 
-1. Open **Rough cuts → Open revision → Preview cut → Transcript → Edit by text… → Create shorts…** with a saved transcript. The planner uses the full transcript even when you have filtered the editor or selected a subset of lines.
+1. Open **Production studio → Edit by text… → Create shorts…** with a saved transcript. The planner uses the full transcript even when you have filtered the editor or selected a subset of lines.
 2. Start with two drafts up to 30 seconds each. You can request 1–10 drafts with a maximum of 15, 30, 60 or 90 seconds. Changing the length or count rebuilds the selection and checks every draft. The planner may find fewer excerpts. It keeps groups intact, skips excerpts shorter than three seconds and counts selected dialogue time with gaps removed.
 3. Select a row and check the opening, reply and ending. **Source** shows where the line came from and **Short time** shows its position in the draft. **Preview short** opens the player. Enable sound and check the cuts. Choose **9:16 fit** to keep the full frame with black padding or **9:16 center crop** to fill the screen. Check faces, hands and text near the edges. Use **Track subject** for a moving crop.
 4. **Save checked** keeps separate local dialogue edits with the framing chosen in Create shorts. Reopen them through **Saved edits…**. **Use selected** replaces the working line order and resets B-roll and transition choices. **Undo** restores the prior edit. Review any new B-roll or smoothing before export.
@@ -255,7 +267,7 @@ The planner scores recorded openings using English phrases, question and reply g
 
 ### Assemble a story
 
-1. Open **Rough cuts → Open revision → Preview cut → Transcript → Edit by text… → Assemble story…**. Start from a saved transcript. The draft considers the entire transcript, including lines hidden by search or speaker filters.
+1. Open **Production studio → Edit by text… → Assemble story…**. Start from a saved transcript. The draft considers the entire transcript, including lines hidden by search or speaker filters.
 2. Choose **Story order** to bring openings and setup forward, keep the middle in source order and move results and closing lines toward the end. Choose **Source order** for interviews and time-sensitive sequences. Set **Target** to zero for full length or enter seconds for a shorter draft. Choose **Rebuild draft** to reset the proposal. The target measures selected caption time with gaps omitted.
 3. Select a section to inspect the wording and the reason for its initial selection. Possible slates, standalone hesitations, repeated wording by the same speaker and questions without a clear reply may start unchecked. Check any section to restore it. Use **Move up** and **Move down** to reorder sections. Manual choices can exceed the target.
 4. Choose **Preview story** and enable sound. Check for missing context, mismatched replies and steps in the wrong order. **Cancel** keeps the current edit. **Use draft** replaces its working order. A changed order clears the working B-roll and transition settings to avoid moving them to unrelated lines. **Undo** in Edit by text restores the prior order and settings.
@@ -323,7 +335,7 @@ The optional [WeSpeaker VoxCeleb ResNet34-LM ONNX model](https://huggingface.co/
 
 ### Find a spoken line across projects
 
-Open **Command center → Rough cuts → Search dialogue…**. Leave both fields empty and press **Search** to see one row per transcribed edit. Type a phrase such as “finish the helmet” and optionally add a speaker. Press **Search** or Enter. Select **Open at time** or double-click a result to open the matching revision at the start of the caption. Text and timestamps are available offline. Reconnect recordings for playback.
+Open **Command center → Production studio → Search dialogue…**. Leave both fields empty and press **Search** to see one row per transcribed edit. Type a phrase such as “finish the helmet” and optionally add a speaker. Press **Search** or Enter. Select **Open at time** or double-click a result to open the matching revision at the start of the caption. Text and timestamps are available offline. Reconnect recordings for playback.
 
 - Search covers saved rough-cut transcripts, including older edits. Files that have never been transcribed are outside this search. A literal phrase can span consecutive captions. Search ignores case and extra whitespace. Punctuation matters. The speaker filter checks the first matching caption.
 - In the preview, select a line and choose **Edit line…**. Correct the text and enter an optional speaker name. Approved and manually entered labels appear in SRT and VTT exports. Timing stays fixed. Select **History…** to restore an earlier transcript as a new version. Search uses the current version.
@@ -334,7 +346,7 @@ Open **Command center → Rough cuts → Search dialogue…**. Leave both fields
 
 ### Transcribe a rough cut
 
-1. Open **Rough cut assembly → Preview cut… → Transcript**. For a saved project, start in **Command center → Rough cuts → Open revision**.
+1. Open **Rough cut assembly → Preview cut… → Transcript**. For a saved project, start in **Command center → Production studio → Open revision**.
 2. Choose the spoken language or leave **Auto detect** selected. Choose **Transcribe**. On first use, approve any missing media dependencies, the optional faster-whisper package from PyPI and Whisper Base model from Hugging Face (about 150 MB plus dependencies). Launch with Start.cmd to use the app environment. Model files stay under `speech-models/whisper-base` in the local reports folder.
 3. The app runs recognition on the CPU in a separate process. It reads the entire current cut from time zero, including camera switches, gaps and timing corrections. With a master, it uses the export mix. Otherwise it uses camera audio. Listening, mute monitoring and preview bypass do not change transcription. The download step receives no cut audio. Subsequent recognition uses the local model offline. Cancel stops the worker.
 4. Search for words in a caption. Click a result to pause and seek to its start. Clear the search to see everything. The list shows **cut time**. Review names, numbers, timing, language and any missing audio before delivery. Recognition can miss speech or invent words, especially over music or noise. Selecting a language explicitly can improve consistency.
@@ -380,7 +392,7 @@ Drift requires at least four consistent matches spanning at least 30 seconds and
 
 ### Preview a rough cut
 
-In **Rough cut assembly**, select a window and choose **Preview cut…**. For a saved edit, start in **Command center → Rough cuts → Open revision**. The preview includes unsaved choices. It follows the same shot boundaries and source trims used for XML export.
+In **Rough cut assembly**, select a window and choose **Preview cut…**. For a saved edit, start in **Command center → Production studio → Open revision**. The preview includes unsaved choices. It follows the same shot boundaries and source trims used for XML export.
 
 - Press **Space** to play or pause. Click a camera on the strip or use **Previous shot** and **Next shot** to check a transition. The underline follows the active shot.
 - Drag the slider to pause and scrub. **Left** and **Right** step one second. **Home** returns to the start. The left clock shows cut time and the right clock shows position in the original clip.
@@ -392,7 +404,7 @@ Preview uses PyAV and Pillow. Camera audio also requires miniaudio. The app offe
 ### Save and reopen a rough cut
 
 1. In **Rough cut assembly**, select **Save revision** or press **Ctrl+S**. Name the project on the first save. You can save with unresolved windows. Each save adds a revision. **Save as new project** creates an independent history and switches the editor to that copy.
-2. Open **Command center → Rough cuts** or **Production dashboard → Rough cuts**. Search by project name or ID. Select a revision and choose **Open revision**. The editor restores the selected window, minimum shot length, timeline rate, XML format, camera timing, angle scores and decisions, manual choices and gaps. Unresolved windows remain available for manual review.
+2. Open **Command center → Production studio** or **Production dashboard → Rough cuts**. Search by project name or ID. Select a revision and choose **Open revision**. The editor restores the selected window, minimum shot length, timeline rate, XML format, camera timing, angle scores and decisions, manual choices and gaps. Unresolved windows remain available for manual review.
 3. **Restore as new revision** copies the selected older revision to the top of the history. The **Based on** column identifies the source revision. For example, restoring #2 after #3 creates #4 based on #2. You can still open #3. Saving after opening an older revision also creates a new revision based on that version.
 4. Save explicitly to keep the initial assembly or a changed selection. Closing with changed choices or settings prompts you to save, discard or cancel. Exporting XML and saving a project are separate actions.
 
@@ -1210,7 +1222,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.99
+### Reviewing a weekly plan in 05.00
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1237,7 +1249,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.99
+### Finding tools in 05.00
 
 | Workspace | How to use it |
 |---|---|
