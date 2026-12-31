@@ -8,7 +8,7 @@ def routes(w,box):
     import qt_development, qt_project_registry, qt_migration_lifecycle, qt_migration_history
     import qt_project_recovery_center, qt_recovery_policies, qt_recovery_drills
     import qt_recovery_optimization, qt_recovery_effectiveness, qt_migration_knowledge
-    import qt_project_schedule, qt_backup_dashboard
+    import qt_project_schedule, qt_backup_dashboard, qt_workspace_consolidation
 
     def leave(fn):
         def open_tool():
@@ -19,6 +19,7 @@ def routes(w,box):
     return (
         ('PROJECTS', [('Code projects',leave(qt_development.launch)),
                       ('Project registry',leave(qt_project_registry.open_registry)),
+                      ('Workspace consolidation',leave(qt_workspace_consolidation.launch)),
                       ('Backup schedules',lambda:qt_project_schedule.show(w,box))]),
         ('MIGRATION', [('Migration lifecycle',lambda:qt_migration_lifecycle.launch(w,box)),
                        ('Migration history',leave(qt_migration_history.launch)),
@@ -42,7 +43,7 @@ def show(w,reports):
     box.resize(min(w.width(),1220),min(w.height(),850))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(20,16,20,16)
-    label(layout,'STORAGE   /   05.55   /   PILOT','eyebrow')
+    label(layout,'STORAGE   /   05.56   /   PILOT','eyebrow')
     header = row(layout)
     label(header,'Development hub','title').setWordWrap(False)
     header.addStretch()

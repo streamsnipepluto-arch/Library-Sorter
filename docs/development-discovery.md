@@ -933,3 +933,71 @@ Preserve the vault for inspection. The app never removes a stale lock automatica
   Hash verification alone cannot confirm the application works.
 
 See the [development backup roadmap](backup-roadmap.md) for acceptance and remaining work.
+
+## 05.56 · Intelligent Project Consolidation & Workspace Cleanup
+
+Open **Storage → Development hub → Workspace consolidation**. Choose **Review projects**
+and select the parent of trusted local checkouts. The first pass reads working files,
+including ignored and private files, and runs local Git commands. Configured Git filters
+can run. No GitHub login, network fetch, commit, branch change or automatic move is
+requested. Cached origin refs can be stale. Review **Scan notes** before drawing
+conclusions about missing copies.
+
+### Review a group
+
+- Discovery includes Git markers and top-level manifest projects. Loose source folders,
+  ZIPs and nested non-Git components are outside the independent project list. Hidden
+  and generated directories have discovery limits. A truncated scan blocks quarantine.
+- GitHub groups use normalized origin names. Ordinary projects without Git group by
+  exact relative working-file paths, SHA-256 digests, sizes and modes. Unknown Git
+  origins stay separate. Folder names and matching branch tips alone never prove identity.
+- The suggested primary favors independent locations over linked checkouts, then
+  main or master, recent working-file timestamps and shallower paths. Select **Use as
+  primary** to change the comparison for this session. This choice does not relocate
+  anything. Confirm which copy your editor, build scripts and services actually use.
+- Review **Only here**, **Modified** and **Only in primary**. The detail pane shows up to
+  200 paths per category. File comparisons include ignored files outside generated
+  folders. Branch evidence highlights ahead, diverged and missing cached refs.
+  Check the actual remote separately before publishing or retiring any project.
+- Matching bytes are logical file sizes compared to the primary. The potential total
+  excludes blocked comparisons and counts each secondary separately. Hard links,
+  compression, storage allocation and overlapping trees can distort estimates.
+  Generated estimates cover common caches, node_modules, venv and .venv. A newer
+  dependency input than the directory timestamp suggests a rebuild check. Directory
+  timestamps cannot establish installed package versions or prove safe removal.
+
+### Check a full backup and quarantine one copy
+
+1. Keep all applications and file writers paused. Test an independent full restore.
+   Select a secondary and choose **Check full backup…**. Pick the trusted full project
+   vault or its immediate parent. A source-only backup cannot qualify.
+2. The check reopens both projects and compares complete working trees, including
+   generated files, hidden files and empty directories. Git administration data can
+   differ between independent clones. The selected copy's own Git data must be
+   covered by the full backup. Local edits, branch or ref differences, worktrees and
+   their hosts, unsupported links, hard links, nested Git markers, incomplete trees and
+   other blockers keep the action unavailable. Preserve blocked projects for manual review.
+3. The selected path must have a matching full index with identical folders and file
+   records. Each referenced object is checked by size and SHA-256. A previous dashboard
+   verification cannot authorize the move. Review both paths and the index. Confirm and
+   type the exact secondary folder name. Canceling leaves the project in place.
+4. Library Sorter rechecks coverage under a vault lock, writes the receipt, and renames
+   the entire secondary folder beside its original location as `.library-sorter-hold-<id>`.
+   Nothing is merged or purged. **This frees 0 B.** External references and scheduled
+   jobs using the original path can break. There is no filesystem freeze, so keep other
+   writers paused through completion. A verified backup covers regular file contents.
+   External dependencies, permissions and application startup require independent checks.
+
+### Restore a held workspace
+
+Choose **Workspace consolidation → Receipts and restore**. Review the original and held
+locations. Select **Restore original** and confirm. The app checks the receipt hash,
+volume and folder identity, and tree fingerprint before an exclusive rename. If the
+original path is occupied, held data changed or the drive is missing, preserve both
+locations and investigate. Receipts stay under the local Reports folder in
+`Workspace receipts`. Keep them private. Receipt hashes detect accidental changes and
+do not authenticate an untrusted receipt.
+
+After interruption, inspect the receipt and both locations. **Original in place** can
+mean the move never happened or was undone. Check for active writers before investigating
+any remaining lock. No background task clears these locks or purges held projects.

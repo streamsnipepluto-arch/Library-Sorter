@@ -27,6 +27,7 @@ SKIP={'.librarysorter-bin','.librarysorter-recovery','$recycle.bin','system volu
 
 def protection(rel,project):
     parts=[p.casefold() for p in rel.parts]
+    if any(p.startswith('.library-sorter-hold-') for p in parts): return 'Project quarantine'
     if any('backup' in p or p in ('filehistory','file history','windowsimagebackup','backups') for p in parts):
         return 'Backup'
     if project: return 'Project'
