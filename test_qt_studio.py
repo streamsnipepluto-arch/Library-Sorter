@@ -13,6 +13,88 @@ import launcher
 
 
 class StudioTests(unittest.TestCase):
+    def test_nonlinear_linked_ripple(self):
+        import nonlinear,rough_cut
+        from dataclasses import dataclass
+        @dataclass
+        class Clip:
+            start:int
+            end:int
+        shots = [rough_cut.Part(start,start+1000,Clip(800,5000),'Manual') for start in (1000,2000,3000)]
+        m = nonlinear.Sequence(shots,'30')
+        m.split(400)
+        self.assertEqual(m.edges,(0,400,1000,2000,3000))
+        self.assertEqual(m.snap(995,8),1000)
+        self.assertEqual(m.move(0,1500),1100)
+        self.assertEqual(m.edges,(0,600,1100,1500,2000,3000))
+        parts,mix = m.build({'offset':150})
+        self.assertEqual(mix['dialogue_ranges'],[(0,600,400),(600,1100,1000),(1100,1500,0),
+                                                 (1500,2000,1500),(2000,3000,2000)])
+        self.assertEqual([p.start-p.clip.start for p in parts],[600,1200,200,1700,2200])
+        self.assertEqual(shots[0].clip.start,800)
+        m.trim(0,500,850)
+        m.splice(2)
+        self.assertEqual(m.edges[-1],2350)
+        m.replay()
+        self.assertEqual(m.edges[-1],2750)
+        m.replay(True)
+        self.assertEqual(m.edges[-1],2350)
+        before = m.items
+        for fn in (lambda:m.move(0,355),lambda:m.split(1),lambda:m.trim(0,-1,10),lambda:m.set(())):
+            with self.assertRaises(ValueError): fn()
+            self.assertEqual(m.items,before)
+
+    def test_nonlinear_versions(self):
+        from types import SimpleNamespace as Item
+        import nonlinear
+        m = nonlinear.Sequence([Item(start=0,end=2000)],'24')
+        history = nonlinear.History(self.folder,Item(project='x',number=1))
+        m.split(500)
+        one = m.items
+        history.save(m,0,0)
+        m.move(1,0)
+        with self.assertRaises(ValueError): history.save(m,0,0)
+        history.save(m,1,1)
+        self.assertEqual(history.read(m,1),one)
+        self.assertEqual(history.read(m,0),m.base)
+        self.assertFalse(nonlinear.History(self.folder,Item(project='x',number=2)).list())
+
+    def test_sequence_editor(self):
+        import qt_nonlinear,cut_projects as cuts,test_cut_projects
+        from PySide6.QtCore import Qt,QPointF
+        from unittest.mock import Mock
+        fixture = test_cut_projects.CutProjects()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        rev = cuts.save(self.folder,'Original',fixture.state)
+        p = qt_nonlinear.Editor(self.w,self.w,fixture.state,rev)
+        p.open()
+        self.app.processEvents()
+        p.seek(500)
+        self.button('Split',p).click()
+        self.assertEqual(p.seq.starts[1],500,self.errors)
+        p.jump(-1)
+        self.assertEqual(p.pos,0)
+        t = p.timeline
+        def point(x):
+            e = Mock()
+            e.button.return_value = Qt.LeftButton
+            e.position.return_value = QPointF(x,50)
+            return e
+        t.mousePressEvent(point(t.margin+1))
+        t.mouseReleaseEvent(point(t.width()-1))
+        self.assertEqual(p.model.items[-1],(0,0,500))
+        p.remove()
+        self.assertEqual(p.seq.duration,p.model.edges[-1])
+        p.replay()
+        p.save()
+        expected = p.model.items
+        p.reject()
+        second = qt_nonlinear.Editor(self.w,self.w,fixture.state,rev)
+        self.assertEqual(second.model.items,expected)
+        self.assertEqual(cuts.history(self.folder),[rev])
+        second.reject()
+
     def test_timeline_audio_worker(self):
         import qt_media,cut_playback,test_cut_playback,json
         if not qt_media.installed(): self.skipTest('Optional media tools unavailable')

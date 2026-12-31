@@ -21,27 +21,7 @@ def angles(windows,first,last,track):
     return changes
 
 
-class Timeline(QWidget):
-    margin = 104
-    lane = 26
-
-    def __init__(self,p,bundle,windows,parts,edits,apply):
-        super().__init__(p)
-        self.p,self.bundle,self.windows,self.parts = p,bundle,windows,parts
-        self.edits,self.apply = edits,apply
-        self.names = p.strip.names
-        self.starts = [w.start-p.seq.origin for w in windows]
-        self.history,self.future = [],[]
-        self.zoom = 1
-        self.left = self.top = 0
-        self.drag = self.process = self.wave = None
-        self.visible_tracks = min(4,len(self.names))
-        self.setFixedHeight(26+self.visible_tracks*self.lane+44)
-        self.setCursor(Qt.CrossCursor)
-        self.scrubbing = False
-        self.setAccessibleName('Camera tracks and mixed audio')
-        self.setToolTip('Click to seek. Drag from a clip onto a camera lane to switch angles across that range. Scroll for more cameras.')
-
+class Waveform(QWidget):
     def invalidate(self):
         self.wave = None
         if self.process:
@@ -82,6 +62,28 @@ class Timeline(QWidget):
         proc.start(str(qt_media.PYTHON),['-I','-B',str(qt_media.ROOT/'cut_playback.py')])
         proc.write(json.dumps(dict(waveform=True,rows=self.p.seq.rows,mix=self.p.mix)).encode()+b'\n')
         proc.closeWriteChannel()
+
+
+class Timeline(Waveform):
+    margin = 104
+    lane = 26
+
+    def __init__(self,p,bundle,windows,parts,edits,apply):
+        super().__init__(p)
+        self.p,self.bundle,self.windows,self.parts = p,bundle,windows,parts
+        self.edits,self.apply = edits,apply
+        self.names = p.strip.names
+        self.starts = [w.start-p.seq.origin for w in windows]
+        self.history,self.future = [],[]
+        self.zoom = 1
+        self.left = self.top = 0
+        self.drag = self.process = self.wave = None
+        self.visible_tracks = min(4,len(self.names))
+        self.setFixedHeight(26+self.visible_tracks*self.lane+44)
+        self.setCursor(Qt.CrossCursor)
+        self.scrubbing = False
+        self.setAccessibleName('Camera tracks and mixed audio')
+        self.setToolTip('Click to seek. Drag from a clip onto a camera lane to switch angles across that range. Scroll for more cameras.')
 
     def follow(self,ms):
         self.span = max(1,self.p.seq.duration//self.zoom)

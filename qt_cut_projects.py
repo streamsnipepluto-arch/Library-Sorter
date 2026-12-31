@@ -86,6 +86,10 @@ def show(w):
     finish = row(right)
     edit = w.button(finish,'Edit by text…',lambda:dialog(False))
     shorts = w.button(finish,'Create shorts…',lambda:dialog(True))
+    def sequence():
+        import qt_nonlinear
+        return qt_nonlinear.show(w,box,current(),note)
+    nonlinear = w.button(finish,'Sequence editor',sequence,'primary')
     finish.addStretch()
     footer = row(body)
     restore = w.button(footer,'Restore as new revision…',lambda:open_cut('restore'))
@@ -114,7 +118,7 @@ def show(w):
 
     def update():
         rev = current()
-        for btn in (launch,preview,transcript,edit,shorts,restore): btn.setEnabled(False)
+        for btn in (launch,preview,transcript,nonlinear,edit,shorts,restore): btn.setEnabled(False)
         strip.parts = []
         strip.hide()
         cues.clear()
@@ -161,7 +165,7 @@ def show(w):
                      'Check picture and audio gaps before export.' if gaps or (record and record.missing) else
                      'Edit dialogue or create short drafts.' if ready else
                      'Open Transcript to transcribe this cut and enable shorts.')
-        for btn in (launch,preview,transcript): btn.setEnabled(True)
+        for btn in (launch,preview,transcript,nonlinear): btn.setEnabled(True)
         for btn in (edit,shorts): btn.setEnabled(ready)
         restore.setEnabled(revisions.currentRow()>0)
 

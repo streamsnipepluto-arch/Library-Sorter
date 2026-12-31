@@ -78,10 +78,10 @@ def inspect(items):
     return results
 
 
-def prepare(bundle,parts,rate,suffix,progress,cancel):
+def prepare(bundle,parts,rate,suffix,progress,cancel,*,keep_cuts=False):
     if any(p.reason=='Review' for p in parts):
         raise ValueError('Resolve each Review window or mark it as a gap.')
-    cuts = [p for p in shots(parts) if p.clip]
+    cuts = [p for p in (parts if keep_cuts else shots(parts)) if p.clip]
     if not cuts: raise ValueError('Choose at least one recording.')
     sources = {c.path:(g,c) for g in bundle.groups for c in g.clips}
     paths = list(dict.fromkeys(p.clip.path for p in cuts))

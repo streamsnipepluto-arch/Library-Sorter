@@ -13,13 +13,13 @@ import rough_cut
 
 
 class Sequence:
-    def __init__(self,bundle,parts):
+    def __init__(self,bundle,parts,*,keep_cuts=False):
         self.rows = []
         self.starts = []
         self.origin = parts[0].start
         self.duration = parts[-1].end-self.origin
         sources = {c.path:(g,c) for g in bundle.groups for c in g.clips}
-        for p in rough_cut.shots(parts):
+        for p in (parts if keep_cuts else rough_cut.shots(parts)):
             row = dict(start=p.start-self.origin,end=p.end-self.origin,item=None,label=p.reason)
             if p.clip:
                 g,c = sources[p.clip.path]
