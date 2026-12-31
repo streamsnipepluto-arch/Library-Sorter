@@ -1,7 +1,13 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.14 QT DESKTOP
+05.15 QT DESKTOP
+In Tracks, zoom with the mouse wheel. Shift + wheel pans. Fit shows all.
+Drag a clip edge to trim or its center to move. Hold Shift to bypass Snap.
+Select a clip and step to a frame. Trim in starts there. Trim out keeps it.
+Linked audio follows. Trims leave gaps. Undo reverses an edit.
+Use Save layers to keep changes and restore trimmed material later.
+
 In Production studio > Sequence editor > Tracks, drag the ruler or slider.
 Release for the target frame. Use Left and Right to step at 30 fps.
 J searches backward and L forward. Repeat for 2x or 4x. K stops.
@@ -419,7 +425,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.14 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.15 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

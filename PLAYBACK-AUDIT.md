@@ -178,3 +178,13 @@ The local Linux run used offscreen Qt, CPU decoding and shared memory. An eight-
 - Fixed 360p stayed selected at both ends of both drag controls. Forward and reverse playback stopped at the respective boundaries. Grid tests sampled every 31st frame across ten hours of timeline arithmetic.
 
 [Windows and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52941514016) include the real Qt transport test and a separate texture probe. This run did not measure physical GPU seek latency, sound output or sustained 4× throughput. To check your workstation, drag rapidly across a cut, reverse and release. Step one frame in each direction and compare the return frame. Press L three times, then J and K. Check the settled picture before resuming normal playback with Space.
+
+## Playback 05.15 timeline editing
+
+The local Linux test used offscreen Qt and an eight-second sequence with a phone recording, linked audio and a second video layer. Wheel zoom preserved the pointer position. Shift + wheel panned the timeline. At 2× zoom a dragged edge snapped to the second layer at 3,500 ms. With Shift held a nearby drag landed on the 3,534 ms frame boundary. The saved layer version was read back and the head restored to its original range. A tail trim followed by a move aligned the end to the other layer and moved both linked clips together.
+
+Model tests covered the master audio offset, undo and redo, restoration after a split, insufficient length, out-of-range extensions, collisions and a locked audio partner. The Qt transport test also exercises zoom, magnetic edge dragging and inclusive Trim out.
+
+A separate local export shortened a three-second phone clip to the middle two seconds. The 640 × 360 MP4 decoded to 90 frames with a 48 kHz audio stream. With zero-based numbering, frames 14 and 75 were black and frames 15 and 74 contained picture. The stereo PCM before encoding was silent in both half-second gaps and contained audio in the middle. These checks do not measure physical Windows display scaling, trackpad behavior or hardware decode speed.
+
+[Windows and OpenGL validation](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/52945183139)

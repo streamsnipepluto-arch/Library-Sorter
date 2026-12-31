@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.14 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.15 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.14 · Qt desktop
+## 04.00–05.15 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -129,6 +129,23 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.12 · Adaptive Playback & Multi-Layer Performance Optimization | Leave Tracks on Auto for layered edits. The player buffers overlapping frames and adjusts quality under load. |
 | Playback 05.13 · Audio-Video Synchronization & Playback Stability | Enable **Audio** in Tracks and use Play to watch the audio clock and peak video lag. |
 | Playback 05.14 · Intelligent Scrubbing & Frame-Accurate Timeline Navigation | Drag the ruler in **Tracks** to preview a cut. Use J, K and L to search in either direction. |
+| Playback 05.15 · Interactive Timeline Zoom, Magnetic Snapping & Precision Trimming | In **Tracks**, zoom into a cut, align it with another track and adjust the first or last frame. |
+
+### Playback 05.15
+
+Open **Production studio → Sequence editor → Tracks**. To line up a camera angle with the start of a second shot, point at the cut and roll the mouse wheel. Drag the first clip’s edge until the vertical guide and **SNAP** appear. Check the proposed start, end and length above the tracks before releasing. Undo reverses the entire edit, including linked audio.
+
+| Goal | Control |
+| --- | --- |
+| See more detail | Wheel over the time area to zoom around the pointer. **+** and **−** zoom around the playhead when visible. The smallest window is 200 ms or the whole sequence if shorter. |
+| Navigate | Shift + wheel or drag the scrollbar. **Fit** shows the entire sequence. Zoom and pan are temporary view settings. |
+| Move a clip | Drag its center. Either edge can snap within eight screen pixels of the playhead, sequence limits or another clip boundary. The linked partner is excluded from snap targets. |
+| Trim by dragging | Drag the left or right grip. Zoom in if the clip is narrower than 16 pixels. Hold Shift to bypass magnets for one drag, or uncheck **Snap**. Free trims use the 30 fps frame grid within the permitted range. A magnetic target may be an exact millisecond between frames. |
+| Choose the first or last frame | Select the clip, scrub the ruler and step with Left or Right. **Trim in** starts at that frame. **Trim out** keeps that frame and cuts at the following boundary. |
+
+Trims leave gaps and keep other clips in place. A clip must retain at least 34 ms. Drag an edge outward to restore material previously trimmed from that side in Tracks. The original placed range limits restoration, including for older saved versions. A split creates new inner boundaries. Existing outer trim allowances stay with their respective halves.
+
+Linked picture and audio trim together, including any master audio offset. A locked partner, collision or invalid range blocks the edit. Use **Save layers** to retain the edit and restoration limits in a local version. Source recordings stay untouched. See [validation notes](PLAYBACK-AUDIT.md).
 
 ### Playback 05.14
 
@@ -1388,7 +1405,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.14
+### Reviewing a weekly plan in 05.15
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1415,7 +1432,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.14
+### Finding tools in 05.15
 
 | Workspace | How to use it |
 |---|---|
