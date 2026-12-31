@@ -41,6 +41,7 @@ class Preview(QDialog):
         self.bad = None
         self.image = QPixmap()
         self.music = None
+        self.effects = self.effect_engine = None
         self.mark_spec = self.mark = None
         self.caption_spec = self.overlay = None
         self.paths = None
@@ -186,6 +187,7 @@ class Preview(QDialog):
                         self.framing.setCurrentIndex(index)
                     self.strip.parts = self.strip.cuts = visual
                     self.strip.starts = [p.start for p in visual]
+                    if self.effects: self.effect_engine = short_effects.Effects(self.seq.rows,self.effects)
                     self.seek(0)
                 self.music = bed
                 music.setText('Montage ✓' if montage else 'Music ✓' if track else 'Music…')
@@ -196,6 +198,17 @@ class Preview(QDialog):
                 self.pause()
                 qt_music.show(w,self,self.music,original.rows,change_music)
             music = w.button(header,'Music…',choose_music)
+            import qt_effects,short_effects
+            def apply_effects(spec):
+                self.effects = spec
+                self.effect_engine = short_effects.Effects(self.seq.rows,spec) if spec else None
+                effects.setText('Effects ✓' if spec else 'Effects…')
+                if spec and not self.framing.currentIndex(): self.framing.setCurrentIndex(1)
+                if not self.image.isNull(): self.paint_frame()
+            def choose_effects():
+                self.pause()
+                qt_effects.show(w,self,self.effects,apply_effects,self.seq.rows)
+            effects = w.button(line,'Effects…',choose_effects)
         if edit and self.seq.duration<=90000 and edit.cues:
             self.caption_controls(body,edit)
         actions = row(body)
@@ -477,6 +490,8 @@ class Preview(QDialog):
     def show_portrait(self,portrait):
         from PySide6.QtGui import QPainter
         from PySide6.QtCore import QRectF
+        if self.effect_engine and self.effect_engine.needed(self.frame_time):
+            portrait = QPixmap.fromImage(self.effect_engine.paint(portrait.toImage(),self.frame_time))
         if self.mark: self.mark.paint(portrait)
         result = self.overlay.get(self.frame_time) if self.overlay else None
         if result:

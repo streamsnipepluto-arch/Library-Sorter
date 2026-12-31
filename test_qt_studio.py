@@ -1068,16 +1068,31 @@ class StudioTests(unittest.TestCase):
         viewer = qt_cut_playback.Preview(self.w,self.w,state.bundle,parts,0,edit=edit)
         viewer.open()
         original = viewer.seq
+        from PySide6.QtWidgets import QComboBox
+        self.button('Effects…',viewer).click()
+        self.app.processEvents()
+        panel = self.app.activeModalWidget()
+        panel.findChild(QComboBox).setCurrentText('Shutter')
+        self.button('At cut',panel).click()
+        self.button('Apply to short',panel).click()
+        self.assertEqual(viewer.effects['transition'],'Shutter')
+        self.assertFalse(viewer.effect_engine.events)
         track = dict(period=500,phase=0,length=8000,auto=True,offset=0,duck=False,
                      montage=short_montage.MODES[2])
         with patch('qt_music.show',side_effect=lambda *args:args[-1](track)):
             self.button('Music…',viewer).click()
         self.assertEqual(len(viewer.seq.rows),8)
+        self.assertEqual(len(viewer.effect_engine.events),7)
         self.assertIs(viewer.audio_seq,original)
         self.assertEqual(viewer.seq.locate(0)[2],original.rows[0]['trim']+3500)
         with patch('qt_music.show',side_effect=lambda *args:args[-1](None)):
             self.button('Montage ✓',viewer).click()
         self.assertIs(viewer.seq,original)
+        self.assertFalse(viewer.effect_engine.events)
+        self.button('Effects ✓',viewer).click()
+        self.app.processEvents()
+        self.button('Clear effects',self.app.activeModalWidget()).click()
+        self.assertIsNone(viewer.effects)
         self.assertIsNone(viewer.music)
         viewer.reject()
 

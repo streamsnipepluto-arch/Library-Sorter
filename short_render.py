@@ -49,6 +49,10 @@ def encode(path,request,progress):
     if request.get('music'):
         import short_music
         chunks = short_music.mix(chunks,request['music'],0,lambda:clipped.append(True))
+    effects = None
+    if request.get('effects'):
+        from short_effects import Effects
+        effects = Effects(rows,request['effects'])
     overlay = None
     mark = None
     sequence = request.get('sequence') or {}
@@ -117,6 +121,7 @@ def encode(path,request,progress):
                     point = (subject_track.at(request['paths'][index],at)
                              if request['framing']==subject_track.TRACK else None)
                     image = portrait(frame,request['framing'],point)
+                    if effects: image = effects.render(image,at)
                     if mark: mark.burn(image)
                     if overlay: overlay.burn(image,at)
                 output = av.VideoFrame.from_image(image)

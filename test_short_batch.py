@@ -75,9 +75,10 @@ class Batches(unittest.TestCase):
             Image.new('RGB',(32,32),'red').save(png,'PNG')
             kit = brand_kit.Kit(mark='Logo',image=base64.b64encode(png.getvalue()).decode(),opacity=100)
             marked = batch.start(Path(tmp))
-            self.assertEqual(batch.run(marked,jobs,prepare,encode,False,kit=kit),(1,0))
+            self.assertEqual(batch.run(marked,jobs,prepare,encode,False,kit=kit,effects=dict(look='Monochrome',vignette=50)),(1,0))
             with (marked/'Deliveries.csv').open(encoding='utf-8-sig') as f:
                 entry = next(csv.DictReader(f))
+            self.assertEqual(entry['Look'],'Monochrome')
             self.assertEqual((entry['Watermark'],entry['Corner'],entry['Opacity %']),('Logo','Top left','100'))
             with av.open(str(marked/entry['File'])) as result:
                 pixels = [frame.to_image().getpixel((100,160)) for frame in result.decode(video=0)]
@@ -127,7 +128,8 @@ class Batches(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path.home()) as tmp:
             root = batch.start(Path(tmp))
             jobs = batch.plan([('Montage',(0,))],profiles())
-            batch.run(root,jobs,prepare,worker,False,music=music)
+            batch.run(root,jobs,prepare,worker,False,music=music,effects=dict(transition='Auto'))
             with (root/'Deliveries.csv').open(encoding='utf-8-sig') as f:
                 entry = next(csv.DictReader(f))
+            self.assertEqual(entry['Transitions applied'],'5')
             self.assertEqual((entry['Shots'],entry['Take'],entry['Picture mode']),('14','A',music['montage']))
