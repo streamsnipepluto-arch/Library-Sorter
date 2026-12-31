@@ -27,6 +27,7 @@ class Strip(QWidget):
         self.setCursor(Qt.PointingHandCursor)
 
     def mousePressEvent(self,event):
+        if not self.parts: return
         t = self.parts[0].start+event.position().x()/self.width()*(self.parts[-1].end-self.parts[0].start)
         self.pick(max(0,bisect_right(self.starts,t)-1))
 

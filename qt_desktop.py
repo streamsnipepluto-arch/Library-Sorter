@@ -802,7 +802,7 @@ class Studio(Tools,QMainWindow):
         import qt_cut_projects
         shoots = row(side)
         self.button(shoots,'Incoming shoots…',lambda:qt_incoming.show(self))
-        self.button(shoots,'Rough cuts…',lambda:qt_cut_projects.show(self))
+        self.button(shoots,'Production studio',lambda:qt_cut_projects.show(self),'primary')
         import qt_content_calendar
         planning = row(side)
         self.button(planning,'Batch index…',lambda:qt_batch.show(self))

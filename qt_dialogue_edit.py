@@ -21,14 +21,16 @@ import transcript_library as library
 def editor(panel):
     p = panel.preview
     p.pause()
-    w,rev,record = p.w,panel.revision,panel.record
+    return saved_editor(p.w,p,panel.revision,panel.source(),panel.record)
+
+
+def saved_editor(w,parent,rev,source,record,create_shorts=False):
     state = cut_projects.load(w.directory,rev)
     parts = library.assembly(state)
-    source = panel.source()
     if source!=library.key(library.Sequence(state.bundle,parts).rows,state.mix):
         raise ValueError('Save the current cut and mix before editing dialogue.')
     key = w.directory,rev.project,source
-    box,body,head = qt_speakers.dialog(p,'Edit by text')
+    box,body,head = qt_speakers.dialog(parent,'Edit by text')
     box.resize(min(1100,w.width()-40),min(760,w.height()-40))
     total = label(head,'','eyebrow')
     total.setWordWrap(False)
@@ -152,6 +154,7 @@ def editor(panel):
                      'Saving creates a separate edit. Original media and captions stay unchanged.')
     refresh(0)
     box.open()
+    if create_shorts: w.safe(shorts)
     return box
 
 

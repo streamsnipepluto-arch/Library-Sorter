@@ -13,6 +13,51 @@ import launcher
 
 
 class StudioTests(unittest.TestCase):
+    def test_cinematic_studio(self):
+        from PySide6.QtWidgets import QTableWidget,QLineEdit
+        import qt_cut_projects,qt_rough_cut,cut_projects as cuts,transcript_library as lib,test_cut_projects
+        from dataclasses import replace
+        f = test_cut_projects.CutProjects()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        root = self.w.directory
+        box = qt_cut_projects.show(self.w)
+        self.assertFalse(self.button('Open revision',box).isEnabled())
+        box.reject()
+        first = cuts.save(root,'Workshop',f.state)
+        parts = lib.assembly(f.state)
+        source = lib.key(lib.Sequence(f.state.bundle,parts).rows,None)
+        cues = [[0,1600,'Why silicone?'],[1650,3700,'Because it bends.'],[4000,7600,'The finished helmet.']]
+        lib.save(root,first,source,'en',0,cues,['Host']*3,None)
+        cuts.save(root,'Workshop',replace(f.state,edits={0:None}),first)
+        box = qt_cut_projects.show(self.w)
+        self.app.processEvents()
+        history = box.findChildren(QTableWidget)[1]
+        create = self.button('Create shorts…',box)
+        self.assertFalse(create.isEnabled())
+        history.selectRow(1)
+        self.assertTrue(create.isEnabled())
+        strip = box.findChild(qt_rough_cut.Strip)
+        strip.pick(0)
+        self.button('Open revision',box).click()
+        self.app.processEvents()
+        editor = self.app.activeModalWidget()
+        self.assertEqual(editor.findChild(qt_rough_cut.Strip).active,0)
+        editor.reject()
+        self.assertEqual(history.currentRow(),1)
+        self.assertEqual(cuts.load(root,first).selected,2)
+        create.click()
+        self.app.processEvents()
+        shorts = self.app.activeModalWidget()
+        self.assertTrue(self.button('Preview short',shorts).isEnabled(),self.errors)
+        shorts.reject()
+        self.app.processEvents()
+        self.app.activeModalWidget().reject()
+        box.findChild(QLineEdit).setText('missing')
+        self.assertFalse(create.isEnabled())
+        self.assertFalse(self.button('Open revision',box).isEnabled())
+        box.reject()
+
     @classmethod
     def setUpClass(cls):
         cls.app = q.QApplication.instance() or q.QApplication([])
@@ -1669,7 +1714,7 @@ class StudioTests(unittest.TestCase):
         box.reject()
         timeline.reject()
         self.app.processEvents()
-        self.button('Rough cuts…').click()
+        self.button('Production studio').click()
         self.app.processEvents()
         browser = self.app.activeModalWidget()
         history = browser.findChildren(QTableWidget)[1]
