@@ -68,3 +68,34 @@ class AudioTests(unittest.TestCase):
             self.assertEqual(marks[-1],1400)
             self.assertEqual(marks,sorted(set(marks)))
             self.assertGreaterEqual(marks[0],1000)
+
+    def test_output_drain_and_missing_audio(self):
+        from unittest.mock import patch
+        import miniaudio as ma
+        marks = []
+        class Output:
+            backend = 'Test'
+            def __enter__(self): return self
+            def __exit__(self,*args): marks.append('closed')
+            def start(self,gen):
+                self.gen = gen
+                gen.send(480)
+            def sleep(self,seconds):
+                if seconds<.05:
+                    try: self.gen.send(480)
+                    except StopIteration: pass
+        device = Output()
+        with patch.object(ma,'PlaybackDevice',return_value=device),patch.object(ar.time,'sleep',device.sleep):
+            ar.play([bytes(192*25)],410,435,marks.append)
+            self.assertEqual(marks,[410,420,430,'closed',435])
+            for chunks in ([],[bytes(191)],[bytes(192)]):
+                with self.assertRaisesRegex(ValueError,'Incomplete stereo'):
+                    ar.play(chunks,0,25,marks.append)
+
+    def test_output_stall_stops(self):
+        from unittest.mock import patch
+        import miniaudio as ma
+        with patch.object(ma,'PlaybackDevice'),patch.object(ar.time,'sleep'), \
+             patch.object(ar.time,'monotonic',side_effect=[0,0,6]):
+            with self.assertRaisesRegex(ValueError,'output stalled'):
+                ar.play([bytes(192*25)],0,25,lambda _:None)

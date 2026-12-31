@@ -13,6 +13,73 @@ import launcher
 
 
 class StudioTests(unittest.TestCase):
+    def test_audio_clock_backlog_and_seek(self):
+        from qt_layer_live import AudioClock
+        import json
+        class Feed:
+            def __init__(self,*times): self.times = list(times)
+            def canReadLine(self): return bool(self.times)
+            def readLine(self):
+                ms = self.times.pop(0)
+                return json.dumps(dict(ms=ms,clipped=ms==145)).encode()
+        clock = AudioClock(100,900)
+        self.assertEqual(clock.read(Feed(100,145,190,170)),(190,True))
+        self.assertEqual(clock.read(Feed(170,190)),(None,False))
+        clock.observe(2)
+        self.assertEqual(clock.peak,3)
+        for bad in (-1,99,901,True,200.5):
+            with self.assertRaises(ValueError): clock.read(Feed(bad))
+        self.assertEqual(clock.read(Feed(900)),(900,False))
+        self.assertEqual(AudioClock(34,900).read(Feed(50)),(50,False))
+
+    def test_audio_clock_long_timeline(self):
+        from qt_layer_live import AudioClock,Player
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        end = 12*3600000+17
+        from PySide6.QtWidgets import QSlider
+        slider = QSlider()
+        slider.setRange(0,end-1)
+        p = SimpleNamespace(playing=True,audit=None,clock=AudioClock(0,end),
+                            p=SimpleNamespace(duration=end,slider=slider,position=lambda:None),
+                            current=0,last=(end*30-1)//1000,pause=Mock(),pump=lambda:None)
+        for ms in range(0,end,7919):
+            Player.advance(p,ms)
+            self.assertEqual(p.current,ms*3//100)
+        Player.advance(p)
+        p.pause.assert_not_called()
+        Player.advance(p,end)
+        self.assertEqual(p.current,p.last)
+        self.assertEqual(slider.value(),end-1)
+        p.pause.assert_called_once()
+
+    def test_audio_worker_lifetime(self):
+        from qt_layer_live import AudioClock,Player
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import io
+        class Feed(io.BytesIO):
+            def readLine(self): return self.readline()
+            def canReadLine(self): return self.tell()<len(self.getvalue())
+        worker = Feed(b'{"ms":200,"clipped":false}\n{"ms":500,"clipped":true}\n')
+        clock = AudioClock(100,1200)
+        p = SimpleNamespace(clock=clock,audio=worker,audio_watch=Mock(),advance=Mock(),
+                            p=SimpleNamespace(note=Mock()),cadence=SimpleNamespace(index=3),
+                            fail=Mock())
+        Player.read(p,Feed(b'invalid\n'),'audio')
+        p.advance.assert_not_called()
+        Player.read(p,worker,'audio')
+        p.fail.assert_not_called()
+        p.advance.assert_called_once_with(500)
+        self.assertEqual(clock.peak,12)
+        p.audio_watch.start.assert_called_once_with(6000)
+        p.p.note.setText.assert_called_once()
+        Player.audio_timeout(p)
+        p.fail.assert_called_once()
+        p.audio = None
+        Player.audio_timeout(p)
+        p.fail.assert_called_once()
+
     def test_layer_live_audio_clock(self):
         from types import SimpleNamespace
         import io,json,miniaudio as ma,audio_review,layer_live,multitrack as mt

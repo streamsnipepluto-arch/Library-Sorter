@@ -105,13 +105,16 @@ def play(chunks,start,end,notify,backends=None):
     """Bounded PCM queue. Only the output callback advances the preview clock."""
     import miniaudio as ma
     queue = deque()
-    consumed = 0
+    consumed = completed = supplied = 0
     finished = False
     def output():
-        nonlocal consumed,finished
+        nonlocal consumed,completed,finished
         pending = bytearray()
         frames = yield b''
         while True:
+            # A callback requests the NEXT block. Never count queued bytes or
+            # starvation padding as elapsed media. This is not speaker telemetry.
+            completed = consumed
             if consumed>=total:
                 finished = True
                 return
@@ -125,9 +128,13 @@ def play(chunks,start,end,notify,backends=None):
     chunks = iter(chunks)
     total = (end-start)*RATE*4//1000
     def fill():
+        nonlocal supplied
         while len(queue)<16:
             data = next(chunks,None)
-            if data is None: return
+            if data is None and supplied>=total: return
+            if not data or len(data)%4:
+                raise ValueError('Incomplete stereo audio. Check the source and edit range.')
+            supplied += len(data)
             queue.append(data)
     fill()
     generator = output()
@@ -136,15 +143,20 @@ def play(chunks,start,end,notify,backends=None):
         if device.backend=='Null' and backends is None: raise ValueError('No audio output device.')
         device.start(generator)
         last = -1
+        progress = time.monotonic()
         while not finished:
             fill()
-            pos = start+consumed*1000//(RATE*4)
+            pos = start+completed*1000//(RATE*4)
+            if pos>=end: break
             if pos!=last:
                 notify(pos)
                 last = pos
+                progress = time.monotonic()
+            elif time.monotonic()-progress>=5:
+                raise ValueError('Audio output stalled. Check the output device.')
             time.sleep(.012)
         time.sleep(.06)
-        if last!=end: notify(end)
+    notify(end)
 
 
 def main():

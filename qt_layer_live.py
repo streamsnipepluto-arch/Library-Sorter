@@ -230,6 +230,31 @@ def decode(header,raw,hold=None):
     return layers
 
 
+class AudioClock:
+    """Track absolute media time within one playback session."""
+    def __init__(self,start,end):
+        self.start = self.ms = start
+        self.end = end
+        self.peak = 0
+
+    def read(self,worker):
+        previous = self.ms
+        clipped = False
+        while worker.canReadLine():
+            event = json.loads(bytes(worker.readLine()))
+            if 'error' in event: raise ValueError(event['error'])
+            ms = event['ms']
+            if type(ms) is not int or not self.start<=ms<=self.end:
+                raise ValueError('Invalid audio clock position.')
+            clipped |= bool(event['clipped'])
+            self.ms = max(self.ms,ms)
+        return self.ms if self.ms>previous else None,clipped
+
+    def observe(self,painted):
+        if painted is not None:
+            self.peak = max(self.peak,self.ms*30//1000-painted)
+
+
 class Player(QObject):
     sizes = (960,640,480)
 
@@ -262,6 +287,10 @@ class Player(QObject):
         self.last = (p.duration*30-1)//1000
         self.current = 0
         self.displayed = None
+        self.clock = None
+        self.audio_watch = QTimer(self)
+        self.audio_watch.setSingleShot(True)
+        self.audio_watch.timeout.connect(self.audio_timeout)
         self.tick = QTimer(self)
         self.tick.setTimerType(Qt.PreciseTimer)
         self.tick.timeout.connect(self.advance)
@@ -272,6 +301,7 @@ class Player(QObject):
         p.w.button(line,'−1f',lambda:self.step(-1))
         p.w.button(line,'+1f',lambda:self.step(1))
         self.sound = QCheckBox('Audio')
+        self.sound.setToolTip('Follow the audio output clock. Peak video lag compares reported audio time with the last Qt paint.')
         self.sound.toggled.connect(self.pause)
         line.addWidget(self.sound)
         self.quality = QComboBox()
@@ -338,7 +368,13 @@ class Player(QObject):
         self.tick.stop()
         self.playing = self.waiting = False
         self.play.setText('Play')
+        self.audio_watch.stop()
+        self.clock = None
         self.close_worker('audio')
+
+    def audio_timeout(self):
+        if self.audio is not None and self.clock is not None:
+            self.fail('Audio clock stalled. Check your device and source, then press Play to retry.')
 
     def timed_out(self):
         if self.decoder is not None: self.fallback('Native decoder timed out.')
@@ -421,11 +457,19 @@ class Player(QObject):
         if getattr(self,key) is not worker: return
         try:
             if key=='audio':
-                while self.audio is worker and worker.canReadLine():
-                    event = json.loads(bytes(worker.readLine()))
-                    if 'error' in event: return self.fail(event['error'])
-                    if event['clipped']: self.p.note.setText('Audio clipping · Reduce track gain.')
-                    self.advance(event['ms'])
+                clock = self.clock
+                first = clock.ms==clock.start
+                ms,clipped = clock.read(worker)
+                if clipped: self.p.note.setText('Audio clipping · Reduce track gain.')
+                if ms is None: return
+                self.audio_watch.start(6000)
+                if first:
+                    # Opening the device can take hundreds of ms. Exclude that
+                    # wait from the first adaptive playback sample.
+                    self.sample = monotonic()
+                    self.cadence.time = self.sample
+                if ms<clock.end: clock.observe(self.cadence.index)
+                self.advance(ms)
                 return
             if self.header is None:
                 if not worker.canReadLine(): return
@@ -512,6 +556,8 @@ class Player(QObject):
             self.epoch = self.sample = monotonic()
             self.offset = self.audit.start*1000/30 if self.audit else self.p.slider.value()
             if not self.audit and self.sound.isChecked():
+                self.clock = AudioClock(self.offset,self.p.duration)
+                self.audio_watch.start(30000)
                 self.start('audio',dict(data=self.snapshot,audio=self.offset))
             else: self.tick.start(8)
         if self.playing:
@@ -531,8 +577,9 @@ class Player(QObject):
         now = monotonic()
         if self.playing and now-self.stats_at<.20: return
         self.stats_at = now
+        sync = f'   /   Audio clock · peak video lag {self.clock.peak}f' if self.clock else ''
         self.stats.setText(f'{view.backend} composition   /   {self.device or "Gap"}   /   {width*9//16}p   /   '
-                           f'{self.fps:.1f} fps   /   {self.skipped} skipped   /   {self.cache.used/1048576:.1f} MiB cache   /   Frame {index+1}')
+                           f'{self.fps:.1f} fps   /   {self.skipped} skipped   /   {self.cache.used/1048576:.1f} MiB cache   /   Frame {index+1}{sync}')
 
     def pump(self):
         width = self.sizes[self.level]
@@ -595,7 +642,15 @@ class Player(QObject):
         self.pump()
 
     def toggle(self):
-        if self.playing or self.waiting: return self.pause()
+        if self.playing or self.waiting:
+            # Preserve the sub-frame resume position only on an explicit pause.
+            # A scrub has already set a new slider position and must win.
+            if self.clock is not None:
+                self.p.slider.blockSignals(True)
+                self.p.slider.setValue(self.clock.ms)
+                self.p.slider.blockSignals(False)
+                self.p.position()
+            return self.pause()
         if self.sound.isChecked():
             import audio_review,qt_audio_review
             if not qt_audio_review.install(self.p.w,self.p,self.p.note,'miniaudio','audio playback',audio_review.VERSION): return
@@ -610,6 +665,7 @@ class Player(QObject):
 
     def advance(self,ms=None):
         if not self.playing: return
+        if self.clock is not None and ms is None: return
         if self.audit:
             elapsed = int((monotonic()-self.epoch)*30)
             index = self.audit.start+elapsed
