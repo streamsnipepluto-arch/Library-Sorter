@@ -1,7 +1,7 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-04.98 QT DESKTOP
+04.99 QT DESKTOP
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -52,6 +52,10 @@ Content calendar > Brand kit lets you try a preset based on the title.
 Name any edits, then Save and activate. Reopen the cover, post copy,
 short preview or batch tool to use it. Review caption settings before
 export. Select Berserk Studios to restore defaults with captions off.
+Pause a representative frame. Open Effects > Color grading, then Auto
+correct or choose a preset. Use grade and Apply to short. Save grade
+creates a JSON preset for Batch export. Check the reference label and
+select a still if you see Studio sample. One grade covers the full export.
 Preview short > Effects lets you test transitions and color treatments.
 Auto uses shot lengths and source changes. Apply and review the vertical
 crop. Clear effects restores clean picture. Batch export has separate
@@ -357,7 +361,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 04.98 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 04.99 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
