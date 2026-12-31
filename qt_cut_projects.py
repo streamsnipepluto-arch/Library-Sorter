@@ -9,81 +9,229 @@ from qt_tools import label,row,table,fill
 
 
 def show(w):
-    import qt_rough_cut
-    box,body = w.dialog('Berserk Studios   /   Rough cut projects')
+    import qt_rough_cut,qt_content_calendar,qt_projects,qt_incoming,qt_ingest
+    import transcript_library as library
+    import rough_cut
+    from dataclasses import replace
+    from cut_speech import stamp
+    from qt_tools import panel
+    from PySide6.QtWidgets import QVBoxLayout
+    box,body = w.dialog('Berserk Studios   /   Cinematic production studio')
     box.setObjectName('cutProjects')
-    box.resize(min(1060,w.width()-32),min(720,w.height()-40))
+    box.resize(min(1160,w.width()-32),min(740,w.height()-40))
     body.setContentsMargins(20,16,20,16)
     body.setSpacing(10)
     head = row(body)
     logo = QLabel()
-    logo.setPixmap(QPixmap(str(brand.LOGO)).scaled(46,46,Qt.KeepAspectRatio,Qt.SmoothTransformation))
+    logo.setPixmap(QPixmap(str(brand.LOGO)).scaled(50,50,Qt.KeepAspectRatio,Qt.SmoothTransformation))
     head.addWidget(logo)
-    label(head,'BERSERK\nS T U D I O S','brand').setWordWrap(False)
-    head.addSpacing(16)
-    label(head,'Rough cut projects','title')
+    title = QVBoxLayout()
+    head.addLayout(title)
+    label(title,'BERSERK STUDIOS    /    LIBRARY SORTER','eyebrow')
+    label(title,'Cinematic production studio','title').setWordWrap(False)
     head.addStretch()
-    w.button(head,"Search dialogue…",lambda:dialogue(w,box))
     count = label(head,'','eyebrow')
     count.setWordWrap(False)
+    w.button(head,'Close',box.reject)
+    tools = row(body)
+    def leave(action):
+        if w.worker: raise ValueError('Finish the current operation first.')
+        box.accept()
+        action(w)
+    w.button(tools,'Ingest center',lambda:leave(qt_ingest.show))
+    w.button(tools,'Incoming shoots…',lambda:leave(qt_incoming.show))
+    w.button(tools,'Timelines and backups',lambda:leave(qt_projects.launch))
+    tools.addStretch()
+    w.button(tools,'Search dialogue…',lambda:dialogue(w,box))
+    w.button(tools,'Content calendar…',lambda:qt_content_calendar.show(w,box))
+    middle = row(body)
+    body.setStretchFactor(middle,1)
+    left = QVBoxLayout()
+    middle.addLayout(left,6)
     search = QLineEdit()
-    search.setPlaceholderText('Search project name or ID')
+    search.setPlaceholderText('Find a rough cut by name or ID')
     search.setClearButtonEnabled(True)
-    body.addWidget(search)
-    projects = table(body,['Project','ID','Latest','Shots','To review','Saved'],
-                     'Open Compare angles → Rough cut and save your first project.')
-    label(body,'Revision history','brand')
-    revisions = table(body,['Revision','Based on','Shots','To review','Saved'],'Choose a project above.')
-    label(body,'Open any revision to continue editing. Restore creates a new revision and keeps the entire history. Reconnect the original media before exporting.','guide')
-    actions = row(body)
-    w.button(actions,'Close',box.reject)
-    actions.addStretch()
+    left.addWidget(search)
+    projects = table(left,['Rough cut','ID','Latest','Shots'],
+                     'Open Incoming shoots → Compare cameras → Align timeline → Compare angles → Rough cut. Save your first revision to start.')
+    label(left,'Revision history','brand')
+    revisions = table(left,['Revision','Based on','Review','Saved'],'Choose a rough cut.')
+    right = panel(middle,7)
+    name = label(right,'','brand')
+    name.setWordWrap(False)
+    stats = label(right,'','sub')
+    strip = qt_rough_cut.Strip([])
+    right.addWidget(strip)
+    position = label(right,'','sub')
+    info = label(right,'','guide')
+    from PySide6.QtWidgets import QListWidget
+    from bisect import bisect_right
+    cue_title = label(right,'DIALOGUE    /    DOUBLE-CLICK TO PREVIEW','eyebrow')
+    cues = QListWidget()
+    cues.setObjectName('studioDialogue')
+    cues.setStyleSheet('QListWidget::item {padding:6px;} QListWidget::item:selected {background:#434348;color:white;}')
+    right.addWidget(cues,1)
+    times = []
+    def seek(item):
+        at = item.data(Qt.UserRole)
+        pick(max(0,bisect_right(strip.starts,strip.parts[0].start+at)-1))
+        cues.setCurrentItem(item)
+        open_cut('transcript',at)
+    cues.itemActivated.connect(lambda item:w.safe(lambda:seek(item)))
+    note = label(right,'','brand')
+    actions = row(right)
+    launch = w.button(actions,'Open revision',lambda:open_cut(),'primary')
+    preview = w.button(actions,'Playback and audio',lambda:open_cut('preview'))
+    transcript = w.button(actions,'Transcript',lambda:open_cut('transcript'))
+    finish = row(right)
+    edit = w.button(finish,'Edit by text…',lambda:dialog(False))
+    shorts = w.button(finish,'Create shorts…',lambda:dialog(True))
+    finish.addStretch()
+    footer = row(body)
+    restore = w.button(footer,'Restore as new revision…',lambda:open_cut('restore'))
+    label(footer,'Restore keeps later revisions. Preview a short for music, effects, grading and MP4 export.','sub')
     rows,visible,versions = [],[],[]
-    def open_cut(restore=False):
+
+    def current():
         i = revisions.currentRow()
-        if not 0<=i<len(versions): return
-        rev = versions[i]
+        return versions[i] if 0<=i<len(versions) else None
+
+    def pick(index):
+        strip.active = index
+        strip.update()
+        if times: cues.setCurrentRow(max(0,bisect_right(times,strip.starts[index]-strip.starts[0])-1))
+        part = strip.parts[index]
+        camera = strip.names[part.clip.track] if part.clip else part.reason
+        position.setText(stamp(part.start-strip.parts[0].start)+'    /    '+camera+'    ·    '+part.reason)
+
+    strip.pick = pick
+    def read(rev):
         state = cuts.load(w.directory,rev)
-        if restore:
+        parts = library.assembly(state)
+        seq = library.Sequence(state.bundle,parts)
+        source = library.key(seq.rows,state.mix)
+        return state,parts,seq,source,library.latest(w.directory,rev.project,source)
+
+    def update():
+        rev = current()
+        for btn in (launch,preview,transcript,edit,shorts,restore): btn.setEnabled(False)
+        strip.parts = []
+        strip.hide()
+        cues.clear()
+        times.clear()
+        cue_title.setText('DIALOGUE')
+        name.setToolTip('')
+        position.clear()
+        stats.clear()
+        info.clear()
+        name.setText('Choose a rough cut' if rows else 'Start a production')
+        note.setText('Clear the search or select a revision.' if rows else
+                     'Use Ingest center to copy media or Incoming shoots to review indexed recordings.')
+        if not rev: return
+        title = f'{rev.name}    /    Revision {rev.number}'
+        name.setToolTip(title)
+        name.setText(name.fontMetrics().elidedText(title,Qt.ElideMiddle,400))
+        try:
+            state,parts,seq,source,record = read(rev)
+        except Exception as ex:
+            note.setText('Cannot open this revision. '+str(ex))
+            return
+        strip.names = state.data.names
+        strip.parts = parts
+        strip.starts = [p.start for p in parts]
+        strip.cuts = rough_cut.shots(parts)
+        strip.show()
+        if record and record.cues:
+            cue_title.setText('DIALOGUE    /    DOUBLE-CLICK TO PREVIEW')
+            for start,_,text in record.cues:
+                times.append(start)
+                cues.addItem(stamp(start)+'     '+text)
+                item = cues.item(cues.count()-1)
+                item.setData(Qt.UserRole,start)
+                item.setToolTip(text)
+        pick(state.selected)
+        stats.setText(f'{stamp(seq.duration)}    /    {rev.shots} shots    /    {state.fps} fps    /    {rev.pending} to review')
+        ready = bool(record and record.cues)
+        audio = 'Master mix' if state.mix else 'Camera audio'
+        lines = f'{len(record.cues)} lines' if ready else 'No dialogue'
+        gaps = sum(p.end-p.start for p in parts if not p.clip)
+        info.setText(f'{audio}    ·    {lines}    ·    {stamp(gaps)} without picture'+
+                     (f'    ·    {record.missing} missing audio' if record and record.missing else ''))
+        note.setText('Review undecided shots in Open revision.' if rev.pending else
+                     'Check picture and audio gaps before export.' if gaps or (record and record.missing) else
+                     'Edit dialogue or create short drafts.' if ready else
+                     'Open Transcript to transcribe this cut and enable shorts.')
+        for btn in (launch,preview,transcript): btn.setEnabled(True)
+        for btn in (edit,shorts): btn.setEnabled(ready)
+        restore.setEnabled(revisions.currentRow()>0)
+
+    def dialog(create):
+        import qt_dialogue_edit
+        rev = current()
+        if not rev: return
+        _,_,_,source,record = read(rev)
+        if not record or not record.cues:
+            update()
+            return
+        qt_dialogue_edit.saved_editor(w,box,rev,source,record,create)
+
+    def open_cut(mode='edit',at=None):
+        rev = current()
+        if not rev: return
+        state = cuts.load(w.directory,rev)
+        if mode=='restore':
             if not w.confirm('Restore rough cut?',f'Copy revision {rev.number} of {rev.name} into a new revision? All later edits will remain available.'): return
             rev = cuts.save(w.directory,rev.name,state,rev)
             refresh(rev.project)
+        else:
+            state = replace(state,selected=strip.active)
         editor = qt_rough_cut.show(w,box,state.bundle,state.data,state.cache,state,rev)
-        editor.finished.connect(lambda *_:refresh(rev.project))
-    restore = w.button(actions,'Restore as new revision…',lambda:open_cut(True))
-    launch = w.button(actions,'Open revision',open_cut,'primary')
-    def update():
-        i = revisions.currentRow()
-        launch.setEnabled(0<=i<len(versions))
-        restore.setEnabled(0<i<len(versions))
-    def select():
+        latest = versions[0].number
+        def back(*_):
+            refresh(rev.project,rev.number,latest)
+        editor.finished.connect(back)
+        if mode in ('preview','transcript'):
+            player = editor.preview_cut()
+            if player and mode=='transcript':
+                player.captions.click()
+                if at is not None: player.seek(at)
+
+    def select(number=None,latest=None):
         i = projects.currentRow()
         versions.clear()
         if 0<=i<len(visible): versions.extend(r for r in rows if r.project==visible[i].project)
+        revisions.blockSignals(True)
         fill(revisions,[(f'#{r.number}'+('   ·   Latest' if not j else ''),
-                         f'#{r.parent}' if r.parent else 'Original',r.shots,r.pending,r.created)
+                         f'#{r.parent}' if r.parent else 'Original',r.pending,r.created)
                         for j,r in enumerate(versions)])
-        if versions: revisions.selectRow(0)
+        if versions:
+            index = next((i for i,r in enumerate(versions) if r.number==number),0)
+            revisions.selectRow(index if latest==versions[0].number else 0)
+        revisions.blockSignals(False)
         update()
-    def filter_rows(project=None):
+
+    def filter_rows(project=None,number=None,previous=None):
         query = search.text().strip().casefold()
         latest = {}
         for r in rows: latest.setdefault(r.project,r)
         visible[:] = [r for r in latest.values() if query in (r.name+' '+r.project).casefold()]
-        count.setText(f'{len(latest)} PROJECTS    /    {len(rows)} REVISIONS')
+        count.setText(f'{len(visible)} CUTS    /    {len(rows)} TOTAL REVISIONS')
         projects.blockSignals(True)
-        fill(projects,[(r.name,r.project[:8],f'#{r.number}',r.shots,r.pending,r.created) for r in visible])
+        projects.filtered = bool(rows and not visible)
+        fill(projects,[(r.name,r.project[:8],f'#{r.number}',r.shots) for r in visible])
         if visible: projects.selectRow(next((i for i,r in enumerate(visible) if r.project==project),0))
         projects.blockSignals(False)
-        select()
-    def refresh(project=None):
+        select(number,previous)
+
+    def refresh(*args):
         rows[:] = cuts.history(w.directory)
-        filter_rows(project)
+        filter_rows(*args)
     projects.itemSelectionChanged.connect(select)
     revisions.itemSelectionChanged.connect(update)
     search.textChanged.connect(lambda:filter_rows())
     refresh()
     box.open()
+    return box
 
 
 def dialogue(w,parent):

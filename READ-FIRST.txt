@@ -2,6 +2,11 @@ BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
 05.51-rc1 QT DESKTOP
+Open Command center > Production studio to review saved rough cuts.
+Click a shot to choose a starting point or double-click a dialogue line
+to play from that time. Use Transcript before Create shorts if the current
+cut and mix have no saved dialogue. See README.md for the full workflow.
+
 Existing installation? Update in place using the commands below.
 Install Git for Windows and 64-bit Python 3.10–3.14 with Tk, pip and venv.
 Start.cmd offers to install Qt in .venv on first launch. Classic.cmd needs no Qt.
@@ -42,7 +47,7 @@ the proposed timing and listen at both ends. Clear drift keeps the offset.
 Preview cut > Transcript > Transcribe creates local captions. The first
 run needs internet for the optional engine and model. Click a line to
 seek. Successful transcripts are saved with the rough cut locally.
-Rough cuts > Search dialogue searches transcribed edits by phrase and
+Production studio > Search dialogue searches transcribed edits by phrase and
 speaker, including offline projects. Edit line corrects text and labels
 speakers manually. History restores earlier versions. Back up
 rough-cuts.sqlite3 with the app closed. It contains readable captions.
@@ -144,7 +149,7 @@ selected profile. Save a revision to keep it.
 Export WAV creates a separate stereo mix. Place it at the timeline start
 and mute XML camera audio. Back to cut keeps settings for Save revision.
 Press Ctrl+S or Save revision to keep unfinished edits and settings.
-Open Command center > Rough cuts to reopen a saved revision offline.
+Open Command center > Production studio to reopen a saved revision offline.
 Restore as new revision keeps newer work. Reconnect the original media
 before reopening to export. Choose a frame rate and Export rough cut
 to a new XML or FCPXML. Check cuts and audio in the editor. Originals stay in place.
