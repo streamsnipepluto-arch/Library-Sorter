@@ -97,3 +97,101 @@ class DashboardTests(TestCase):
             d.scan(self.target, selected=self.first)
         self.last.unlink()
         self.assertEqual(d.scan(self.target).snapshots, ())
+
+    def test_discovery_mixed_scope_and_partial_scan(self):
+        source = b.create(b.preview(self.src, self.target, exclusions=b.GENERATED))
+        both = d.collection(self.target, selected=source)
+        self.assertEqual((both.projects, both.stored, both.logical), (1, 10, 16))
+        self.assertEqual(len(list(d.filtered(both, scope='Latest per project'))), 2)
+        self.assertEqual([s.index for s in both.snapshots if s.integrity == 'Verified'], [source])
+        with self.assertRaises(ValueError):
+            d.files_for_review(source, self.last)
+        (self.vault/'snapshots').rename(self.vault/'offline')
+        partial = d.collection(self.target)
+        self.assertTrue(partial.warnings)
+        self.assertEqual(len(partial.snapshots), 1)
+        self.vault.rename(self.target/'elsewhere')
+        only = d.collection(self.target, verify=True)
+        self.assertFalse(only.warnings)
+        self.assertEqual(only.snapshots[0].integrity, 'Verified')
+        with self.assertRaisesRegex(ValueError, 'No backup vault'):
+            d.collection(self.src)
+        with self.assertRaisesRegex(ValueError, 'Reconnect'):
+            d.collection(self.target/'disconnected')
+
+    def test_compare_and_recover_deleted_or_modified_file(self):
+        (self.src/'nested').mkdir()
+        (self.src/'nested'/'file').write_bytes(b'original')
+        prior = b.create(b.preview(self.src, self.target, exclusions=b.GENERATED))
+        (self.src/'nested'/'file').unlink()
+        (self.src/'b').write_bytes(b'CC')
+        (self.src/'package-lock.json').write_bytes(b'{}')
+        now = b.create(b.preview(self.src, self.target, exclusions=b.GENERATED))
+        self.src.rename(self.src.with_name('offline'))
+        changes, hint = d.files_for_review(now, prior)
+        self.assertIn('npm ci', hint)
+        self.assertEqual([f.status for f in changes], ['Unchanged','Modified','Deleted','Added'])
+        deleted = changes[2]
+        restored = b.restore(deleted.index, self.target, filename=deleted.name)
+        self.assertEqual((restored/'nested'/'file').read_bytes(), b'original')
+        self.assertFalse((restored/'a').exists())
+        for index, expected in [(now,b'CC'), (prior,b'BB')]:
+            result = b.restore(index, self.target, filename='b')
+            self.assertEqual((result/'b').read_bytes(), expected)
+        for name in ('../a', 'nested/file', '', 'missing'):
+            with self.assertRaises(ValueError):
+                b.restore(now, self.target, filename=name)
+
+    def test_corrupt_single_file_never_published(self):
+        b.object_path(self.vault, sha256(b'BB').hexdigest()).write_bytes(b'XX')
+        with self.assertRaisesRegex(ValueError, 'verification failed'):
+            b.restore(self.last, self.target, filename='b')
+        self.assertFalse(list(self.target.glob('Recovered*')))
+        self.assertEqual(d.collection(self.target, verify=True).snapshots[0].integrity, 'Damaged')
+
+    def test_low_space_and_interrupted_publication(self):
+        (self.src/'new').write_bytes(b'new')
+        plan = b.preview(self.src,self.target)
+        with patch.object(b.shutil, 'disk_usage') as usage:
+            usage.return_value.free = 0
+            with self.assertRaisesRegex(ValueError, 'Insufficient'):
+                b.create(plan)
+            with self.assertRaisesRegex(ValueError, 'Insufficient'):
+                b.restore(self.last, self.target, filename='a')
+        publish = b.publish
+
+        def stop(part, target):
+            if target.suffix == '.json':
+                raise OSError('interrupted')
+            publish(part, target)
+
+        with patch.object(b,'publish',stop), self.assertRaisesRegex(OSError,'interrupted'):
+            b.create(plan)
+        self.assertFalse((self.vault/'.writer-lock').exists())
+        self.assertEqual(len(d.collection(self.target).snapshots), 2)
+        b.create(b.preview(self.src,self.target))
+        report = d.collection(self.target,verify=True)
+        self.assertEqual(len(report.snapshots), 3)
+        self.assertTrue(all(s.integrity == 'Verified' for s in report.snapshots))
+
+    def test_abrupt_exit_keeps_history_and_blocks_new_writer(self):
+        import subprocess
+        import sys
+        code = """
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import project_backup as b
+def stop(msg):
+    if msg.startswith('Rechecking'):
+        os._exit(73)
+b.create(b.preview(sys.argv[2], sys.argv[3]), stop)
+"""
+        (self.src/'new').write_bytes(b'new')
+        proc = subprocess.run([sys.executable,'-I','-B','-c',code,str(Path(b.__file__).parent),
+                               str(self.src),str(self.target)], timeout=30)
+        self.assertEqual(proc.returncode,73)
+        report = d.collection(self.target,verify=True)
+        self.assertIn('Writer lock',report.warnings[0])
+        self.assertEqual([s.integrity for s in report.snapshots], ['Verified']*2)
+        with self.assertRaisesRegex(ValueError,'writer lock'):
+            b.create(b.preview(self.src,self.target))

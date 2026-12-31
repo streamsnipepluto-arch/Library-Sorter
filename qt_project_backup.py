@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QFileDialog, QMessa
 
 from duplicates import size_text
 import project_backup as engine
+import qt_backup_settings as prefs
 from qt_tools import label, panel, row
 
 
@@ -23,8 +24,8 @@ def close_reviews(w, box):
         box = parent
 
 
-def destination(box, title):
-    return QFileDialog.getExistingDirectory(box, title, '',
+def destination(box, title, initial=''):
+    return QFileDialog.getExistingDirectory(box, title, initial,
                                             QFileDialog.ShowDirsOnly | QFileDialog.DontResolveSymlinks)
 
 
@@ -94,7 +95,7 @@ def analyze(w, box, source, target, previous=()):
 def choose(w, box, item):
     if not eligible(item):
         return
-    target = destination(box, 'Choose private backup storage outside the project')
+    target = destination(box, 'Choose private backup storage outside the project', prefs.initial('destination'))
     if target:
         analyze(w, box, item.location, target)
 
@@ -103,8 +104,14 @@ def receipt(w, title, path):
     msg = QMessageBox(QMessageBox.Information, title, '', QMessageBox.Ok, w)
     msg.setTextFormat(Qt.PlainText)
     msg.setTextInteractionFlags(Qt.TextSelectableByMouse)
-    msg.setText(f'{path}\n\nKeep the entire backup folder together. Test a restore from Storage → '
-                'Project registry → Restore snapshot before cleanup.')
+    if (Path(path).suffix == '.json' and Path(path).parent.name == 'snapshots'
+            and Path(path).parents[1].name in engine.VAULTS):
+        prefs.remember('destination', Path(path).parents[2])
+        prefs.remember('dashboard', Path(path).parents[2])
+        note = 'Keep the entire backup folder together. Test a restore before cleanup.'
+    else:
+        note = 'Check the recovered copy before cleanup. Keep originals and the entire vault.'
+    msg.setText(f'{path}\n\n{note}')
     msg.exec()
 
 
@@ -114,7 +121,7 @@ def review(w, plan, *, completed=None):
     box.resize(min(w.width(), 960), min(w.height(), 720))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(20, 16, 20, 16)
-    label(layout, 'STORAGE   /   DEVELOPMENT   /   05.54', 'eyebrow')
+    label(layout, 'STORAGE   /   DEVELOPMENT   /   05.55', 'eyebrow')
     label(layout, 'Project backup preview', 'title')
     label(layout, f'Project   ·   {plan.source}')
     label(layout, f'Backup   ·   {plan.vault}')
@@ -222,7 +229,7 @@ def recover(w, box):
 
 
 def restore_selected(w, box, index):
-    target = destination(box, 'Choose a parent for a new recovered project folder')
+    target = recovery_destination(box)
     scoped = Path(index).parent.parent.name == engine.SOURCE_VAULT
     title = 'Restore source only? Excluded folders will be missing.' if scoped else 'Restore trusted snapshot?'
     if target and w.confirm(title, f'{index}\n\nCreate a separate verified folder in {target}? '
@@ -230,3 +237,8 @@ def restore_selected(w, box, index):
         close_reviews(w, box)
         w.job('Restore project snapshot', lambda p, c: engine.restore(index, target, p, c),
               lambda path: receipt(w, 'Source-only files restored' if scoped else 'Restored files verified', path), True)
+
+
+def recovery_destination(box):
+    return QFileDialog.getExistingDirectory(box, 'Choose a private parent for a new recovery folder', '',
+                                            QFileDialog.ShowDirsOnly | QFileDialog.DontResolveSymlinks)

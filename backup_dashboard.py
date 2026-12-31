@@ -40,6 +40,8 @@ class Report:
     snapshots: tuple[Snapshot, ...]
     stored: int
     free: int
+    vaults: tuple = ()
+    warnings: tuple = ()
 
     @property
     def projects(self):
@@ -134,8 +136,9 @@ def filtered(report, term='', scope='All snapshots', integrity='All checks'):
     seen = set()
     term = term.strip().casefold()
     for s in report.snapshots:
-        latest = s.source and s.source not in seen
-        seen.add(s.source)
+        key = (s.source, s.index.parent.parent)
+        latest = s.source and key not in seen
+        seen.add(key)
         if scope == 'Latest per project' and not latest:
             continue
         if scope == 'Latest over 30 days' and not (latest and s.created and
@@ -146,3 +149,99 @@ def filtered(report, term='', scope='All snapshots', integrity='All checks'):
         if term and term not in (s.source+' '+s.index.name+' '+s.issue).casefold():
             continue
         yield s
+
+
+def collection(location, progress=lambda msg: None, cancel=None, *, verify=False, selected=None):
+    """Only the interactive dashboard combines scopes. Retention always scans one vault."""
+    root = Path(location)
+    explicit = root.name in backup.VAULTS
+    candidates = [root] if explicit else [root/name for name in backup.VAULTS]
+    reports, warnings = [], []
+    try:
+        backup.directory(root)
+    except (ValueError, OSError) as exc:
+        raise ValueError(f'Cannot open {root}. Reconnect the drive or choose a local folder. {exc}') from exc
+    for vault in candidates:
+        checkpoint(cancel)
+        try:
+            try:
+                backup.checked(vault)
+            except FileNotFoundError:
+                if not explicit:
+                    continue
+                raise
+            focus = selected if selected and selected.parent.parent == vault else None
+            reports.append(scan(vault, progress, cancel, verify=verify, selected=focus))
+            try:
+                (vault/'.writer-lock').lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                warnings.append(f'Writer lock in {vault}. Check for active or interrupted writes before retrying.')
+        except (OSError, ValueError) as exc:
+            warnings.append(f'Cannot read {vault}. Check access and the snapshots folder. {exc}')
+    if not reports:
+        raise ValueError('\n'.join(warnings) or
+                         'No backup vault found. Choose Library Sorter Source Backups, '
+                         'Library Sorter Project Backups or their immediate parent.')
+    rows = [s for r in reports for s in r.snapshots]
+    if selected and not any(s.index == selected for s in rows):
+        raise ValueError('Selected snapshot unavailable. Refresh the dashboard. '+' '.join(warnings))
+    rows.sort(key=lambda s: (s.created or datetime.min.replace(tzinfo=timezone.utc), s.index.name),
+              reverse=True)
+    return Report(root, datetime.now(timezone.utc), tuple(rows), sum(r.stored for r in reports),
+                  reports[0].free, tuple(r.vault for r in reports), tuple(warnings))
+
+
+@dataclass(frozen=True)
+class Change:
+    name: str
+    status: str
+    size: int
+    index: Path
+
+
+def files_for_review(index, previous=None, cancel=None):
+    """Compare stored file contents by relative path, without opening the original tree."""
+    source, _, files = backup.read_index(index, cancel, coverage=[])
+    current = {f.name: f for f in files}
+    before = {}
+    if previous:
+        if previous.parent != index.parent or previous == index:
+            raise ValueError('Choose another snapshot in the same vault.')
+        other, _, prior = backup.read_index(previous, cancel, coverage=[])
+        if other != source:
+            raise ValueError('Choose snapshots of the same project.')
+        before = {f.name: f for f in prior}
+    changes = []
+    for name in sorted(before.keys() | current.keys()):
+        checkpoint(cancel)
+        old, new = before.get(name), current.get(name)
+        if not previous:
+            state = 'Included'
+        elif not new:
+            state = 'Deleted'
+        elif not old:
+            state = 'Added'
+        else:
+            state = 'Unchanged' if old.digest == new.digest else 'Modified'
+        changes.append(Change(name, state, (new or old).size, index if new else previous))
+    return changes, guidance(current)
+
+
+def guidance(names):
+    """Show instructions only. Never execute commands or read manifest contents."""
+    hints = []
+    for marker, instruction in (
+        ('package-lock.json', 'Use npm ci with the recorded Node version.'),
+        ('pnpm-lock.yaml', 'Use pnpm install --frozen-lockfile.'),
+        ('yarn.lock', 'Use the project’s pinned Yarn version and lockfile.'),
+        ('requirements.txt', 'Create a fresh Python environment and review requirements.txt before installing.'),
+        ('pyproject.toml', 'Check the Python version and use the project’s locked environment.'),
+        ('Cargo.lock', 'Review the Rust toolchain and build with cargo build --locked.'),
+        ('go.mod', 'Review go.mod and go.sum before restoring modules.')):
+        if marker in names:
+            hints.append(instruction)
+    if 'package.json' in names and not any(n in names for n in ('package-lock.json','pnpm-lock.yaml','yarn.lock')):
+        hints.append('Check the package manager and locate the matching lockfile before installing.')
+    return ' '.join(hints or ['Review project documentation for required runtimes and dependencies.'])
