@@ -833,3 +833,12 @@ Open **Storage → Recovery center → Policies → Compliance** to record a che
 - Duration measures the span of observations, including any gaps in monitoring. A complete check closes absent issues as Cleared, Policy changed or Unassigned. Incomplete checks preserve the previous results.
 - Only assigned projects and the local schedule and drill evidence from 05.45 are evaluated. Verify snapshots separately. The monitor cannot establish actual retention coverage or detect events between checks.
 - The local recovery-drift.sqlite3 database contains project paths, policy definitions and observation history. The recovery-drift.enabled marker stores the opt-in.
+
+## 05.47 · Intelligent recovery policy remediation planning
+
+Choose **Storage → Recovery center → Policies → Compliance → Repair plans**. Opening or refreshing the queue records a compliance observation and checks scheduled storage for affected projects. Incomplete coverage stops planning. Each project appears once, ordered by its highest priority finding and then observation age.
+
+1. Select a project. Review findings, storage checks and the ordered steps. A missing enrollment, paused schedule, changed identity, unavailable estimate or insufficient space blocks approval. Resolve the prerequisite in Backup schedules or Recovery drills and refresh.
+2. Check capacity for each destination and scratch folder separately. Estimates use the largest indexed project snapshot in that vault plus a 256 MiB reserve per run. They cannot predict future growth, simultaneous jobs or actual restore success.
+3. Approve a pending plan to save a local review in recovery-plan-reviews.sqlite3. Revoke it from the same screen. Both operations repeat the checks. A different policy, finding episode, schedule generation or estimate requires review again. Free space can fluctuate while still sufficient.
+4. Carry out any schedule changes separately in **Adaptive scheduling**. Verify backup coverage before running drills. Recheck compliance afterward. An approval records intent only and grants no permission to execute repairs.
