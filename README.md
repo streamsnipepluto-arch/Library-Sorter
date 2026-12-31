@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.02 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.03 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.02 · Qt desktop
+## 04.00–05.03 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -117,6 +117,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 05.00 · Unified Cinematic Production Studio | Browse revision timelines, jump to spoken lines and launch shorts from a matched transcript. |
 | 05.01 · Integrated Cinematic Timeline & Visual Editing Workspace | Switch camera ranges, monitor the cut, inspect mix peaks and save a revision in one window. |
 | 05.02 · Professional Nonlinear Editing Engine | Split, move, trim and ripple-delete linked picture and sound. Save separate sequence versions and export XML and WAV. |
+| 05.03 · Professional Multi-Track Timeline & Layer-Based Editing | Composite V1–V4, mix A1–A8, and render the selected layer version to MP4. |
+
+### Edit layers and deliver a master
+
+1. Open **Command center → Production studio → Sequence editor → Tracks…**. Resolve any undecided camera windows first. Save pending sequence changes when prompted. Each sequence version has its own layer history. The original rough cut uses sequence version zero.
+2. The sequence sets the duration. V1 carries its picture and A1 carries its camera audio or master mix. For B-roll, select V2, click the ruler and choose **Add media…**. Select a local video, source start and duration. To use its sound, place the same recording separately on an audio track. WAV files go on audio tracks. A placement must fit inside the sequence and avoid other clips on its track.
+3. Select a clip and drag it or set its destination track and start in milliseconds and click **Move**. Linked partners move in time together. **Split** divides both at the playhead and **Remove** leaves a gap. **Unlink** separates them. **Link** pairs one video and one audio clip with identical start and length.
+4. Higher video tracks appear in front. Set opacity, size and X/Y then **Apply**. X/Y position the image within the available space, with 50 centered. Set a selected audio clip’s gain in dB and **Apply**. L locks clip edits, H hides a video track, M mutes an audio track, S solos audio. Several tracks can play solo together. Mute takes priority. These settings affect the render.
+5. Scrub to inspect the frame. **Preview 5 s** opens a temporary 960 × 540 MP4 in the system player from the playhead to at most five seconds later. Close the player before leaving the editor. Check timing, audio and any peak warnings. Muting a missing audio track excludes it from the mix.
+6. Ctrl+Z and Ctrl+Y navigate up to 50 session changes. Ctrl+S saves a new layer version in the local sequences database. **History** loads a version or returns to the original sequence at zero. Source media stays in place. Keep the referenced drives available.
+7. **Export MP4** writes a new 1920 × 1080, 30 fps H.264 file with stereo 48 kHz AAC. Uncovered picture is black. The sequence editor’s XML and WAV commands still export the underlying sequence only. Layer editing does not retime transcript or short-form projects.
 
 ### Cut a sequence
 
@@ -1243,7 +1254,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.02
+### Reviewing a weekly plan in 05.03
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1270,7 +1281,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.02
+### Finding tools in 05.03
 
 | Workspace | How to use it |
 |---|---|
