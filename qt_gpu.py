@@ -128,7 +128,10 @@ class Diagnostics(QObject):
             worker.finished.connect(lambda code,status,w=worker:self.complete(w,code,status))
             worker.errorOccurred.connect(lambda error,w=worker:self.failed(w,error))
             if self.testing:
-                try: self.temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+                # Hidden AppData fails the production reader's parent checks.
+                try:
+                    self.temp = tempfile.TemporaryDirectory(prefix='Berserk-Playback-',
+                        dir=Path.home() if os.name=='nt' else None,ignore_cleanup_errors=True)
                 except OSError: return self.complete(worker,-1,None,'Temporary folder unavailable')
                 args = [str(ROOT/'gpu_benchmark.py'),name,self.temp.name]
                 self.timer.start(60000)
@@ -160,6 +163,10 @@ class Diagnostics(QObject):
         self.process = None
         if self.testing:
             result = dict(status='Failed',detail=reason or 'Benchmark stopped early')
+            if status==QProcess.NormalExit and not reason and code in (2,3,4):
+                result['detail'] = {2:'Check preview packages and H.264 encoder',
+                                    3:'Sample folder failed local file checks',
+                                    4:'Viewer setup failed'}[code]
             if status==QProcess.NormalExit and code==0 and not reason:
                 try:
                     trials = json.loads(bytes(worker.readAllStandardOutput()).splitlines()[-1])

@@ -86,14 +86,17 @@ def run(key,path):
     if key=='texture:gl':
         import texture_preview
         texture_preview.packages()
-    fixture(path)
+    try: fixture(path)
+    except Exception: raise SystemExit(2) from None
     from PySide6.QtWidgets import QApplication,QWidget,QVBoxLayout,QHBoxLayout,QSlider,QLabel,QPushButton
     from PySide6.QtCore import QTimer,Qt
     import sorter,volumes,multitrack as mt,qt_layer_live as live
 
-    uid,rel = volumes.key(path)
-    item = dict(uid=uid,rel=rel,signature=json.dumps(sorter.stamp(path)),
-                root=volumes.key(path.parent)[1],identity=list(sorter.folder_id(path.parent)))
+    try:
+        uid,rel = volumes.key(path)
+        item = dict(uid=uid,rel=rel,signature=json.dumps(sorter.stamp(path)),
+                    root=volumes.key(path.parent)[1],identity=list(sorter.folder_id(path.parent)))
+    except (ValueError,OSError): raise SystemExit(3) from None
 
     class Sample(QWidget):
         def button(self,line,title,*args):
@@ -139,4 +142,6 @@ def run(key,path):
 if __name__=='__main__':
     import tempfile
     with tempfile.TemporaryDirectory(dir=sys.argv[2]) as folder:
-        print(json.dumps(run(sys.argv[1],Path(folder).resolve()/'sample.mp4')))
+        try: trials = run(sys.argv[1],Path(folder).resolve()/'sample.mp4')
+        except Exception: raise SystemExit(4) from None
+        print(json.dumps(trials))
