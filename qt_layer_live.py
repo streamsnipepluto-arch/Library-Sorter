@@ -30,9 +30,12 @@ class Raster(QWidget):
     layers = ()
     resolution = 960
     audit = None
+    feedback = None
 
     def paintEvent(self,event):
         with QPainter(self) as painter: draw(painter,self.rect(),self.layers,self.resolution)
+        if self.feedback is not None:
+            self.feedback.paint(self.audit_index,monotonic())
         if self.audit:
             self.audit.painted(self.audit_index,len(self.layers),self.backend)
 
@@ -42,9 +45,12 @@ class GL(QOpenGLWidget):
     layers = ()
     resolution = 960
     audit = None
+    feedback = None
 
     def paintGL(self):
         with QPainter(self) as painter: draw(painter,self.rect(),self.layers,self.resolution)
+        if self.feedback is not None:
+            self.feedback.paint(self.audit_index,monotonic())
         if self.audit:
             self.audit.painted(self.audit_index,len(self.layers),self.backend)
 
@@ -56,19 +62,72 @@ def monitor():
     return Raster()
 
 
+class Cadence:
+    """Measure distinct Qt paints, even when the event loop coalesces updates."""
+    def __init__(self):
+        self.index = self.time = None
+        self.clean = self.missed = self.longest = 0
+
+    def paint(self,index,now):
+        if self.index is not None:
+            if index<=self.index: return
+            self.missed += index-self.index-1
+            self.longest = max(self.longest,now-self.time)
+        self.index,self.time = index,now
+
+    def choose(self,level,fps,now):
+        gap = max(self.longest,now-self.time if self.time is not None else 0)
+        if fps<27 or self.missed>=2 or gap>=.100:
+            level = min(2,level+1)
+            self.clean = 0
+        elif fps>=29 and self.index is not None and not self.missed and gap<.060:
+            self.clean += 1
+            if self.clean>=4:
+                level = max(0,level-1)
+                self.clean = 0
+        else:
+            self.clean = 0
+        self.longest = self.missed = 0
+        return level
+
+
 class Cache:
     def __init__(self,budget=48*1024**2):
         self.budget = budget
         self.frames = OrderedDict()
         self.used = 0
 
-    def add(self,key,layers):
+        self.largest = {}
+        self.latency = None
+
+    def observe(self,seconds):
+        # Ignore process startup. Retain a short history of decode plus transfer cost.
+        self.latency = seconds if self.latency is None else .8*self.latency+.2*seconds
+
+    def horizon(self,width,playing):
+        if not playing: return 2
+        target = 6 if self.latency is None else 4+min(8,int(self.latency*300))
+        # Reserve two slots for timing jitter and a step back across a cut.
+        capacity = self.budget//max(1,self.largest.get(width,1))
+        return max(1,min(target,capacity-3))
+
+    def add(self,key,layers,focus=None,device=''):
         size = sum(img.sizeInBytes() for img,*_ in layers)
         if key in self.frames: self.used -= self.frames.pop(key)[1]
-        self.frames[key] = layers,size
+        self.frames[key] = layers,size,device
+        if focus is not None:
+            self.largest[key[1]] = max(size,self.largest.get(key[1],0))
         self.used += size
         while self.used>self.budget or len(self.frames)>32:
-            self.used -= self.frames.popitem(last=False)[1][1]
+            if focus is None:
+                victim = next(iter(self.frames))
+            else:
+                # Prefer the current resolution, then upcoming frames over history.
+                def priority(k):
+                    distance = k[0]-focus[0]
+                    return (k[1]!=focus[1],distance<0,abs(distance))
+                victim = max(self.frames,key=priority)
+            self.used -= self.frames.pop(victim)[1]
 
 
 def decode(header,raw):
@@ -96,7 +155,9 @@ class Player(QObject):
         self.snapshot = None
         self.video = self.audio = self.header = self.pending = None
         self.playing = self.waiting = False
-        self.level = self.skipped = self.shown = self.fast = 0
+        self.level = self.skipped = self.shown = 0
+        self.cadence = Cadence()
+        self.stats_at = 0
         self.fps = 0
         self.device = ''
         self.last = (p.duration*30-1)//1000
@@ -150,7 +211,9 @@ class Player(QObject):
         self.snapshot = self.p.data
         self.current = start
         self.level = max(0,self.quality.currentIndex()-1)
-        self.fps = self.skipped = self.shown = self.fast = 0
+        self.fps = self.skipped = self.shown = 0
+        self.cadence = Cadence()
+        self.stats_at = 0
         self.audit = playback_audit.Audit(start,stop,self.sizes[self.level])
         self.bench.setText('Cancel')
         self.play.setText('Pause')
@@ -169,6 +232,7 @@ class Player(QObject):
             self.audit = self.p.monitor.audit = None
             self.bench.setText('Benchmark')
             self.p.note.setText('Benchmark canceled.')
+        self.p.monitor.feedback = None
         self.tick.stop()
         self.playing = self.waiting = False
         self.play.setText('Play')
@@ -223,19 +287,25 @@ class Player(QObject):
             else:
                 if worker.bytesAvailable()<size: return
                 raw = bytes(worker.read(size))
-            layers = decode(h,raw)
-            self.device = ' + '.join(sorted({r[-1] for r in h['rows']}))
+            device = ' + '.join(sorted({r[-1] for r in h['rows']}))
             self.header = self.pending = None
             self.timeout.stop()
             frame = h['index']
             width = h['width']
-            self.cache.add((frame,width),layers)
+            if width!=self.sizes[self.level] or (not self.playing and abs(frame-self.current)>2):
+                return self.pump()
+            layers = decode(h,raw)
+            if self.sent is not None:
+                self.cache.observe(monotonic()-self.sent)
+            self.cache.add((frame,width),layers,(self.current,width),device)
             if self.audit:
                 self.audit.devices.update(r[-1] for r in h['rows'])
                 self.audit.transports.add('Shared memory' if h.get('shared') else 'Pipe')
                 self.audit.peak = max(self.audit.peak,self.cache.used)
-            if frame==self.current or (self.playing and frame<self.current and
-                    (self.displayed is None or self.displayed[0]<frame)):
+            advancing = self.displayed is None or self.displayed[0]<frame
+            if (frame,width) in self.cache.frames and (
+                    (not self.playing and frame==self.current) or
+                    (self.playing and advancing and frame<=self.current)):
                 self.present(frame,width)
             self.pump()
         except Exception as ex:
@@ -254,7 +324,8 @@ class Player(QObject):
         if self.playing and self.displayed:
             self.skipped += max(0,index-self.displayed[0]-1)
         self.displayed = k
-        view.layers = self.cache.frames[k][0]
+        view.layers,_,self.device = self.cache.frames[k]
+        view.feedback = self.cadence if (self.waiting or self.playing) and not self.audit else None
         view.resolution = width
         view.audit = self.audit
         view.audit_index = index
@@ -275,22 +346,29 @@ class Player(QObject):
                 self.shown = 0
                 self.sample = monotonic()
                 if not self.audit and self.quality.currentIndex()==0:
-                    self.fast = self.fast+1 if self.fps>=29 else 0
-                    if self.fps<25: self.level = min(2,self.level+1)
-                    elif self.fast>=4:
-                        self.level = max(0,self.level-1)
-                        self.fast = 0
+                    self.level = self.cadence.choose(self.level,self.fps,monotonic())
+        # Changing a QLabel on every frame can trigger layout of the whole dialog.
+        now = monotonic()
+        if self.playing and now-self.stats_at<.20: return
+        self.stats_at = now
         self.stats.setText(f'{view.backend} composition   /   {self.device or "Gap"}   /   {width*9//16}p   /   '
                            f'{self.fps:.1f} fps   /   {self.skipped} skipped   /   {self.cache.used/1048576:.1f} MiB cache   /   Frame {index+1}')
 
     def pump(self):
         width = self.sizes[self.level]
-        if (self.current,width) in self.cache.frames:
+        if (self.current,width) in self.cache.frames and not (
+                self.playing and self.displayed and self.displayed[0]==self.current):
             self.present(self.current,width)
         if self.pending is not None: return
-        ahead = 6 if self.playing else 2
-        for index in range(self.current,min(self.current+ahead,self.audit.stop-1 if self.audit else self.last)+1):
+        width = self.sizes[self.level]
+        ahead = self.cache.horizon(width,self.playing)
+        first = self.current
+        if self.playing and self.displayed and self.displayed[0]==first:
+            first += 1
+        limit = self.audit.stop-1 if self.audit else self.last
+        for index in range(first,min(self.current+ahead,limit)+1):
             if (index,width) in self.cache.frames: continue
+            self.sent = monotonic() if self.video is not None else None
             if self.video is None:
                 self.start('video',dict(data=self.snapshot,shared=self.shared.key() if self.shared.isAttached() else None))
             self.pending = index,width
@@ -326,7 +404,9 @@ class Player(QObject):
         self.play.setText('Pause')
         self.waiting = True
         self.displayed = None
-        self.fps = self.skipped = self.shown = self.fast = 0
+        self.fps = self.skipped = self.shown = 0
+        self.cadence = Cadence()
+        self.stats_at = 0
         self.pump()
 
     def advance(self,ms=None):

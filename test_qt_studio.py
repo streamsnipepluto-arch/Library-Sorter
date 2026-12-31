@@ -56,6 +56,45 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(len(cache.frames),32)
         self.assertEqual(cache.used,0)
 
+    def test_playback_gap_and_recovery(self):
+        from qt_layer_live import Cadence
+        c = Cadence()
+        c.paint(0,0)
+        c.paint(0,.09)  # a repaint is not a new frame
+        c.paint(1,.11)
+        level = c.choose(0,30,.12)
+        self.assertEqual(level,1)
+        c.paint(4,.14)
+        self.assertEqual(c.choose(level,30,.15),2)
+        for i in range(4):
+            for f in range(1,31):
+                c.paint(4+i*30+f,.14+i+f/30)
+            self.assertEqual(c.choose(2,30,1.14+i),2 if i<3 else 1)
+        self.assertEqual(c.choose(2,10,6),2)
+        self.assertEqual(c.choose(0,25,7),1)
+
+    def test_playback_priority_and_budget(self):
+        from qt_layer_live import Cache
+        from PySide6.QtGui import QImage
+        frame = QImage(16,9,QImage.Format_RGB32)
+        size = frame.sizeInBytes()
+        cache = Cache(size*4)
+        focus = (9,960)
+        for key in [focus,(10,960),(11,960),(8,960),(9,480),(7,960),(12,960)]:
+            cache.add(key,[(frame,0,0,100)],focus,'CPU')
+            self.assertLessEqual(cache.used,cache.budget)
+        self.assertEqual(set(cache.frames),{(i,960) for i in range(9,13)})
+        self.assertEqual(cache.frames[focus][2],'CPU')
+        self.assertEqual(cache.horizon(960,True),1)
+        cache.observe(.004)
+        fast = cache.horizon(640,True)
+        for _ in range(20): cache.observe(.040)
+        self.assertGreater(cache.horizon(640,True),fast)
+        self.assertLessEqual(cache.horizon(640,True),12)
+        self.assertEqual(cache.horizon(640,False),2)
+        cache.add(focus,[],focus)
+        self.assertEqual(cache.used,3*size)
+
     def test_paint_audit(self):
         import playback_audit as pa
         a = pa.Audit(30,60,960,0)
