@@ -1868,3 +1868,29 @@ class DesktopDiscovery(unittest.TestCase):
         with patch.object(ui.QDialog,'exec',inspect):
             ui.show(w,ui.engine.scan(case.app))
         w.close()
+
+    def test_policy_optimization_preview(self):
+        import qt_desktop as q
+        import qt_recovery_optimization as ui
+        import test_recovery_optimization as fixtures
+        from PySide6.QtWidgets import QWidget, QPushButton, QPlainTextEdit, QComboBox
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        w.confirm = Mock(return_value=False)
+        def inspect(box):
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            save = buttons['Save policy copy']
+            self.assertTrue(save.isEnabled())
+            buttons['Current limits'].click()
+            self.assertFalse(save.isEnabled())
+            box.findChildren(QComboBox)[0].setCurrentText('Weekly')
+            self.assertIn('WEAKER LIMITS',box.findChild(QPlainTextEdit).toPlainText())
+            save.click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect),patch.object(ui.QInputDialog,'getText',return_value=('Example',True)):
+            ui.show(w,ui.engine.analyze(*fixtures.fixture(),()))
+        w.confirm.assert_called_once()
+        w.close()

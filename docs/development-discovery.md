@@ -864,3 +864,12 @@ Open **Storage → Recovery center → Policies → Compliance → Receipts → 
 - New corrections save the finding ID, first observation, policy definition and check count atomically with the existing receipt. Older receipts require an unambiguous time match. Drift history retains 2,000 closed findings, so older outcomes can become unknown.
 
 This report measures observed interval compliance. It cannot establish causation, continuous coverage or successful recovery. Review repeated gaps against capacity, schedule edits and vault coverage before changing policy. Recommendations do not edit settings.
+
+## 05.50 · Intelligent recovery policy optimization
+
+Open **Storage → Recovery center → Policies → Optimize** or **Effectiveness → Optimize**. Select an assigned policy. Review the recorded outcomes and the two suggested limits, then try other backup and drill intervals. **Current limits** resets the preview. **Suggested limits** restores the recommendation.
+
+- Policies with more recurring or still-open corrections appear first. Counts describe retained correction outcomes for currently assigned sources under the same policy definition. They are not counts of all active violations. Inconclusive outcomes and other policy revisions are excluded from these counts.
+- The latest relevant recurring or open correction prompts investigation. Missing, paused, storage-blocked or noncompliant schedules also take precedence over tightening. Pending checks and rollbacks warrant review. When at least two distinct projects and a strict majority support a faster cadence in Adaptive scheduling, the preview can suggest one step tighter. Each source votes once per schedule type regardless of vault count. Recommendations never relax a limit.
+- The cards estimate additional runs over 30 days if every eligible slower schedule met the preview limits. Each schedule contributes the difference between its target and current average run counts. Fractional values are averages. Existing faster schedules stay unchanged. The estimates exclude blocked and missing rules and ignore downtime, contention, actual job duration and incremental storage growth.
+- **Save policy copy** requires a unique name and confirmation. The new profile inherits readiness and retention settings. Manual previews with weaker limits show a warning. Saving never assigns projects or retimes jobs. Use Policies and Adaptive scheduling to review those changes separately.
