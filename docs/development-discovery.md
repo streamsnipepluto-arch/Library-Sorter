@@ -821,3 +821,15 @@ Use **New from policy** to customize these starting points. Editing a custom pol
 **On target** reflects local schedule records and current drill receipts. Review missing, paused, mismatched or overdue protection and check the latest drill score. This view does not verify live files, count retained copies or guarantee a successful restore. Set up missing schedules separately. **Adaptive scheduling** applies policy interval limits to recommendations. Each timing change still needs approval.
 
 Retention previews protect both the newest required snapshots and all snapshots within the age window. Stricter manual settings still apply. A policy cannot recreate lost copies. Cleanup requires separate confirmation and rechecks the policy before removal. Assigning a policy alone starts no jobs and deletes no data.
+
+## 05.46 · Intelligent recovery policy compliance & drift monitoring
+
+Open **Storage → Recovery center → Policies → Compliance** to record a check. **Check now** repeats it. Search by source path, policy or finding. Select a row for observations and a suggested next step. **History** shows the last 2,000 closed findings. The monitor never repairs projects, changes schedules or removes backups.
+
+**Enable monitoring** opts this installation into hourly checks while the desktop app is running and eligible for idle scheduling, including in the tray. Busy jobs, modal windows and other pages can delay checks. After restart the first eligible idle check can run immediately. New gaps and incomplete coverage trigger tray notices when available. Pause monitoring to stop background checks while keeping history.
+
+- Critical covers missing, paused, unverified or overdue backups. Other gaps rise to High after 24 hours between observations. Mission-critical gaps and low scores already start at High or above.
+- Each exact project path, policy definition and issue type has one open record. Multiple vaults contribute to the same project finding. A changing low score updates the detail. A cleared issue starts a new record if seen again.
+- Duration measures the span of observations, including any gaps in monitoring. A complete check closes absent issues as Cleared, Policy changed or Unassigned. Incomplete checks preserve the previous results.
+- Only assigned projects and the local schedule and drill evidence from 05.45 are evaluated. Verify snapshots separately. The monitor cannot establish actual retention coverage or detect events between checks.
+- The local recovery-drift.sqlite3 database contains project paths, policy definitions and observation history. The recovery-drift.enabled marker stores the opt-in.
