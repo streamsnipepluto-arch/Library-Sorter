@@ -48,13 +48,19 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(mt.Store(self.folder,rev,2).latest(),0)
 
     def test_layer_editor(self):
-        import qt_layers,multitrack as mt
-        from types import SimpleNamespace
-        rev = SimpleNamespace(project='test',number=1,name='Studio')
-        base = mt.initial([dict(start=0,end=1000,item={'rel':'x.mov'},trim=0)],None)
-        box = qt_layers.Layers(self.w,rev,1,base)
-        box.open()
-        box.selected = base['clips'][0]['id']
+        import qt_layers,qt_nonlinear,cut_projects as cuts,test_cut_projects,transcript_library
+        f = test_cut_projects.CutProjects()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        state = f.state
+        for part in transcript_library.assembly(state):
+            if part.reason=='Review': state.edits[part.start] = None
+        rev = cuts.save(self.folder,'Layer test',state)
+        parent = qt_nonlinear.Editor(self.w,self.w,state,rev)
+        parent.open()
+        parent.save()
+        box = qt_layers.show(parent,rev)
+        box.selected = box.data['clips'][0]['id']
         box.sync()
         box.opacity.setValue(49)
         self.button('Apply',box).click()
@@ -62,6 +68,7 @@ class StudioTests(unittest.TestCase):
         self.button('Save layers',box).click()
         self.assertEqual(box.store.read(1),box.data)
         box.reject()
+        parent.reject()
 
     def test_layer_delivery(self):
         import layer_render as render,multitrack as mt,cut_playback,test_cut_playback,av
