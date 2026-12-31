@@ -157,6 +157,8 @@ class Editor(Preview):
         w.button(tools,'+',lambda:t.scale(2))
         tools.addWidget(self.snap)
         w.button(tools,'Save version',self.save,'primary')
+        import qt_layers
+        w.button(tools,'Tracks…',lambda:qt_layers.show(self,rev))
         self.info = QLabel()
         options.addWidget(self.info)
         def field(text):

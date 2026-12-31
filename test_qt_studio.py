@@ -13,6 +13,87 @@ import launcher
 
 
 class StudioTests(unittest.TestCase):
+    def test_layer_model(self):
+        import multitrack as mt
+        from types import SimpleNamespace
+        rows = [dict(start=0,end=1000,item={'rel':'x.mov'},trim=200)]
+        base = mt.initial(rows,{'master':0,'dialogue_ranges':[(0,1000,3200)]})
+        model = mt.Layers(base)
+        v,a = base['clips']
+        model.change('locked',track='A1')
+        before = model.data
+        with self.assertRaises(ValueError): model.change('remove',v['id'])
+        self.assertIs(model.data,before)
+        model.replay()
+        model.change('split',v['id'],at=350)
+        right = model.data['clips'][-1]
+        self.assertEqual((right['trim'],right['origin']),(550,3550))
+        model.change('link',v['id'])
+        model.change('move',a['id'],track='A8',start=100)
+        with self.assertRaises(ValueError): model.change('link',v['id'],other=a['id'])
+        model.change('move',a['id'],track='A8',start=0)
+        model.change('link',v['id'],other=a['id'])
+        with self.assertRaises(ValueError): model.change('move',v['id'],track='V1',start=50)
+        model.change('move',v['id'],track='V4',start=0)
+        model.change('solo',track='A8')
+        self.assertFalse(mt.enabled(model.data,'A1'))
+        self.assertTrue(mt.enabled(model.data,'V1'))
+        model.change('muted',track='A8')
+        self.assertFalse(mt.enabled(model.data,'A8'))
+        rev = SimpleNamespace(project='test',number=1)
+        store = mt.Store(self.folder,rev,1)
+        store.save(model.data,0,0)
+        self.assertEqual(store.read(1),model.data)
+        with self.assertRaises(ValueError): store.save(model.data,0,0)
+        self.assertEqual(mt.Store(self.folder,rev,2).latest(),0)
+
+    def test_layer_editor(self):
+        import qt_layers,multitrack as mt
+        from types import SimpleNamespace
+        rev = SimpleNamespace(project='test',number=1,name='Studio')
+        base = mt.initial([dict(start=0,end=1000,item={'rel':'x.mov'},trim=0)],None)
+        box = qt_layers.Layers(self.w,rev,1,base)
+        box.open()
+        box.selected = base['clips'][0]['id']
+        box.sync()
+        box.opacity.setValue(49)
+        self.button('Apply',box).click()
+        self.assertEqual(box.data['clips'][0]['opacity'],49)
+        self.button('Save layers',box).click()
+        self.assertEqual(box.store.read(1),box.data)
+        box.reject()
+
+    def test_layer_delivery(self):
+        import layer_render as render,multitrack as mt,cut_playback,test_cut_playback,av
+        from contextlib import ExitStack
+        bundle,parts = test_cut_playback.example(self.root)
+        item = cut_playback.Sequence(bundle,parts).rows[2]['item']
+        d = mt.initial([dict(start=0,end=400,item=item,trim=0)],None)
+        d['clips'].append(dict(mt.clip('V4',0,400,item,1200),opacity=50))
+        d['clips'].append(mt.clip('A8',0,400,item,1200))
+        d['solo'] = ['A8']
+        with ExitStack() as stack:
+            color = render.Picture(d,stack).frame(0,(320,180)).getpixel((160,90))
+        self.assertGreater(color[2]-color[0],100)
+        self.assertGreater(color[0],45)
+        pcm = b''.join(render.audio(d,0,400,lambda:None))
+        self.assertEqual(len(pcm),400*192)
+        self.assertTrue(any(pcm))
+        dest = self.root/'layers.mp4'
+        render.encode(dest,d,0,400,(320,180),lambda n:None)
+        with av.open(str(dest)) as video:
+            frames = list(video.decode(video=0))
+            self.assertEqual(len(frames),12)
+            pixel = frames[0].to_image().getpixel((160,90))
+            self.assertLess(max(abs(a-b) for a,b in zip(color,pixel)),10)
+        with av.open(str(dest)) as audio:
+            self.assertTrue(any(any(bytes(f.planes[0])) for f in audio.decode(audio=0)))
+        d['muted'] = ['A8','V4']
+        self.assertFalse(any(b''.join(render.audio(d,0,400,lambda:None))))
+        with ExitStack() as stack:
+            self.assertLess(render.Picture(d,stack).frame(0,(320,180)).getpixel((160,90))[0],10)
+        with self.assertRaises(FileExistsError): render.encode(dest,d,0,400,(320,180),lambda n:None)
+
     def test_nonlinear_linked_ripple(self):
         import nonlinear,rough_cut
         from dataclasses import dataclass

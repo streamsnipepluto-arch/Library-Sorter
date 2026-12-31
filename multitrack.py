@@ -1,0 +1,164 @@
+"""Layer decisions and independent snapshots scoped to a saved sequence."""
+from contextlib import closing
+from copy import deepcopy
+import json
+from pathlib import Path
+import sqlite3
+import uuid
+
+VIDEO = ('V1','V2','V3','V4')
+AUDIO = tuple(f'A{i}' for i in range(1,9))
+TRACKS = VIDEO[::-1]+AUDIO
+
+
+def clip(track,start,length,item,trim=0,origin=None):
+    return dict(id=uuid.uuid4().hex,track=track,start=start,length=length,item=item,
+                trim=trim,origin=origin,link=None,opacity=100,size=100,x=50,y=50,gain=0)
+
+
+def initial(rows,mix):
+    clips = []
+    if mix and len(mix['dialogue_ranges'])!=len(rows): raise ValueError('Reopen the sequence.')
+    for i,r in enumerate(rows):
+        if not r['item'] and r['label']=='Review': raise ValueError('Resolve review windows before layering.')
+        args = r['start'],r['end']-r['start'],r['item'],r.get('trim',0)
+        picture = clip('V1',*args) if r['item'] else None
+        if picture: clips.append(picture)
+        if mix or picture:
+            sound = clip('A1',*args,origin=mix['dialogue_ranges'][i][2] if mix else None)
+            if picture: picture['link'],sound['link'] = sound['id'],picture['id']
+            clips.append(sound)
+    return dict(duration=rows[-1]['end'],clips=clips,locked=[],muted=[],solo=[],
+                mix={k:v for k,v in mix.items() if k!='dialogue_ranges'} if mix else None)
+
+
+def enabled(data,t):
+    return t not in data['muted'] and (t in VIDEO or not data['solo'] or t in data['solo'])
+
+
+def validate(d):
+    if type(d['duration'])!=int or not 0<d['duration']<=2147483647: raise ValueError('Invalid duration.')
+    for key in ('locked','muted','solo'):
+        if set(d[key])-set(AUDIO if key=='solo' else TRACKS): raise ValueError('Invalid track setting.')
+    seen = {c['id']:c for c in d['clips']}
+    if len(seen)!=len(d['clips']): raise ValueError('Duplicate clip ID.')
+    ends = dict.fromkeys(TRACKS,0)
+    for c in sorted(d['clips'],key=lambda v:v['start']):
+        t = c['track']
+        if t not in TRACKS: raise ValueError('Unknown track.')
+        for key,lo,hi in [('start',0,d['duration']),('length',1,d['duration']),('trim',0,2147483647),
+                          ('size',1,100),('opacity',0,100),('x',0,100),('y',0,100),('gain',-60,12)]:
+            if type(c[key])!=int or not lo<=c[key]<=hi: raise ValueError('Invalid '+key)
+        if c['start']<ends[t]: raise ValueError(f'{t} already has a clip there.')
+        ends[t] = c['start']+c['length']
+        if ends[t]>d['duration']: raise ValueError('Clip extends past the sequence.')
+        if c['origin'] is not None and (t in VIDEO or not d['mix'] or type(c['origin'])!=int or c['origin']<0):
+            raise ValueError('Invalid master audio mapping.')
+        if c['link']:
+            other = seen.get(c['link'])
+            if (not other or other['link']!=c['id'] or other['track'][0]==t[0]
+                or (other['start'],other['length'])!=(c['start'],c['length'])):
+                raise ValueError('Link one picture and one audio clip with identical timeline bounds.')
+
+
+def find(d,key):
+    return next((c for c in d['clips'] if c['id']==key),None)
+
+
+class Layers:
+    def __init__(self,data):
+        validate(data)
+        self.data = data
+        self.undo,self.redo = [],[]
+
+    def change(self,action,key=None,**values):
+        d = deepcopy(self.data)
+        c = find(d,key)
+        def check(t):
+            if t in d['locked']: raise ValueError(t+' is locked.')
+        if action in ('locked','muted','solo'):
+            t = values['track']
+            if t in d[action]: d[action].remove(t)
+            else: d[action].append(t)
+        elif action=='add':
+            for added in values['clips']:
+                check(added['track'])
+                d['clips'].append(deepcopy(added))
+        else:
+            if not c: raise ValueError('Choose a clip.')
+            check(c['track'])
+            mate = find(d,c['link'])
+            if action=='style':
+                if set(values)-{'size','opacity','x','y','gain'}: raise ValueError('Invalid style.')
+                c.update(values)
+            elif action=='link':
+                if mate:
+                    check(mate['track'])
+                    mate['link'] = c['link'] = None
+                else:
+                    other = find(d,values['other'])
+                    if not other or other['link']: raise ValueError('Choose an unlinked partner.')
+                    check(other['track'])
+                    c['link'],other['link'] = other['id'],key
+            else:
+                if mate: check(mate['track'])
+                group = [c,mate] if mate else [c]
+                if action=='move':
+                    target = values['track']
+                    check(target)
+                    if target[0]!=c['track'][0]: raise ValueError('Keep video and audio on their respective tracks.')
+                    c['track'] = target
+                    for part in group: part['start'] = values['start']
+                elif action=='remove':
+                    for part in group: d['clips'].remove(part)
+                elif action=='split':
+                    offset = values['at']-c['start']
+                    if min(offset,c['length']-offset)<34: raise ValueError('Keep at least one frame on each side.')
+                    right = deepcopy(group)
+                    for part in group: part['length'] = offset
+                    for part in right:
+                        part.update(id=uuid.uuid4().hex,start=values['at'],length=part['length']-offset,trim=part['trim']+offset)
+                        if part['origin'] is not None: part['origin'] += offset
+                    if mate: right[0]['link'],right[1]['link'] = right[1]['id'],right[0]['id']
+                    d['clips'].extend(right)
+                else: raise ValueError('Unknown edit.')
+        validate(d)
+        if d!=self.data:
+            self.undo.append(self.data)
+            del self.undo[:-50]
+            self.redo.clear()
+            self.data = d
+
+    def replay(self,forward=False):
+        src,dst = (self.redo,self.undo) if forward else (self.undo,self.redo)
+        if src:
+            dst.append(self.data)
+            self.data = src.pop()
+
+
+class Store:
+    def __init__(self,directory,revision,version):
+        self.path = Path(directory)/'sequences.sqlite3'
+        self.key = revision.project,revision.number,version
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS layers(project TEXT,revision INTEGER,sequence INTEGER,
+                number INTEGER,parent INTEGER,data TEXT,PRIMARY KEY(project,revision,sequence,number))""")
+
+    def latest(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            return db.execute('SELECT max(number) FROM layers WHERE project=? AND revision=? AND sequence=?',self.key).fetchone()[0] or 0
+
+    def read(self,n):
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute('SELECT data FROM layers WHERE project=? AND revision=? AND sequence=? AND number=?',(*self.key,n)).fetchone()
+            if not row: raise ValueError('Missing layer version.')
+            data = json.loads(row[0])
+            validate(data)
+            return data
+
+    def save(self,data,parent,expected):
+        validate(data)
+        with closing(sqlite3.connect(self.path)) as db,db:
+            try: db.execute('INSERT INTO layers VALUES(?,?,?,?,?,?)',(*self.key,expected+1,parent,json.dumps(data,allow_nan=False)))
+            except sqlite3.IntegrityError: raise ValueError('Layers changed elsewhere. Reopen the sequence.')
+        return expected+1
