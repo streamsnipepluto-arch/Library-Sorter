@@ -80,3 +80,19 @@ For a workstation comparison, record the renderer, CUDA device, GPU driver and W
 The offscreen Linux check verified the CPU H.264 sample, rejected unavailable OpenGL and CUDA, and skipped the Windows-only and unavailable optional paths. Automatic mode selected CPU decoding and software drawing. Saving a report and attempting to reuse the same filename preserved the original file. Tests also exercised timeout, cancellation, manual override, hardware priority and fresh-session behavior.
 
 The separate OpenGL job verified the framebuffer on Mesa llvmpipe and reported OpenGL 4.5. This is a software renderer. The automated tests cannot establish playback speed or verify the NVIDIA driver on a specific workstation. Use the [diagnostics window](README.md#playback-0509) on that machine, keep the JSON report and run a fixed-quality Tracks benchmark on real footage. The requested profile and observed backends can differ. For example, native preview may fall back for an unsupported layer even if the synthetic sample passed.
+
+## Playback 05.10 hardware benchmark
+
+Linux x86-64, offscreen Qt, PyAV 16.1.0. The automatic comparison used the production file locator and decoder worker with one temporary H.264 clip on two video layers. Only CPU with software drawing qualified on this host. All trials reported CPU decoding, CPU composition and shared views.
+
+| Trial | Painted | FPS | First paint (ms) | P95 gap (ms) | Longest gap (ms) |
+|---|---|---|---|---|---|
+| 1 | 60/60 | 29.99 | 542.0 | 41.1 | 46.6 |
+| 2 | 60/60 | 29.99 | 571.5 | 40.4 | 41.4 |
+| 3 | 60/60 | 29.99 | 400.8 | 40.5 | 41.8 |
+
+The test covers a moving stripe at 1080p, a 540p preview and a 640 × 360 viewer. The 30 fps clock caps throughput. Paint completion excludes display scanout and audio. Short runs may miss sustained thermal throttling. No comparison with a physical GPU was possible here.
+
+For workstation validation, save the diagnostics report, then open a fresh Tracks editor with the recommended settings. Compare three runs on the same playhead and fixed quality against three runs with the standard launcher and automatic mode disabled. Check the observed decoder, compositor and transport on each run. Repeat on your highest-resolution camera footage. If no profile qualifies, verify that media preview dependencies are installed, keep the sample visible and retry from a clean shell.
+
+Additional offscreen checks forced OpenGL and CUDA requests on the CPU host. Both were rejected when the observed backend differed. Canceling an active sample discarded the incomplete results and removed its temporary directory. On Windows the sample uses a temporary folder under the user profile because the production reader rejects hidden ancestors such as AppData. The reader's existing file and folder checks remain in force.

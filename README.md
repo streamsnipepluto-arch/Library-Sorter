@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.09 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.10 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.09 · Qt desktop
+## 04.00–05.10 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -124,6 +124,18 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.07 · GPU-Accelerated Video Decoding & Zero-Copy Frame Transfer | Share preview frames with Qt and optionally test NVIDIA mapped output with **Playback-CUDA.cmd**. |
 | Playback 05.08 · Native GPU Texture Sharing & Hardware Validation | Run **Playback-Textures.cmd** to check the actual NVDEC → CUDA → OpenGL path before using it in Tracks. |
 | Playback 05.09 · GPU Diagnostics & Automatic Hardware Configuration | Run **Playback-Auto.cmd** or open **Performance → GPU diagnostics** to test and select a playback path. |
+| Playback 05.10 · Intelligent Hardware Benchmarking & Performance-Based Configuration | Compare verified Tracks playback paths on this computer and apply the measured winner to new editors. |
+
+### Playback 05.10
+
+1. Close Library Sorter and run `Playback-Auto.cmd` for one session. For a comparison without enabling automatic mode, start normally and select **Performance → GPU diagnostics → Run checks**.
+2. Keep the sample visible and close other heavy workloads. After the compatibility checks, each candidate runs three two-second trials plus setup. A fully equipped machine can test six candidates. **Cancel checks** discards the partial comparison. Closing the dialog leaves the checks running.
+3. The highest-ranked profile appears first. **Recommended** is the measured choice. **Next editor** shows what will actually be used. Select **Use automatic** to remember the preference. Each automatic startup measures again. Open a new Tracks editor after the results appear. **Use standard** turns the preference off.
+4. Choose **Save report…** for individual trials, observed backends, summary metrics, ranking and driver information. Use **Tracks → Benchmark** on your own footage at a fixed quality to verify the choice. A moving test pattern cannot represent every codec, resolution or effect.
+
+On Windows the test creates a disposable folder under your user profile. It decodes a temporary 1080p H.264 pattern twice on overlapping tracks, with a scaled, partly transparent second layer. Preview is fixed at 540p and 30 fps. CPU with software drawing is the reference. If OpenGL passes, CPU with OpenGL is also tested. Passing CUDA, Direct3D 11 and mapped decoders use OpenGL when available and software drawing otherwise. Native textures require OpenGL. The sample uses the Tracks cache, decoder and viewer. It does not read project footage or change export settings.
+
+Each ranked profile must complete all three trials with the requested decoder, compositor and transfer family. Shared memory and pipe delivery are both allowed for conventional paths. Timing uses Qt paint completion. Lowest median missed frames wins, followed by the worst gap across runs in 10 ms bands, median P95 gap in 5 ms bands and median first paint in 25 ms bands. Equal scores preserve test order, starting with software CPU. FPS is the median across runs. A winner can still be uneven. Check [the audit](PLAYBACK-AUDIT.md#playback-0510-hardware-benchmark) for limitations.
 
 ### Playback 05.09
 
@@ -133,7 +145,7 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 
 **Read the results.** Each check runs in a separate process. Small test windows may appear. The CPU reference and standard hardware decoders read an in-memory red H.264 frame and verify timing, dimensions and pixels. The OpenGL check draws a known color, reads the framebuffer and reports the renderer and version. The optional checks reuse the mapped output and native texture probes. Absent optional dependencies are skipped. A check that crashes, times out or returns malformed output cannot pass.
 
-Once the CPU reference passes, the preference order is native textures with a working OpenGL viewer, CUDA mapped, CUDA decoder, Direct3D 11 decoder, then CPU. This ranks supported paths by feature set. It does not measure which is fastest. Failed OpenGL selects software drawing. While checks are pending, canceled or missing a CPU reference, automatic mode requests software playback. If media dependencies are missing, setup may still be required. Existing Tracks windows keep their original settings. Open a new editor after retesting. Automatic selection changes Tracks preview only.
+Playback 05.10 uses the measured comparison above after the CPU reference passes. While checks are pending, canceled or without a valid result, automatic mode requests CPU decoding with software drawing. If media dependencies are missing, setup may still be required. Existing Tracks windows keep their original settings. Open a new editor after retesting. Automatic selection changes Tracks preview only.
 
 **Check real media.** Choose **Save report…** for a new JSON file containing the check time, results, recommended mode and next editor settings. The report can include GPU and driver details. Review before sharing. Select **Tracks → Benchmark** on a representative clip and compare the saved automatic profile with the actual decoder, compositor and transport. Formats other than the test sample can fall back. See [validation notes](PLAYBACK-AUDIT.md#playback-0509-gpu-diagnostics).
 
@@ -1327,7 +1339,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.09
+### Reviewing a weekly plan in 05.10
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1354,7 +1366,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.09
+### Finding tools in 05.10
 
 | Workspace | How to use it |
 |---|---|
