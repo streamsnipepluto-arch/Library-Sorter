@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 04.89 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 04.90 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–04.89 · Qt desktop
+## 04.00–04.90 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -104,6 +104,16 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | 04.87 · Intelligent Short-Form Pacing & Audience Retention Optimization | Compare a short with a tighter revision and decide which dialogue to keep. |
 | 04.88 · Intelligent Hook Generation & Alternative Opening Variants | Compare up to five alternate openings from the selected draft and save separate versions. |
 | 04.89 · Intelligent Short-Form Batch Production & Multi-Platform Export | Render checked shorts and alternate openings for multiple destinations. Share matching videos and review the delivery receipt. |
+| 04.90 · Intelligent Content Calendar & Automated Publishing Preparation | Plan two shorts per day and prepare a local posting checklist and calendar for reviewed clips. |
+
+### Plan a publishing week
+
+1. After exporting a batch, choose **Plan posts… → Add this batch**. To use an earlier batch, open **Content calendar…** from Next actions and choose **Import batch…**. Select its **Deliveries.csv**. Keep the receipt and all listed videos and subtitles together in the original folder.
+2. Before importing, choose the first day and two increasing local times. The defaults are noon and 6 p.m. The date starts a seven-day view. Automatic planning fills open slots, skips days with two posts and continues into later weeks. Select **Week →** to see overflow. Changing the defaults only affects subsequent imports. Importing the same batch folder again skips short numbers already in the plan. A new export folder counts as a different batch.
+3. Each short starts as **Draft**. Alternate renders for its platforms share one post. Different opening versions exported as distinct shorts have separate entries. Edit the filename-derived title, description, links, hashtags, date and time. Choose **Save changes** before switching rows or weeks. Manual scheduling can add another time on a busy day. Exact time conflicts are blocked.
+4. Check the listed files and review audio peaks, estimated captions and uncertain tracking. Mark the entry **Ready** after reviewing all platforms. Missing files and changes in size or modification time block approval or export. This is a metadata check. Restore the original files or remove the affected entry and import the updated batch. **Remove entry** leaves the media untouched.
+5. Choose **Export ready week…** to create a new folder. **Publishing.csv** has one row per platform with local file paths, post copy and review notes. **Publishing.ics** has one 15-minute calendar event per short, using local clock time in the importing calendar. Check the time zone when traveling. Neither file contains video. Review the CSV before sharing because paths may include personal information.
+6. Publish manually and mark the post **Published** once all its platforms are complete. Published and Draft entries stay out of future exports. The plan lives in content-calendar.sqlite3 in the local reports directory. No platform credentials, network requests or automatic uploads are required.
 
 ### Export a batch of shorts
 
@@ -1115,7 +1125,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 04.89
+### Reviewing a weekly plan in 04.90
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1142,7 +1152,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 04.89
+### Finding tools in 04.90
 
 | Workspace | How to use it |
 |---|---|
