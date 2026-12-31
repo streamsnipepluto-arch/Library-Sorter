@@ -74,6 +74,8 @@ def show(w,rows):
     heading = row(layout)
     label(heading,'Recovery analytics','title')
     heading.addStretch()
+    import qt_adaptive_recovery as adaptive
+    w.button(heading,'Adaptive scheduling',lambda:adaptive.launch(w,box))
     w.button(heading,'Refresh',lambda:launch(w,box))
     cards = row(layout)
     for title,n in [('SCHEDULES',len(rows)),('ACT NOW',sum(r.priority=='Act now' for r in rows)),

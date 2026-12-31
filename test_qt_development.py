@@ -1676,3 +1676,33 @@ class DesktopDiscovery(unittest.TestCase):
             ui.show(w,rows)
             history.assert_called_once_with(w,2)
         w.close()
+
+    def test_adaptive_scheduling(self):
+        import qt_desktop as q
+        import qt_adaptive_recovery as ui
+        from PySide6.QtWidgets import QWidget, QPushButton, QLineEdit
+        from unittest.mock import Mock
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.safe = lambda fn:fn()
+        w.button = q.Studio.button.__get__(w)
+        w.job = Mock()
+        w.directory = Path.cwd()
+        w.confirm = Mock(side_effect=[False,True])
+        plan = ui.engine.Plan('Drill',1,2,'Example','Vault',7,1,1750000000,'Increase',('Review',))
+        def inspect(box):
+            button = next(b for b in box.findChildren(QPushButton) if b.text()=='Review change')
+            search = box.findChild(QLineEdit)
+            search.setText('absent')
+            self.assertFalse(button.isEnabled())
+            search.clear()
+            button.click()
+            w.job.assert_not_called()
+            button.click()
+            return ui.QDialog.Rejected
+        with patch.object(ui.QDialog,'exec',inspect),patch.object(ui.engine,'apply') as apply:
+            ui.show(w,(plan,))
+            w.job.assert_called_once()
+            w.job.call_args.args[1](str,None)
+            apply.assert_called_once_with(w.directory,plan,str,None,approved=True)
+        w.close()
