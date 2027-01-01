@@ -44,7 +44,7 @@ def show(w,reports):
     box.resize(min(w.width(),1220),min(w.height(),850))
     layout = QVBoxLayout(box)
     layout.setContentsMargins(20,16,20,16)
-    label(layout,'STORAGE   /   05.57   /   PILOT','eyebrow')
+    label(layout,'STORAGE   /   05.58   /   PILOT','eyebrow')
     header = row(layout)
     label(header,'Development hub','title').setWordWrap(False)
     header.addStretch()

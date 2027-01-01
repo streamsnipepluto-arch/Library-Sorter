@@ -2198,6 +2198,29 @@ class DesktopDiscovery(unittest.TestCase):
         ui.approve(w,plan)
         w.job.assert_called_once()
         with patch.object(ui.QInputDialog,'getText',return_value=('wrong',True)),patch.object(ui,'notice'):
-            w.job.call_args.args[2](root/'snapshot.json')
+            w.job.call_args.args[2]((root/'snapshot.json',1000))
         w.job.assert_called_once()
+        w.close()
+
+    def test_environment_review(self):
+        from unittest.mock import Mock
+        from PySide6.QtWidgets import QWidget,QComboBox,QPushButton
+        import qt_desktop as q
+        import qt_dependency_environments as ui
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        item = ui.env.Environment(Mock(path=Path.home(),role='Linked',branch='topic'),45,
+                                  Mock(size=100,repeated=50),key='demo')
+        def inspect(box):
+            buttons = {b.text():b for b in box.findChildren(QPushButton)}
+            self.assertFalse(buttons['Reconstruct…'].isEnabled())
+            self.assertTrue(buttons['Preview cache…'].isEnabled())
+            self.assertFalse(buttons['Preview idle cleanup…'].isEnabled())
+            box.findChildren(QComboBox)[-1].setCurrentText('30 days')
+            self.assertTrue(buttons['Preview idle cleanup…'].isEnabled())
+            return ui.QDialog.Accepted
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,Path.home(),Mock(host=Path.home()),[item])
         w.close()

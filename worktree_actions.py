@@ -54,16 +54,20 @@ def current(root, group, row, progress, cancel):
     return target
 
 
-def validate_output(row, output):
-    backup.valid_name(output)
-    candidate = next((o for o in row.generated if o.name == output),None)
-    if not candidate or candidate.issue or output.split('/')[-1] not in CACHES:
-        raise ValueError('Choose a fully measured supported dependency or cache folder.')
+def validate_checkout(row):
     if (not row.branch or row.changes != 'Clean' or any(reason not in (
             'Preserve repository root','Review generated folders first','Ignored files present',
             'Protected branch','No confirmed merge into integration branch','No cached ref',
             'Ahead','Behind','Diverged') for reason in row.blockers)):
         raise ValueError('Resolve Git changes, locks or incomplete checks before dependency cleanup.')
+
+
+def validate_output(row, output):
+    backup.valid_name(output)
+    candidate = next((o for o in row.generated if o.name == output),None)
+    if not candidate or candidate.issue or output.split('/')[-1] not in CACHES:
+        raise ValueError('Choose a fully measured supported dependency or cache folder.')
+    validate_checkout(row)
     literal = ':(literal)'+output
     if review.run(row.path,'ls-files','--cached','--others','--exclude-standard','-z','--',literal):
         raise ValueError('Contains tracked or non-ignored files. Preserve this directory.')

@@ -9,8 +9,25 @@ production use independent milestone numbers.
 | 05.55 · Backup Reliability & Recovery Intelligence | Implemented in pilot | Parent discovery, mixed scope dashboard, remembered destinations, check history, file comparison and selective recovery. Disposable tests exercise missing and damaged content, interruption, low space and unavailable paths. |
 | 05.56 · [Intelligent Project Consolidation & Workspace Cleanup](development-discovery.md#0556--intelligent-project-consolidation--workspace-cleanup) | Implemented in pilot | Group candidate copies, compare files and Git evidence, check a full vault and restore one quarantined copy by receipt. No automatic deletion. |
 | 05.57 · [Intelligent Git Worktree Management & Dependency Reclamation](development-discovery.md#0557--intelligent-git-worktree-management--dependency-reclamation) | Implemented in pilot | Git storage hierarchy, branch ancestry, detached commit protection, repeated dependency measurement, approved cleanup and recovery receipts. |
-| Next · Windows field validation | Open | Verify 05.57 on disposable worktrees, then review the active workspace without removing anything. Test startup of a representative restored application. |
+| 05.58 · [Shared Dependency Intelligence & Environment Reconstruction](development-discovery.md#0558--shared-dependency-intelligence--environment-reconstruction) | Implemented in pilot | Compare npm inputs and package differences, share verified vault objects, review dormant checkouts, measure source-drive changes and reconstruct an absent dependency tree. |
+| Next · Windows field validation | Open | Validate cleanup, reconstruction and application startup on a disposable Windows checkout. Keep active projects read-only during review. |
 | Later · Recovery hardening | Proposed | Repeat the 100,000-file Linux exercise on physical Windows storage. Evaluate supervised recovery from abandoned locks and power loss on removable storage. |
+
+## Windows acceptance for 05.58
+
+The 05.57 field scan detected 29 checkouts, one detached HEAD, 2.68 GiB of
+generated data and 2.56 GiB of extra logical copies. Actual recovery remains unmeasured.
+
+1. Compare two disposable linked npm installations using the same inputs. Change a
+   pinned version in a third and confirm the comparison identifies the difference.
+2. Cache the two matching installations to one private vault. Verify that the
+   second preview counts only newly encountered bytes. Confirm neither tree changed.
+3. Review an idle linked checkout. Cancel once after caching and confirm the
+   original remains. Repeat with approval. Record allocation, both signed free-space
+   changes and the receipt. Ensure the host and neighboring checkout are unchanged.
+4. Rescan and reconstruct the missing folder. Compare every relative file path and
+   hash. Run a trusted application smoke test separately. Verify that an occupied
+   folder, changed input and damaged disposable vault each prevent reconstruction.
 
 ## Windows acceptance for 05.57
 
