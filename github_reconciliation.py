@@ -76,7 +76,7 @@ def tips(repo):
     refs = {}
     for line in lines:
         name, _, sha = line.partition('\t')
-        if not name or not re.fullmatch('[0-9a-f]{40}', sha):
+        if not name or name in refs or not re.fullmatch('[0-9a-f]{40}', sha):
             raise Unavailable
         refs[name] = sha
     return refs

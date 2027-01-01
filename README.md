@@ -2,11 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.58-pilot · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.59-pilot · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
+
+**05.59 · [Live GitHub Synchronization & Publication Audit](docs/development-discovery.md#0559--live-github-synchronization--publication-audit)** — Open **Storage → Development hub → Git worktrees → Live GitHub audit…**. Check which commits are on GitHub, see which branch preserves a detached HEAD and review local files separately. Requires GitHub CLI for live reads. [Windows checklist](docs/backup-roadmap.md).
 
 **05.58 · [Shared Dependency Intelligence & Environment Reconstruction](docs/development-discovery.md#0558--shared-dependency-intelligence--environment-reconstruction)** — Open **Storage → Development hub → Git worktrees → Environments…** to compare npm inputs, cache verified dependencies, review idle checkouts and reconstruct missing files. [Roadmap and Windows acceptance](docs/backup-roadmap.md).
 

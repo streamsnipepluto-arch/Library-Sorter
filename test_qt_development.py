@@ -2224,3 +2224,40 @@ class DesktopDiscovery(unittest.TestCase):
         with patch.object(ui.QDialog,'exec',inspect):
             ui.show(w,Path.home(),Mock(host=Path.home()),[item])
         w.close()
+
+    def test_publication_consent_and_filters(self):
+        from unittest.mock import Mock
+        from PySide6.QtWidgets import QWidget,QComboBox,QTableWidget,QPlainTextEdit,QLineEdit
+        import qt_desktop as q
+        import qt_publication_audit as ui
+        app = q.QApplication.instance() or q.QApplication([])
+        w = QWidget()
+        w.button = q.Studio.button.__get__(w)
+        w.safe = lambda fn:fn()
+        w.confirm = Mock(return_value=False)
+        w.job = Mock()
+        group = Mock(origin='sample/repo')
+        parent = Mock()
+        ui.launch(w,parent,group)
+        parent.accept.assert_not_called()
+        w.job.assert_not_called()
+        w.confirm.return_value = True
+        ui.launch(w,parent,group)
+        w.job.assert_called_once()
+        e = ui.engine.Entry
+        entries = (e(Path.home()/'host','main','a'*40,'Same tip','Fully published','main','a'*40,1,0,()),
+                   e(Path.home()/'experiment','','b'*40,'Detached','Fully published','release','',0,0,()))
+        report = ui.engine.Report(group.origin,'now',entries,2,('release',),0,())
+        def inspect(box):
+            view = box.findChild(QTableWidget)
+            self.assertEqual(view.rowCount(),2)
+            box.findChild(QComboBox).setCurrentText('Detached HEAD')
+            self.assertEqual(view.rowCount(),1)
+            self.assertIn('Published through · release',box.findChild(QPlainTextEdit).toPlainText())
+            box.findChild(QLineEdit).setText('absent')
+            self.assertEqual(view.rowCount(),0)
+            self.assertFalse(box.findChild(QPlainTextEdit).toPlainText())
+            return ui.QDialog.Accepted
+        with patch.object(ui.QDialog,'exec',inspect):
+            ui.show(w,group,report)
+        w.close()
