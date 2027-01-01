@@ -97,6 +97,8 @@ class Tracks(QWidget):
         super().__init__(p)
         self.p = p
         self.drag = self.ghost = None
+        self.setAcceptDrops(True)
+        self.drop_target = None
         self.setMouseTracking(True)
         self.span = p.duration
         self.previous = p.slider.value()
@@ -141,6 +143,40 @@ class Tracks(QWidget):
 
     def top(self,j):
         return 25-self.vertical.value()+sum(self.row_height(t) for t in mt.TRACKS[:j])
+
+    def dragEnterEvent(self,e):
+        if self.p.browser.payload(e):
+            e.setDropAction(Qt.CopyAction)
+            e.accept()
+
+    def dragMoveEvent(self,e):
+        x,y = e.position().toPoint().toTuple()
+        j = self.lane(y)
+        self.drop_target = None
+        if self.left<=x<self.width() and 0<=j<len(mt.TRACKS):
+            action = 'overwrite' if e.modifiers() & Qt.ShiftModifier else 'insert'
+            frame = round(self.ms(x)*30/1000)
+            if frame*1000//30>self.p.duration: frame -= 1
+            self.drop_target = j,frame,action
+            e.setDropAction(Qt.CopyAction)
+            e.accept()
+        else: e.ignore()
+        self.update()
+
+    def dragLeaveEvent(self,e):
+        self.drop_target = None
+        self.update()
+
+    def dropEvent(self,e):
+        item = self.p.browser.payload(e)
+        self.dragMoveEvent(e)
+        target = self.drop_target
+        self.dragLeaveEvent(e)
+        if not item or not target:
+            e.ignore()
+            return
+        j,frame,action = target
+        self.p.w.safe(lambda:self.p.browser.place(item,mt.TRACKS[j],frame,action))
 
     def lane(self,y):
         if y<25: return -1
@@ -422,6 +458,15 @@ class Tracks(QWidget):
                 if self.mode=='slip': detail = 'Source in   '+str(self.drag[0]['trim']+delta)+' ms'
                 if self.mode: detail = f'{self.mode.title()}   {delta:+d} ms     '+detail
                 g.drawText(self.left+4,16,detail+('    SNAP' if guide is not None else ''))
+            if self.drop_target:
+                j,frame,action = self.drop_target
+                track = mt.TRACKS[j]
+                ms = frame*1000//30
+                g.fillRect(self.left,self.top(j),self.span_px(),self.row_height(track),QColor(255,255,255,40))
+                g.fillRect(min(self.width()-2,self.x(ms)),22,2,self.height(),QColor('white'))
+                g.fillRect(self.left,0,self.span_px(),22,QColor('#111113'))
+                g.setPen(Qt.white)
+                g.drawText(self.left+5,16,f'{action.title()}   ·   {track}   /   {clock(ms)}')
         finally: g.end()
 
 
@@ -472,14 +517,24 @@ class Layers(QDialog):
         self.monitor.setAccessibleName('Program monitor')
         program_layout.addWidget(self.monitor,1)
         self.viewers.addWidget(program,1)
-        props = QVBoxLayout(desk.inspector)
+        from PySide6.QtWidgets import QTabWidget
+        from qt_media_bins import Browser
+        self.tabs = QTabWidget()
+        pane = QVBoxLayout(desk.inspector)
+        pane.setContentsMargins(0,0,0,0)
+        pane.addWidget(self.tabs)
+        inspector = QWidget()
+        self.browser = Browser(self,parent)
+        self.tabs.addTab(inspector,'Inspector')
+        self.tabs.addTab(self.browser,'Project media')
+        self.tabs.setCornerWidget(desk.inspector.button)
+        props = QVBoxLayout(inspector)
         desk.inspector.setObjectName('panel')
         heading = row(props)
         label(heading,"INSPECTOR","eyebrow").setWordWrap(False)
         self.title = label(heading,'','brand')
         self.title.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         heading.setStretch(1,1)
-        heading.addWidget(desk.inspector.button)
         self.title.setWordWrap(False)
         place = row(props)
         self.track = QComboBox()
@@ -638,6 +693,7 @@ class Layers(QDialog):
         self.change(mode,edge=edge,delta=self.frame_shift(anchor,direction))
 
     def sync(self):
+        if self.browser.snapshot is not self.data: self.browser.populate()
         if self.tracks.snapshot is not self.data: self.tracks.reflow()
         if self.duration!=self.data['duration']:
             self.player.pause()

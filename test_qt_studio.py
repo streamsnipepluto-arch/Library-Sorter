@@ -462,6 +462,35 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(box.duration,2500)
             box.replay()
             self.assertEqual(box.data,data)
+            browser = box.browser
+            box.tabs.setCurrentWidget(browser)
+            browser.import_paths([str(path),str(path)])
+            self.assertEqual(browser.tree.topLevelItemCount(),1)
+            browser.search.setText('missing.zzz')
+            self.assertTrue(browser.tree.topLevelItem(0).isHidden())
+            browser.search.clear()
+            from PySide6.QtCore import QMimeData,QUrl
+            from PySide6.QtGui import QDragEnterEvent,QDropEvent
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(str(path))])
+            point = QPoint(t.x(1000),t.top(mt.TRACKS.index('V2'))+6)
+            for cls in (QDragEnterEvent,QDropEvent):
+                event = cls(point,Qt.CopyAction,mime,Qt.LeftButton,Qt.NoModifier)
+                self.app.sendEvent(t,event)
+                self.assertTrue(event.isAccepted())
+            self.assertEqual(box.duration,3500)
+            self.assertEqual({c['track'] for c in box.data['clips'] if c['trim']==500},{'V2','A2'})
+            box.replay()
+            box.model.change('locked',track='A2')
+            locked = box.data
+            with self.assertRaises(ValueError): browser.place(source.item,'V2',30,'overwrite')
+            self.assertIs(box.data,locked)
+            box.replay()
+            browser.place(source.item,'A2',30,'overwrite')
+            self.assertEqual(mt.find(box.data,box.selected)['track'],'A2')
+            box.replay()
+            self.assertEqual(box.data,data)
+            box.tabs.setCurrentIndex(0)
             source.close_source()
             self.assertIsNone(source.player.video)
             p.jump(0)
@@ -593,6 +622,33 @@ class StudioTests(unittest.TestCase):
         model.change('locked',track='A1')
         with self.assertRaises(ValueError): model.change('overwrite',clips=mark())
         self.assertEqual(mt.marked_clips({},info,1,2,1,'V1',None)[0]['start'],33)
+
+    def test_project_bins(self):
+        import media_bins as b
+        folder = self.root/'Camera A'
+        folder.mkdir()
+        path = folder/'Take.MOV'
+        path.write_bytes(b'original')
+        (folder/'note.txt').write_text('ignored')
+        item, = b.scan([self.root,path])['items']
+        store = b.Bins(self.folder,'shoot')
+        n = store.edit(name='Selects',add=[item,item])
+        store = b.Bins(self.folder,'shoot')
+        self.assertEqual(store.read()[n],('Selects',[item]))
+        other = b.Bins(self.folder,'another')
+        self.assertFalse(other.read())
+        with self.assertRaises(ValueError): other.edit(n,delete=True)
+        self.assertEqual(b.resolve(item)[0],path)
+        store.edit(n,name='Keep')
+        self.assertEqual(store.read()[n][0],'Keep')
+        path.write_bytes(b'new recording')
+        with self.assertRaises(ValueError): b.resolve(item)
+        with self.assertRaises(ValueError): store.edit(n,add=[b.scan_file(path)])
+        store.edit(n,remove=[item])
+        self.assertEqual(store.read()[n][1],[])
+        store.edit(n,delete=True)
+        self.assertFalse(store.read())
+        self.assertEqual(path.read_bytes(),b'new recording')
 
     def test_edit_modes(self):
         import multitrack as mt
