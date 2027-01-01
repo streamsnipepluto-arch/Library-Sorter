@@ -268,3 +268,13 @@ A separate run applied a shared green label and keywords to three recordings. Du
 Database tests cover stale writes and transaction rollback, stable marker IDs, project isolation and replacement files. These tests exercise the editor’s 30 fps grid. They do not validate native camera timecode, interchange exports or keyboard behavior on every Windows layout.
 
 [Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53075512022)
+
+## Playback 05.24 subclips and stringout assembly
+
+Offscreen Qt on Linux saved four named ranges from a phone MOV. Three checked ranges (60, 45 and 90 frames) extended a two-second timeline to 8.5 seconds. One undo restored the original edit. Inserting at second one split the existing material. Reopening retained the layer version and ordered checklist. Renaming a disposable fourth recording caused preflight to refuse the entire batch without changing the timeline.
+
+Separate append and insert renders to 320 × 180 MP4 each decoded to 255 frames with a 48 kHz audio stream. At the first and last frames of all three takes, the largest mean absolute difference in any color channel was under 3.01 levels out of 255 compared with direct source positions through the same renderer. This checks take order and boundaries on this footage. It does not independently validate native camera timecode, audio sample accuracy or long-form 4K playback.
+
+Model checks cover 90 consecutive single-frame selections, linked placement, undo and redo, locked tracks, mixed audio-only and silent-video takes, project isolation and stale list updates. The Qt transport test covers recalling marks, reordering, excluding a take, canceling verification and undoing an append.
+
+[Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53211100222)

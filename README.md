@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.23 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.24 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.23 · Qt desktop
+## 04.00–05.24 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -138,6 +138,20 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.21 · Visual Media Browser, Thumbnail Grids & Hover Scrubbing | Skim visible takes silently, then open or drag the one you want. |
 | Playback 05.22 · Media Metadata, Clip Ratings, Favorites & Smart Bins | Rate takes, read recording details and save live project filters. |
 | Playback 05.23 · Clip Logging, Color Labels, Keywords & Markers | Log takes, batch tag selections and return to named moments in Source. |
+| Playback 05.24 · Subclips, Selects & Stringout Assembly | Turn Source marks into named takes and assemble the checked ranges in one edit. |
+
+### Playback 05.24
+
+Open **Production studio → Sequence editor → Tracks**. A subclip is a named range in an original recording. A stringout places the checked ranges back to back in your current timeline.
+
+1. Open a recording in **Source**. Use **I** and **O** to mark the first and last frames you want. Both are included. Choose **+ Subclip**, name the take and repeat for other moments or recordings. The default range is the entire recording.
+2. In **Selects**, check the takes to include. Highlight a row and use **Up** or **Down** to arrange the order. The summary counts checked takes and frames. Timecode is hours, minutes, seconds and frames on the editor’s 30 fps grid. For example, 00:00:06:15 means 6.5 seconds.
+3. Double-click a row to load its original and restore the saved marks. To revise the range, adjust the marks and choose **Manage → Replace from Source marks** on that row. Manage also offers rename, remove, check all, clear checks and reload.
+4. Choose destination tracks. Each recording contributes its enabled streams. Video with sound creates a linked pair when both tracks are enabled. Use Video off or Audio off for a single stream. Assembly stops if any checked take has no enabled stream.
+5. Choose **Append** to begin at the first program frame at or beyond the sequence end. Choose **Insert here** to split at the Program playhead and shift later material across tracks. Click **Assemble**. The editor checks the original recordings first. A canceled check, changed source, missing recording or affected locked track leaves the timeline unchanged.
+6. Review Program. **Undo** reverses the entire placement. **Save layers** keeps the new timeline version.
+
+Each project has one local Selects list in `media-bins.sqlite3`. Changes to subclips, their order and their checks save immediately and independently of timeline undo. Existing placements keep their names and ranges after a subclip changes or is removed. If another window saved changes first, choose **Manage → Reload selects**. Keep the originals available for playback, assembly and export. No media is duplicated when saving a subclip.
 
 ### Playback 05.23
 
@@ -1532,7 +1546,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.23
+### Reviewing a weekly plan in 05.24
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1559,7 +1573,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.23
+### Finding tools in 05.24
 
 | Workspace | How to use it |
 |---|---|
