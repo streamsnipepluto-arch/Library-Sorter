@@ -225,7 +225,7 @@ class Browser(QWidget,Editorial):
             seen.add(k)
             path = Path(item['rel'])
             rating = '★'*row.get('rating',0)
-            favorite = '♥︎' if row.get('favorite') else ''
+            favorite = 'FAV' if row.get('favorite') else ''
             r = QTreeWidgetItem(t,[path.name,path.parent.name,'Yes' if in_use else '—',rating,favorite,cat.summary(row)])
             if isinstance(restore,set) and k in restore: r.setSelected(True)
             r.setData(0,Qt.UserRole,json.dumps(item))

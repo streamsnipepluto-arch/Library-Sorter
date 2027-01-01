@@ -66,7 +66,7 @@ class Editorial:
             b.clicked.connect(lambda _:self.p.w.safe(fn))
             line.addWidget(b)
             return b
-        self.favorite = button('♡',self.toggle_favorite)
+        self.favorite = button('+ Fav',self.toggle_favorite)
         self.favorite.setAccessibleName('Toggle favorite')
         self.favorite.setToolTip('Toggle favorite for selected recordings')
         self.stars = QComboBox()
@@ -95,7 +95,7 @@ class Editorial:
         rows = [self.facts(item) for item in self.selected()]
         for w in (self.stars,self.favorite): w.setEnabled(bool(rows))
         self.details.setEnabled(len(rows)==1)
-        self.favorite.setText('♥︎' if rows and all(r.get('favorite') for r in rows) else '♡')
+        self.favorite.setText('✓ Fav' if rows and all(r.get('favorite') for r in rows) else '+ Fav')
         ratings = {r.get('rating',0) for r in rows}
         self.stars.setCurrentIndex(next(iter(ratings)) if len(ratings)==1 else -1)
         self.stars.setPlaceholderText('Mixed' if rows else 'Rate')
