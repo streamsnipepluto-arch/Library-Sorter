@@ -53,7 +53,27 @@ def peaks(blocks,samples,count):
     return result
 
 
+def recording(item,fraction):
+    import cut_playback,short_render
+    from PIL import ImageOps
+    with ExitStack() as stack:
+        reader = cut_playback.open_source(item,stack)
+        duration = round(reader.duration*1000)
+        if duration<=0: raise ValueError('Missing duration.')
+        ms = round((duration-1)*fraction)
+        image = None
+        if not reader.mic:
+            frame = reader.frame_at(ms/1000)
+            tile = ImageOps.pad(short_render.oriented(frame).convert('RGB'),(160,90),color='#101010')
+            buf = io.BytesIO()
+            tile.save(buf,'PNG')
+            image = base64.b64encode(buf.getvalue()).decode('ascii')
+        reader.verify()
+        return duration,image,ms
+
+
 def render(job):
+    if 'recording' in job: return recording(job['recording'],job['fraction'])
     import cut_playback,layer_render,short_render
     c,times = job['clip'],job['times']
     if job['video']:

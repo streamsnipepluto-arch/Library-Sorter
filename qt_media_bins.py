@@ -56,6 +56,10 @@ class Browser(QWidget):
         self.search.setPlaceholderText('Filter by name or path')
         self.search.setClearButtonEnabled(True)
         bar.addWidget(self.search,1)
+        self.view = QPushButton('List')
+        self.view.setAutoDefault(False)
+        self.view.setToolTip('Switch between thumbnails and details')
+        bar.addWidget(self.view)
         button = QPushButton('Manage')
         button.setAutoDefault(False)
         bar.addWidget(button)
@@ -76,7 +80,14 @@ class Browser(QWidget):
         t.setColumnWidth(1,125)
         t.setColumnWidth(2,55)
         t.setMinimumHeight(65)
-        body.addWidget(t,1)
+        from qt_media_grid import Grid
+        from PySide6.QtWidgets import QStackedWidget
+        self.grid = Grid(self)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self.grid)
+        self.pages.addWidget(t)
+        body.addWidget(self.pages,1)
+        self.view.clicked.connect(self.switch_view)
         self.hint = QLabel()
         body.addWidget(self.hint)
         self.combo.currentIndexChanged.connect(self.populate)
@@ -84,6 +95,15 @@ class Browser(QWidget):
         t.itemActivated.connect(lambda r,_:p.w.safe(lambda:self.open(json.loads(r.data(0,Qt.UserRole)))))
         self.setAcceptDrops(True)
         self.refresh()
+
+    def switch_view(self):
+        show = self.pages.currentWidget() is self.tree
+        target = self.grid if show else self.tree
+        self.pages.setCurrentWidget(target)
+        self.view.setText('List' if show else 'Grid')
+        if target.currentIndex().isValid(): target.scrollTo(target.currentIndex())
+        target.setFocus()
+        self.filter()
 
     def actions(self):
         m = self.menu
@@ -147,6 +167,8 @@ class Browser(QWidget):
         self.p.note.setText(f"{count} added · {len(items)-count} already present · {result['skipped']} inaccessible or protected")
 
     def refresh(self,n=None):
+        self.grid.clear_jobs()
+        self.grid.cache.clear()
         self.saved = self.store.read()
         self.combo.blockSignals(True)
         self.combo.clear()
@@ -185,6 +207,8 @@ class Browser(QWidget):
         self.filter()
 
     def filter(self):
+        self.grid.reset_hover()
+        self.grid.jobs.clear()
         query = self.search.text().casefold()
         count = 0
         for i in range(self.tree.topLevelItemCount()):
@@ -192,8 +216,10 @@ class Browser(QWidget):
             hide = query not in json.loads(r.data(0,Qt.UserRole))['rel'].casefold()
             if hide: r.setSelected(False)
             r.setHidden(hide)
+            self.grid.setRowHidden(i,hide)
             if not hide: count += 1
-        self.hint.setText(f'{count}  ·  Double-click for Source   /   Drag to insert   /   Shift to overwrite')
+        tip = "Hover to scrub" if self.pages.currentWidget() is self.grid else "Sort by column"
+        self.hint.setText(f"{count}  ·  {tip}  ·  Drag to insert  ·  Shift to overwrite")
 
     def open(self,item):
         from qt_shorts import worker
@@ -208,7 +234,7 @@ class Browser(QWidget):
         return s
 
     def payload(self,e):
-        if e.source() is self.tree and e.mimeData().hasFormat(MIME):
+        if e.source() in (self.tree,self.grid) and e.mimeData().hasFormat(MIME):
             rows = self.tree.selectedItems()
             if len(rows)==1: return json.loads(rows[0].data(0,Qt.UserRole))
         paths = local_paths(e.mimeData())

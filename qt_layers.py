@@ -638,6 +638,7 @@ class Layers(QDialog):
 
     def shutdown(self):
         if self.source is not None: self.source.player.shutdown()
+        self.browser.grid.shutdown()
         self.workspace.save()
         self.tracks.art.shutdown()
         self.player.shutdown()

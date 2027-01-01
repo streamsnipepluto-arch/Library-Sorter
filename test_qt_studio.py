@@ -468,7 +468,32 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(browser.tree.topLevelItemCount(),1)
             browser.search.setText('missing.zzz')
             self.assertTrue(browser.tree.topLevelItem(0).isHidden())
+            grid = browser.grid
+            self.assertTrue(grid.isRowHidden(0))
             browser.search.clear()
+            self.assertFalse(grid.isRowHidden(0))
+            index = grid.model().index(0,0)
+            key = index.data(Qt.UserRole)
+            wait(lambda:(key,None) in grid.cache)
+            self.assertEqual(grid.cache[key,None][1].width(),160)
+            state = p.current,source.player.current,source.first,source.stop
+            from PySide6.QtCore import QEvent,QPointF
+            from PySide6.QtGui import QMouseEvent
+            for x in (5,164):
+                point = grid.visualRect(index).topLeft()+QPoint(x,24)
+                event = QMouseEvent(QEvent.MouseMove,QPointF(point),QPointF(grid.viewport().mapToGlobal(point)),
+                                    Qt.NoButton,Qt.NoButton,Qt.NoModifier)
+                self.app.sendEvent(grid.viewport(),event)
+                wait(lambda:grid.hover in grid.cache)
+                self.assertEqual(grid.cache[grid.hover][2],0 if x==5 else grid.cache[grid.hover][0]-1)
+            self.assertEqual(state,(p.current,source.player.current,source.first,source.stop))
+            self.assertEqual(box.data,data)
+            QTest.mouseClick(grid.viewport(),Qt.LeftButton,pos=grid.visualRect(index).topLeft()+QPoint(35,25))
+            browser.view.click()
+            self.assertIsNone(grid.worker)
+            self.assertIsNone(grid.hover)
+            self.assertEqual(len(browser.tree.selectedItems()),1)
+            browser.view.click()
             from PySide6.QtCore import QMimeData,QUrl
             from PySide6.QtGui import QDragEnterEvent,QDropEvent
             mime = QMimeData()
