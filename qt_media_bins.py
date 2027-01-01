@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QComboBox,QLineEd
     QPushButton,QMenu,QTreeWidget,QTreeWidgetItem,QInputDialog,QFileDialog,QMessageBox,
     QLabel,QAbstractItemView,QHeaderView)
 import media_bins as bins
+import clip_catalog as cat
+from qt_clip_catalog import Editorial
 import multitrack as mt
 import qt_layer_live as live
 
@@ -32,18 +34,20 @@ def local_paths(data):
     return [u.toLocalFile() for u in data.urls() if u.isLocalFile()]
 
 
-class Browser(QWidget):
+class Browser(QWidget,Editorial):
     def __init__(self,p,parent):
         super().__init__()
         self.p = p
         self.store = bins.Bins(p.w.directory,p.store.key[0])
         self.shoot = []
+        self.cameras = {}
         bundle = getattr(getattr(parent,'state',None),'bundle',None)
         for g in getattr(bundle,'groups',()):
             for c in g.clips:
                 self.shoot.append(dict(uid=g.uid,rel=str(c.path.relative_to(c.path.anchor)),
                     signature=json.dumps(c.sig),root=str(g.root.relative_to(g.root.anchor)),
                     identity=list(g.identity)))
+                if g.camera: self.cameras[cat.key(self.shoot[-1])] = str(g.camera)
         body = QVBoxLayout(self)
         bar = QHBoxLayout()
         body.addLayout(bar)
@@ -67,7 +71,7 @@ class Browser(QWidget):
         button.setMenu(self.menu)
         self.menu.aboutToShow.connect(self.actions)
         self.tree = t = Recordings()
-        t.setHeaderLabels(['Recording','Folder','Used'])
+        t.setHeaderLabels(['Recording','Folder','Used','Rating','Favorite','Metadata'])
         t.setRootIsDecorated(False)
         t.setUniformRowHeights(True)
         t.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -76,7 +80,10 @@ class Browser(QWidget):
         t.setSortingEnabled(True)
         t.sortByColumn(0,Qt.AscendingOrder)
         t.header().setStretchLastSection(False)
-        t.header().setSectionResizeMode(0,QHeaderView.Stretch)
+        t.setColumnWidth(0,170)
+        t.setColumnWidth(3,78)
+        t.setColumnWidth(4,75)
+        t.setColumnWidth(5,440)
         t.setColumnWidth(1,125)
         t.setColumnWidth(2,55)
         t.setMinimumHeight(65)
@@ -88,6 +95,7 @@ class Browser(QWidget):
         self.pages.addWidget(t)
         body.addWidget(self.pages,1)
         self.view.clicked.connect(self.switch_view)
+        self.setup_catalog(body)
         self.hint = QLabel()
         body.addWidget(self.hint)
         self.combo.currentIndexChanged.connect(self.populate)
@@ -115,13 +123,19 @@ class Browser(QWidget):
         action(m,'Add files…',lambda:self.import_paths(QFileDialog.getOpenFileNames(
             self,'Add recordings','','Recordings (*.mov *.mp4 *.mkv *.avi *.wav)')[0]))
         action(m,'Add folder recursively…',lambda:self.import_paths([QFileDialog.getExistingDirectory(self)]))
+        action(m,'Read missing project metadata…',lambda:self.read_metadata(
+            [i for i in self.project_items if not self.facts(i).get('kind')]))
+        if items: action(m,'Refresh selected metadata…',lambda:self.read_metadata(items))
+        if isinstance(n,str) and n.startswith('custom/'):
+            action(m,'Edit smart bin…',lambda:self.smart(n[7:]))
+            action(m,'Delete smart bin…',lambda:self.remove_smart(n[7:]))
         action(m,'New bin…',lambda:self.named())
         if items:
             target = m.addMenu('Add selection to')
             action(target,'New bin…',lambda:self.named(add=items))
             for i,(name,_) in self.saved.items():
                 if i!=n: action(target,name,lambda i=i:self.refresh(self.store.edit(i,add=items)))
-        if n:
+        if n in self.saved:
             m.addSeparator()
             if items: action(m,'Remove selection from bin',lambda:self.refresh(self.store.edit(n,remove=items)))
             action(m,'Rename bin…',lambda:self.named(n))
@@ -160,7 +174,7 @@ class Browser(QWidget):
         items = result['items']
         if not items: raise ValueError('No accessible MOV, MP4, MKV, AVI or WAV recordings found.')
         default = next((i for i,(name,_) in self.saved.items() if name.lower()=='imports'),None)
-        target = n or default
+        target = n if n in self.saved else default
         before = len(self.saved[target][1]) if target else 0
         self.refresh(self.store.edit(target,name=None if target else 'Imports',add=items))
         count = self.tree.topLevelItemCount()-before
@@ -170,41 +184,56 @@ class Browser(QWidget):
         self.grid.clear_jobs()
         self.grid.cache.clear()
         self.saved = self.store.read()
+        self.notes,self.rules = self.catalog.read()
         self.combo.blockSignals(True)
         self.combo.clear()
         self.combo.addItem('All project media')
         for i,(name,_) in self.saved.items(): self.combo.addItem('Bin / '+name,i)
-        self.combo.setCurrentIndex(self.combo.findData(n) if n in self.saved else 0)
+        for name in cat.BUILTINS: self.combo.addItem(name,'auto/'+name)
+        for name in self.rules: self.combo.addItem('Smart / '+name,'custom/'+name)
+        self.combo.setCurrentIndex(max(0,self.combo.findData(n)) if n else 0)
         self.combo.blockSignals(False)
         self.search.clear()
         self.populate()
 
-    def populate(self):
+    def populate(self,restore=None):
         self.snapshot = self.p.data
-        used = {bins.key(c['item']) for c in self.snapshot['clips'] if c['item']}
+        used = {cat.key(c['item']) for c in self.snapshot['clips'] if c['item']}
         items = list(self.shoot)
         for d in (self.p.base,self.snapshot):
             items.extend(c['item'] for c in d['clips'] if c['item'])
             if d.get('mix'): items.append(d['mix']['item'])
-        if self.snapshot.get('mix'): used.add(bins.key(self.snapshot['mix']['item']))
+        if self.snapshot.get('mix'): used.add(cat.key(self.snapshot['mix']['item']))
         n = self.combo.currentData()
-        if n: items = self.saved[n][1]
-        else:
-            for _,members in self.saved.values(): items.extend(members)
+        for _,members in self.saved.values(): items.extend(members)
+        self.project_items = list({cat.key(i):i for i in items}.values())
+        items = self.saved[n][1] if n in self.saved else self.project_items
+        rule = {}
+        if isinstance(n,str):
+            prefix,name = n.split('/',1)
+            rule = (cat.BUILTINS if prefix=='auto' else self.rules)[name]
+        self.tree.blockSignals(True)
         t = self.tree
         t.setSortingEnabled(False)
         t.clear()
         seen = set()
         for item in items:
-            k = bins.key(item)
-            if k in seen: continue
+            k = cat.key(item)
+            row = self.facts(item)
+            in_use = k in used
+            if k in seen or not cat.matches(rule,row,in_use): continue
             seen.add(k)
             path = Path(item['rel'])
-            r = QTreeWidgetItem(t,[path.name,path.parent.name,'Yes' if k in used else '—'])
+            rating = '★'*row.get('rating',0)
+            favorite = '♥︎' if row.get('favorite') else ''
+            r = QTreeWidgetItem(t,[path.name,path.parent.name,'Yes' if in_use else '—',rating,favorite,cat.summary(row)])
+            if isinstance(restore,set) and k in restore: r.setSelected(True)
             r.setData(0,Qt.UserRole,json.dumps(item))
             for i in (0,1): r.setToolTip(i,str(item['uid'])+' / '+str(path))
         t.setSortingEnabled(True)
+        t.blockSignals(False)
         self.filter()
+        self.selection_changed()
 
     def filter(self):
         self.grid.reset_hover()

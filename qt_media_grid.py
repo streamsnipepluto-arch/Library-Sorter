@@ -62,6 +62,12 @@ class Card(QStyledItemDelegate):
             tag = QRect(image.left()+4,image.top()+4,46,18)
             g.fillRect(tag,QColor(0,0,0,205))
             g.drawText(tag,Qt.AlignCenter,'Used')
+        badge = index.siblingAtColumn(4).data()+index.siblingAtColumn(3).data()
+        if badge:
+            width = g.fontMetrics().horizontalAdvance(badge)+8
+            tag = QRect(image.right()-width-3,image.top()+4,width,18)
+            g.fillRect(tag,QColor(0,0,0,205))
+            g.drawText(tag,Qt.AlignCenter,badge)
         g.setPen(Qt.black if selected else Qt.white)
         g.drawText(QRect(image.x(),image.bottom()+2,160,22),Qt.AlignCenter,
                    g.fontMetrics().elidedText(index.data(),Qt.ElideMiddle,155))

@@ -494,6 +494,22 @@ class StudioTests(unittest.TestCase):
             self.assertIsNone(grid.hover)
             self.assertEqual(len(browser.tree.selectedItems()),1)
             browser.view.click()
+            browser.stars.activated.emit(5)
+            browser.favorite.click()
+            browser.read_metadata(browser.project_items)
+            details = browser.facts(source.item)
+            self.assertTrue(details['favorite'])
+            self.assertEqual(details['rating'],5)
+            self.assertEqual(details['kind'],'Video')
+            self.assertGreater(details['width'],0)
+            browser.catalog.save('Selects',dict(favorite=True,rating=5,kind='Video',usage='Used'))
+            browser.refresh('custom/Selects')
+            self.assertEqual(browser.tree.topLevelItemCount(),1)
+            browser.tree.topLevelItem(0).setSelected(True)
+            browser.favorite.click()
+            self.assertEqual(browser.tree.topLevelItemCount(),0)
+            browser.refresh()
+            self.assertEqual(browser.tree.topLevelItemCount(),1)
             from PySide6.QtCore import QMimeData,QUrl
             from PySide6.QtGui import QDragEnterEvent,QDropEvent
             mime = QMimeData()
@@ -647,6 +663,36 @@ class StudioTests(unittest.TestCase):
         model.change('locked',track='A1')
         with self.assertRaises(ValueError): model.change('overwrite',clips=mark())
         self.assertEqual(mt.marked_clips({},info,1,2,1,'V1',None)[0]['start'],33)
+
+    def test_clip_catalog(self):
+        import clip_catalog as cat,media_bins
+        path = self.root/'test.mov'
+        path.write_bytes(b'clip')
+        item = media_bins.scan_file(path)
+        db = cat.Catalog(media_bins.Bins(self.folder,'one'))
+        db.write([item],rating=4)
+        db.write([item],favorite=True)
+        k = cat.key(item)
+        db.write([item],facts={k:dict(camera='Camera B',width=3840,height=2160,
+                                     fps=29.97003,ms=23000,kind='Video',codec='hevc')})
+        rule = dict(camera='camera b',width=3840,height=2160,fps=29.97,minimum=23,maximum=23,
+                    kind='Video',rating=4,favorite=True,usage='Unused',codec='HEVC')
+        db.save('Selects',rule)
+        rows,rules = cat.Catalog(media_bins.Bins(self.folder,'one')).read()
+        self.assertTrue(cat.matches(rules['Selects'],rows[k],False))
+        self.assertFalse(cat.matches(rule,rows[k],True))
+        self.assertFalse(cat.matches(rule,{},False))
+        self.assertFalse(cat.matches(dict(maximum=30),{},False))
+        self.assertFalse(cat.matches(dict(fps=30),rows[k],False))
+        self.assertEqual(cat.Catalog(media_bins.Bins(self.folder,'two')).read(),({},{}))
+        with self.assertRaises(ValueError): db.write([item],rating=6)
+        with self.assertRaises(ValueError): db.save('selects',rule)
+        db.save('Edited',rule,'Selects')
+        self.assertEqual(list(db.read()[1]),['Edited'])
+        db.delete('Edited')
+        self.assertEqual(db.read(),(rows,{}))
+        path.write_bytes(b'replacement')
+        self.assertNotIn(cat.key(media_bins.scan_file(path)),rows)
 
     def test_project_bins(self):
         import media_bins as b
