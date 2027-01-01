@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.20 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.21 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.20 · Qt desktop
+## 04.00–05.21 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -135,6 +135,17 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.18 · Professional Timeline Workspace, Resizable Tracks & Detachable Panels | In **Tracks**, use **Workspace** for layouts, drag lane dividers and detach the timeline or inspector. |
 | Playback 05.19 · Source Monitor, Program Monitor & Three-Point Editing | **Open source** in Tracks, mark a range, then insert or overwrite at the Program playhead. |
 | Playback 05.20 · Media Bins, Project Browser & Drag-and-Drop Editing | Browse shoot recordings, make local bins and drop a marked take onto a track. |
+| Playback 05.21 · Visual Media Browser, Thumbnail Grids & Hover Scrubbing | Skim visible takes silently, then open or drag the one you want. |
+
+### Playback 05.21
+
+Open **Production studio → Sequence editor → Tracks → Project media**. The browser opens in Grid view. Detach the panel or make it wider to see more takes side by side.
+
+- Move left to right across a video thumbnail to skim the recording silently. The white line and elapsed time follow the returned preview. Leave the tile to restore its poster frame, sampled one fifth of the way in. **Used** identifies recordings in the current edit. WAV tiles show **Audio** and duration.
+- Click **List** for filenames, folders and sortable columns. Click **Grid** to return. Both views share the active bin, selection and search.
+- Double-click to open Source or drag a single tile to the timeline. Hovering leaves both playheads, marks and the timeline unchanged. Use Source to set precise In and Out points. A drop uses the active recording’s marks or the full recording, regardless of hover position.
+
+Previews sample 101 positions across each clip. A local background process decodes one request at a time and defers new requests during playback. Long, heavily compressed recordings can take time to seek. The in-memory cache keeps up to 192 results, including unavailable recordings. Choose **Manage → Refresh bins** after reconnecting a drive to clear cached previews. Opening or placing a clip still verifies the original file.
 
 ### Playback 05.20
 
@@ -1486,7 +1497,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.20
+### Reviewing a weekly plan in 05.21
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1513,7 +1524,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.20
+### Finding tools in 05.21
 
 | Workspace | How to use it |
 |---|---|

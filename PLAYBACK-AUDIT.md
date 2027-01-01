@@ -240,3 +240,11 @@ In offscreen Qt on Linux, two disposable folders with a 31.32-second MOV and fou
 A separate synthetic recording exercised search, duplicate imports, linked V2/A2 placement, refusal with A2 locked, audio-only overwrite and undo. The checks simulate drop events. Physical dragging from Windows Explorer, multi-monitor DPI behavior and large-bin rendering performance still need hands-on testing.
 
 [Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53065768906)
+
+## Playback 05.21 visual browser and hover scrubbing
+
+Offscreen Qt on Linux displayed five previews from a phone MOV and four MP4 renders. Skimming the MOV showed a later frame while Source and Program stayed on their edit frames. A simulated Shift-drop from the grid placed the marked range, and undo and save/reopen still worked.
+
+The synthetic transport test requests the first and last thumbnail samples and verifies both player positions, marks and sequence data. It checks filtering, shared selection and worker shutdown on switching to List. A separate bin of 250 one-second WAV fixtures and an invalid MP4 initially requested four visible cards. The bad recording showed as unavailable. After scrolling, the preview cache contained 192 entries. This checks request scope and eviction. It does not establish a decoding speed for a large 4K shoot or physical high-DPI mouse behavior.
+
+[Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53067024281)
