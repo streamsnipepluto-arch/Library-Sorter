@@ -1,14 +1,14 @@
 [Setup]
 AppId=BerserkStudios.LibrarySorter
 AppName=Berserk Studios Library Sorter
-AppVersion=05.57-pilot
+AppVersion=05.58-pilot
 AppPublisher=Berserk Studios
 DefaultDirName={localappdata}\Programs\Library-Sorter
 PrivilegesRequired=lowest
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 OutputDir=output
-OutputBaseFilename=Library-Sorter-05.57-pilot-Setup
+OutputBaseFilename=Library-Sorter-05.58-pilot-Setup
 UninstallFilesDir={localappdata}\BerserkStudios\LibrarySorterSetup
 WizardStyle=modern
 Compression=lzma2

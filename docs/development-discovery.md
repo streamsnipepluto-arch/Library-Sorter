@@ -1091,3 +1091,45 @@ Preserve the entire vault and trust only your own receipts and repositories.
   A changed Git configuration can still cause Git to report working changes.
 
 See the [development roadmap](backup-roadmap.md) for pilot acceptance.
+
+## 05.58 · Shared Dependency Intelligence & Environment Reconstruction
+
+Open **Storage → Development hub → Git worktrees**, review a trusted parent,
+select the repository family and click **Environments…**. Select a baseline in
+**Compare from** and a target row. Comparison runs locally, using Git's existing
+trusted-folder rules. Library Sorter never invokes npm, Node or installation scripts.
+Git filters configured by a trusted project can still run.
+
+- Compare npm v2/v3 package paths, versions and integrity entries. The first 100
+  differences are shown. A shared input set requires identical root manifest,
+  lockfile, project npm and Node settings, operating system, machine architecture
+  and Node executable bytes on PATH. The executable is hashed as data. This
+  describes the current machine and cannot identify which runtime built a tree.
+- Automatic recovery covers clean, ignored, regular root node_modules trees with
+  matching hidden npm lock records and installed package versions. Optional
+  packages may be absent. Other managers, monorepo workspaces, links, missing
+  evidence, local packages and unsupported trees require manual review.
+  Package metadata cannot prove installed code is authentic or functional.
+- **Preview cache…** shows logical size and new content. Choose the same private
+  backup parent for each checkout to deduplicate SHA-256 objects in the full
+  project vault. Approve only trusted data. Files can contain secrets and are
+  stored without encryption. This action alone leaves the checkout intact.
+- **Preview idle cleanup…** requires a linked checkout meeting the 90, 60 or
+  30 day commit-age threshold. Confirm independently that it is idle. Stop
+  writers. A new verified snapshot and local environment reference precede a
+  separate typed 05.57 removal approval on Windows. A receipt supports manual
+  recovery. Compare estimated allocation with signed source-drive free-space
+  changes during removal and since backup started. Concurrent writes, allocation
+  and same-drive vault costs can affect the readings.
+- After a rescan, **Reconstruct…** uses the latest matching local reference
+  under the reports directory for the same checkout identity, branch, commit
+  and input set. Review the snapshot path. Recovery checks each file in a
+  temporary sibling, rechecks the checkout and publishes only to an absent
+  node_modules folder. Each recovered file is an independent copy. Keep the
+  reports and the entire vault private. References do not pin snapshots against
+  retention. If a reference, runtime or snapshot changes, use Backup dashboard
+  to recover a trusted snapshot separately or review a fresh install manually.
+
+This pilot shares stored bytes across snapshots. It does not rewrite active
+installations, symlink checkouts, install missing dependencies from the network
+or infer safe deletion from matching package versions.

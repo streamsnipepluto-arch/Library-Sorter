@@ -9,6 +9,8 @@ from qt_workspace_consolidation import choose, notice, notes
 import project_backup as backup
 import worktree_actions as actions
 import worktree_review as engine
+import dependency_environments as env
+import qt_dependency_environments as environments
 
 
 def launch(w):
@@ -177,6 +179,7 @@ def show(w,root,groups,warnings,position=0):
                   lambda plan:approve(w,plan),True)
 
     w.button(footer,'Recovery receipts',lambda:(box.accept(),history(w)))
+    w.button(footer,'Environments…',lambda:(box.accept(),environments.launch(w,root,group)))
     footer.addStretch()
     reclaim = w.button(footer,'Preview dependency cleanup…',lambda:prepare(True))
     retire = w.button(footer,'Preview retirement…',lambda:prepare(False))
@@ -189,7 +192,7 @@ def show(w,root,groups,warnings,position=0):
     box.exec()
 
 
-def approve(w,plan):
+def approve(w,plan,*,environment=None,cache_only=False):
     snap = plan.snapshot
     directory = w.directory
     summary = (f'{plan.action} · {snap.source}\nHost · {plan.group.host}\nBranch · {plan.row.branch}  '
@@ -201,7 +204,20 @@ def approve(w,plan):
     if plan.output:
         output = next(o for o in plan.row.generated if o.name==plan.output)
         summary += f'\nEstimated allocation before backup · {size_text(output.allocated)}. Net savings may differ.'
-    def created(index):
+    def save(progress,cancel):
+        before = env.free(snap.source.parent)
+        if environment:
+            env.guard(plan.group,environment,cancel)
+        index = backup.create(snap,progress,cancel)
+        if environment:
+            env.remember(directory,plan,environment,index,progress,cancel)
+        return index,before
+
+    def created(result):
+        index,before = result
+        if cache_only:
+            notice(w,'Environment cached',f'{index}\nNo files removed. Keep the vault and local reports together.')
+            return
         impact = ('Removes only the reviewed ignored folder. Dependencies must be rebuilt or restored.'
                   if plan.output else 'Git will remove this checkout and its private Git administration data. '
                   'The branch and host remain. The file snapshot does not include shared history or private reflogs.')
@@ -214,13 +230,24 @@ def approve(w,plan):
         if not ok or phrase!=plan.phrase:
             notice(w,'No cleanup performed',f'Backup retained at {index}')
             return
-        w.job('Recheck and execute approved cleanup',
-              lambda p,c:actions.execute(plan,index,directory,phrase,p,c),
-              lambda record:notice(w,'Cleanup complete',f'Receipt · {record}\nBackup · {index}\n'
-                                   'Open Git worktrees → Recovery receipts to recover.'),False)
-    if w.confirm('Create verified backup first?',summary+'\n\nCreate a full file snapshot including '
-                 'potential private files without encryption? Removal requires a separate approval.'):
-        w.job('Back up before cleanup',lambda p,c:backup.create(snap,p,c),created,True)
+        def execute(progress,cancel):
+            if environment:
+                env.guard(plan.group,environment,cancel)
+                if env.lookup(directory,plan.group,environment)!=index:
+                    raise ValueError('Cache reference changed. Rescan.')
+            start = env.free(snap.source.parent)
+            record = actions.execute(plan,index,directory,phrase,progress,cancel)
+            end = env.free(snap.source.parent)
+            return (f'Receipt · {record}\nBackup · {index}\n'
+                    f'Source volume free space change during removal · {env.movement(start,end)}\n'
+                    f'Net since backup started · {env.movement(before,end)}\n'
+                    'Other disk activity affects both readings. Open Git worktrees → Recovery receipts to recover.')
+        w.job('Recheck and execute approved cleanup',execute,
+              lambda message:notice(w,'Cleanup complete',message),False)
+    impact = 'No files will be removed.' if cache_only else 'Removal requires a separate approval.'
+    if w.confirm('Create verified backup?',summary+'\n\nSave a full snapshot including potential private '
+                 'files without encryption? '+impact):
+        w.job('Create verified snapshot',save,created,True)
 
 
 def history(w):
