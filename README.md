@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.19 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.20 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.19 · Qt desktop
+## 04.00–05.20 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -134,6 +134,19 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.17 · Visual Timeline Thumbnails, Audio Waveforms & Filmstrip Rendering | **Previews** in Tracks shows the source pictures and audio peaks inside each clip. |
 | Playback 05.18 · Professional Timeline Workspace, Resizable Tracks & Detachable Panels | In **Tracks**, use **Workspace** for layouts, drag lane dividers and detach the timeline or inspector. |
 | Playback 05.19 · Source Monitor, Program Monitor & Three-Point Editing | **Open source** in Tracks, mark a range, then insert or overwrite at the Program playhead. |
+| Playback 05.20 · Media Bins, Project Browser & Drag-and-Drop Editing | Browse shoot recordings, make local bins and drop a marked take onto a track. |
+
+### Playback 05.20
+
+Open **Production studio → Sequence editor → Tracks → Project media** beside Inspector. Detach the panel to keep it on a second screen.
+
+1. **Browse the shoot.** All project media includes unused camera takes, the base and current edit, and your saved bins. Search by filename or folder, sort by column or hover to see the volume and relative path. Used indicates whether that path appears in the current edit.
+2. **Build bins.** Choose **Manage → New bin** or select several rows and use **Manage → Add selection to**. Add files or a folder recursively through Manage, or drop local files and folders onto the browser. Imports from All project media go into a bin called Imports. Other imports go into the selected bin. Supported extensions are MOV, MP4, MKV, AVI and WAV. Stream availability is checked on opening. Cancel the scan to leave the bin unchanged.
+3. **Preview.** Double-click a take. Use **I** and **O** in Source to mark the first and last included frames. Dragging that recording uses those marks. Opening a different take starts with its full duration. Clear the marks to use the full recording again.
+4. **Edit.** Drag one row or one local file onto a timeline lane. The guide shows the edit, track and time on the 30 fps program grid. Drop to insert and shift later material across tracks. Hold **Shift** to overwrite the target range. Dropping on V2 also targets A2 if audio is present. Dropping on A2 takes audio alone. Use the Source buttons for video alone or custom track pairs. Locked tracks and incompatible streams can block an edit.
+5. **Undo** reverses a placement. **Save layers** keeps a new timeline version. Bin changes save immediately in the local reports directory in `media-bins.sqlite3`, shared across versions of this project. Removing a reference or deleting a bin leaves media and existing edits intact.
+
+The browser stores references. Keep originals connected and in place. It checks the saved volume, folder identity and file stamp on use. A renamed, replaced or unavailable file may need to be restored or imported again. Importing a replacement does not relink existing edits. Large folders can take time to display, so choose individual shoot folders.
 
 ### Playback 05.19
 
@@ -1473,7 +1486,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.19
+### Reviewing a weekly plan in 05.20
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1500,7 +1513,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.19
+### Finding tools in 05.20
 
 | Workspace | How to use it |
 |---|---|

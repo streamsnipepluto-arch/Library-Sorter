@@ -232,3 +232,11 @@ A separate run took seconds 9–13 of that recording and placed them at second 1
 A WAV-only check covered recalling both marks, placing audio on A2, undo and refusal after the file changed. Model tests cover linked fragments, master audio offsets, protected track rejection, unrelated overlays and one-frame placement. These checks do not measure speaker latency, sustained dual high-resolution decoding or GPU performance.
 
 [Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53059740054)
+
+## Playback 05.20 project bins and timeline drops
+
+In offscreen Qt on Linux, two disposable folders with a 31.32-second MOV and four MP4 files produced five references. Source opened the MOV through the probe worker. With source frames 30–59 marked, a simulated local-file drop at second 1 on V2 extended a six-second sequence to seven seconds. A simulated browser Shift-drop at that location overwrote without extending the sequence. Undo restored the previous version. A second editor loaded the saved timeline and all five references after the bin was renamed. Renaming the original test copy blocked placement.
+
+A separate synthetic recording exercised search, duplicate imports, linked V2/A2 placement, refusal with A2 locked, audio-only overwrite and undo. The checks simulate drop events. Physical dragging from Windows Explorer, multi-monitor DPI behavior and large-bin rendering performance still need hands-on testing.
+
+[Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53065768906)
