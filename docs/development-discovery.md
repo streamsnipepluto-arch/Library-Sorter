@@ -1133,3 +1133,47 @@ Git filters configured by a trusted project can still run.
 This pilot shares stored bytes across snapshots. It does not rewrite active
 installations, symlink checkouts, install missing dependencies from the network
 or infer safe deletion from matching package versions.
+
+## 05.59 · Live GitHub Synchronization & Publication Audit
+
+Open **Storage → Development hub → Git worktrees**. Review a trusted parent
+containing the host and its linked checkouts. Select the family, choose
+**Live GitHub audit…** and confirm the displayed GitHub.com repository.
+The audit uses the GitHub CLI on PATH. Check `gh auth status --hostname github.com`
+first. For private repositories sign in with an account that has read access.
+A non-GitHub origin disables the button.
+
+The audit reads the selected origin's branch names and tips twice through
+the paginated GitHub API. No local commit IDs, paths or file contents are
+included in these requests. Results stay in memory and show the UTC check
+time. A failed request or inconsistent inventories discard publication claims.
+**Check again…** repeats the live check. If registrations or branch tips
+changed, rescan Git worktrees first. The audit never pushes, fetches objects,
+updates Git refs, deletes files or enables cleanup. Configured Git filters may
+still run on trusted checkouts. Pause writers for a consistent review.
+
+| Signal | Interpretation |
+| --- | --- |
+| Fully published | The exact HEAD is reachable from at least one live branch. Read **Published through** to see one witness, including for detached HEAD. |
+| Local changes | Git sees tracked edits, staged changes or untracked paths. Review the local paths even if the commit is published. |
+| Ahead of GitHub / Diverged | Counts compare only the branch with the same name. Another GitHub branch may already contain the local commits. |
+| Local only | No checked live branch covers this commit. Preserve it. Review the per-row unpublished commit count before changing branches. |
+| Unknown | History, access, index visibility or checkout inspection is incomplete. Preserve the work and investigate. |
+
+**Unpublished** counts commits reachable from that row and absent from every
+live branch. Rows can overlap. Do not add their counts. A missing value is
+unknown. Counts for uncovered commits are omitted above 500 unique live tips.
+The history check walks up to 50,000 commits per 100-tip group. Shallow or
+grafted history accepts only exact tips. Missing local objects or truncated
+history can still prove positive matches but cannot establish local-only status.
+If necessary, refresh history separately in a trusted checkout and rescan.
+
+Select **Other local branches** to include work without an active checkout.
+**Remote-only names** shows GitHub branches without same-name local branches.
+The lower pane shows up to 100 paths per category. Ignored counts include
+collapsed directories. Git status codes distinguish staged and unstaged
+changes, untracked paths (??) and ignored paths (!!). Stashes are counted
+separately for the whole repository. The scope excludes tags, other remotes,
+reflog-only commits, unregistered folders, unsaved editor buffers and verification
+of Git LFS objects or submodule repositories. No status is a complete backup
+or permission to remove a worktree.

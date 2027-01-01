@@ -10,8 +10,24 @@ production use independent milestone numbers.
 | 05.56 · [Intelligent Project Consolidation & Workspace Cleanup](development-discovery.md#0556--intelligent-project-consolidation--workspace-cleanup) | Implemented in pilot | Group candidate copies, compare files and Git evidence, check a full vault and restore one quarantined copy by receipt. No automatic deletion. |
 | 05.57 · [Intelligent Git Worktree Management & Dependency Reclamation](development-discovery.md#0557--intelligent-git-worktree-management--dependency-reclamation) | Implemented in pilot | Git storage hierarchy, branch ancestry, detached commit protection, repeated dependency measurement, approved cleanup and recovery receipts. |
 | 05.58 · [Shared Dependency Intelligence & Environment Reconstruction](development-discovery.md#0558--shared-dependency-intelligence--environment-reconstruction) | Implemented in pilot | Compare npm inputs and package differences, share verified vault objects, review dormant checkouts, measure source-drive changes and reconstruct an absent dependency tree. |
-| Next · Windows field validation | Open | Validate cleanup, reconstruction and application startup on a disposable Windows checkout. Keep active projects read-only during review. |
+| 05.59 · [Live GitHub Synchronization & Publication Audit](development-discovery.md#0559--live-github-synchronization--publication-audit) | Implemented in pilot | Opt-in branch inventory, cross-branch reachability and unpublished counts, detached HEAD evidence, working file review and incomplete checks. |
+| Next · Windows field validation | Open | Compare live GitHub results with a trusted repository. Validate cleanup and reconstruction separately on disposable checkouts. |
 | Later · Recovery hardening | Proposed | Repeat the 100,000-file Linux exercise on physical Windows storage. Evaluate supervised recovery from abandoned locks and power loss on removable storage. |
+
+## Windows acceptance for 05.59
+
+The 05.58 field review found 29 checkouts, six npm input sets and two shared
+sets. Dependency matches provide no evidence of publication.
+
+1. Confirm GitHub CLI access to the intended repository and select the trusted
+   family. Decline the prompt once. Confirm there is no live request.
+2. Approve a read. Match live tips against GitHub. Inspect the detached checkout
+   for a named containing branch. Check the host for local changes and ignored paths.
+3. On a disposable clone, compare a local commit with a branch containing it
+   under another name. Expect zero unpublished commits for that tip. Make a new
+   private commit and verify that the count increases. Check untracked paths.
+4. Repeat offline. Expect unknown coverage. Confirm local refs, index and test
+   files are preserved. Record field findings separately before any cleanup.
 
 ## Windows acceptance for 05.58
 

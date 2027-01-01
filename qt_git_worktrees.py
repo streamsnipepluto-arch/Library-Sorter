@@ -11,6 +11,7 @@ import worktree_actions as actions
 import worktree_review as engine
 import dependency_environments as env
 import qt_dependency_environments as environments
+import qt_publication_audit as publication
 
 
 def launch(w):
@@ -73,6 +74,9 @@ def show(w,root,groups,warnings,position=0):
     picker.setCurrentIndex(position)
     if warnings:
         w.button(bar,'Scan notes',lambda:notes(box,warnings))
+    live = w.button(bar,'Live GitHub audit…',lambda:publication.launch(w,box,group))
+    live.setEnabled(bool(group.origin))
+    live.setToolTip('Read current GitHub.com branches for the selected origin using GitHub CLI.')
     w.button(bar,'Rescan',lambda:(box.accept(),start(w,root)))
     label(layout,str(group.host))
     logical,excess = engine.storage(group)
