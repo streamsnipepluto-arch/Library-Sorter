@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QComboBox,QLineEd
 import media_bins as bins
 import clip_catalog as cat
 from qt_clip_catalog import Editorial
+import clip_logging as logs
+from qt_clip_logging import Logging
 import multitrack as mt
 import qt_layer_live as live
 
@@ -34,11 +36,12 @@ def local_paths(data):
     return [u.toLocalFile() for u in data.urls() if u.isLocalFile()]
 
 
-class Browser(QWidget,Editorial):
+class Browser(QWidget,Editorial,Logging):
     def __init__(self,p,parent):
         super().__init__()
         self.p = p
         self.store = bins.Bins(p.w.directory,p.store.key[0])
+        self.log_store = logs.Logs(self.store)
         self.shoot = []
         self.cameras = {}
         bundle = getattr(getattr(parent,'state',None),'bundle',None)
@@ -57,7 +60,7 @@ class Browser(QWidget,Editorial):
         self.combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         bar.addWidget(self.combo,1)
         self.search = QLineEdit()
-        self.search.setPlaceholderText('Filter by name or path')
+        self.search.setPlaceholderText('Search clips and logs')
         self.search.setClearButtonEnabled(True)
         bar.addWidget(self.search,1)
         self.view = QPushButton('List')
@@ -71,7 +74,7 @@ class Browser(QWidget,Editorial):
         button.setMenu(self.menu)
         self.menu.aboutToShow.connect(self.actions)
         self.tree = t = Recordings()
-        t.setHeaderLabels(['Recording','Folder','Used','Rating','Favorite','Metadata'])
+        t.setHeaderLabels(['Recording','Folder','Used','Rating','Favorite','Metadata','Label','Keywords','Markers','Notes'])
         t.setRootIsDecorated(False)
         t.setUniformRowHeights(True)
         t.setSelectionMode(QAbstractItemView.ExtendedSelection)
@@ -183,6 +186,7 @@ class Browser(QWidget,Editorial):
     def refresh(self,n=None):
         self.grid.clear_jobs()
         self.grid.cache.clear()
+        self.reload_logs()
         self.saved = self.store.read()
         self.notes,self.rules = self.catalog.read()
         self.combo.blockSignals(True)
@@ -226,7 +230,10 @@ class Browser(QWidget,Editorial):
             path = Path(item['rel'])
             rating = '★'*row.get('rating',0)
             favorite = 'FAV' if row.get('favorite') else ''
-            r = QTreeWidgetItem(t,[path.name,path.parent.name,'Yes' if in_use else '—',rating,favorite,cat.summary(row)])
+            r = QTreeWidgetItem(t,[path.name,path.parent.name,'Yes' if in_use else '—',rating,favorite,cat.summary(row),
+                                   row.get('color','None'),', '.join(row.get('keywords',[])),
+                                   str(len(row.get('markers',[]))),row.get('notes','')])
+            r.setData(0,Qt.UserRole+1,logs.search_text(item,row))
             if isinstance(restore,set) and k in restore: r.setSelected(True)
             r.setData(0,Qt.UserRole,json.dumps(item))
             for i in (0,1): r.setToolTip(i,str(item['uid'])+' / '+str(path))
@@ -242,7 +249,7 @@ class Browser(QWidget,Editorial):
         count = 0
         for i in range(self.tree.topLevelItemCount()):
             r = self.tree.topLevelItem(i)
-            hide = query not in json.loads(r.data(0,Qt.UserRole))['rel'].casefold()
+            hide = query not in r.data(0,Qt.UserRole+1)
             if hide: r.setSelected(False)
             r.setHidden(hide)
             self.grid.setRowHidden(i,hide)

@@ -5,12 +5,15 @@ from PySide6.QtWidgets import (QComboBox,QDialog,QDialogButtonBox,QFormLayout,
     QLineEdit,QSpinBox,QDoubleSpinBox,QCheckBox,QMessageBox,QPushButton,
     QHBoxLayout,QLabel,QSizePolicy)
 import clip_catalog as cat
+from qt_clip_logging import colors
 
 
 def smart_dialog(parent,name,rule):
     box = QDialog(parent)
     box.setWindowTitle('Smart bin · Match all conditions')
-    form = QFormLayout(box)
+    layout = QHBoxLayout(box)
+    form = QFormLayout()
+    layout.addLayout(form)
     title = QLineEdit(name or '')
     title.setMaxLength(60)
     form.addRow('Name',title)
@@ -18,7 +21,7 @@ def smart_dialog(parent,name,rule):
     def add(k,label,w,get):
         fields[k] = get
         form.addRow(label,w)
-    for k,label in [('favorite','Favorites only'),('unrated','Unrated only')]:
+    for k,label in [('favorite','Favorites only'),('unrated','Unrated only'),('marked','Has markers')]:
         w = QCheckBox()
         w.setChecked(rule.get(k,False))
         add(k,label,w,w.isChecked)
@@ -27,9 +30,17 @@ def smart_dialog(parent,name,rule):
         w.addItems(options)
         w.setCurrentText(rule.get(k,'Any'))
         add(k,label,w,w.currentText)
+    w = colors(rule.get('label','Any'))
+    w.insertItem(0,'Any')
+    w.setCurrentText(rule.get('label','Any'))
+    add('label','Clip label',w,w.currentText)
+    w = QLineEdit(rule.get('keyword',''))
+    add('keyword','Exact keyword',w,w.text)
     for k,label in [('camera','Camera contains'),('codec','Codec contains')]:
         w = QLineEdit(rule.get(k,''))
         add(k,label,w,w.text)
+    form = QFormLayout()
+    layout.addLayout(form)
     for k,label,limit in [('rating','Minimum stars',5),('width','Minimum width (px)',65535),
                           ('height','Minimum height (px)',65535),('fps','Minimum fps',10000),
                           ('minimum','Minimum seconds',2147483),('maximum','Maximum seconds',2147483)]:
@@ -78,6 +89,7 @@ class Editorial:
         self.detail.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         self.detail.setTextFormat(Qt.PlainText)
         line.addWidget(self.detail,1)
+        self.log = button('Log',lambda:self.log_dialog(self.selected()))
         self.details = button('Details',self.show_details)
         button('+ Smart bin',lambda:self.smart())
         self.tree.itemSelectionChanged.connect(self.selection_changed)
@@ -87,13 +99,13 @@ class Editorial:
 
     def facts(self,item):
         k = cat.key(item)
-        row = self.notes.get(k,{})
+        row = dict(self.notes.get(k,{}),**self.logs.get(k,{}))
         if not row.get('camera') and k in self.cameras: return dict(row,camera=self.cameras[k])
         return row
 
     def selection_changed(self):
         rows = [self.facts(item) for item in self.selected()]
-        for w in (self.stars,self.favorite): w.setEnabled(bool(rows))
+        for w in (self.stars,self.favorite,self.log): w.setEnabled(bool(rows))
         self.details.setEnabled(len(rows)==1)
         self.favorite.setText('✓ Fav' if rows and all(r.get('favorite') for r in rows) else '+ Fav')
         ratings = {r.get('rating',0) for r in rows}

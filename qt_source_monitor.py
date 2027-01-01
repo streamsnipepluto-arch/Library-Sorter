@@ -5,6 +5,8 @@ from PySide6.QtGui import QColor,QPainter,QShortcut
 from PySide6.QtWidgets import (QWidget,QSlider,QSizePolicy,QLabel,QComboBox,QFileDialog,
                                QVBoxLayout,QHBoxLayout)
 import cut_mix
+import clip_catalog as cat
+from clip_logging import COLORS
 import multitrack as mt
 import qt_layer_live as live
 from qt_cut_playback import clock
@@ -34,6 +36,12 @@ class SourceSlider(QSlider):
             left = round(self.source.first*unit)
             right = round(self.source.stop*unit)
             g.fillRect(5+left,self.height()-3,max(1,right-left),3,QColor('white'))
+            if self.source.item:
+                log = self.source.editor.browser.logs.get(cat.key(self.source.item),{})
+                color = QColor(COLORS[log.get('color','None')])
+                for m in log.get('markers',[]):
+                    x = 5+round((self.width()-11)*m['frame']/max(1,self.source.player.last))
+                    g.fillRect(x-1,0,3,8,color)
 
 
 class Source(QWidget):
@@ -75,6 +83,14 @@ class Source(QWidget):
         self.w.button(line,'Mark In',lambda:self.mark(True)).setToolTip('I · Mark first included frame')
         self.w.button(line,'Mark Out',lambda:self.mark(False)).setToolTip('O · Mark last included frame')
         self.w.button(line,'Clear',self.clear_marks)
+        add = lambda:editor.browser.mark_source(self)
+        self.w.button(line,'+ Marker',add).setToolTip('M · Add marker   ·   Shift+M next   ·   Ctrl+Shift+M previous')
+        self.w.button(line,'Log',lambda:editor.browser.log_dialog([self.item])).setToolTip('Clip notes and markers')
+        for key,fn in [('M',add),('Shift+M',lambda:editor.browser.nearby(self,True)),
+                       ('Ctrl+Shift+M',lambda:editor.browser.nearby(self,False))]:
+            shortcut = QShortcut(key,self)
+            shortcut.setAutoRepeat(False)
+            shortcut.activated.connect(lambda f=fn:self.w.safe(f))
         self.range = QLabel()
         self.range.setObjectName('sub')
         line.addWidget(self.range)

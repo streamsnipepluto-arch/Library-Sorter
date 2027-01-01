@@ -502,7 +502,29 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(details['rating'],5)
             self.assertEqual(details['kind'],'Video')
             self.assertGreater(details['width'],0)
-            browser.catalog.save('Selects',dict(favorite=True,rating=5,kind='Video',usage='Used'))
+            import clip_logging as logs,clip_catalog as cat
+            from qt_clip_logging import LogDialog
+            dialog = LogDialog(browser,[source.item])
+            dialog.notes.setPlainText('Match the skyline')
+            dialog.words.setText('Desert, Ranger, desert')
+            dialog.color.setCurrentText('Blue')
+            dialog.markers = [logs.marker(44,'Look','Helmet detail'),logs.marker(15,'Entry')]
+            dialog.accept()
+            browser.reload_logs()
+            browser.populate()
+            self.assertEqual(browser.facts(source.item)['keywords'],['Desert','Ranger'])
+            for query in ('skyline','RANGER','Blue','entry','helmet detail'):
+                browser.search.setText(query)
+                self.assertFalse(browser.tree.topLevelItem(0).isHidden())
+            browser.search.clear()
+            browser.nearby(source,False)
+            self.assertEqual(source.player.current,15)
+            browser.nearby(source,True)
+            self.assertEqual(source.player.current,44)
+            self.assertEqual((source.first,source.stop),(15,45))
+            self.assertEqual(box.data,data)
+            browser.catalog.save('Selects',dict(favorite=True,rating=5,kind='Video',usage='Used',
+                                                label='Blue',keyword='ranger',marked=True))
             browser.refresh('custom/Selects')
             self.assertEqual(browser.tree.topLevelItemCount(),1)
             browser.tree.topLevelItem(0).setSelected(True)
@@ -663,6 +685,35 @@ class StudioTests(unittest.TestCase):
         model.change('locked',track='A1')
         with self.assertRaises(ValueError): model.change('overwrite',clips=mark())
         self.assertEqual(mt.marked_clips({},info,1,2,1,'V1',None)[0]['start'],33)
+
+    def test_clip_logs(self):
+        import clip_catalog as cat,clip_logging as logs,media_bins
+        path = self.root/'Take.mov'
+        path.write_bytes(b'original')
+        ref = cat.key(media_bins.scan_file(path))
+        store = media_bins.Bins(self.folder,'project')
+        db = logs.Logs(store)
+        a,b = logs.marker(17,'Look'),logs.marker(0,'First frame')
+        db.save({ref:dict(notes='A',markers=[a,b],color='Green',keywords=['Dust','dust'])},{})
+        state = logs.Logs(store).read()
+        row = state[ref]
+        self.assertEqual(row['markers'],[b,a])
+        self.assertEqual(row['keywords'],['Dust'])
+        self.assertTrue(cat.matches(dict(marked=True,keyword='DUST',label='Green'),row,True))
+        self.assertFalse(cat.matches(dict(keyword='Dus'),row,True))
+        self.assertFalse(cat.matches(dict(marked=True),{},False))
+        self.assertFalse(logs.Logs(media_bins.Bins(self.folder,'other')).read())
+        with self.assertRaises(ValueError): db.save({'new':{},ref:{}},{})
+        self.assertEqual(db.read(),state)
+        with self.assertRaises(ValueError): logs.marker(-1,'Invalid')
+        with self.assertRaises(ValueError): logs.normalize(dict(markers=[a,a]))
+        with self.assertRaises(ValueError): logs.normalize(dict(color='Unknown'))
+        db.save({ref:dict(row,markers=[logs.marker(20,'Later',uid=a['id'])])},state)
+        self.assertEqual(db.read()[ref]['markers'][0]['id'],a['id'])
+        self.assertEqual(len(db.read()[ref]['markers']),1)
+        self.assertEqual(path.read_bytes(),b'original')
+        path.write_bytes(b'replacement')
+        self.assertNotIn(cat.key(media_bins.scan_file(path)),db.read())
 
     def test_clip_catalog(self):
         import clip_catalog as cat,media_bins

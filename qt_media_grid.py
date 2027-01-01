@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt,QSize,QRect,QTimer,QProcess,QPersistentModelIndex
 from PySide6.QtGui import QColor,QDrag,QPixmap
 from PySide6.QtWidgets import QListView,QStyledItemDelegate,QStyle
 import qt_media
+from clip_logging import COLORS
 
 STEPS = 100
 
@@ -58,6 +59,14 @@ class Card(QStyledItemDelegate):
             g.drawText(tag,Qt.AlignCenter,label)
         else:
             g.drawText(image,Qt.AlignCenter,'Unavailable' if key in grid.cache else 'Loading…')
+        label = index.siblingAtColumn(6).data()
+        if label in COLORS and label!='None':
+            g.fillRect(image.x(),image.y(),4,image.height(),QColor(COLORS[label]))
+        count = index.siblingAtColumn(8).data()
+        if count and count!='0':
+            tag = QRect(image.left()+5,image.bottom()-24,40,18)
+            g.fillRect(tag,QColor(0,0,0,205))
+            g.drawText(tag,Qt.AlignCenter,'M '+count)
         if index.siblingAtColumn(2).data()=='Yes':
             tag = QRect(image.left()+4,image.top()+4,46,18)
             g.fillRect(tag,QColor(0,0,0,205))

@@ -19,6 +19,9 @@ def key(item):
 
 
 def matches(rule,row,used):
+    if rule.get('label','Any') not in ('Any',row.get('color','None')): return False
+    if rule.get('marked') and not row.get('markers'): return False
+    if rule.get('keyword','').strip() and rule['keyword'].strip().casefold() not in {k.casefold() for k in row.get('keywords',[])}: return False
     if rule.get('favorite') and not row.get('favorite'): return False
     if rule.get('unrated') and row.get('rating'): return False
     if row.get('rating',0)<rule.get('rating',0): return False
