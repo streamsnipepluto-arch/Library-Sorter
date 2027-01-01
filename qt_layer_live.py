@@ -267,7 +267,8 @@ def shuttle_frame(origin,rate,seconds,last):
 class Player(QObject):
     sizes = (960,640,480)
 
-    def __init__(self,p,line,on_result=None):
+    def __init__(self,p,line,on_result=None,*,source=False):
+        self.peer = None
         self.on_result = on_result
         super().__init__(p)
         self.p = p
@@ -324,8 +325,15 @@ class Player(QObject):
         self.quality.addItems(['Auto','540p','360p','270p'])
         self.quality.setToolTip('Auto adapts to stalls and layer load. Benchmark uses a fixed quality. Export stays at 1080p.')
         self.quality.currentIndexChanged.connect(self.quality_changed)
-        line.addWidget(self.quality)
         self.audit = None
+        if source:
+            self.quality.setParent(p)
+            self.quality.hide()
+            self.stats = QLabel(p)
+            self.stats.hide()
+            self.play.setAccessibleName('Source playback')
+            return
+        line.addWidget(self.quality)
         self.bench = p.w.button(line,'Benchmark',self.benchmark)
         self.bench.setToolTip('Time up to 10 seconds of video from here. Auto uses 540p. Audio is excluded.')
         self.stats = QLabel()
@@ -354,6 +362,7 @@ class Player(QObject):
             worker.deleteLater()
 
     def benchmark(self):
+        if self.peer is not None: self.peer.pause()
         if self.audit: return self.pause()
         start = self.p.slider.value()*30//1000
         stop = min(self.last+1,start+300)
@@ -732,6 +741,7 @@ class Player(QObject):
             self.pump()
 
     def shuttle(self,direction):
+        if self.peer is not None: self.peer.pause()
         speed = min(4,abs(self.rate)*2) if self.rate*direction>0 else 1
         self.pause()
         self.direction = direction
@@ -749,6 +759,7 @@ class Player(QObject):
         if index==(self.last if self.rate>0 else 0): self.stop_navigation()
 
     def toggle(self):
+        if self.peer is not None: self.peer.pause()
         if self.rate or self.dragging: return self.stop_navigation()
         if self.playing or self.waiting:
             # Preserve the sub-frame resume position only on an explicit pause.

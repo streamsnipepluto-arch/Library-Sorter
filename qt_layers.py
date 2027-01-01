@@ -452,6 +452,8 @@ class Layers(QDialog):
         label(top,'Track editor','title').setWordWrap(False)
         top.addStretch()
         self.badge = label(top,'','eyebrow')
+        self.source = None
+        w.button(top,'Open source…',self.open_source)
         w.button(top,'History',self.load)
         w.button(top,'Save layers',self.save,'primary')
         w.button(top,'Close',self.reject)
@@ -460,7 +462,16 @@ class Layers(QDialog):
         self.gpu_profile = w.gpu.profile() if hasattr(w,'gpu') else {}
         self.monitor = live.monitor(self.gpu_profile.get('software',False))
         self.monitor.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Ignored)
-        desk.screen.addWidget(self.monitor)
+        self.viewers = row(desk.screen)
+        program = QWidget()
+        program_layout = QVBoxLayout(program)
+        program_layout.setContentsMargins(0,0,0,0)
+        self.program_title = label(program_layout,'PROGRAM   /   TIMELINE','eyebrow')
+        self.program_title.setWordWrap(False)
+        self.program_title.hide()
+        self.monitor.setAccessibleName('Program monitor')
+        program_layout.addWidget(self.monitor,1)
+        self.viewers.addWidget(program,1)
         props = QVBoxLayout(desk.inspector)
         desk.inspector.setObjectName('panel')
         heading = row(props)
@@ -560,7 +571,18 @@ class Layers(QDialog):
     @property
     def data(self): return self.model.data
 
+    def source_panel(self):
+        if self.source is None:
+            from qt_source_monitor import Source
+            self.source = Source(self)
+            self.viewers.insertWidget(0,self.source,1)
+        return self.source
+
+    def open_source(self):
+        self.source_panel().choose()
+
     def shutdown(self):
+        if self.source is not None: self.source.player.shutdown()
         self.workspace.save()
         self.tracks.art.shutdown()
         self.player.shutdown()

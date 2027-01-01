@@ -165,6 +165,79 @@ def timeline_edit(data,group,action,values,check):
     data['duration'] += shift
 
 
+def marked_clips(item,info,first,stop,at,video,audio):
+    """Place the half-open source frame interval at the given program frame."""
+    if not video and not audio: raise ValueError('Choose a video or audio destination.')
+    if video and (video not in VIDEO or not info['video']): raise ValueError('No matching video stream.')
+    if audio and (audio not in AUDIO or not info['audio']): raise ValueError('No matching audio stream.')
+    limit = info['length']
+    if (not all(type(v)==int for v in (first,stop,at,limit))
+            or not 0<=first<stop<=(limit*30+999)//1000 or at<0):
+        raise ValueError('Check the source marks and program position.')
+    # The compositor tests starts against fractional frame times. Round the
+    # destination down and the decoder seek up so the first frame is included.
+    start = at*1000//30
+    trim = min(limit-1,(first*1000+29)//30)
+    length = min(limit-trim,(at+stop-first)*1000//30-start)
+    result = []
+    for track in (video,audio):
+        if track:
+            part = clip(track,start,length,item,trim)
+            if trim: part['head'] = trim
+            if trim+length<limit: part['tail'] = limit-trim-length
+            result.append(part)
+    if len(result)==2:
+        a,b = result
+        a['link'],b['link'] = b['id'],a['id']
+    return result
+
+
+def place(data,clips,insert,check):
+    """Splice a source range in one transactional layer edit."""
+    if not clips: raise ValueError('Choose a source range.')
+    start,length = clips[0]['start'],clips[0]['length']
+    if start<0 or start>data['duration'] or length<=0: raise ValueError('Invalid placement.')
+    targets = {c['track'] for c in clips}
+    for c in clips:
+        check(c['track'])
+        if (c['start'],c['length'])!=(start,length): raise ValueError('Source ranges must agree.')
+    end = start+length
+    kept = []
+    original = {c['id']:c for c in data['clips']}
+    right_ids = {}
+    for part in data['clips']:
+        a = part['start']
+        b = a+part['length']
+        if b<=start or (not insert and (part['track'] not in targets or a>=end)):
+            kept.append(part)
+            continue
+        check(part['track'])
+        if insert and a>=start:
+            part['start'] += length
+            kept.append(part)
+            continue
+        mate = part['link']
+        if not insert and mate and original[mate]['track'] not in targets:
+            raise ValueError('Overwrite both linked tracks together or unlink them first.')
+        cut = start if insert else end
+        if b>cut:
+            right = dict(part)
+            skipped = cut-a
+            offset_source(right,skipped)
+            allowance(right,'head',skipped)
+            right.update(start=end,length=b-cut)
+            if a<start:
+                right['id'] = right_ids.setdefault(part['id'],uuid.uuid4().hex)
+                if mate: right['link'] = right_ids.setdefault(mate,uuid.uuid4().hex)
+            kept.append(right)
+        if a<start:
+            part['length'] = start-a
+            allowance(part,'tail',b-start)
+            kept.append(part)
+    data['clips'] = kept+deepcopy(clips)
+    data['duration'] = data['duration']+length if insert else max(data['duration'],end)
+
+
 class Layers:
     def __init__(self,data):
         validate(data)
@@ -180,6 +253,8 @@ class Layers:
             t = values['track']
             if t in d[action]: d[action].remove(t)
             else: d[action].append(t)
+        elif action in ('insert','overwrite'):
+            place(d,values['clips'],action=='insert',check)
         elif action=='add':
             for added in values['clips']:
                 check(added['track'])
