@@ -248,3 +248,13 @@ Offscreen Qt on Linux displayed five previews from a phone MOV and four MP4 rend
 The synthetic transport test requests the first and last thumbnail samples and verifies both player positions, marks and sequence data. It checks filtering, shared selection and worker shutdown on switching to List. A separate bin of 250 one-second WAV fixtures and an invalid MP4 initially requested four visible cards. The bad recording showed as unavailable. After scrolling, the preview cache contained 192 entries. This checks request scope and eviction. It does not establish a decoding speed for a large 4K shoot or physical high-DPI mouse behavior.
 
 [Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53067024281)
+
+## Playback 05.22 ratings, metadata and smart bins
+
+Offscreen Qt on Linux imported one MOV and four MP4s from two disposable folders. The metadata worker returned five records. The MOV reported Apple iPhone 16 Pro, H.264, 30000/1001 fps, 31.320 seconds and 48 kHz stereo. The four MP4 renders reported 30 fps without embedded camera names. Two recordings were marked as favorites. A custom filter created in the dialog requiring favorites, at least four stars and at least 20 seconds selected only the MOV. The rule, rating and favorite survived saving and reopening the project. A simulated Shift-drop from Grid, undo and reopen also passed.
+
+An Unused bin went from four recordings to three after insertion and back to four after undo. A two-recording selection retained its batch rating when switching views. Making one disposable recording unavailable and refreshing metadata preserved its earlier facts and rating.
+
+The synthetic transport check exercises a live bin losing its only member when the favorite flag clears. Database tests cover project separation, same-path replacement, rating bounds, unknown metadata, fractional rates, inclusive duration limits, duplicate filter names, edits and deletion. These checks do not establish metadata coverage across camera brands, variable-rate accuracy or throughput on large external drives.
+
+[Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53070433929)

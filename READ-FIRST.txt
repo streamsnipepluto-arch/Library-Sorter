@@ -1,7 +1,13 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.21 QT DESKTOP
+05.22 QT DESKTOP
+In Tracks > Project media, select recordings to rate or favorite.
+Use Details for one clip or Manage > Read missing project metadata
+before filtering a shoot by camera, dimensions, frame rate or duration.
+Choose + Smart bin to save a live filter. Favorites, Top picks,
+Unrated and Unused are available from the bin selector.
+
 Project media opens as a thumbnail grid. Hover across a video to skim
 silently. Choose List for details or Grid to return. Hovering leaves
 Source marks and Program unchanged. Use Manage > Refresh bins to retry
@@ -464,7 +470,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.21 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.22 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.
