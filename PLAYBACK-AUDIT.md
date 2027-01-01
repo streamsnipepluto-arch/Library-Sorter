@@ -258,3 +258,13 @@ An Unused bin went from four recordings to three after insertion and back to fou
 The synthetic transport check exercises a live bin losing its only member when the favorite flag clears. Database tests cover project separation, same-path replacement, rating bounds, unknown metadata, fractional rates, inclusive duration limits, duplicate filter names, edits and deletion. These checks do not establish metadata coverage across camera brands, variable-rate accuracy or throughput on large external drives.
 
 [Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53070433929)
+
+## Playback 05.23 clip logging and Source markers
+
+Offscreen Qt on Linux opened a 31.32-second MOV alongside four MP4 renders. Pressing M on Source frame 120 saved a named marker. The browser found the recording by a phrase in its marker note. A jump returned Source to four seconds and left Program at the start. The original edit was unchanged.
+
+A separate run applied a shared green label and keywords to three recordings. Duplicate keyword spellings collapsed while the original clip notes, rating and favorite remained available. A smart bin combining Green, Dust and Has markers matched one recording. The marker editor moved the marker to frame 90. Canceling removal kept it. In a second editor, Save and jump reopened the recording and displayed Source frame 90 while Program remained on frame zero. Saving the removal emptied that smart bin.
+
+Database tests cover stale writes and transaction rollback, stable marker IDs, project isolation and replacement files. These tests exercise the editor’s 30 fps grid. They do not validate native camera timecode, interchange exports or keyboard behavior on every Windows layout.
+
+[Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53075512022)

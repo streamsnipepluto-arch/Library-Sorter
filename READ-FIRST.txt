@@ -1,7 +1,15 @@
 BERSERK STUDIOS  /  Library Sorter for Windows 11
 =====================================
 
-05.22 QT DESKTOP
+05.23 QT DESKTOP
+In Tracks > Project media, select a recording and choose Log to add
+a color label, keywords and notes. Select several to batch tag them.
+Double-click a recording to open Source. Press M to add a marker,
+Shift+M for the next one or Ctrl+Shift+M for the previous one.
+Open Log to edit markers or double-click a marker to save and jump.
+Search includes notes and markers. Smart bins can filter by label,
+exact keyword and marker presence. Logging leaves originals intact.
+
 In Tracks > Project media, select recordings to rate or favorite.
 Use Details for one clip or Manage > Read missing project metadata
 before filtering a shoot by camera, dimensions, frame rate or duration.
@@ -470,7 +478,7 @@ Storage > Time Machine and sources opens history, maps and recommendations.
 Transfers > Dependency map inspects references before a project copy.
 Duplicates > Plan quarantine lets you review keepers before moving copies.
 Cleanup > Restore selected reverses an eligible bin move. Purge is permanent.
-See README.md for the 05.22 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
+See README.md for the 05.23 tool guide. Use one interface at a time. Earlier feature instructions cover Classic tools.
 
 ONE-TIME INSTALLATION WITH GIT FOR WINDOWS
 Run these lines in PowerShell to keep a single installation off the desktop.

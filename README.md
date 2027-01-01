@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.22 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.23 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.22 · Qt desktop
+## 04.00–05.23 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -137,6 +137,27 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.20 · Media Bins, Project Browser & Drag-and-Drop Editing | Browse shoot recordings, make local bins and drop a marked take onto a track. |
 | Playback 05.21 · Visual Media Browser, Thumbnail Grids & Hover Scrubbing | Skim visible takes silently, then open or drag the one you want. |
 | Playback 05.22 · Media Metadata, Clip Ratings, Favorites & Smart Bins | Rate takes, read recording details and save live project filters. |
+| Playback 05.23 · Clip Logging, Color Labels, Keywords & Markers | Log takes, batch tag selections and return to named moments in Source. |
+
+### Playback 05.23
+
+Open **Production studio → Sequence editor → Tracks → Project media**. Select a recording and choose **Log**. Pick a color, enter comma-separated keywords and write production notes. **Save** keeps these in the local project database. **Cancel** discards the draft, including pending marker removals. Select several recordings to add keywords together and optionally set or clear a shared label. Batch logging preserves individual notes, markers and existing keywords. To remove keywords, edit one recording.
+
+Double-click a recording to load Source. Use the following controls while Source is open.
+
+| Control | Result |
+| --- | --- |
+| **M** or **+ Marker** | Pause at the current Source frame. Name the marker, optionally add a note or change its frame, and save. |
+| **Shift+M** | Jump to the next marked Source frame. |
+| **Ctrl+Shift+M** | Jump to the previous marked Source frame. |
+| **Log** in Source | View the active recording’s markers in time order. Add, edit or remove them, then save. |
+| **Save and jump** or double-click a marker | Save the log and open the marked frame in Source. The original recording must be available for the jump. |
+
+Marker positions count from zero on the editor’s 30 fps Source grid. For example, frame 120 is four seconds in, even on a 29.97 fps recording. The time column displays milliseconds. Marks belong to the full recording across bins and edits. Navigating the active source leaves In and Out intact. Loading a different source follows the usual full-range behavior. Logging leaves Program and the edit history unchanged. A log can be edited offline, but adding or repositioning markers requires that recording in Source.
+
+**Search clips and logs** matches paths, label names, keywords, production notes, marker names and marker notes within the current bin. **+ Smart bin** can require a specific label, a whole keyword or at least one marker alongside existing rating and media filters. For example, combine Green, the keyword Ranger and Has markers to collect reviewed shots with named moments. Grid shows the label stripe and marker count. List includes text columns for labels, keywords, marker counts and notes.
+
+Logs use the same project and stamped recording identity as ratings. Replacement files with a new stamp start with an empty log. If another window saved a conflicting edit, refresh bins before editing again. Saving logs writes only local project data and does not embed metadata into recordings or exported videos.
 
 ### Playback 05.22
 
@@ -1511,7 +1532,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.22
+### Reviewing a weekly plan in 05.23
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1538,7 +1559,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.22
+### Finding tools in 05.23
 
 | Workspace | How to use it |
 |---|---|
