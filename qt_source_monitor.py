@@ -91,6 +91,7 @@ class Source(QWidget):
             shortcut = QShortcut(key,self)
             shortcut.setAutoRepeat(False)
             shortcut.activated.connect(lambda f=fn:self.w.safe(f))
+        self.w.button(line,'+ Subclip',editor.selects.create).setToolTip('Save this Source range to Selects')
         self.range = QLabel()
         self.range.setObjectName('sub')
         line.addWidget(self.range)

@@ -192,15 +192,22 @@ def marked_clips(item,info,first,stop,at,video,audio):
     return result
 
 
-def place(data,clips,insert,check):
+def place(data,clips,insert,check,*,stringout=False):
     """Splice a source range in one transactional layer edit."""
     if not clips: raise ValueError('Choose a source range.')
     start,length = clips[0]['start'],clips[0]['length']
+    if stringout:
+        # An append starts on the next program frame after a partial tail.
+        if not insert or start>((data['duration']*30+999)//1000)*1000//30:
+            raise ValueError('Invalid stringout start.')
+        start = min(start,data['duration'])
+        length = max(c['start']+c['length'] for c in clips)-start
     if start<0 or start>data['duration'] or length<=0: raise ValueError('Invalid placement.')
     targets = {c['track'] for c in clips}
     for c in clips:
         check(c['track'])
-        if (c['start'],c['length'])!=(start,length): raise ValueError('Source ranges must agree.')
+        if c['start']<start or (not stringout and (c['start'],c['length'])!=(start,length)):
+            raise ValueError('Source ranges must agree.')
     end = start+length
     kept = []
     original = {c['id']:c for c in data['clips']}
@@ -253,6 +260,8 @@ class Layers:
             t = values['track']
             if t in d[action]: d[action].remove(t)
             else: d[action].append(t)
+        elif action=='stringout':
+            place(d,values['clips'],True,check,stringout=True)
         elif action in ('insert','overwrite'):
             place(d,values['clips'],action=='insert',check)
         elif action=='add':

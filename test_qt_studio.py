@@ -553,6 +553,27 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(mt.find(box.data,box.selected)['track'],'A2')
             box.replay()
             self.assertEqual(box.data,data)
+            import subclips
+            panel = box.selects
+            box.tabs.setCurrentWidget(panel)
+            with patch('qt_selects.QInputDialog.getText',return_value=('First',True)):
+                panel.create()
+            a, = panel.store.rows
+            second = subclips.take('Second',source.item,source.info,45,60)
+            panel.commit([a,second],1)
+            panel.move(-1)
+            panel.recall()
+            self.assertEqual((source.first,source.stop,source.player.current),(45,60,45))
+            panel.table.topLevelItem(1).setCheckState(0,Qt.Unchecked)
+            panel.reload()
+            self.assertFalse(panel.store.rows[1]['checked'])
+            with patch('qt_shorts.worker',return_value=None): panel.assemble()
+            self.assertEqual(box.data,data)
+            panel.assemble()
+            self.assertEqual(box.duration,3000)
+            self.assertEqual(mt.find(box.data,box.selected)['take_name'],'Second')
+            box.replay()
+            self.assertEqual(box.data,data)
             box.tabs.setCurrentIndex(0)
             source.close_source()
             self.assertIsNone(source.player.video)
@@ -685,6 +706,61 @@ class StudioTests(unittest.TestCase):
         model.change('locked',track='A1')
         with self.assertRaises(ValueError): model.change('overwrite',clips=mark())
         self.assertEqual(mt.marked_clips({},info,1,2,1,'V1',None)[0]['start'],33)
+
+    def test_selects_list(self):
+        import media_bins,subclips
+        store = media_bins.Bins(self.folder,'one')
+        first = subclips.Selects(store)
+        stale = subclips.Selects(store)
+        info = dict(video=True,audio=True,length=3000)
+        path = self.root/'missing.mov'
+        path.write_bytes(b'fixture')
+        item = media_bins.scan_file(path)
+        a = subclips.take('Opening',item,info,0,30)
+        b = subclips.take('Closing',item,info,60,90)
+        first.save([b,dict(a,checked=False)])
+        self.assertEqual(subclips.Selects(store).rows,[b,dict(a,checked=False)])
+        self.assertFalse(subclips.Selects(media_bins.Bins(self.folder,'two')).rows)
+        with self.assertRaises(ValueError): stale.save([a])
+        with self.assertRaises(ValueError): first.save([a,a])
+        with self.assertRaises(ValueError): subclips.take('Bad',item,info,60,91)
+        self.assertEqual(path.read_bytes(),b'fixture')
+        path.rename(self.root/'offline.mov')
+        with self.assertRaisesRegex(ValueError,'Closing'): subclips.verify([b])
+
+    def test_stringout(self):
+        import subclips,multitrack as mt
+        item = dict(rel='Take')
+        info = dict(video=True,audio=True,length=10000)
+        rows = [subclips.take(str(i),item,info,i,i+1) for i in range(90)]
+        data = mt.initial([dict(start=0,end=2000,item=item)],None)
+        model = mt.Layers(data)
+        clips = subclips.assemble(rows,30,'V2','A2')
+        model.change('stringout',clips=clips)
+        self.assertEqual(model.data['duration'],5000)
+        self.assertEqual(len(model.undo),1)
+        self.assertEqual([c['start'] for c in clips[::2]],[f*1000//30 for f in range(30,120)])
+        self.assertEqual(sum(c['length'] for c in clips[::2]),3000)
+        self.assertTrue(all(mt.find(model.data,c['link'])['link']==c['id'] for c in clips))
+        self.assertCountEqual([(c['start'],c['trim']) for c in model.data['clips']
+                          if c['track']=='V1'],[(0,0),(4000,1000)])
+        model.replay()
+        self.assertEqual(model.data,data)
+        model.replay(True)
+        self.assertEqual(model.data['duration'],5000)
+        model.replay()
+        model.change('locked',track='A2')
+        before = model.data
+        with self.assertRaises(ValueError): model.change('stringout',clips=clips)
+        self.assertIs(before,model.data)
+        with self.assertRaises(ValueError): subclips.assemble([],0,'V1','A1')
+        silent = subclips.take('Silent',item,dict(info,audio=False),0,60)
+        sound = subclips.take('Sound',item,dict(info,video=False),0,60)
+        mixed = subclips.assemble([silent,sound],60,'V1','A1')
+        self.assertEqual([c['track'] for c in mixed],['V1','A1'])
+        with self.assertRaises(ValueError): subclips.assemble([silent,sound],60,'V1',None)
+        model.change('stringout',clips=mixed)
+        self.assertEqual(model.data['duration'],6000)
 
     def test_clip_logs(self):
         import clip_catalog as cat,clip_logging as logs,media_bins

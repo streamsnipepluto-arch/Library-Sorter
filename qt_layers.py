@@ -471,6 +471,7 @@ class Tracks(QWidget):
 
 
 def name(c):
+    if c.get('take_name'): return c['take_name']
     return Path(c['item']['rel']).name if c['item'] else 'Master mix'
 
 
@@ -527,6 +528,9 @@ class Layers(QDialog):
         self.browser = Browser(self,parent)
         self.tabs.addTab(inspector,'Inspector')
         self.tabs.addTab(self.browser,'Project media')
+        from qt_selects import SelectsPanel
+        self.selects = SelectsPanel(self)
+        self.tabs.addTab(self.selects,'Selects')
         self.tabs.setCornerWidget(desk.inspector.button)
         props = QVBoxLayout(inspector)
         desk.inspector.setObjectName('panel')
