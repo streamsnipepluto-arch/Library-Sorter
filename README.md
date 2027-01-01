@@ -2,13 +2,13 @@
 
 # Berserk Studios · Library Sorter
 
-Version 05.18 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
+Version 05.19 · [Berserk Studios](BRANDING.md) Qt desktop for Windows.
 
 A local Windows 11 desktop app for organizing documents, standalone media and creative projects. Prepare a weekly batch, review uncertain matches and approve the checked files. Individual files stay on their original local drive. Whole folders can be copied or moved to another drive. Recognized projects are copy-only. File analysis runs locally. First-time Qt setup downloads dependencies, and optional updates contact GitHub.
 
 **Start with disposable files.** The included school and business names are examples. Review the [folder layout](folders.txt) before creating all 186 folders on each drive.
 
-## 04.00–05.18 · Qt desktop
+## 04.00–05.19 · Qt desktop
 
 **Already using Git?** Keep the current checkout. Close the app and tests, update from PowerShell below and run **Start.cmd**. On first use, approve downloading PySide6 Essentials 6.10.3 and its dependencies into a private virtual environment under `.venv`. Use 64-bit Python 3.10–3.14 with Tk, pip and venv. Decline to run Classic. **Classic.cmd** always starts the previous interface without Qt. Both interfaces use the same local data. Run one at a time.
 
@@ -133,6 +133,25 @@ A local Windows 11 desktop app for organizing documents, standalone media and cr
 | Playback 05.16 · Ripple Editing, Rolling Edits, Slip & Slide Tools | Choose a tool beside **Add media** in Tracks. Drag a clip or nudge the edit by one frame. |
 | Playback 05.17 · Visual Timeline Thumbnails, Audio Waveforms & Filmstrip Rendering | **Previews** in Tracks shows the source pictures and audio peaks inside each clip. |
 | Playback 05.18 · Professional Timeline Workspace, Resizable Tracks & Detachable Panels | In **Tracks**, use **Workspace** for layouts, drag lane dividers and detach the timeline or inspector. |
+| Playback 05.19 · Source Monitor, Program Monitor & Three-Point Editing | **Open source** in Tracks, mark a range, then insert or overwrite at the Program playhead. |
+
+### Playback 05.19
+
+Open **Production studio → Sequence editor → Tracks → Open source**. Choose a local MP4, MOV, MKV, AVI or WAV recording. Source appears on the left. Program shows the edited timeline on the right. Detach the inspector for larger monitors.
+
+1. Use the Source slider, Play and frame buttons to find the first picture you want. Press **I** or click **Mark In**.
+2. Find the last picture you want and press **O** or click **Mark Out**. Both marked frames are included. The white bar below the slider shows the selection. **Shift+I** and **Shift+O** return to the two marks. **Clear** selects the full recording.
+3. Scrub the timeline ruler or step the Program playhead to the destination. Select the video and audio tracks beside **Insert**. Choose **Video off** or **Audio off** to place a single stream. The Audio checkbox controls listening only.
+4. Pick the edit below. Check Program, then choose **Save layers** to keep a local version. **Undo** reverses the whole placement.
+
+| Edit | What happens at the Program playhead |
+| --- | --- |
+| Insert | Splits clips crossing that point and shifts subsequent material on every track, including muted lanes, to make room. The timeline grows by the marked range. |
+| Overwrite | Replaces only the chosen lanes over the marked interval. Other tracks and later clips keep their positions. A range extending past the end lengthens the timeline. |
+
+Targeting both streams creates a linked pair. Overwrite stops if the selected destinations would remove only one side of an existing link. Target both partners or deliberately unlink first. Locked tracks block edits that would change them. The editor checks the source file and folder identity again before placement.
+
+Source and Program keep separate playheads. Starting one player pauses the other. **Space**, **J/K/L** and the arrow keys still operate Program. Marks use the 30 fps editing grid and saved cuts use whole milliseconds. Source marks last until you clear them, load another recording or close Source. Closing Source releases its worker and leaves completed edits intact. Inserted clips reference their original recordings, so keep those files available.
 
 ### Playback 05.18
 
@@ -1454,7 +1473,7 @@ Choose **Stop scan** or confirm **Save and close** when quitting from the tray o
 
 To test, stop a comparison after hashing begins, close and reopen, then resume. Confirm the old results stay available until completion. Repeat with two disposable volumes and stop during the second one. The first volume should retain its saved timestamp.
 
-### Reviewing a weekly plan in 05.18
+### Reviewing a weekly plan in 05.19
 
 1. In **Organize**, check which drives are online. Select a row to edit that source. Removing a source only changes the scan list and clears the staged preview.
 2. Choose **Build weekly plan**. Inspect the destination column and select any row to see the full paths and reason. **Scan summary** shows the original scan results. The counts in the preview update as you edit checks.
@@ -1481,7 +1500,7 @@ These are synthetic Linux results with Python 3.12 and offscreen Qt. Four fresh 
 
 To check a real installation, compare two completed **Storage → Scan all drives** runs in **Operations**. Check the unchanged count on each volume. Duplicate comparison is separate. After hashing, it groups fingerprints, rechecks matches and saves results. The verification counter can advance while the number of hashed files stays fixed.
 
-### Finding tools in 05.18
+### Finding tools in 05.19
 
 | Workspace | How to use it |
 |---|---|

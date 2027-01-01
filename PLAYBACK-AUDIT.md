@@ -222,3 +222,13 @@ A Linux offscreen Qt run used three linked two-second sections of the phone reco
 A second trial applied an unsaved 300 ms slip, then detached and returned both panels ten times, alternating the Dock button and window close. The playhead stayed at index 110, the same edited timeline remained active and one undo restored the original sequence. Both resizing limits, a double-click reset and fallback from malformed layout data passed.
 
 [Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53056157987) include a Qt workspace exercise and a separate texture probe. Physical multi-monitor behavior and mixed display scaling remain unverified. On Windows, move the timeline between displays with different scaling during playback. Pause, step a frame, dock and check that the same frame and selected clip remain. Disconnect the secondary display and use Reset workspace if needed.
+
+## Playback 05.19 dual monitors and three-point editing
+
+In offscreen Qt on Linux, a phone recording opened in Source alongside a three-shot Program timeline. I and O marked zero-based frames 60 through 119 inclusive. Inserting at Program frame 133 extended six seconds to eight. The first inserted viewer layer matched the decoded Source image at frame 60. Undo restored the original edit. Overwriting at the same position extended the sequence to 6,433 ms. Starting Program paused Source.
+
+A separate run took seconds 9–13 of that recording and placed them at second 1 in a six-second sequence. Both edits survived a layer version round trip. The 320 × 180 MP4 exports decoded to 300 frames for Insert and 180 for Overwrite with 48 kHz audio. Pre-encode PCM matched independently specified reference ranges byte for byte. The largest mean absolute per-channel image difference at endpoints and around the cuts was under 2.9 levels out of 255. The reference used the same renderer.
+
+A WAV-only check covered recalling both marks, placing audio on A2, undo and refusal after the file changed. Model tests cover linked fragments, master audio offsets, protected track rejection, unrelated overlays and one-frame placement. These checks do not measure speaker latency, sustained dual high-resolution decoding or GPU performance.
+
+[Windows desktop, production, regression and OpenGL checks](https://github.com/streamsnipepluto-arch/Library-Sorter/actions/runs/53059740054)
