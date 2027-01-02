@@ -11,7 +11,7 @@ import uuid
 ROOT=Path(__file__).resolve().parent
 MODULES="""archive_index constellation dependency_map desktop drive_map drive_transfer
 duplicates filing_rules hologram live_transfer recommendations recovery selection
-sorter spatial storage time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup purge_audit reclamation scan_schedule live_sources import_sessions media_ratings shoot camera_import media_catalog visual_stacks photo_quality editor_handoff""".split()
+sorter spatial storage storage_api time_machine transfer_recovery weekly pipelines media_metadata timeline phone cleanup destinations discovery integration universal_index manual_bin app_cleanup review_export deep_storage universal_duplicates duplicate_cleanup purge_audit reclamation scan_schedule live_sources import_sessions media_ratings shoot camera_import media_catalog visual_stacks photo_quality editor_handoff""".split()
 
 
 DESKTOP = "qt_studio raw_engine audio_review audio_sync multicam production_projects nle_export edit_proxies media_cache production_archive production_recovery production_backups production_dashboard".split()
